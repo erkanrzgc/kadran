@@ -161,6 +161,10 @@ if [ "$(go env GOOS)" = windows ]; then
         "s=s.replace('\tapi.SetTopmost(dialog)\n','',1)"
     mutate desk desktop/internal/win/taskdialog_windows.go "kutu kalıcı en üstte kalıyor (NOTOPMOST adımı yok)" \
         "s=s.replace('\tapi.ClearTopmost(dialog)\n','',1)"
+    mutate desk desktop/internal/win/taskdialog_windows.go "bildirim kodunun üst 32 biti de karşılaştırılıyor" \
+        "s=s.replace('if uint32(msg) == tdnCreated {','if msg == tdnCreated {',1)"
+    mutate desk desktop/internal/win/taskdialog_windows.go "TOPMOST ile NOTOPMOST yer değiştirdi (kutu kalıcı en üstte)" \
+        "s=s.replace('hwndTopmost   = ^uintptr(0)\n\thwndNoTopmost = ^uintptr(1)','hwndTopmost   = ^uintptr(1)\n\thwndNoTopmost = ^uintptr(0)',1)"
 else
     echo "  ATLANDI: TDN_CREATED mutantları Windows ister (taskdialog_windows.go)"
 fi

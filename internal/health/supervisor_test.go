@@ -603,3 +603,79 @@ func TestProgressIsReportedPerVisit(t *testing.T) {
 		t.Fatalf("iki uygulamalı turda ilerleme %d kez bildirildi, beklenen 3 (tur başı + 2 ziyaret)", n)
 	}
 }
+
+// ── Açılış turu ─────────────────────────────────────────────────────
+
+// stopClock, ilk uykuda bağlamı bitmiş sayan saattir: Run'ı tek bir
+// açılış turundan sonra durdurmanın yolu.
+type stopClock struct{ fakeClock }
+
+func (*stopClock) Sleep(context.Context, time.Duration) error { return context.Canceled }
+
+// TestStartupHealsAStoppedAppAtOnce, açılışta hazır olmayan uygulamanın
+// EŞİK BEKLENMEDEN iyileştirildiğini doğrular.
+//
+// Konteynerlerin yeniden başlatma politikası bilerek "no" (dockerdrv):
+// host yeniden başlayınca onları gözetmenden başka kaldıran yok. Eşiği
+// beklemek, 28 Kasım GCP reboot'unda kesintiye ~8 sn ekledi (K-169).
+func TestStartupHealsAStoppedAppAtOnce(t *testing.T) {
+	healer := &fakeHealer{healthy: false, healFixes: true}
+	h := newHarness(t, healer)
+
+	h.sup.StartupCycle(context.Background())
+
+	if healer.heals != 1 {
+		t.Fatalf("açılış turunda iyileştirme %d, 1 bekleniyordu", healer.heals)
+	}
+	h.cycles(1)
+	got := h.audit.actions()
+	want := []string{"app.unhealthy", "app.heal", "app.healed"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("denetim kayıtları %v, %v bekleniyordu", got, want)
+	}
+}
+
+// TestStartupLeavesAHealthyAppAlone: kadrand tek başına yeniden
+// başladığında konteynerler çalışıyor; açılış turu onlara dokunmamalı.
+func TestStartupLeavesAHealthyAppAlone(t *testing.T) {
+	h := newHarness(t, &fakeHealer{healthy: true})
+	h.sup.StartupCycle(context.Background())
+	if h.healer.heals != 0 || len(h.audit.records) != 0 {
+		t.Errorf("sağlıklı uygulama açılışta iyileştirildi: %d, %v",
+			h.healer.heals, h.audit.actions())
+	}
+}
+
+// TestStartupFailureStillBacksOff: açılıştaki iyileştirme başarısızsa
+// sonraki turlar geri çekilmeyi beklemeli, eşik dolunca hemen yeniden
+// denememeli.
+func TestStartupFailureStillBacksOff(t *testing.T) {
+	healer := &fakeHealer{healthy: false, healErr: errors.New("imaj yok")}
+	h := newHarness(t, healer)
+
+	h.sup.StartupCycle(context.Background())
+	h.cycles(DefaultOptions.FailuresBeforeHeal)
+	if healer.heals != 1 {
+		t.Errorf("geri çekilme beklenmeden %d kez denendi, 1 bekleniyordu", healer.heals)
+	}
+}
+
+// TestRunStartsWithTheStartupCycle, Run'ın İLK uykudan önce açılış turunu
+// koştuğunu doğrular: tur var ama Run çağırmıyorsa kazanç sıfır.
+func TestRunStartsWithTheStartupCycle(t *testing.T) {
+	healer := &fakeHealer{healthy: false, healFixes: true}
+	st := &fakeStore{deps: []store.Deployment{{
+		AppID: testApp, ReleaseID: testRel, Domain: "example.test", ContainerPort: 8080,
+	}}}
+	cl := &stopClock{fakeClock{now: time.Unix(1_700_000_000, 0)}}
+	sup, err := New(healer, st, &fakeAuditor{}, &fakeAlarms{}, cl, DefaultOptions)
+	if err != nil {
+		t.Fatalf("gözetmen kurulamadı: %v", err)
+	}
+
+	_ = sup.Run(context.Background())
+
+	if healer.heals != 1 {
+		t.Errorf("Run ilk uykudan önce %d kez iyileştirdi, 1 bekleniyordu", healer.heals)
+	}
+}

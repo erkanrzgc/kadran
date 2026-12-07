@@ -163,7 +163,9 @@ func dialogCallback(hwnd, msg, _, _, refData uintptr) uintptr {
 // handleNotification yalnız TDN_CREATED'e tepki verir ve her zaman S_OK (0)
 // döner: düğmeye basmaz, kutuyu kapatmaz, varsayılan düğmeye dokunmaz.
 func handleNotification(api dialogAPI, dialog windows.HWND, msg, refData uintptr) uintptr {
-	if msg == tdnCreated {
+	// msg bir UINT: x64'te 32 bitlik değişkenin yazmaçtaki üst yarısı
+	// tanımsız, yalnız alt 32 bit karşılaştırılır.
+	if uint32(msg) == tdnCreated {
 		onCreated(dialog, windows.HWND(refData), api)
 	}
 	return 0
@@ -237,9 +239,15 @@ func (realForeground) Flash(h windows.HWND) {
 	_, _, _ = flashWindowExProc.Call(uintptr(unsafe.Pointer(&fi)))
 }
 
-// HWND_TOPMOST (-1) ve HWND_NOTOPMOST (-2).
-func (realForeground) SetTopmost(h windows.HWND)   { setZ(h, ^uintptr(0)) }
-func (realForeground) ClearTopmost(h windows.HWND) { setZ(h, ^uintptr(1)) }
+// SetWindowPos'un hWndInsertAfter değerleri: HWND_TOPMOST (-1) ve
+// HWND_NOTOPMOST (-2), işaretsiz yazılmış.
+const (
+	hwndTopmost   = ^uintptr(0)
+	hwndNoTopmost = ^uintptr(1)
+)
+
+func (realForeground) SetTopmost(h windows.HWND)   { setZ(h, hwndTopmost) }
+func (realForeground) ClearTopmost(h windows.HWND) { setZ(h, hwndNoTopmost) }
 
 func setZ(h windows.HWND, after uintptr) {
 	_, _, _ = setWindowPosProc.Call(uintptr(h), after, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate)

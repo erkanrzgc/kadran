@@ -220,17 +220,20 @@ func New(
 	}, nil
 }
 
-// Run, bağlam iptal edilene kadar döngüyü sürdürür.
+// Run, önce bir açılış turu koşar, sonra bağlam iptal edilene kadar
+// döngüyü sürdürür.
 //
-// Önce BEKLİYOR, sonra ölçüyor: kadrand açılışta zaten uzlaştırma
-// yapıyor ve konteynerler o sırada ayağa kalkıyor. Hemen ölçseydik,
-// açılışın normal geçiş anını "çökmüş" diye okuyup gereksiz bir
-// iyileştirme tetiklerdik.
+// Eskiden önce bekliyordu: "konteynerler açılışta zaten ayağa kalkıyor,
+// geçiş anını çökmüş sanmayalım" diye. Öyle değil: konteynerlerin
+// yeniden başlatma politikası bilerek "no" (dockerdrv), host yeniden
+// başlayınca onları gözetmenden başka kimse kaldırmıyor. Eşiği beklemek
+// her reboot'ta kesintiye ~8 sn ekliyordu (K-169, 28 Kasım GCP).
 func (s *Supervisor) Run(ctx context.Context) error {
 	slog.Info("health supervisor started",
 		"interval", s.opts.Interval,
 		"threshold", s.opts.FailuresBeforeHeal)
 
+	s.StartupCycle(ctx)
 	for {
 		if err := s.clock.Sleep(ctx, s.opts.Interval); err != nil {
 			slog.Info("health supervisor stopped")
@@ -246,6 +249,28 @@ func (s *Supervisor) Run(ctx context.Context) error {
 // Hiçbir hata döndürmüyor — tek bir uygulamanın sorunu diğerlerinin
 // gözetimini durdurmamalı; hatalar günlüğe ve denetim zincirine gidiyor.
 func (s *Supervisor) Cycle(ctx context.Context) {
+	s.cycle(ctx, s.opts.FailuresBeforeHeal)
+}
+
+// StartupCycle, açılıştaki TEK turdur: hazır olmayan uygulamayı eşik
+// beklemeden iyileştirir.
+//
+// Eşik geçici dalgalanmayı çökmeden ayırmak için var; açılışta ayırt
+// edilecek bir dalgalanma yok. Konteyner çalışıyor ama henüz hazır
+// değilse (kadrand bir dağıtımın ortasında yeniden başladıysa)
+// iyileştirme onu yeniden kurmuyor: `StartReplica` çalışana dokunmuyor,
+// kısa kapı hazır olmasını bekliyor. Bedeli bir denetim kaydı.
+//
+// Başarısızlık geri çekilmeyi normal tur gibi ilerletiyor: bozuk imajlı
+// bir uygulama her kadrand yeniden başlangıcında ekstra deneme almıyor
+// (yalnız açılışta bir tane).
+func (s *Supervisor) StartupCycle(ctx context.Context) {
+	s.cycle(ctx, 1)
+}
+
+// cycle, bir gözetim turudur; threshold iyileştirmeden önce gereken
+// ardışık başarısız ölçüm sayısıdır.
+func (s *Supervisor) cycle(ctx context.Context, threshold int) {
 	// Uygulamasız bir sunucuda da damga tazelenmeli: boş gözetmen
 	// takılmış değildir.
 	s.progress()
@@ -259,7 +284,7 @@ func (s *Supervisor) Cycle(ctx context.Context) {
 	live := make(map[string]struct{}, len(deps))
 	for _, d := range deps {
 		live[d.AppID] = struct{}{}
-		s.visit(ctx, d)
+		s.visit(ctx, d, threshold)
 		s.progress()
 	}
 
@@ -280,7 +305,7 @@ func (s *Supervisor) progress() {
 }
 
 // visit, tek bir dağıtımı ölçer ve gerekiyorsa iyileştirir.
-func (s *Supervisor) visit(ctx context.Context, d store.Deployment) {
+func (s *Supervisor) visit(ctx context.Context, d store.Deployment, threshold int) {
 	st := s.stateFor(d)
 
 	app, err := s.store.GetApp(ctx, d.AppID)
@@ -296,7 +321,7 @@ func (s *Supervisor) visit(ctx context.Context, d store.Deployment) {
 	}
 
 	st.failures++
-	if st.failures < s.opts.FailuresBeforeHeal {
+	if st.failures < threshold {
 		return
 	}
 	if !st.unhealthy {

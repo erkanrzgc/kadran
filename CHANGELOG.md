@@ -12,6 +12,14 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   stayed down while the SSH settings, the GitHub broker and the executor were set up: about 3 s on
   the Hetzner test server and 7.8 s on the GCP e2-micro in the v0.14.0 upgrade. The new gap is only
   the proxy restart and `kadrand`'s start; it has not been measured on a live server yet.
+- After a server reboot, `kadrand` now starts the apps' stopped containers as soon as it starts
+  (K-169). Containers are created with Docker's restart policy `no` on purpose, so only `kadrand`'s
+  health supervisor brings them back, and it used to wait for three failed checks two seconds apart
+  first. In the reboot of the GCP e2-micro this added about 8 s to the outage. A running container
+  that is not ready yet is left running; the supervisor only waits for it to become ready.
+- The desktop app's confirmation dialog now reads only the low 32 bits of the notification code
+  it gets from Windows (K-169). The code is a 32-bit value and the upper half of the register is not
+  defined on x64, so the step that brings the dialog to the front could be skipped.
 
 ## v0.14.0 — 2026-11-25
 

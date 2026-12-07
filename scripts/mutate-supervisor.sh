@@ -139,6 +139,16 @@ mutate "olu uygulamalarin durumu birakilmiyor" "TestStateIsPrunedForRemovedApps"
 		}
 	}''','''	_ = live''',1)"
 
+mutate "Run acilis turunu kosmuyor (once uyuyor)" "TestRunStartsWithTheStartupCycle" \
+    "s=s.replace('''	s.StartupCycle(ctx)
+	for {''','''	for {''',1)"
+
+mutate "acilis turu esigi bekliyor" "TestStartupHealsAStoppedAppAtOnce" \
+    "s=s.replace('	s.cycle(ctx, 1)\n','	s.cycle(ctx, s.opts.FailuresBeforeHeal)\n',1)"
+
+mutate "tur esik parametresini yok sayiyor" "TestStartupHealsAStoppedAppAtOnce" \
+    "s=s.replace('if st.failures < threshold {','if st.failures < s.opts.FailuresBeforeHeal {',1)"
+
 restore
 echo
 if [ "$fail" -ne 0 ]; then

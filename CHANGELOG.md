@@ -3,7 +3,14 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
-## Unreleased
+## v0.15.0 — 2026-12-08
+
+Shorter outages when a server reboots or is upgraded (K-169). The protocol stays 3 and no server
+call changed, so this client works with a v0.14.0 server and a v0.14.0 client works with a v0.15.0
+server. On the server only `kadrand` changed: upgrade your servers to get the faster start after a
+reboot. `kadran-caddy` did not change, so this upgrade does not restart the reverse proxy. The
+desktop app is still not among the release files: build it from source in `desktop/` (see the
+[desktop guide](docs/guides/desktop.md)).
 
 ### Fixed
 

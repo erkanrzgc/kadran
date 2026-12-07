@@ -149,6 +149,12 @@ mutate "acilis turu esigi bekliyor" "TestStartupHealsAStoppedAppAtOnce" \
 mutate "tur esik parametresini yok sayiyor" "TestStartupHealsAStoppedAppAtOnce" \
     "s=s.replace('if st.failures < threshold {','if st.failures < s.opts.FailuresBeforeHeal {',1)"
 
+mutate "iptal edilmis olcum basarisizlik sayiliyor" "TestCanceledCycleCountsNothing" \
+    "s=s.replace('''	if ctx.Err() != nil {
+		return
+	}
+	if ready >= app.Replicas {''','''	if ready >= app.Replicas {''',1)"
+
 restore
 echo
 if [ "$fail" -ne 0 ]; then

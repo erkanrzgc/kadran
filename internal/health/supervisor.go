@@ -315,6 +315,12 @@ func (s *Supervisor) visit(ctx context.Context, d store.Deployment, threshold in
 	}
 
 	ready, why := s.healer.Check(ctx, app, d.ReleaseID)
+	// İptal edilmiş bağlamda düşen ölçüm sağlık bilgisi taşımaz: kadrand
+	// duruyor. Sayılsaydı açılış turu (eşik 1) kapanışı "app unhealthy"
+	// diye yazardı (Hetzner v0.15.0 yükseltmesi, K-169).
+	if ctx.Err() != nil {
+		return
+	}
 	if ready >= app.Replicas {
 		s.markHealthy(ctx, d.AppID, st)
 		return

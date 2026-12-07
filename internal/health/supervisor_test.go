@@ -679,3 +679,24 @@ func TestRunStartsWithTheStartupCycle(t *testing.T) {
 		t.Errorf("Run ilk uykudan önce %d kez iyileştirdi, 1 bekleniyordu", healer.heals)
 	}
 }
+
+// TestCanceledCycleCountsNothing: kadrand açılır açılmaz durdurulursa
+// (kurulum bunu yapıyor) Check bağlam iptaliyle düşer. Bu bir sağlık
+// ölçümü değil: sağlıksızlık yazılmamalı, iyileştirme denenmemeli.
+// Hetzner v0.15.0 yükseltmesinde açılış turu tam bunu "app unhealthy"
+// diye günlüğe yazdı.
+func TestCanceledCycleCountsNothing(t *testing.T) {
+	healer := &fakeHealer{healthy: false, healFixes: true}
+	h := newHarness(t, healer)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	h.sup.StartupCycle(ctx)
+
+	if healer.heals != 0 || len(h.audit.records) != 0 {
+		t.Fatalf("iptal edilmiş turda iyileştirme %d, kayıtlar %v", healer.heals, h.audit.actions())
+	}
+	if st := h.sup.state[testApp]; st != nil && st.failures != 0 {
+		t.Errorf("iptal edilmiş ölçüm başarısızlık sayıldı: %d", st.failures)
+	}
+}

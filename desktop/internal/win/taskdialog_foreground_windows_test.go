@@ -95,3 +95,29 @@ func TestNotificationsOtherThanCreatedAreIgnored(t *testing.T) {
 		}
 	}
 }
+
+// TDN_CREATED'in msg'si bir UINT. x64 çağrı kuralında 32 bitlik
+// değişkenin yazmaçtaki üst yarısı tanımsız: karşılaştırma yalnız alt 32
+// biti saymalı, yoksa kutu öne hiç gelmeyebilir.
+func TestNotificationCodeIgnoresUpperBits(t *testing.T) {
+	const dialog, owner = windows.HWND(7), windows.HWND(5)
+	api := &fakeDialogAPI{foreground: 9}
+	handleNotification(api, dialog, 1<<32|tdnCreated, uintptr(owner))
+	if len(api.calls) == 0 {
+		t.Fatal("üst yarısı dolu TDN_CREATED yok sayıldı")
+	}
+	api = &fakeDialogAPI{foreground: 9}
+	handleNotification(api, dialog, 1<<32|5, uintptr(owner))
+	if len(api.calls) != 0 {
+		t.Fatalf("üst yarısı dolu başka bildirim API çağırdı: %v", api.calls)
+	}
+}
+
+// SetWindowPos'a giden değerler: HWND_TOPMOST -1, HWND_NOTOPMOST -2.
+// Yer değiştirirlerse kutu kalıcı olarak en üste sabitlenir.
+func TestTopmostInsertAfterValues(t *testing.T) {
+	top, notop := hwndTopmost, hwndNoTopmost
+	if int64(top) != -1 || int64(notop) != -2 {
+		t.Fatalf("HWND_TOPMOST %d, HWND_NOTOPMOST %d; -1 ve -2 olmalı", int64(top), int64(notop))
+	}
+}

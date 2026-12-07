@@ -3,6 +3,14 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
+## Unreleased
+
+### Fixed
+
+- When `kadrand` is stopped right after it starts, as the installer does, its first health check no
+  longer reports an app as unhealthy (K-169). The check failed only because `kadrand` was
+  stopping; it was logged in the v0.15.0 upgrade of the Hetzner test server.
+
 ## v0.15.0 — 2026-12-08
 
 Shorter outages when a server reboots or is upgraded (K-169). The protocol stays 3 and no server

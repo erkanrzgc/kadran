@@ -139,7 +139,7 @@ mutate "gözetmen tur başında ilerleme bildirmiyor" "$H" "$HEA" \
     "s=s.replace('\ts.progress()\n\n\tdeps, err := s.store.ActiveDeployments(ctx)','\tdeps, err := s.store.ActiveDeployments(ctx)',1)"
 
 mutate "gözetmen ziyaret başına ilerleme bildirmiyor" "$H" "$HEA" \
-    "s=s.replace('\t\ts.visit(ctx, d)\n\t\ts.progress()\n','\t\ts.visit(ctx, d)\n',1)"
+    "s=s.replace('\t\ts.visit(ctx, d, threshold)\n\t\ts.progress()\n','\t\ts.visit(ctx, d, threshold)\n',1)"
 
 echo "== Ping ancak canlıyken =="
 

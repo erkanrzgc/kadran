@@ -273,9 +273,11 @@ func run() error {
 	// Kapanış bağlamı BURADA kuruluyor ve hem gözetmene hem gRPC
 	// sunucusuna veriliyor: tek bir iptal kaynağı, tanımlı bir kapanış.
 	//
-	// Uzlaştırmadan SONRA başlıyor. Önce başlasaydı, henüz ayağa
-	// kalkmamış konteynerleri "çökmüş" diye okuyup açılışın normal geçiş
-	// anında gereksiz iyileştirme tetiklerdi.
+	// Uzlaştırmadan SONRA başlıyor: çalışan uygulamaların rotaları önce
+	// yazılsın, açılış iyileştirmesi onları beklemesin. Gözetmenin ilk
+	// turu eşik beklemeden koşuyor (StartupCycle): konteynerlerin
+	// yeniden başlatma politikası "no", reboot sonrası onları başka
+	// kaldıran yok (K-169).
 	shutdown, stopSignals := signal.NotifyContext(
 		context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopSignals()

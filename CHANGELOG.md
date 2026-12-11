@@ -10,6 +10,10 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - When `kadrand` is stopped right after it starts, as the installer does, its first health check no
   longer reports an app as unhealthy (K-169). The check failed only because `kadrand` was
   stopping; it was logged in the v0.15.0 upgrade of the Hetzner test server.
+- After a reboot, the "reverse proxy unreconciled" alarm now closes as soon as the health supervisor
+  has restored the routes, instead of waiting up to 10 seconds for the next proxy check (K-169).
+  The alarm still closes only when the live proxy matches the expected routes and no app is left
+  unrouted.
 
 ## v0.15.0 — 2026-12-08
 

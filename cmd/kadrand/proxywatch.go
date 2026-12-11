@@ -51,16 +51,19 @@ type alarmRaiser interface {
 }
 
 type proxyWatcher struct {
-	rp       proxyRepairer
-	am       alarmRaiser
-	failures int
+	rp             proxyRepairer
+	am             alarmRaiser
+	failures       int
+	wake           <-chan struct{}
+	startupPending bool
 	// skippedRedirects, en son günlüğe yazılan uygulanamayan yönlendirme
 	// adları. Tur on saniyede bir; aynı kümeyi her turda yazmak günlüğü
 	// boğardı, bu yüzden yalnız küme DEĞİŞİNCE yazılır.
 	skippedRedirects map[string]string
 }
 
-// tick, bir denetim turu.
+// tick, hem periyodik turda hem de gözetmenin bildirimi üzerine vekili
+// denetler. Başarılı iyileştirme tek başına alarmı kapatmaz.
 //
 // ── Alarm ne zaman kapanır ──────────────────────────────────────────
 //
@@ -113,11 +116,14 @@ func (w *proxyWatcher) tick(ctx context.Context) {
 	}
 	if sonuc.Exact && len(sonuc.Skipped) == 0 {
 		w.am.Clear(ctx, proxyAlarmID)
+		w.startupPending = false
 	}
 }
 
-// watchProxy, izleyiciyi kapanışa kadar koşturur. Her turdan sonra
-// watchdog'un damgasını tazeler (K-115).
+// watchProxy, açılış alarmı açıkken gözetmenin bildirimiyle bir sonraki
+// periyodik turu beklemeden denetim yapar. Bunun dışında bildirimleri
+// tüketip geçer, böylece olağan arızalarda alarm eşiğine erken ulaşılmaz.
+// Her turdan sonra watchdog'un damgasını tazeler (K-115).
 func watchProxy(ctx context.Context, w *proxyWatcher, every time.Duration, beat *liveness.Beat) {
 	t := time.NewTicker(every)
 	defer t.Stop()
@@ -128,6 +134,11 @@ func watchProxy(ctx context.Context, w *proxyWatcher, every time.Duration, beat 
 		case <-t.C:
 			w.tick(ctx)
 			beat.Mark()
+		case <-w.wake:
+			if w.startupPending {
+				w.tick(ctx)
+				beat.Mark()
+			}
 		}
 	}
 }

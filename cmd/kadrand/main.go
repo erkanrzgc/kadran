@@ -59,6 +59,18 @@ func main() {
 	}
 }
 
+// newProxyWake, izleyicinin kanalını ve gözetmeni bekletmeyen bildirim
+// işlevini döndürür. Kanalda bildirim bekliyorsa yenisi eklenmez.
+func newProxyWake() (<-chan struct{}, func()) {
+	wake := make(chan struct{}, 1)
+	return wake, func() {
+		select {
+		case wake <- struct{}{}:
+		default:
+		}
+	}
+}
+
 func run() error {
 	var (
 		socketPath  = flag.String("socket", defaultSocket, "unix socket served to clients")
@@ -286,7 +298,11 @@ func run() error {
 	// ve watchdog ilk turundan itibaren hepsini görüyor (K-115).
 	beats := liveness.NewRegistry(time.Now)
 
+	// Tampon erken bildirimi saklar. İzleyici recordProxyAlarm'dan
+	// sonra başladığı için bildirimi alarm açılmadan tüketemez.
+	proxyWake, onHealed := newProxyWake()
 	supOpts := health.DefaultOptions
+	supOpts.OnHealed = onHealed
 	supOpts.Coordinator = coordinator
 	supOpts.Progress = registerLoop(beats, "supervisor", supOpts.Interval).Mark
 	supervisor, err := health.New(
@@ -303,7 +319,13 @@ func run() error {
 
 	// K-055'in ikinci yarısı: ters vekil yeniden başlayınca rotasız açılıyor.
 	// İzleyici kaybolan rotaları geri yüklüyor (bkz. proxywatch.go, K-112).
-	go watchProxy(shutdown, &proxyWatcher{rp: reconciler, am: alarms}, proxyWatchInterval,
+	watcher := &proxyWatcher{
+		rp:             reconciler,
+		am:             alarms,
+		wake:           proxyWake,
+		startupPending: proxyProblem != "",
+	}
+	go watchProxy(shutdown, watcher, proxyWatchInterval,
 		registerLoop(beats, "proxy-watch", proxyWatchInterval))
 
 	go watchDisk(shutdown, exec, alarms, *diskEvery, registerLoop(beats, "disk", *diskEvery))

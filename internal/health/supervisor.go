@@ -135,6 +135,9 @@ type Options struct {
 	// sayısıyla büyüyen bir süre alır; tur sonu damgası meşru bir yükü
 	// "takılma" sanırdı.
 	Progress func()
+	// OnHealed, her başarılı Heal çağrısından hemen sonra gözetmenin
+	// goroutine'inde çalışır. Nil olabilir, gözetmeni bekletmemelidir.
+	OnHealed func()
 }
 
 // DefaultOptions, Faz 1 ölçütü #3'ün bütçesine göre seçildi.
@@ -468,6 +471,9 @@ func (s *Supervisor) heal(ctx context.Context, app store.App, d store.Deployment
 			})
 		}
 		return
+	}
+	if s.opts.OnHealed != nil {
+		s.opts.OnHealed()
 	}
 	slog.Info("repair applied", "app", d.AppID,
 		"attempt", st.heals, "recreated", recreated)

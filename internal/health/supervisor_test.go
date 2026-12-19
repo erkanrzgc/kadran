@@ -24,7 +24,9 @@ const (
 // sahte, iyileştirmenin hiçbir işe yaramadığı bir gözetmeni de başarılı
 // gösterirdi. "İyileşti" iddiası ancak ölçüm DEĞİŞTİĞİNDE anlamlı.
 type fakeHealer struct {
-	healthy bool
+	healthy          bool
+	healthyOnRecheck bool
+	checks           int
 	// healFixes, iyileştirmenin işe yarayıp yaramadığını belirler.
 	healFixes bool
 	healErr   error
@@ -33,6 +35,10 @@ type fakeHealer struct {
 }
 
 func (f *fakeHealer) Check(context.Context, store.App, string) (uint32, string) {
+	f.checks++
+	if f.healthyOnRecheck && f.checks == 2 {
+		f.healthy = true
+	}
 	if f.healthy {
 		return 1, ""
 	}
@@ -632,6 +638,46 @@ func TestStartupHealsAStoppedAppAtOnce(t *testing.T) {
 	want := []string{"app.unhealthy", "app.heal", "app.healed"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("denetim kayıtları %v, %v bekleniyordu", got, want)
+	}
+}
+
+func TestOnHealedOnlyAfterSuccessfulHeal(t *testing.T) {
+	for _, tc := range []struct {
+		name                             string
+		healer                           fakeHealer
+		wantChecks, wantHeals, wantCalls int
+	}{
+		{"başarılı", fakeHealer{healFixes: true}, 2, 1, 1},
+		{"başarısız", fakeHealer{healErr: errors.New("imaj yok")}, 2, 1, 0},
+		{"kilit altında sağlıklı", fakeHealer{healthyOnRecheck: true}, 2, 0, 0},
+		{"zaten sağlıklı", fakeHealer{healthy: true}, 1, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			opts := DefaultOptions
+			opts.OnHealed = func() {
+				if !tc.healer.healthy || tc.healer.heals != 1 {
+					t.Error("Heal başarıyla tamamlanmadan bildirim geldi")
+				}
+				calls++
+			}
+			h := newHarnessWith(t, &tc.healer, opts)
+			h.sup.StartupCycle(t.Context())
+			if tc.healer.checks != tc.wantChecks || tc.healer.heals != tc.wantHeals || calls != tc.wantCalls {
+				t.Fatalf("Check/Heal/OnHealed = %d/%d/%d, beklenen %d/%d/%d",
+					tc.healer.checks, tc.healer.heals, calls, tc.wantChecks, tc.wantHeals, tc.wantCalls)
+			}
+		})
+	}
+}
+
+func TestOnHealedMayBeNil(t *testing.T) {
+	opts := DefaultOptions
+	opts.OnHealed = nil
+	h := newHarnessWith(t, &fakeHealer{healFixes: true}, opts)
+	h.sup.StartupCycle(t.Context())
+	if !h.healer.healthy {
+		t.Fatal("bildirim yokken iyileştirme yapılmadı")
 	}
 }
 

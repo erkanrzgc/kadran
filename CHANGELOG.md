@@ -15,8 +15,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   [GO-2026-7039](https://pkg.go.dev/vuln/GO-2026-7039) in `mime/multipart`. Kadran reaches them
   through the HTTP health probe, the git branch resolver, `kadran-proxy` and the desktop app.
   Building from source needs Go 1.26.12 (recorded under K-169).
-- `golang.org/x/net` is v0.64.0 in all three modules, which fixes GO-2026-7051 and GO-2026-7052 in
-  its HTTP/2 and IDNA code (recorded under K-169).
+- `golang.org/x/net` is v0.64.0 (v0.65.0 in the Caddy build), which fixes GO-2026-7051 and
+  GO-2026-7052 in its HTTP/2 and IDNA code (recorded under K-169).
 - `kadran-caddy` no longer carries `github.com/go-jose/go-jose/v3`, which has no fix for
   [GO-2026-6810](https://pkg.go.dev/vuln/GO-2026-6810),
   [GO-2026-6811](https://pkg.go.dev/vuln/GO-2026-6811),
@@ -30,6 +30,10 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - When `kadrand` is stopped right after it starts, as the installer does, its first health check no
   longer reports an app as unhealthy (K-169). The check failed only because `kadrand` was
   stopping; it was logged in the v0.15.0 upgrade of the Hetzner test server.
+- After a reboot, the "reverse proxy unreconciled" alarm now closes as soon as the health supervisor
+  has restored the routes, instead of waiting up to 10 seconds for the next proxy check (K-169).
+  The alarm still closes only when the live proxy matches the expected routes and no app is left
+  unrouted.
 
 ## v0.15.0 — 2026-12-08
 

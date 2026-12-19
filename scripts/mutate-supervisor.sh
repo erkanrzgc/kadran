@@ -155,6 +155,12 @@ mutate "iptal edilmis olcum basarisizlik sayiliyor" "TestCanceledCycleCountsNoth
 	}
 	if ready >= app.Replicas {''','''	if ready >= app.Replicas {''',1)"
 
+mutate "basarili iyilestirme bildirilmiyor" "TestOnHealedOnlyAfterSuccessfulHeal" \
+    "s=s.replace('''	if s.opts.OnHealed != nil {
+		s.opts.OnHealed()
+	}
+''','',1)"
+
 restore
 echo
 if [ "$fail" -ne 0 ]; then

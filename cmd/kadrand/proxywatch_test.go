@@ -3,14 +3,20 @@ package main
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/erkanrzgc/kadran/internal/deploy"
+	"github.com/erkanrzgc/kadran/internal/liveness"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
 type sahteOnarici struct {
+	mu       sync.Mutex
 	sonuclar []onarimSonucu
 	i        int
 }
@@ -24,18 +30,48 @@ type onarimSonucu struct {
 }
 
 func (s *sahteOnarici) Repair(context.Context) (deploy.RepairResult, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	r := s.sonuclar[s.i]
 	s.i++
 	return deploy.RepairResult{Missing: r.eksik, Skipped: r.atlanan, SkippedRedirects: r.atlananAd, Exact: r.tam}, r.err
 }
 
+func (s *sahteOnarici) turSayisi() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.i
+}
+
 type sahteAlarm struct {
+	mu      sync.Mutex
 	acilan  []store.Alarm
 	kapanan []string
 }
 
-func (a *sahteAlarm) Raise(_ context.Context, al store.Alarm) { a.acilan = append(a.acilan, al) }
-func (a *sahteAlarm) Clear(_ context.Context, id string)      { a.kapanan = append(a.kapanan, id) }
+func (a *sahteAlarm) Raise(_ context.Context, al store.Alarm) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.acilan = append(a.acilan, al)
+}
+
+func (a *sahteAlarm) Clear(_ context.Context, id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.kapanan = append(a.kapanan, id)
+}
+
+func (a *sahteAlarm) acilanlar() []store.Alarm {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.acilan)
+}
+
+func (a *sahteAlarm) kapananlar() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.kapanan)
+}
 
 func izleyiciKos(t *testing.T, sonuclar ...onarimSonucu) *sahteAlarm {
 	t.Helper()
@@ -48,6 +84,84 @@ func izleyiciKos(t *testing.T, sonuclar ...onarimSonucu) *sahteAlarm {
 }
 
 var hata = onarimSonucu{err: errors.New("admin soketine ulaşılamadı")}
+
+func TestProxyWakeRechecksStartupAlarm(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		first onarimSonucu
+	}{
+		{"birebir değil", onarimSonucu{}},
+		{"atlanan var", onarimSonucu{tam: true, atlanan: map[string]string{"web": "replika yok"}}},
+		{"denetim hatası", hata},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				wake, onHealed := newProxyWake()
+				rp := &sahteOnarici{sonuclar: []onarimSonucu{tc.first, {tam: true}, hata}}
+				am := &sahteAlarm{}
+				w := &proxyWatcher{rp: rp, am: am, wake: wake, startupPending: true}
+				saat := &ileriSaat{}
+				beats := liveness.NewRegistry(saat.now)
+				beat := beats.Register("proxy-watch", time.Minute)
+				saat.ilerlet(time.Hour)
+
+				// İzleyici başlamadan gelen iki iyileştirme tek turda denetlenir.
+				onHealed()
+				onHealed()
+				go watchProxy(ctx, w, proxyWatchInterval, beat)
+				synctest.Wait()
+				tur, kapanan := rp.turSayisi(), am.kapananlar()
+				if tur != 1 || len(kapanan) != 0 {
+					t.Fatalf("ilk uyanışta tur=%d, kapanan=%v", tur, kapanan)
+				}
+				if stale := beats.Stale(); len(stale) != 0 {
+					t.Fatalf("uyanış damgayı tazelemedi: %v", stale)
+				}
+
+				onHealed()
+				synctest.Wait()
+				tur, kapanan = rp.turSayisi(), am.kapananlar()
+				if tur != 2 || len(kapanan) != 1 || kapanan[0] != proxyAlarmID {
+					t.Fatalf("birebir sonuçta tur=%d, kapanan=%v", tur, kapanan)
+				}
+
+				onHealed()
+				synctest.Wait()
+				if tur := rp.turSayisi(); len(wake) != 0 || tur != 2 {
+					t.Fatalf("alarm kapandıktan sonra bekleyen=%d, tur=%d", len(wake), tur)
+				}
+			})
+		})
+	}
+}
+
+func TestProxyWakeWithoutStartupProblemDoesNotCountFailures(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		wake, onHealed := newProxyWake()
+		rp := &sahteOnarici{sonuclar: []onarimSonucu{hata, hata, hata}}
+		am := &sahteAlarm{}
+		w := &proxyWatcher{rp: rp, am: am, wake: wake}
+		go watchProxy(ctx, w, proxyWatchInterval, nil)
+		for i := range 3 {
+			onHealed()
+			synctest.Wait()
+			tur, acilan := rp.turSayisi(), am.acilanlar()
+			if len(wake) != 0 || tur != i || len(acilan) != 0 {
+				t.Fatalf("uyandırma sonrası bekleyen=%d, tur=%d, alarm=%v", len(wake), tur, acilan)
+			}
+			time.Sleep(proxyWatchInterval) // synctest'in sanal saati
+			synctest.Wait()
+		}
+		tur, acilan := rp.turSayisi(), am.acilanlar()
+		if tur != 3 || len(acilan) != 1 {
+			t.Fatalf("üç periyodik tur sonunda tur=%d, alarm=%v", tur, acilan)
+		}
+	})
+}
 
 // TestProxyWatcherAlarmsOnlyAfterRepeatedFailures: tek bir başarısız tur
 // alarm değil (Caddy yeniden başlarken admin soketi saniyeler içinde

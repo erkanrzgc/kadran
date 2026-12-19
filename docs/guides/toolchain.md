@@ -1,6 +1,6 @@
 # Go araç zinciri
 
-Kök modül, masaüstü modülü, ayrı Caddy modülü ve CI Go **1.26.12** gerektirir. Bu sürüm, desteklenen Go 1.26 dalının güvenlik yamalarını (GO-2026-6809 crypto/x509, GO-2026-6859 ve GO-2026-7049 net/http dahil) içerir; güncel ana dal Go 1.27.2'dir. [Resmî sürüm geçmişi](https://go.dev/doc/devel/release).
+Kök modül, masaüstü modülü, ayrı Caddy modülü ve CI Go **1.26.12** gerektirir. Bu sürüm, desteklenen Go 1.26 dalının güvenlik yamalarını (GO-2026-6809 crypto/x509, GO-2026-6859 ve GO-2026-7049 net/http dahil) içerir; güncel ana dal Go 1.27.5'tir (20 Aralık 2026). [Resmî sürüm geçmişi](https://go.dev/doc/devel/release).
 
 `GOTOOLCHAIN=auto` açıkken eski yerel Go, modüldeki sürümü indirip doğrular. Alternatif olarak derleme komutunu `GOTOOLCHAIN=go1.26.12` ile çalıştır. Sistem Go kurulumunu değiştirmek gerekmez. Daha eski bir sürüme sabitlemek derlemeyi engeller.
 

@@ -143,6 +143,23 @@ mutate "her turda kapatıyor" "$WAT" "$PAN" \
 mutate "ilk başarısızlıkta alarm" "$WAT" "$PAN" \
     "s=s.replace('const proxyWatchAlarmAfter = 3','const proxyWatchAlarmAfter = 1',1)"
 
+echo "== Gözetmenin uyandırması (K-169) =="
+
+# Reboot'ta alarm, gözetmen rotayı yükledikten ~4 sn sonra ancak 10 sn'lik
+# turda kapanıyordu. Uyandırma açılış alarmı açıkken turu öne alıyor.
+mutate "uyandırma yok sayılıyor" "$WAT" "$PAN" \
+    "s=s.replace('\t\t\tif w.startupPending {\n','\t\t\tif false {\n',1)"
+
+# Açılış sorunu yokken uyandırma tur atarsa başarısızlık sayacı hızlanır.
+mutate "uyandırma her zaman tur atıyor" "$WAT" "$PAN" \
+    "s=s.replace('\t\t\tif w.startupPending {\n','\t\t\tif true {\n',1)"
+
+mutate "alarm kapanınca açılış bekleyişi sürüyor" "$WAT" "$PAN" \
+    "s=s.replace('\t\tw.startupPending = false\n','',1)"
+
+mutate "uyandırılan tur damgayı tazelemiyor" "$WAT" "$PAN" \
+    "s=s.replace('\t\t\t\tw.tick(ctx)\n\t\t\t\tbeat.Mark()\n','\t\t\t\tw.tick(ctx)\n',1)"
+
 echo "== Birebir eşleşmenin hesabı =="
 
 # Eşleme (B2, C3): Repair artık `Exact`'ı ayrı bir atamayla değil

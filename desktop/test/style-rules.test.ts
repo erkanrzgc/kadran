@@ -212,11 +212,27 @@ test("Geist iki alt kümeyle gömülü: ş, ğ, İ dosyada", async () => {
   for (const f of ["geist-latin-wght-normal.woff2", "geist-latin-ext-wght-normal.woff2", "geist-mono-latin-wght-normal.woff2", "geist-mono-latin-ext-wght-normal.woff2"]) assert.ok(files.includes(f), f);
 });
 
-test("logo gömülü dış hat değil metin", async () => {
+test("Taksimat logosunda altı harf, iki çizgisiz Λ ve onaylı aralıklar korunur", async () => {
   const brand = await readFile(join(rendererDir, "components", "BrandWordmark.tsx"), "utf8");
-  assert.match(brand, /KΛDRΛN/);
-  assert.doesNotMatch(brand, /<path/);
-  assert.match(await read("layout.css"), /\.marka \{[^}]*font-weight: 700; letter-spacing: 0\.22em/);
+  assert.match(brand, /<svg\b/);
+  assert.match(brand, /fill="currentColor"/);
+  assert.match(brand, /aria-label=\{label\}/);
+  assert.match(brand, /data-testid="brand-logo"/);
+  assert.doesNotMatch(brand, /<text|clipPath|pattern/);
+  const svg = await readFile(join(here, "../assets/taksimat.svg"), "utf8");
+  assert.deepEqual(svg.match(/<path [^>]+>/g), brand.match(/<path [^>]+>/g));
+  for (const [min, id, pitch, bar] of [[200, "coarse", 12, 9.6], [480, "fine", 6, 3.6]]) {
+    assert.ok(svg.includes(`(min-width: ${min}px) { #letters { fill: url(#${id})`));
+    assert.ok(svg.includes(`id="${id}" patternUnits="userSpaceOnUse" width="${pitch}" height="100"><rect width="${bar}"`));
+  }
+  const letters = [...brand.matchAll(/<path transform="translate\((\d+) 0\)" d="([^"]+)"/g)];
+  assert.equal(letters.length, 6);
+  const lambda = "M0 100L42 0L75.6 0L117.6 100L80.8 100L58.8 47.62L36.8 100Z";
+  for (const i of [1, 4]) assert.equal(letters[i]![2], lambda);
+  const starts = letters.map(letter => Number(letter[1]));
+  const steps = [18, 20, 18, 18, 20];
+  assert.deepEqual(steps.map((width, i) => (starts[i + 1]! - starts[i]!) / 6 - width), [3, 4, 4, 3, 4]);
+  assert.match(await read("layout.css"), /\.marka \{[^}]*height: 13\.5px/);
 });
 
 test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm altta", async () => {

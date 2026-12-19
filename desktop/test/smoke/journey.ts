@@ -142,21 +142,20 @@ async function pillOnActive(win: Page, scope: string): Promise<void> {
 }
 
 export async function checkWordmark(win: Page): Promise<void> {
-  const mark = await evaluate<{ readable: boolean; weight: string; spacing: string; text: string; offCenter: number; offPanel: number }>(win, `(() => {
+  const mark = await evaluate<{ readable: boolean; letters: number; offCenter: number; offPanel: number }>(win, `(() => {
     const el = ${q('[data-testid="brand-logo"]')};
     const rail = ${q(".rail")};
     // En üstteki panelin üst kenarı: sunucu sayfasında dar düzende o panel
     // ikinci menüdür, içerik paneli onun altına iner.
     const stage = ${q(".main > .stage, .main > .page-host")};
-    if (!(el instanceof HTMLElement) || !(rail instanceof HTMLElement) || !(stage instanceof HTMLElement)) return { readable: false, weight: '', spacing: '', text: '', offCenter: 0, offPanel: 0 };
+    if (!(el instanceof SVGSVGElement) || !(rail instanceof HTMLElement) || !(stage instanceof HTMLElement)) return { readable: false, letters: 0, offCenter: 0, offPanel: 0 };
     const rect = el.getBoundingClientRect();
-    const style = getComputedStyle(el);
     const offCenter = Math.abs(rect.left + rect.width / 2 - (rail.getBoundingClientRect().left + rail.clientWidth / 2));
     const offPanel = Math.abs(rect.top - stage.getBoundingClientRect().top - 16);
-    return { readable: rect.width >= 60 && rect.height >= 12, weight: style.fontWeight, spacing: style.letterSpacing, text: el.textContent, offCenter, offPanel };
+    return { readable: rect.width >= 60 && rect.width < 200 && rect.height === 13.5 && !!el.getAttribute("aria-label"),
+      letters: el.querySelectorAll("path").length, offCenter, offPanel };
   })()`);
-  expect(mark.readable && mark.text === "KΛDRΛN", "wordmark is missing or too small");
-  expect(mark.weight === "700" && parseFloat(mark.spacing) > 2.5, `wordmark lost its style: ${mark.weight} ${mark.spacing}`);
+  expect(mark.readable && mark.letters === 6, "wordmark is missing or incorrectly sized");
   expect(mark.offCenter <= 1, `wordmark is not centered in the sidebar: ${mark.offCenter}px off`);
   // KADRAN panelin üst kenarının 16 px altından başlar (kullanıcı, 6 Kasım).
   expect(mark.offPanel <= 2, `wordmark is not 16px below the panel top: ${mark.offPanel}px off`);

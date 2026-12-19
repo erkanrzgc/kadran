@@ -1,5 +1,10 @@
 # KΛDRΛN — seçilen marka
 
+> **20 Aralık 2026:** kullanıcı "Taksimat" yönünü seçti: gösterge çizgilerinden oluşan kalın KΛDRΛN ve
+> koyu karede K simgesi. Güncel kaynak `desktop/scripts/taksimat.py`, açıklaması
+> `desktop/assets/README.md`. Aşağıdaki kayıtlar geçmiştir; `select-wordmark.py` güncel komponentin
+> üzerine eski logoyu yazar, çalıştırma.
+
 > **31 Ekim 2026 (K-161):** kullanıcı taslaktaki yazıyı yeni logo seçti. Masaüstünde logo artık
 > kalın, `.22em` aralıklı metin. Yazı tipinden bağımsız bir dosyası yok; gerekirse
 > OFL lisanslı bir yazı tipinden çıkarılır. Aşağıdaki Bahnschrift kaydı ve simge dosyaları geçmiş olarak duruyor;

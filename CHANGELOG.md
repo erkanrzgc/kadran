@@ -17,6 +17,13 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   Building from source needs Go 1.26.12 (recorded under K-169).
 - `golang.org/x/net` is v0.64.0 in all three modules, which fixes GO-2026-7051 and GO-2026-7052 in
   its HTTP/2 and IDNA code (recorded under K-169).
+- `kadran-caddy` no longer carries `github.com/go-jose/go-jose/v3`, which has no fix for
+  [GO-2026-6810](https://pkg.go.dev/vuln/GO-2026-6810),
+  [GO-2026-6811](https://pkg.go.dev/vuln/GO-2026-6811),
+  [GO-2026-6812](https://pkg.go.dev/vuln/GO-2026-6812) and
+  [GO-2026-6813](https://pkg.go.dev/vuln/GO-2026-6813). Caddy's PKI module reached it through
+  `github.com/smallstep/certificates` v0.30.2; v0.31.0 moves to `go-jose/v4` v4.1.9, which also has
+  the v4 fix. Several indirect modules of the Caddy build moved with it (recorded under K-169).
 
 ### Fixed
 

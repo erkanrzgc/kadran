@@ -5,6 +5,19 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Security
+
+- All three Go modules and CI require Go 1.26.12, which fixes
+  [GO-2026-7037](https://pkg.go.dev/vuln/GO-2026-7037),
+  [GO-2026-7049](https://pkg.go.dev/vuln/GO-2026-7049),
+  [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) and
+  [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) in `net/http` and
+  [GO-2026-7039](https://pkg.go.dev/vuln/GO-2026-7039) in `mime/multipart`. Kadran reaches them
+  through the HTTP health probe, the git branch resolver, `kadran-proxy` and the desktop app.
+  Building from source needs Go 1.26.12 (recorded under K-169).
+- `golang.org/x/net` is v0.64.0 in all three modules, which fixes GO-2026-7051 and GO-2026-7052 in
+  its HTTP/2 and IDNA code (recorded under K-169).
+
 ### Fixed
 
 - When `kadrand` is stopped right after it starts, as the installer does, its first health check no

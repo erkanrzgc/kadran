@@ -3,7 +3,15 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
-## Unreleased
+## v0.15.1 — 2026-12-20
+
+Security fixes in the Go toolchain and in the reverse proxy's dependencies, and an alarm that closes
+sooner after a reboot (K-169). The protocol stays 3 and no server call changed, so this client works
+with a v0.15.0 server and a v0.15.0 client works with a v0.15.1 server. Upgrade your servers to get
+the fixes. `kadran-caddy` changed, so this upgrade restarts the reverse proxy: your sites are
+unreachable for a few seconds. The
+desktop app is still not among the release files: build it from source in `desktop/` (see the
+[desktop guide](docs/guides/desktop.md)).
 
 ### Security
 

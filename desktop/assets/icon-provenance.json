@@ -1,25 +1,49 @@
 {
-  "master": "kadran-icon.svg",
-  "master_sha256": "9d4a3be388d306bca6f7ce6207687da301a82579301e70a5e79c8e934ff76a8c",
-  "source": "../public/kadran-icon.png",
-  "source_sha256": "01bb149ee716309d454fe0a7ebde9125372a341e0cef943aa8b9572fad4250fe",
-  "ico_sha256": "6a764efbda44ba0860756cf89d55937ed6871d9be1013010a5c5c8f320cc2723",
-  "sizes": [
-    16,
-    24,
-    32,
-    48,
-    64,
-    128,
-    256
-  ],
-  "encoder": "Pillow 12.2.0 ICO with RGBA PNG frames",
-  "font": "Bahnschrift Light SemiCondensed",
-  "font_axes": {
-    "wght": 300,
-    "wdth": 87.5
-  },
+  "design": "Taksimat",
   "glyph": "K",
-  "fill": "#5B96BA",
-  "transform": "RGBA format conversion and LANCZOS resizing only; native source PNG unchanged"
+  "fill": "#F3F3F5",
+  "background": "#101012",
+  "master": "kadran-icon.svg",
+  "master_sha256": "c1222ca2a442506dd30d4dd8ef8fead47908934e98a1c223489b22010f7a52c4",
+  "source": "../public/kadran-icon.png",
+  "source_sha256": "ed1ab44949bbf1aa1c86e5ed4b96f8fd4c0de72437e3a4594f52b428f708bad6",
+  "ico_sha256": "2aa0fb67eee32a0c88b56f0b2de16c595c0c432b49915a334af50e35f54f31d0",
+  "encoder": "Pillow 12.2.0",
+  "frames": [
+    {
+      "size": 16,
+      "variant": "solid",
+      "sha256": "8f649022e77c8201cb4ba745e08d19939820905fc05ccb8e7aad77903aa30268"
+    },
+    {
+      "size": 24,
+      "variant": "solid",
+      "sha256": "238a621612b12aacaf5f3f782d109a9511562e0123b353e52f2c1e4f930e1fdc"
+    },
+    {
+      "size": 32,
+      "variant": "solid",
+      "sha256": "d9803d9dc7bc566a4193661134313dc674cbc231126bb724d7099136d1a7fef1"
+    },
+    {
+      "size": 48,
+      "variant": "coarse",
+      "sha256": "b0a5d7b5500aa9a6d7b025acc59d5e6a2eec901d8f7a6e431b5630f8e4551fe4"
+    },
+    {
+      "size": 64,
+      "variant": "coarse",
+      "sha256": "b750941d018140167c7e88800784385112076a17c6c34f45f2c3951abd848149"
+    },
+    {
+      "size": 128,
+      "variant": "coarse",
+      "sha256": "222f9819320782aa537080a4fc9304906c3f265859885e664b4912722412fb7d"
+    },
+    {
+      "size": 256,
+      "variant": "coarse",
+      "sha256": "ed1ab44949bbf1aa1c86e5ed4b96f8fd4c0de72437e3a4594f52b428f708bad6"
+    }
+  ]
 }

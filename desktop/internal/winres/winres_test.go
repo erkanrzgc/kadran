@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"debug/pe"
 	"encoding/binary"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -133,6 +134,33 @@ func TestRejectsNonIcon(t *testing.T) {
 	for _, bad := range [][]byte{nil, []byte("PNG"), {0, 0, 2, 0, 1, 0}, {0, 0, 1, 0, 9, 0}} {
 		if _, err := Build(bad, []byte("<x/>")); err == nil {
 			t.Errorf("%v kabul edildi", bad)
+		}
+	}
+}
+
+func TestTaksimatFrames(t *testing.T) {
+	ico, _ := inputs(t)
+	frames, err := parseICO(ico)
+	sizes := []int{16, 24, 32, 48, 64, 128, 256}
+	if err != nil || len(frames) != len(sizes) {
+		t.Fatalf("simge kareleri: %d, hata: %v", len(frames), err)
+	}
+	for i, frame := range frames {
+		n := sizes[i]
+		img, err := png.Decode(bytes.NewReader(frame.data))
+		if err != nil || img.Bounds().Dx() != n || img.Bounds().Dy() != n {
+			t.Fatalf("%d px kare: %v", n, err)
+		}
+		_, _, _, a := img.At(0, 0).RGBA()
+		r, _, _, bg := img.At(n/2, n/10).RGBA()
+		if a != 0 || bg != 0xffff || r != 0x1010 {
+			t.Errorf("%d px zemin veya köşe hatalı", n)
+		}
+		// İlk çizgiyi ve ilk boşluğu K gövdesinin orta yüksekliğinde ölç.
+		ink, _, _, _ := img.At(n*21/100, n/2).RGBA()
+		gap, _, _, _ := img.At(n*2534/10000, n/2).RGBA()
+		if ink < 0xaaaa || (n < 48 && gap < 0xdddd) || (n >= 48 && gap >= 0xaaaa) {
+			t.Errorf("%d px K gövdesi: %x, ara: %x", n, ink, gap)
 		}
 	}
 }

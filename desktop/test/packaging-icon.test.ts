@@ -16,6 +16,7 @@ test("Windows icon contains all standard sizes as valid alpha PNG frames", () =>
   assert.equal(bytes.readUInt16LE(2), 1);
   const count = bytes.readUInt16LE(4);
   assert.equal(count, 7);
+  const manifest = JSON.parse(readFileSync(asset("../assets/icon-provenance.json"), "utf8"));
   const sizes: number[] = [];
   for (let index = 0; index < count; index++) {
     const entry = 6 + index * 16;
@@ -38,14 +39,18 @@ test("Windows icon contains all standard sizes as valid alpha PNG frames", () =>
       if (frame.subarray(offset + 4, offset + 8).toString() === "IDAT") chunks.push(frame.subarray(offset + 8, offset + 8 + length));
       offset += length + 12;
     }
-    // For the first pixel of the first RGBA row, every PNG predictor is zero.
+    assert.deepEqual(manifest.frames?.[index], {
+      size, variant: size < 48 ? "solid" : "coarse", sha256: hash(frame),
+    });
+    if (size === 256) assert.deepEqual(frame, readFileSync(asset("../public/kadran-icon.png")));
+    // İlk pikselde PNG kestirimleri sıfırdır.
     const decoded = inflateSync(Buffer.concat(chunks));
     assert.equal(decoded[4], 0, "Transparent icon corner must remain transparent");
   }
   assert.deepEqual(sizes, [16, 24, 32, 48, 64, 128, 256]);
 });
 
-test("icon provenance binds the outlined K master, native PNG, and generated ICO bytes", () => {
+test("icon provenance binds the Taksimat K, native PNG, and generated ICO bytes", () => {
   const path = asset("../assets/icon-provenance.json");
   assert.ok(existsSync(path), "Native icon provenance is missing");
   const manifest = JSON.parse(readFileSync(path, "utf8"));
@@ -59,11 +64,12 @@ test("icon provenance binds the outlined K master, native PNG, and generated ICO
   assert.equal(source.readUInt32BE(16), 256);
   assert.equal(source.readUInt32BE(20), 256);
   assert.equal(source[25], 6, "Native source must retain RGBA transparency");
-  assert.equal(manifest.font, "Bahnschrift Light SemiCondensed");
-  assert.deepEqual(manifest.font_axes, { wght: 300, wdth: 87.5 });
+  assert.doesNotMatch(JSON.stringify(manifest), /font|Bahnschrift/i);
+  assert.equal(manifest.design, "Taksimat");
   assert.equal(manifest.glyph, "K");
-  assert.equal(manifest.fill, "#5B96BA");
-  assert.equal(manifest.transform, "RGBA format conversion and LANCZOS resizing only; native source PNG unchanged");
-  assert.equal((master.toString("utf8").match(/<path\b/g) ?? []).length, 1, "Native icon must contain one outlined glyph");
+  assert.equal(manifest.fill, "#F3F3F5");
+  assert.equal(manifest.background, "#101012");
+  assert.match(master.toString(), /rx="56.32"/);
+  assert.match(master.toString(), /fill="#F3F3F5"/);
   assert.ok(!/<(?:text|image)\b/.test(master.toString("utf8")), "Icon must not require a runtime font or image");
 });

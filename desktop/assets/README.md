@@ -1,12 +1,18 @@
-# Windows uygulama simgesi
+# Taksimat
 
-`kadran-icon.svg`, seçilen KΛDRΛN yazı logosunun Bahnschrift Light SemiCondensed fontundaki K harfidir (`wght=300`, `wdth=87.5`). Harf path olarak saklanır; uygulama font dosyasına ihtiyaç duymaz. Fontun özgün oranı korunur: 256 × 256 saydam tuval üzerinde ortalanmış harf yaklaşık 121 × 186 pikseldir. `#5B96BA` rengi açık ve koyu tema zeminlerinde görünürlük sağlar.
+Tek çizim kaynağı `scripts/taksimat.py`. Python 3 ve Pillow 12.2.0 ile `desktop` dizininde çalıştırılır. Normal derleme için Python gerekmez.
 
-`../public/kadran-icon.png`, bu SVG'nin Electron/Chromium ile saydam RGBA PNG olarak çizilmiş halidir. Electron artık bağımlılık değil (K-165): SVG değişirse PNG, saydamlığı koruyan herhangi bir Chromium ile (Edge ya da Chrome'un başsız kipi) aynı tuval boyutunda yeniden çizilmeli; çizim `docs/branding/render-wordmark.cjs`'in yaptığıyla aynı olmalı.
+```powershell
+python scripts/taksimat.py
+$env:KADRAN_UPDATE_SYSO = "1"
+go test ./internal/winres/
+Remove-Item Env:KADRAN_UPDATE_SYSO
+go test ./internal/winres/
+node --test test/packaging-icon.test.ts test/style-rules.test.ts
+```
 
+Betik `src/renderer/components/BrandWordmark.tsx` dosyasını da yazar. Kenar çubuğu 13,5 px yükseklikte dolu çizimi kullanır. Bağımsız `assets/taksimat.svg` kendi görüntü alanı genişliğine göre 200 px altında dolu, 200 px itibarıyla kalın (adım 12, çizgi 9,6), 480 px itibarıyla ince (adım 6, çizgi 3,6) çizilir. Harf aralıkları 3, 4, 4, 3, 4 ince adım eklenerek belirlenir.
 
-`kadran.ico`, bu PNG'den yalnız RGBA biçimine dönüşüm ve LANCZOS ile 16, 24, 32, 48, 64, 128 ve 256 piksel boyutlarına küçültme yapılarak üretilir. Kaynak PNG değiştirilmez. ICO içindeki her kare saydamlığı koruyan PNG'dir.
+`kadran-icon.svg` 256 px simgeyi gösterir. Betik her ICO karesini hedefin 16 katında ayrı çizer ve BOX ile hedef boyuta indirir. 16, 24 ve 32 px dolu, 48, 64, 128 ve 256 px çizgilidir. 256 px karenin aynısı `public/kadran-icon.png` dosyasına yazılır. `icon-provenance.json` simge SVG, PNG, ICO ve karelerin SHA-256 özetlerini içerir.
 
-ICO'yu tekrar üretmek için Python 3 ve Pillow 12.2.0 ile depo kökünden `python desktop/scripts/make-windows-icon.py` çalıştır. `icon-provenance.json`, SVG, PNG ve ICO'nun SHA-256 özetlerini, font eksenlerini ve kullanılan kodlayıcıyı kaydeder. `node --test desktop/test/packaging-icon.test.ts` dosya biçimini, boyutları, saydamlık kanalını ve bu özetleri doğrular.
-
-ICO depoda saklandığı için normal masaüstü derlemesi veya paketlemesi Python/Pillow gerektirmez. ICO ve `kadran.manifest`, `../rsrc_windows_amd64.syso` nesnesine gömülür ve `go build` onu ikiliye bağlar; ICO ya da manifest değişince `KADRAN_UPDATE_SYSO=1 go test ./internal/winres` ile yenilenir. macOS ICNS üretimi bu değişikliğin kapsamına dahil değildir.
+`internal/winres` paketi `kadran.ico` ve `kadran.manifest` dosyalarını `rsrc_windows_amd64.syso` içine gömer. İkisinden biri değiştiğinde yukarıdaki Go adımlarıyla nesneyi yenileyip doğrula.

@@ -29,6 +29,8 @@ type Env struct {
 	// Getenv ve UserHomeDir, ortam okumalari (nil: os.Getenv / os.UserHomeDir).
 	Getenv      func(string) string
 	UserHomeDir func() (string, error)
+	// LookupEnv yalnız -env KEY içindir. nil ise süreç ortamına erişim kapalıdır.
+	LookupEnv func(string) (string, bool)
 }
 
 // newCLI, Env'den komut calistiricisini kurar.
@@ -37,6 +39,7 @@ func newCLI(env Env) *cli {
 		stdin: env.Stdin, stdout: env.Stdout, stderr: env.Stderr,
 		sensitiveOut: env.Sensitive, dial: env.Dial, command: env.Command,
 		getenvFn: env.Getenv, homeDirFn: env.UserHomeDir,
+		lookupEnv: env.LookupEnv,
 	}
 }
 

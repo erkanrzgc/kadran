@@ -83,6 +83,54 @@ func formatSize(b uint64) string {
 
 // ── Tekrarlanabilir ANAHTAR=DEĞER bayrağı ────────────────────────────
 
+// flag, Set hata döndürürse ham argümanı da basar. Bu yüzden -env
+// girdilerini Parse sonrasında doğrularız.
+func envFlag(fs *flag.FlagSet, extra string) *[]string {
+	var entries []string
+	fs.Func("env", "Set KEY=VALUE (repeatable). In the CLI, KEY alone reads the process environment. Unset is an error, empty is allowed. "+
+		"Sealed at rest, but the running container gets a plain variable visible in docker inspect."+extra, func(v string) error {
+		entries = append(entries, v)
+		return nil
+	})
+	return &entries
+}
+
+func (c *cli) resolveEnv(entries []string) (map[string]string, error) {
+	values := make(map[string]string, len(entries))
+	var lookups []string
+	for _, entry := range entries {
+		key, value, explicit := strings.Cut(entry, "=")
+		if key == "" {
+			return nil, errors.New("-env: empty key")
+		}
+		if _, dup := values[key]; dup {
+			return nil, fmt.Errorf("%q given more than once", key)
+		}
+		if !explicit {
+			if c.lookupEnv == nil {
+				return nil, errors.New("-env KEY is only available in the CLI. Use -env KEY=VALUE in the console")
+			}
+			lookups = append(lookups, key)
+		}
+		values[key] = value
+	}
+	for _, key := range lookups {
+		value, ok := c.lookupEnv(key)
+		if !ok {
+			return nil, fmt.Errorf("environment variable %s is not set", key)
+		}
+		values[key] = value
+	}
+	return values, nil
+}
+
+// Sunucu normalde yalnız adları döndürür. JSON çıktısında da bunu koru.
+func hideEnvValues(values map[string]string) {
+	for key := range values {
+		values[key] = ""
+	}
+}
+
 type stringMap map[string]string
 
 func (m stringMap) String() string {

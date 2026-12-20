@@ -302,7 +302,8 @@ func Inspect(args []string) (Invocation, error) {
 	if err != nil {
 		return Invocation{}, err
 	}
-	fs := leaf.flags(newInspectCLI())
+	c := newInspectCLI()
+	fs := leaf.flags(c)
 	fs.SetOutput(io.Discard)
 	seen := map[string][]string{}
 	fs.VisitAll(func(f *flag.Flag) {
@@ -310,6 +311,11 @@ func Inspect(args []string) (Invocation, error) {
 	})
 	if err := fs.Parse(rest); err != nil {
 		return Invocation{}, err
+	}
+	if entries := seen["env"]; len(entries) > 0 {
+		if _, err := c.resolveEnv(entries); err != nil {
+			return Invocation{}, err
+		}
 	}
 	class := leaf.Class
 	if leaf.refine != nil {

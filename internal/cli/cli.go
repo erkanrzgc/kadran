@@ -64,6 +64,7 @@ type cli struct {
 	sensitiveOut io.Writer
 	command      func(ctx context.Context, name string, args ...string) *exec.Cmd
 	getenvFn     func(string) string
+	lookupEnv    func(string) (string, bool)
 	homeDirFn    func() (string, error)
 
 	// Testlerin değiştirdiği bağımlılıklar; nil ise gerçekleri kullanılır.

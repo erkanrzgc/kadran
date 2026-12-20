@@ -1,10 +1,87 @@
 package cli
 
 import (
+	"context"
 	"io"
+	"maps"
 	"strings"
 	"testing"
+
+	"github.com/erkanrzgc/kadran/internal/client"
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
+
+func TestAppEnvLookup(t *testing.T) {
+	const secret = "private-token=a=b"
+	vars := map[string]string{"APP_TOKEN": secret, "APP_EMPTY": ""}
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{"create", []string{"create", "-repo", "github.com/u/r", "-env", "APP_TOKEN", "-env", "APP_EMPTY", "-env", "X=y=z", "web"}, ""},
+		{"update", []string{"update", "-env", "APP_TOKEN", "-env", "APP_EMPTY", "-env", "X=y=z", "web"}, ""},
+		{"afterName", []string{"update", "web", "-env", "APP_TOKEN"}, "options go BEFORE"},
+		{"missingDuplicate", []string{"update", "-env", "MISSING", "-env", "MISSING=" + secret, "web"}, "given more than once"},
+		{"json", []string{"create", "-repo", "github.com/u/r", "-json", "-env", "APP_TOKEN", "web"}, ""},
+		{"missing", []string{"update", "-env", "KADRAN_TEST_UNSET", "web"}, "KADRAN_TEST_UNSET is not set"},
+		{"duplicate", []string{"update", "-env", "APP_TOKEN", "-env", "APP_TOKEN=" + secret, "web"}, "given more than once"},
+		{"reverse", []string{"create", "-env", "APP_TOKEN=x", "-env", "APP_TOKEN", "web"}, "given more than once"},
+		{"invalid", []string{"update", "-env", "=" + secret, "web"}, "empty key"},
+		{"build", []string{"create", "-build-arg", "APP_TOKEN", "web"}, "expected KEY=VALUE"},
+		{"help", []string{"update", "-env", "APP_TOKEN", "-h"}, "Usage of app update"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rpc := &fakeRedirectRPC{}
+			base, out, stderr := redirectCLI(nil, rpc)
+			c := newCLI(Env{Stdin: base.stdin, Stdout: out, Stderr: stderr, Dial: base.dial,
+				LookupEnv: func(key string) (string, bool) {
+					v, ok := vars[key]
+					return v, ok
+				},
+			})
+			if tc.wantErr != "" {
+				c.dial = func(context.Context, string) (*client.Client, *kadranv1.PingResponse, error) {
+					t.Fatal("hatalı komut bağlantı denedi")
+					return nil, nil, nil
+				}
+			}
+			code := c.run(t.Context(), append([]string{"app"}, tc.args...))
+			if strings.Contains(out.String()+stderr.String(), "private-token") {
+				t.Fatal("çıktıda gizli değer var")
+			}
+			if tc.wantErr != "" {
+				if code != ExitUsage || !strings.Contains(stderr.String(), tc.wantErr) {
+					t.Fatalf("çıkış %d, beklenen hata yok: %s", code, tc.wantErr)
+				}
+				return
+			}
+			got := rpc.updated.GetEnv()
+			if tc.args[0] == "create" {
+				got = rpc.created.GetEnv()
+			}
+			want := map[string]string{"APP_TOKEN": secret}
+			if tc.name == "create" || tc.name == "update" {
+				want["APP_EMPTY"], want["X"] = "", "y=z"
+			}
+			if code != ExitOK || !maps.Equal(got, want) {
+				t.Fatalf("çıkış %d, istek beklenen değişkenleri taşımıyor", code)
+			}
+		})
+	}
+}
+
+func TestEnvFlagStringHidesValue(t *testing.T) {
+	c, _, stderr := newTestCLI("")
+	fs, _ := c.appCreateFlags()
+	if err := fs.Parse([]string{"-env", "TOKEN=private-token"}); err != nil {
+		t.Fatal("geçerli -env reddedildi")
+	}
+	fs.Usage()
+	if strings.Contains(fs.Lookup("env").Value.String()+stderr.String(), "private-token") {
+		t.Fatal("bayrak veya yardım gizli değeri gösterdi")
+	}
+}
 
 // TestBuildUpdateRequestCarriesEnv, -env'in isteğe girdiğini doğrular.
 func TestBuildUpdateRequestCarriesEnv(t *testing.T) {

@@ -52,6 +52,10 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 			"[options] <name> [target] — options go BEFORE the name")
 	}
 
+	env, err := c.resolveEnv(*o.env)
+	if err != nil {
+		return c.usageError("%v", err)
+	}
 	host, owner, name, err := splitRepo(*o.repo)
 	if err != nil {
 		return c.usageError("%v", err)
@@ -69,7 +73,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		GitBranch:      *o.branch,
 		DockerfilePath: *o.dockerfile,
 		BuildArgs:      *o.buildArgs,
-		Env:            *o.env,
+		Env:            env,
 		Volumes:        *o.volumes,
 		ContainerPort:  uint32(*o.port),     //nolint:gosec // sunucu 1-65535 doğruluyor
 		Replicas:       uint32(*o.replicas), //nolint:gosec // sunucu 1-64 doğruluyor
@@ -111,6 +115,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		true, fs.Arg(1), *o.skipDNS)
 
 	if *o.asJSON {
+		hideEnvValues(s.GetEnv())
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -145,7 +150,7 @@ type appCreateOpts struct {
 	cpu        *uint
 	blkio      *uint
 	buildArgs  *map[string]string
-	env        *map[string]string
+	env        *[]string
 	volumes    *[]*kadranv1.AppVolume
 	asJSON     *bool
 	timeout    *time.Duration
@@ -168,7 +173,7 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	cpu := fs.Uint("cpu-millis", 1000, "CPU limit in millicores (1000 = 1 core)")
 	blkio := fs.Uint("blkio-weight", 500, "block I/O weight (10-1000)")
 	buildArgs := c.stringMapFlag(fs, "build-arg", "build argument KEY=VALUE (repeatable)")
-	env := c.stringMapFlag(fs, "env", "environment variable KEY=VALUE (repeatable); sealed at rest, but the running container gets it as a plain variable that docker inspect shows")
+	env := envFlag(fs, "")
 	volumes := c.volumeFlag(fs, "volume",
 		"persistent volume NAME:/mount/point[:ro] (repeatable)")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")

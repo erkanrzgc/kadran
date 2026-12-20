@@ -3,6 +3,15 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
+## Unreleased
+
+### Added
+
+- `kadran app create` and `kadran app update` accept `-env KEY` to read a value
+  from the CLI process environment without putting it on the command line.
+  Unset variables stop the command. Empty values are accepted. The desktop
+  console continues to require `-env KEY=VALUE` (K-170).
+
 ## v0.15.1 — 2026-12-20
 
 Security fixes in the Go toolchain and in the reverse proxy's dependencies, and an alarm that closes

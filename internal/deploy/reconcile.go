@@ -278,6 +278,8 @@ type plan struct {
 	routes         []proxydrv.AppRoute
 	skippedDomains map[string]string   // uygulama → alan adı (atlananlar)
 	skippedNames   map[string][]string // uygulama → İSTENEN yönlendirme adları (atlananlar)
+	// uygulama → çalışan replikalar (yalnız iyileştirmesi sürenlerde dolu)
+	skippedRunning map[string][]proxydrv.Upstream
 	res            Result
 
 	// domains: bütün uygulamaların (rotalanan ve atlanan) alan adı → uygulama.
@@ -327,7 +329,7 @@ func (p plan) carrySkippedRoutes(live *proxydrv.Config) []proxydrv.AppRoute {
 	sort.Strings(appIDs)
 	for _, appID := range appIDs {
 		domain := p.skippedDomains[appID]
-		ups := proxydrv.LiveUpstreams(live, domain)
+		ups := stillRunning(proxydrv.LiveUpstreams(live, domain), p.skippedRunning[appID])
 		if len(ups) == 0 {
 			continue
 		}
@@ -352,11 +354,29 @@ func (p plan) carrySkippedRoutes(live *proxydrv.Config) []proxydrv.AppRoute {
 	return routes
 }
 
+// stillRunning, canlı rotadan artık çalışmayan replikaları çıkarır.
+//
+// Hiçbiri eşleşmiyorsa canlı rota olduğu gibi kalır: eleme rotayı SİLMEMELİ.
+// Canlıda olmayan çalışan replika EKLENMEZ, çünkü hazır olduğu görülmedi.
+func stillRunning(live, running []proxydrv.Upstream) []proxydrv.Upstream {
+	var kept []proxydrv.Upstream
+	for _, u := range live {
+		if slices.Contains(running, u) {
+			kept = append(kept, u)
+		}
+	}
+	if len(kept) == 0 {
+		return live
+	}
+	return kept
+}
+
 // plan'ı kurar. Çağıran rc.gate'i tutmalı.
 func (rc *Reconciler) plan(ctx context.Context) (plan, error) {
 	p := plan{skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
-		res:     Result{Skipped: map[string]string{}, SkippedRedirects: map[string]string{}},
-		domains: map[string]string{}, redirectTo: map[string]string{}}
+		skippedRunning: map[string][]proxydrv.Upstream{},
+		res:            Result{Skipped: map[string]string{}, SkippedRedirects: map[string]string{}},
+		domains:        map[string]string{}, redirectTo: map[string]string{}}
 
 	deps, err := rc.deployments.ActiveDeployments(ctx)
 	if err != nil {
@@ -395,6 +415,7 @@ func (rc *Reconciler) plan(ctx context.Context) (plan, error) {
 		if why != "" {
 			p.res.Skipped[d.AppID] = why
 			p.skippedDomains[d.AppID] = d.Domain
+			p.skippedRunning[d.AppID] = ups
 			p.skippedNames[d.AppID] = appnames.Names(d.Domain, d.WWW, d.Redirects)
 			continue
 		}
@@ -430,16 +451,12 @@ func (rc *Reconciler) build(routes []proxydrv.AppRoute) (*proxydrv.Config, error
 // upstreamsFor, tek bir dağıtımın arka uç adreslerini KURAR.
 //
 // Boş bir sebep dizesi "sorun yok" demek; dolu olan atlama gerekçesidir.
+// İyileştirmesi süren uygulamada ikisi de dolu: adresler yeni rota değil,
+// taşınan canlı rotadan ölü replikaları elemek içindir (bkz. stillRunning).
 func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]proxydrv.Upstream, string) {
 	reps, err := rc.replicas.ListReplicas(ctx, d.AppID)
 	if err != nil {
 		return nil, fmt.Sprintf("could not list containers: %v", err)
-	}
-	// Listelemeden SONRA: işaret konteyner başlatılmadan önce konuyor, yani
-	// listede çalışır görünen başlayan uygulamanın işareti burada görünür.
-	// Önce bakılsaydı, arada başlayan uygulama rotaya girerdi.
-	if rc.isStarting(d.AppID) {
-		return nil, "starting: the app has not answered yet"
 	}
 
 	// ⚠ Replicas SIFIR OLAMAZ ve sıfırsa sessiz kalmıyoruz.
@@ -516,6 +533,12 @@ func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]p
 			"active release (%s) has no running replica (%d containers on the host: "+
 				"%d from another release, %d not ready, %d over the scale)",
 			d.ReleaseID, len(reps), notMine, notUp, extra)
+	}
+	// Listelemeden SONRA: işaret konteyner başlatılmadan önce konuyor, yani
+	// listede çalışır görünen başlayan uygulamanın işareti burada görünür.
+	// Önce bakılsaydı, arada başlayan uygulama rotaya girerdi.
+	if rc.isStarting(d.AppID) {
+		return ups, "repair in progress"
 	}
 	return ups, ""
 }

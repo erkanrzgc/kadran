@@ -210,6 +210,12 @@ mutate "başlayan uygulama atlanmıyor" "$REC" "$DEP" \
 mutate "başlama işaretine listelemeden önce bakılıyor" "$REC" "$DEP" \
     "s=s.replace('\treps, err := rc.replicas.ListReplicas(ctx, d.AppID)\n','\tonce := rc.isStarting(d.AppID)\n\treps, err := rc.replicas.ListReplicas(ctx, d.AppID)\n',1).replace('if rc.isStarting(d.AppID) {','if once {',1)"
 
+mutate "ölü replika taşınan rotada kalıyor" "$REC" "$DEP" \
+    "s=s.replace('if slices.Contains(running, u) {','if true || slices.Contains(running, u) {',1)"
+
+mutate "eşleşme yoksa canlı rota siliniyor" "$REC" "$DEP" \
+    "s=s.replace('\tif len(kept) == 0 {\n\t\treturn live\n\t}\n','',1)"
+
 echo "== Eşzamanlılık =="
 
 # Kilit olmadan izleyici bir dağıtımla yarışıp eski yapılandırmayı

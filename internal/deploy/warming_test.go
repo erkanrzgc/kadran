@@ -239,3 +239,34 @@ func TestReplicaCrashingDuringHealIsNotRoutedEarly(t *testing.T) {
 		t.Errorf("yeniden başlayan replika hazır olmadan rotaya girdi: %v", p.routed)
 	}
 }
+
+// TestDeadReplicaLeavesTheRouteDuringHeal: iki replikadan biri ölünce
+// iyileştirme sürerken taşınan rotada yalnız ÇALIŞAN kalmalı; ölü adres
+// kalsaydı isteklerin bir kısmı iyileştirme bitene kadar boşa giderdi.
+func TestDeadReplicaLeavesTheRouteDuringHeal(t *testing.T) {
+	const deadIP = "172.18.0.7"
+	w := &healWorld{replicas: []execclient.Replica{
+		running(testApp, relNew, 0, healIP), running(testApp, relNew, 1, deadIP),
+	}}
+	proxy := &fakeProxy{}
+	rec := mustReconciler(t, fakeDeployments{{
+		AppID: testApp, ReleaseID: relNew, Domain: "example.test", ContainerPort: 8080, Replicas: 2,
+	}}, w, proxy)
+	if _, err := rec.Reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	proxy.live = proxy.loaded
+	if ups := hosts(t, proxy.live)["example.test"]; len(ups) != 2 {
+		t.Fatalf("düzenek bozuk: canlı rota %v", ups)
+	}
+
+	w.replicas[1] = stoppedReplica(relNew, 1)
+	done := rec.markStarting(testApp)
+	defer done()
+	if _, err := rec.Reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if ups := hosts(t, proxy.loaded)["example.test"]; len(ups) != 1 || !strings.Contains(ups[0], healIP) {
+		t.Errorf("iyileştirme sürerken rota %v, yalnız %s bekleniyordu", ups, healIP)
+	}
+}

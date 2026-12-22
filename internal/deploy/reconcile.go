@@ -22,6 +22,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/erkanrzgc/kadran/internal/appnames"
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -65,6 +66,11 @@ type Reconciler struct {
 	// trafik, boşaltılmakta olan sürüme geri dönerdi. Kilitle her yükleme,
 	// kendinden önceki yüklemelerden sonra okunmuş durumu taşıyor.
 	gate chan struct{}
+
+	// starting, konteyneri başlatılmış ama henüz cevap verdiği görülmemiş
+	// uygulamalar (bkz. markStarting).
+	startingMu sync.Mutex
+	starting   map[string]struct{}
 }
 
 // New, uzlaştırıcıyı kurar.
@@ -83,7 +89,35 @@ func New(d Deployments, r Replicas, p Proxy, admin proxydrv.Admin) (*Reconciler,
 			"deploy: the admin block is required — a config loaded without it " +
 				"locks kadrand out of Caddy for good")
 	}
-	return &Reconciler{deployments: d, replicas: r, proxy: p, admin: admin, gate: make(chan struct{}, 1)}, nil
+	return &Reconciler{deployments: d, replicas: r, proxy: p, admin: admin,
+		gate: make(chan struct{}, 1), starting: map[string]struct{}{}}, nil
+}
+
+// markStarting, uygulamayı dönen fonksiyon çağrılana kadar ATLANAN sayar.
+//
+// `Routable` yalnız "çalışıyor ve adresi var" demek; uygulama henüz cevap
+// vermiyor olabilir. Her yükleme TÜM uygulamalardan üretildiği için, bir
+// komşunun iyileştirmesi ya da vekil izleyicisi tam o arada koşarsa hazır
+// olmayan adresi rotaya yazar ve vekil alarmını erken kapatırdı (K-169).
+//
+// Atlanan uygulamanın canlı rotası silinmiyor, taşınıyor. Uygulama başına
+// tek çağıran var: iyileştirme uygulamanın Coordinator sırasını tutuyor.
+func (rc *Reconciler) markStarting(appID string) func() {
+	rc.startingMu.Lock()
+	defer rc.startingMu.Unlock()
+	rc.starting[appID] = struct{}{}
+	return func() {
+		rc.startingMu.Lock()
+		defer rc.startingMu.Unlock()
+		delete(rc.starting, appID)
+	}
+}
+
+func (rc *Reconciler) isStarting(appID string) bool {
+	rc.startingMu.Lock()
+	defer rc.startingMu.Unlock()
+	_, ok := rc.starting[appID]
+	return ok
 }
 
 // Result, uzlaştırmanın sonucudur.
@@ -397,6 +431,9 @@ func (rc *Reconciler) build(routes []proxydrv.AppRoute) (*proxydrv.Config, error
 //
 // Boş bir sebep dizesi "sorun yok" demek; dolu olan atlama gerekçesidir.
 func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]proxydrv.Upstream, string) {
+	if rc.isStarting(d.AppID) {
+		return nil, "starting: the app has not answered yet"
+	}
 	reps, err := rc.replicas.ListReplicas(ctx, d.AppID)
 	if err != nil {
 		return nil, fmt.Sprintf("could not list containers: %v", err)

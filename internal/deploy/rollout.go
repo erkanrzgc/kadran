@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -265,12 +266,9 @@ func (r *Rollout) Heal(
 	if _, err := r.lifecycle.EnsureNetwork(ctx, app.ID); err != nil {
 		return false, err
 	}
-	recreated, err = r.ensureReplicas(ctx, app, rel)
+	recreated, err = r.startAndAwait(ctx, app, rel)
 	if err != nil {
 		return recreated, err
-	}
-	if err := r.awaitReady(ctx, app, rel.ID, r.healGate); err != nil {
-		return recreated, fmt.Errorf("stopped at the heal gate: %w", err)
 	}
 
 	res, err := r.rec.Reconcile(ctx)
@@ -284,6 +282,39 @@ func (r *Rollout) Heal(
 	// iyileşti diye kaydettirirdi.
 	if why, skipped := res.Skipped[app.ID]; skipped {
 		return recreated, fmt.Errorf("could not write to the reverse proxy: %s", why)
+	}
+	return recreated, nil
+}
+
+// startAndAwait, replikaları başlatır ve iyileştirme kapısını bekler.
+//
+// Hiçbir replikası çalışmıyorsa uygulama zaten rotalanamıyor; kapı bitene
+// kadar öyle KALIYOR (Reconciler.markStarting), yoksa araya giren bir
+// komşunun yüklemesi onu cevap vermeden rotaya alırdı. Çalışan replikası
+// varsa işaretlenmiyor: o replika rotada kalmalı.
+//
+// İşaret, kapı geçilse de geçilmese de dönüşte kalkıyor; Heal'ın kendi
+// uzlaştırması ondan SONRA koşmalı.
+func (r *Rollout) startAndAwait(
+	ctx context.Context, app store.App, rel store.Release,
+) (recreated bool, err error) {
+	reps, err := r.lifecycle.ListReplicas(ctx, app.ID)
+	if err != nil {
+		return false, fmt.Errorf("could not list containers: %w", err)
+	}
+	running := slices.ContainsFunc(reps, func(rep execclient.Replica) bool {
+		return rep.ReleaseID == rel.ID && rep.Index < app.Replicas && rep.Routable()
+	})
+	if !running {
+		defer r.rec.markStarting(app.ID)()
+	}
+
+	recreated, err = r.ensureReplicas(ctx, app, rel)
+	if err != nil {
+		return recreated, err
+	}
+	if err := r.awaitReady(ctx, app, rel.ID, r.healGate); err != nil {
+		return recreated, fmt.Errorf("stopped at the heal gate: %w", err)
 	}
 	return recreated, nil
 }

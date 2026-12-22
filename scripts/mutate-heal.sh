@@ -140,6 +140,19 @@ mutate "dagitim kapisi ardisik sayaci sifirlamiyor" "TestReadyStreakResetsOnAnyF
     "s=s.replace('''			// SIFIRLANIYOR: aralıklı bir başarı, sağlıklı sayılmaz.
 			streak = 0''','''			// SIFIRLANIYOR: aralıklı bir başarı, sağlıklı sayılmaz.''',1)"
 
+# ── Başlayan uygulama rotaya erken girmez (K-169) ────────────────────
+mutate "baslayan uygulama isaretlenmiyor" "TestNeighbourDoesNotRouteAppThatIsStillStarting" \
+    "s=s.replace('defer r.rec.markStarting(app.ID)()','_ = r.rec.markStarting',1)"
+
+mutate "isaret hic kalkmiyor" "TestFailedHealStopsHidingTheApp" \
+    "s=s.replace('defer r.rec.markStarting(app.ID)()','r.rec.markStarting(app.ID)',1)"
+
+mutate "calisan replika da rotadan dusuruluyor" "TestHealKeepsRunningReplicaRouted" \
+    "s=s.replace('if !running {','if running || !running {',1)"
+
+mutate "eski surum calisiyor sayiliyor" "TestOtherReleaseDoesNotCountAsRunning" \
+    "s=s.replace('return rep.ReleaseID == rel.ID && rep.Index < app.Replicas && rep.Routable()','return rep.Index < app.Replicas && rep.Routable()',1)"
+
 restore
 echo
 if [ "$fail" -ne 0 ]; then

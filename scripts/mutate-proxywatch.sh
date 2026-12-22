@@ -204,6 +204,9 @@ mutate "atlananın canlı rotası korunmuyor" "$REC" "$DEP" \
 mutate "canlı upstream doğrulanmadan taşınıyor" "$CLI" "$DRV $DEP" \
     "s=s.replace('\t\tap, err := netip.ParseAddrPort(dial)\n\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n\t\tu, err := NewUpstream(ap.Addr().String(), uint32(ap.Port()))\n\t\tif err != nil {\n\t\t\tcontinue\n\t\t}\n\t\tout = append(out, u)','\t\t_ = netip.AddrPort{}\n\t\tout = append(out, Upstream{Dial: dial})',1)"
 
+mutate "başlayan uygulama atlanmıyor" "$REC" "$DEP" \
+    "s=s.replace('if rc.isStarting(d.AppID) {','if false && rc.isStarting(d.AppID) {',1)"
+
 echo "== Eşzamanlılık =="
 
 # Kilit olmadan izleyici bir dağıtımla yarışıp eski yapılandırmayı

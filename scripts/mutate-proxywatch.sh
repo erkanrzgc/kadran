@@ -207,6 +207,9 @@ mutate "canlı upstream doğrulanmadan taşınıyor" "$CLI" "$DRV $DEP" \
 mutate "başlayan uygulama atlanmıyor" "$REC" "$DEP" \
     "s=s.replace('if rc.isStarting(d.AppID) {','if false && rc.isStarting(d.AppID) {',1)"
 
+mutate "başlama işaretine listelemeden önce bakılıyor" "$REC" "$DEP" \
+    "s=s.replace('\treps, err := rc.replicas.ListReplicas(ctx, d.AppID)\n','\tonce := rc.isStarting(d.AppID)\n\treps, err := rc.replicas.ListReplicas(ctx, d.AppID)\n',1).replace('if rc.isStarting(d.AppID) {','if once {',1)"
+
 echo "== Eşzamanlılık =="
 
 # Kilit olmadan izleyici bir dağıtımla yarışıp eski yapılandırmayı

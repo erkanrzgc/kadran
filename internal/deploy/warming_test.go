@@ -139,3 +139,33 @@ func TestStartingAppKeepsItsLiveRoute(t *testing.T) {
 		t.Errorf("başlayan uygulamanın canlı rotası kayboldu: %v", ups)
 	}
 }
+
+// startsWhileListing, listeleme sürerken başlatılan uygulamayı taklit eder:
+// işaret, konteynerin çalışır görünmesinden hemen önce konuyor.
+type startsWhileListing struct {
+	rec  *Reconciler
+	done func()
+}
+
+func (r *startsWhileListing) ListReplicas(context.Context, string) ([]execclient.Replica, error) {
+	r.done = r.rec.markStarting(testApp)
+	return []execclient.Replica{running(testApp, relNew, 0, healIP)}, nil
+}
+
+// TestAppStartedDuringListingIsNotRouted: işarete listelemeden ÖNCE bakmak
+// yetmez; arada başlayan uygulama çalışır görünür ama hazır değildir.
+func TestAppStartedDuringListingIsNotRouted(t *testing.T) {
+	reps := &startsWhileListing{}
+	reps.rec = mustReconciler(t, fakeDeployments{{
+		AppID: testApp, ReleaseID: relNew, Domain: "example.test", ContainerPort: 8080, Replicas: 1,
+	}}, reps, &fakeProxy{})
+
+	res, err := reps.rec.Reconcile(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	reps.done()
+	if res.Skipped[testApp] == "" || slices.Contains(res.Routed, testApp) {
+		t.Errorf("listeleme sırasında başlayan uygulama rotaya girdi: %+v", res)
+	}
+}

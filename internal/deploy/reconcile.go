@@ -431,12 +431,15 @@ func (rc *Reconciler) build(routes []proxydrv.AppRoute) (*proxydrv.Config, error
 //
 // Boş bir sebep dizesi "sorun yok" demek; dolu olan atlama gerekçesidir.
 func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]proxydrv.Upstream, string) {
-	if rc.isStarting(d.AppID) {
-		return nil, "starting: the app has not answered yet"
-	}
 	reps, err := rc.replicas.ListReplicas(ctx, d.AppID)
 	if err != nil {
 		return nil, fmt.Sprintf("could not list containers: %v", err)
+	}
+	// Listelemeden SONRA: işaret konteyner başlatılmadan önce konuyor, yani
+	// listede çalışır görünen başlayan uygulamanın işareti burada görünür.
+	// Önce bakılsaydı, arada başlayan uygulama rotaya girerdi.
+	if rc.isStarting(d.AppID) {
+		return nil, "starting: the app has not answered yet"
 	}
 
 	// ⚠ Replicas SIFIR OLAMAZ ve sıfırsa sessiz kalmıyoruz.

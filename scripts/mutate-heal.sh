@@ -147,12 +147,6 @@ mutate "baslayan uygulama isaretlenmiyor" "TestNeighbourDoesNotRouteAppThatIsSti
 mutate "isaret hic kalkmiyor" "TestFailedHealStopsHidingTheApp" \
     "s=s.replace('defer r.rec.markStarting(app.ID)()','r.rec.markStarting(app.ID)',1)"
 
-mutate "calisan replika da rotadan dusuruluyor" "TestHealKeepsRunningReplicaRouted" \
-    "s=s.replace('if !running {','if running || !running {',1)"
-
-mutate "eski surum calisiyor sayiliyor" "TestOtherReleaseDoesNotCountAsRunning" \
-    "s=s.replace('return rep.ReleaseID == rel.ID && rep.Index < app.Replicas && rep.Routable()','return rep.Index < app.Replicas && rep.Routable()',1)"
-
 restore
 echo
 if [ "$fail" -ne 0 ]; then

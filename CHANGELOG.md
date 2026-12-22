@@ -19,8 +19,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Fixed
 
-- An app that is still starting no longer receives traffic when another app's
-  repair reloads the reverse proxy (K-169).
+- While the server repairs an app, another app's repair no longer adds that
+  app's new containers to the reverse proxy before they answer (K-169).
 
 ## v0.15.1 — 2026-12-20
 

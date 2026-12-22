@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -288,26 +287,19 @@ func (r *Rollout) Heal(
 
 // startAndAwait, replikaları başlatır ve iyileştirme kapısını bekler.
 //
-// Hiçbir replikası çalışmıyorsa uygulama zaten rotalanamıyor; kapı bitene
-// kadar öyle KALIYOR (Reconciler.markStarting), yoksa araya giren bir
-// komşunun yüklemesi onu cevap vermeden rotaya alırdı. Çalışan replikası
-// varsa işaretlenmiyor: o replika rotada kalmalı.
+// Uygulama bu süre boyunca ATLANAN sayılıyor (Reconciler.markStarting);
+// yoksa araya giren bir komşunun yüklemesi, yeni başlayan konteyneri cevap
+// vermeden rotaya yazardı. Önce "çalışan replikası var mı" diye bakılmıyor:
+// replika bakıştan hemen sonra çöküp yeniden başlatılabilir. Çalışan
+// replikanın canlı rotası silinmiyor: atlanan uygulamanınki taşınıyor.
 //
-// İşaret, kapı geçilse de geçilmese de dönüşte kalkıyor; Heal'ın kendi
-// uzlaştırması ondan SONRA koşmalı.
+// İşaret her dönüşte kalkıyor, başarısızlıkta da: sonradan kendi kendine
+// açılan uygulamayı rotaya vekil izleyicisi alıyor, kalıcı işaret onu
+// gizlerdi. Heal'ın kendi uzlaştırması işaret kalktıktan SONRA koşmalı.
 func (r *Rollout) startAndAwait(
 	ctx context.Context, app store.App, rel store.Release,
 ) (recreated bool, err error) {
-	reps, err := r.lifecycle.ListReplicas(ctx, app.ID)
-	if err != nil {
-		return false, fmt.Errorf("could not list containers: %w", err)
-	}
-	running := slices.ContainsFunc(reps, func(rep execclient.Replica) bool {
-		return rep.ReleaseID == rel.ID && rep.Index < app.Replicas && rep.Routable()
-	})
-	if !running {
-		defer r.rec.markStarting(app.ID)()
-	}
+	defer r.rec.markStarting(app.ID)()
 
 	recreated, err = r.ensureReplicas(ctx, app, rel)
 	if err != nil {

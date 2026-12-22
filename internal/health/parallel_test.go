@@ -6,33 +6,28 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
-// barrierWait, düzenek takılırsa testin asılı kalmaması için üst sınır.
-const barrierWait = 5 * time.Second
+// wantParallel, startupParallel'den AYRI yazılı: sınırı değiştiren biri bu
+// testi de bilerek değiştirsin.
+const wantParallel = 4
 
-// parallelHealer, aynı anda kaç iyileştirme koştuğunu ölçer. Her
-// iyileştirme girişini bildirir ve gate'ten izin gelene kadar bekler.
+// parallelHealer, süren iyileştirmeleri sayar. Her iyileştirme gate'ten
+// izin gelene kadar bekler; stuck uygulaması release kapanana kadar.
 type parallelHealer struct {
-	entered chan string
 	gate    chan struct{}
-	// stuck, izin gelse de release kapanana kadar bitmeyen uygulama.
 	stuck   string
 	release chan struct{}
 
-	running, peak, heals atomic.Int32
+	running, heals atomic.Int32
 }
 
 func newParallelHealer(apps int) *parallelHealer {
-	return &parallelHealer{
-		entered: make(chan string, apps),
-		gate:    make(chan struct{}, apps),
-		release: make(chan struct{}),
-	}
+	return &parallelHealer{gate: make(chan struct{}, apps), release: make(chan struct{})}
 }
 
 func (h *parallelHealer) Check(context.Context, store.App, string) (uint32, string) {
@@ -40,11 +35,8 @@ func (h *parallelHealer) Check(context.Context, store.App, string) (uint32, stri
 }
 
 func (h *parallelHealer) Heal(_ context.Context, app store.App, _ store.Release) (bool, error) {
-	n := h.running.Add(1)
+	h.running.Add(1)
 	defer h.running.Add(-1)
-	for p := h.peak.Load(); n > p && !h.peak.CompareAndSwap(p, n); p = h.peak.Load() {
-	}
-	h.entered <- app.ID
 	if app.ID == h.stuck {
 		<-h.release
 	} else {
@@ -54,15 +46,19 @@ func (h *parallelHealer) Heal(_ context.Context, app store.App, _ store.Release)
 	return false, nil
 }
 
-// waitEntered, n iyileştirmenin başladığını görene kadar bekler.
-func (h *parallelHealer) waitEntered(t *testing.T, n int) {
+func (h *parallelHealer) open(n int) {
+	for range n {
+		h.gate <- struct{}{}
+	}
+}
+
+// expect, bütün goroutine'ler durunca süren ve biten iyileştirmeleri ölçer.
+// synctest.Wait sayesinde sonuç makinenin hızına bağlı değil.
+func (h *parallelHealer) expect(t *testing.T, running, healed int32) {
 	t.Helper()
-	for i := range n {
-		select {
-		case <-h.entered:
-		case <-time.After(barrierWait):
-			t.Fatalf("%d. iyileştirme başlamadı, %d bekleniyordu", i+1, n)
-		}
+	synctest.Wait()
+	if r, d := h.running.Load(), h.heals.Load(); r != running || d != healed {
+		t.Errorf("süren %d, biten %d iyileştirme; %d ve %d bekleniyordu", r, d, running, healed)
 	}
 }
 
@@ -97,15 +93,6 @@ func parallelSupervisor(t *testing.T, h Healer, st Deployments, opts Options) *S
 	return sup
 }
 
-func waitDone(t *testing.T, done <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-done:
-	case <-time.After(barrierWait):
-		t.Fatal("tur bitmedi")
-	}
-}
-
 func inBackground(f func()) <-chan struct{} {
 	done := make(chan struct{})
 	go func() { defer close(done); f() }()
@@ -115,74 +102,84 @@ func inBackground(f func()) <-chan struct{} {
 // TestStartupHealsAppsInParallelUpToTheLimit: sınır kadar iyileştirme aynı
 // anda başlar, fazlası yer açılana kadar bekler (K-169).
 func TestStartupHealsAppsInParallelUpToTheLimit(t *testing.T) {
-	const apps = startupParallel + 2
-	h := newParallelHealer(apps)
-	sup := parallelSupervisor(t, h, manyApps(apps), DefaultOptions)
-	done := inBackground(func() { sup.StartupCycle(context.Background()) })
+	synctest.Test(t, func(t *testing.T) {
+		const apps = wantParallel + 2
+		h := newParallelHealer(apps)
+		sup := parallelSupervisor(t, h, manyApps(apps), DefaultOptions)
+		done := inBackground(func() { sup.StartupCycle(t.Context()) })
 
-	h.waitEntered(t, startupParallel)
-	select {
-	case id := <-h.entered:
-		t.Errorf("sınır doluyken %s de başladı", id)
-	case <-time.After(50 * time.Millisecond):
-	}
-	for range apps {
-		h.gate <- struct{}{}
-	}
-	waitDone(t, done)
-	if got := h.heals.Load(); got != apps {
-		t.Errorf("%d iyileştirme bitti, %d bekleniyordu", got, apps)
-	}
-	if got := h.peak.Load(); got != startupParallel {
-		t.Errorf("aynı anda en çok %d iyileştirme koştu, %d bekleniyordu", got, startupParallel)
-	}
+		h.expect(t, wantParallel, 0)
+		h.open(1)
+		h.expect(t, wantParallel, 1)
+		h.open(apps - 1)
+		<-done
+		h.expect(t, 0, apps)
+	})
 }
 
 // TestNormalCycleStaysSequential: paralellik yalnız açılış turunda.
 func TestNormalCycleStaysSequential(t *testing.T) {
-	const apps = 3
-	h := newParallelHealer(apps)
-	sup := parallelSupervisor(t, h, manyApps(apps), DefaultOptions)
-	done := inBackground(func() { sup.Cycle(context.Background()) })
+	synctest.Test(t, func(t *testing.T) {
+		const apps = 3
+		h := newParallelHealer(apps)
+		sup := parallelSupervisor(t, h, manyApps(apps), DefaultOptions)
+		done := inBackground(func() { sup.Cycle(t.Context()) })
 
-	h.waitEntered(t, 1)
-	select {
-	case id := <-h.entered:
-		t.Errorf("normal turda %s ötekini beklemeden başladı", id)
-	case <-time.After(50 * time.Millisecond):
-	}
-	for range apps {
-		h.gate <- struct{}{}
-	}
-	waitDone(t, done)
-	if got := h.peak.Load(); got != 1 {
-		t.Errorf("normal turda aynı anda %d iyileştirme koştu, 1 bekleniyordu", got)
-	}
+		h.expect(t, 1, 0)
+		h.open(1)
+		h.expect(t, 1, 1)
+		h.open(apps - 1)
+		<-done
+		h.expect(t, 0, apps)
+	})
 }
 
 // TestStuckAppDoesNotHoldBackTheOthers: açılışta takılan bir uygulama
 // ötekilerin iyileşmesini bekletmez, ama tur onu bekler.
 func TestStuckAppDoesNotHoldBackTheOthers(t *testing.T) {
-	const apps = startupParallel + 2
-	h := newParallelHealer(apps)
-	h.stuck = "app0"
-	for range apps {
-		h.gate <- struct{}{}
-	}
-	sup := parallelSupervisor(t, h, manyApps(apps), DefaultOptions)
-	done := inBackground(func() { sup.StartupCycle(context.Background()) })
+	synctest.Test(t, func(t *testing.T) {
+		const apps = wantParallel + 2
+		h := newParallelHealer(apps)
+		h.stuck = "app0"
+		h.open(apps)
+		sup := parallelSupervisor(t, h, manyApps(apps), DefaultOptions)
+		done := inBackground(func() { sup.StartupCycle(t.Context()) })
 
-	h.waitEntered(t, apps)
-	select {
-	case <-done:
-		t.Error("tur, süren iyileştirmeyi beklemeden bitti")
-	case <-time.After(50 * time.Millisecond):
-	}
-	close(h.release)
-	waitDone(t, done)
-	if got := h.heals.Load(); got != apps {
-		t.Errorf("%d iyileştirme bitti, %d bekleniyordu", got, apps)
-	}
+		h.expect(t, 1, apps-1)
+		select {
+		case <-done:
+			t.Error("tur, süren iyileştirmeyi beklemeden bitti")
+		default:
+		}
+		close(h.release)
+		<-done
+		h.expect(t, 0, apps)
+	})
+}
+
+// TestCanceledStartupStopsAdmittingApps: kapanışta sıradaki uygulamalara
+// başlanmaz, süren ziyaretler beklenir.
+func TestCanceledStartupStopsAdmittingApps(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const apps = wantParallel + 2
+		var visits atomic.Int32
+		opts := DefaultOptions
+		opts.Progress = func() { visits.Add(1) }
+		h := newParallelHealer(apps)
+		sup := parallelSupervisor(t, h, manyApps(apps), opts)
+		ctx, cancel := context.WithCancel(t.Context())
+		done := inBackground(func() { sup.StartupCycle(ctx) })
+
+		h.expect(t, wantParallel, 0)
+		cancel()
+		h.expect(t, wantParallel, 0)
+		h.open(apps)
+		<-done
+		// Tur başı damgası + başlamış ziyaretler.
+		if got := visits.Load(); got != wantParallel+1 {
+			t.Errorf("iptalden sonra yeni ziyaret başladı: %d damga, %d bekleniyordu", got, wantParallel+1)
+		}
+	})
 }
 
 // movedStore, tur başında okunan sürüm artık aktif değilmiş gibi davranır:
@@ -210,14 +207,12 @@ func TestParallelVisitsMayDropStateTogether(t *testing.T) {
 // TestStartupReportsProgressPerVisit: watchdog damgası açılışta da tur başı
 // ve her ziyaret için bir kez tazelenir.
 func TestStartupReportsProgressPerVisit(t *testing.T) {
-	const apps = startupParallel + 2
+	const apps = wantParallel + 2
 	var n atomic.Int32
 	opts := DefaultOptions
 	opts.Progress = func() { n.Add(1) }
 	h := newParallelHealer(apps)
-	for range apps {
-		h.gate <- struct{}{}
-	}
+	h.open(apps)
 	parallelSupervisor(t, h, manyApps(apps), opts).StartupCycle(context.Background())
 	if got := n.Load(); got != apps+1 {
 		t.Errorf("ilerleme %d kez bildirildi, %d bekleniyordu", got, apps+1)

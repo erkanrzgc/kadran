@@ -175,6 +175,12 @@ mutate "tur ziyaretleri beklemiyor" "TestStuckAppDoesNotHoldBackTheOthers" \
     "s=s.replace('''	visits.Wait()
 ''','',1)"
 
+mutate "iptalde siradaki uygulamalara baslaniyor" "TestCanceledStartupStopsAdmittingApps" \
+    "s=s.replace('''		if ctx.Err() != nil {
+			break
+		}
+''','',1)"
+
 restore
 echo
 if [ "$fail" -ne 0 ]; then

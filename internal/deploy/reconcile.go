@@ -67,8 +67,8 @@ type Reconciler struct {
 	// kendinden önceki yüklemelerden sonra okunmuş durumu taşıyor.
 	gate chan struct{}
 
-	// starting, konteyneri başlatılmış ama henüz cevap verdiği görülmemiş
-	// uygulamalar (bkz. markStarting).
+	// starting, iyileştirmesi süren ve kapısı henüz bitmemiş uygulamalar
+	// (bkz. markStarting).
 	startingMu sync.Mutex
 	starting   map[string]struct{}
 }

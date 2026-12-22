@@ -135,9 +135,12 @@ type Options struct {
 	// uygulama koşuyor. Birkaç sağlıksız uygulamalı bir tur, uygulama
 	// sayısıyla büyüyen bir süre alır; tur sonu damgası meşru bir yükü
 	// "takılma" sanırdı.
+	//
+	// Açılış turunda birden çok goroutine'den aynı anda çağrılır.
 	Progress func()
-	// OnHealed, her başarılı Heal çağrısından hemen sonra gözetmenin
-	// goroutine'inde çalışır. Nil olabilir, gözetmeni bekletmemelidir.
+	// OnHealed, her başarılı Heal çağrısından hemen sonra, o ziyaretin
+	// goroutine'inde çalışır; açılış turunda aynı anda birden çok kez
+	// çağrılabilir. Nil olabilir, gözetmeni bekletmemelidir.
 	OnHealed func()
 }
 
@@ -306,7 +309,14 @@ func (s *Supervisor) cycle(ctx context.Context, threshold, limit int) {
 		live[d.AppID] = struct{}{}
 		// Yer, goroutine başlamadan ÖNCE alınıyor: limit 1 iken ziyaretler
 		// dağıtım sırasıyla ve üst üste binmeden koşar.
-		slots <- struct{}{}
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+		}
+		// Kapanışta sıradaki uygulamalara başlanmıyor.
+		if ctx.Err() != nil {
+			break
+		}
 		visits.Go(func() {
 			defer func() { <-slots }()
 			s.visit(ctx, d, threshold)
@@ -314,6 +324,9 @@ func (s *Supervisor) cycle(ctx context.Context, threshold, limit int) {
 		})
 	}
 	visits.Wait()
+	if ctx.Err() != nil {
+		return // live eksik olabilir, budama yapılmaz
+	}
 
 	// Artık aktif olmayan uygulamaların durumu bırakılıyor: silinen ya da
 	// dağıtımı kaldırılan uygulamalar için sayaç tutmak, haritayı

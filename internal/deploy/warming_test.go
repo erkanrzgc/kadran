@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -85,37 +86,71 @@ func TestFailedHealStopsHidingTheApp(t *testing.T) {
 }
 
 // TestHealKeepsRunningReplicaRouted: çalışan bir replikası olan uygulama
-// iyileştirme sırasında rotada KALMALI; yalnız hiçbiri çalışmıyorsa bekletilir.
+// iyileştirilirken komşunun yüklemesi o replikanın canlı rotasını SİLMEMELİ.
 func TestHealKeepsRunningReplicaRouted(t *testing.T) {
 	w := &healWorld{replicas: []execclient.Replica{
 		running(testApp, relNew, 0, healIP), stoppedReplica(relNew, 1),
 	}}
 	h := newHealHarness(t, w)
-	h.app.Replicas = 2
-	p := withNeighbour(h, 0)
-
-	if _, err := h.rollout.Heal(context.Background(), h.app, h.rel); err != nil {
-		t.Fatalf("iyileştirme başarısız: %v", err)
+	if _, err := h.rollout.rec.Reconcile(context.Background()); err != nil {
+		t.Fatal(err)
 	}
-	if len(p.routed) == 0 || slices.Contains(p.routed, false) {
-		t.Errorf("çalışan replika iyileştirme sırasında rotadan düştü: %v", p.routed)
+	h.proxy.live, h.proxy.loaded = h.proxy.loaded, nil
+	done := h.rollout.rec.markStarting(testApp)
+	defer done()
+
+	if _, err := h.rollout.rec.Reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if ups := hosts(t, h.proxy.loaded)["example.test"]; len(ups) != 1 || !strings.Contains(ups[0], healIP) {
+		t.Errorf("çalışan replikanın rotası düştü: %v", ups)
 	}
 }
 
-// TestOtherReleaseDoesNotCountAsRunning: çalışan ESKİ sürüm rotalanmıyor,
-// bu yüzden yeni sürümün ısınmasını gizlemeyi de iptal etmemeli.
-func TestOtherReleaseDoesNotCountAsRunning(t *testing.T) {
-	w := &healWorld{replicas: []execclient.Replica{
-		running(testApp, relOld, 0, "172.18.0.9"), stoppedReplica(relNew, 0),
-	}}
-	h := newHealHarness(t, w)
-	p := withNeighbour(h, 1)
+// failingStart, ilk replikayı başlatıp ikincisinde hata veren hosttur.
+type failingStart struct{ *healWorld }
 
-	if _, err := h.rollout.Heal(context.Background(), h.app, h.rel); err != nil {
-		t.Fatalf("iyileştirme başarısız: %v", err)
+func (w failingStart) StartReplica(ctx context.Context, app, rel string, idx uint32) error {
+	if idx > 0 {
+		return errors.New("port in use")
 	}
-	if slices.Contains(p.routed, true) {
-		t.Errorf("hazır olmayan sürüm rotaya girdi: %v", p.routed)
+	return w.healWorld.StartReplica(ctx, app, rel, idx)
+}
+
+// TestPartialStartStopsHidingTheApp: ikinci replika başlatılamazsa kapı hiç
+// koşmaz. İşaret yine kalkar; kalsaydı başlayan replika hazır olunca da
+// uygulama rotaya giremezdi.
+func TestPartialStartStopsHidingTheApp(t *testing.T) {
+	w := &healWorld{replicas: []execclient.Replica{stoppedReplica(relNew, 0), stoppedReplica(relNew, 1)}}
+	h := newHealHarness(t, w)
+	h.app.Replicas = 2
+	h.rollout.lifecycle = failingStart{w}
+
+	if _, err := h.rollout.Heal(context.Background(), h.app, h.rel); err == nil {
+		t.Fatal("ikinci replika başlamadı ama iyileştirme başarılı döndü")
+	}
+	if h.proxy.calls != 0 {
+		t.Error("yarım başlayan uygulama için iyileştirme rota yükledi")
+	}
+	if h.rollout.rec.isStarting(testApp) {
+		t.Error("başarısız başlatmadan sonra işaret kaldı")
+	}
+}
+
+// TestRepairSkipsStartingApp: vekil izleyicisinin onarımı da başlayan
+// uygulamayı atlar; izleyici atlanan varken alarmı kapatmıyor.
+func TestRepairSkipsStartingApp(t *testing.T) {
+	deps, reps := ikiUygulama()
+	rec := mustReconciler(t, deps, reps, &fakeProxy{live: canliShop(t, "172.19.0.4:3000")})
+	done := rec.markStarting("shop")
+	defer done()
+
+	res, err := rec.Repair(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Skipped["shop"] == "" {
+		t.Errorf("başlayan uygulama onarımda atlanmadı: %+v", res)
 	}
 }
 
@@ -167,5 +202,40 @@ func TestAppStartedDuringListingIsNotRouted(t *testing.T) {
 	reps.done()
 	if res.Skipped[testApp] == "" || slices.Contains(res.Routed, testApp) {
 		t.Errorf("listeleme sırasında başlayan uygulama rotaya girdi: %+v", res)
+	}
+}
+
+// crashingWorld, ilk listelemeden hemen sonra çöken replikayı taklit eder.
+type crashingWorld struct {
+	*healWorld
+	listed bool
+}
+
+func (w *crashingWorld) ListReplicas(ctx context.Context, app string) ([]execclient.Replica, error) {
+	out, err := w.healWorld.ListReplicas(ctx, app)
+	if !w.listed {
+		w.listed = true
+		w.replicas[0] = stoppedReplica(relNew, 0)
+	}
+	return out, err
+}
+
+// TestReplicaCrashingDuringHealIsNotRoutedEarly: replika listelenirken
+// çalışıyordu, sonra çöktü ve yeniden başlatıldı. "Çalışıyordu" bilgisi
+// eskimiş olduğu için yeni konteyner de kapıyı beklemeli.
+func TestReplicaCrashingDuringHealIsNotRoutedEarly(t *testing.T) {
+	w := &healWorld{replicas: []execclient.Replica{running(testApp, relNew, 0, healIP)}}
+	h := newHealHarness(t, w)
+	h.rollout.lifecycle = &crashingWorld{healWorld: w}
+	p := withNeighbour(h, 1)
+
+	if _, err := h.rollout.Heal(context.Background(), h.app, h.rel); err != nil {
+		t.Fatalf("iyileştirme başarısız: %v", err)
+	}
+	if len(w.started) != 1 {
+		t.Fatalf("düzenek bozuk: %d başlatma, 1 bekleniyordu", len(w.started))
+	}
+	if slices.Contains(p.routed, true) {
+		t.Errorf("yeniden başlayan replika hazır olmadan rotaya girdi: %v", p.routed)
 	}
 }

@@ -35,8 +35,9 @@ API_APPS=internal/api/apps.go
 API_UPD=internal/api/appupdate.go
 API_VAL=internal/api/appvalidate.go
 CLI_UPD=internal/cli/appupdate.go
+CLI_UNITS=internal/cli/units.go
 
-FILES=("$ROLLOUT" "$STORE_APPS" "$STORE_UPD" "$API_APPS" "$API_UPD" "$API_VAL" "$CLI_UPD")
+FILES=("$ROLLOUT" "$STORE_APPS" "$STORE_UPD" "$API_APPS" "$API_UPD" "$API_VAL" "$CLI_UPD" "$CLI_UNITS")
 declare -A BAK
 for f in "${FILES[@]}"; do
     BAK["$f"]=$(mktemp)
@@ -220,19 +221,36 @@ mutate "isEmptyUpdate env'i saymiyor (komut sunucuya hic gitmez)" "$CLI_UPD" \
     "s=s.replace('len(req.GetEnv()) == 0 && len(req.GetEnvRemove()) == 0','true',1)" \
     "./internal/cli/" "TestEnvOnlyUpdateIsNotEmpty"
 
+# -env KEY: değer CLI sürecinin ortamından (K-170).
+mutate "-env KEY tanimsiz degiskeni bos deger sayiyor" "$CLI_UNITS" \
+    "s=s.replace('value, ok := c.lookupEnv(key)\n\t\tif !ok {','value, ok := c.lookupEnv(key)\n\t\tif !ok && false {',1)" \
+    "./internal/cli/" "TestAppEnvLookup"
+
+mutate "-env KEY ortamdan okunan degeri istege koymuyor" "$CLI_UNITS" \
+    "s=s.replace('\t\tvalues[key] = value\n\t}\n\treturn values, nil','\t\t_ = value\n\t}\n\treturn values, nil',1)" \
+    "./internal/cli/" "TestAppEnvLookup"
+
+mutate "gecersiz -env hatasi ham degeri yaziyor" "$CLI_UNITS" \
+    "s=s.replace('errors.New(\"-env: empty key\")','fmt.Errorf(\"-env: empty key %q\", entry)',1)" \
+    "./internal/cli/" "TestAppEnvLookup"
+
+mutate "ayni -env anahtari iki kez kabul ediliyor" "$CLI_UNITS" \
+    "s=s.replace('if _, dup := values[key]; dup {','if _, dup := values[key]; dup && false {',1)" \
+    "./internal/cli/" "TestAppEnvLookup"
+
 # ── ELENEN MUTASYON: "set[\"env\"] kontrolunu kaldir" ────────────────
 #
 # Denendi ve YESIL gecti. Once testin zayifligi sanildi; olculdu ve
 # mutasyonun korunan ozelligi KIRMADIGI ortaya cikti.
 #
-# Sebep, bayrak yardimcisinin davranisi. `-env` hic verilmediginde
-# stringMapFlag BOS AMA NIL OLMAYAN bir harita donduruyor (olculdu:
+# Sebep, cozumleyicinin davranisi. `-env` hic verilmediginde
+# resolveEnv BOS AMA NIL OLMAYAN bir harita donduruyor (olculdu:
 # nil=false, len=0). `req.Env` alanina bos harita atamak ile hic
 # atamamak, len() acisindan AYNI sonucu veriyor — ve hem isEmptyUpdate
 # hem sunucunun `upd.ChangesEnv()` kontrolu len()'e bakiyor.
 #
 # Yani kaldirilan kontrol bugun yuk tasimiyor. Kodda KALIYOR cunku
-# niyeti belgeliyor ve stringMapFlag bir gun nil donmeye baslarsa
+# niyeti belgeliyor ve resolveEnv bir gun nil donmeye baslarsa
 # korumaya devam eder; ama ona bir mutasyon yazmak, olcmedigi bir seyi
 # olctugunu iddia eden bir kontrol uretirdi.
 #

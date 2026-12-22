@@ -360,6 +360,19 @@ func TestRootAddsStrictHostKey(t *testing.T) {
 // hiddenValuesMsg, R9 reddinin metni: iki bayrağı da adlandırır.
 const hiddenValuesMsg = "this line has hidden -env or -build-arg values from history; type them again"
 
+func TestConsoleEnvLookupRefused(t *testing.T) {
+	t.Setenv("APP_TOKEN", "private-token")
+	h := newHarness(t)
+	h.setAnswer(true)
+	for _, line := range []string{"app create -env APP_TOKEN web", "app update --env=APP_TOKEN web"} {
+		id, exit := h.exec("hetzner", line)
+		msg := h.output(id, StreamErr)
+		if exit == cli.ExitOK || !strings.Contains(msg, "only available in the CLI") || strings.Contains(msg, "private-token") {
+			t.Errorf("%s: konsol ortam okumasını açıkça reddetmedi", line)
+		}
+	}
+}
+
 func TestMaskedEnvRefused(t *testing.T) {
 	h := newHarness(t)
 	h.setAnswer(true)

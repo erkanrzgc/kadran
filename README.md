@@ -277,6 +277,16 @@ A root domain also gets its `www` partner by default: `www.example.com` redirect
 > Flags go **after the command and before positional arguments** (Go's `flag` package
 > stops at the first positional one): `kadran app update -replicas 2 site host`.
 
+On `app create` and `app update`, use `-env KEY` to read a variable from the CLI
+process environment without putting its value on the command line. For example,
+if `DATABASE_URL` is already exported, run `kadran app update -env DATABASE_URL site host`.
+An unset variable stops the command before it connects. An empty value is sent as-is.
+Repeat `-env` for different keys. The desktop console requires `-env KEY=VALUE`,
+which also works in the CLI. Build arguments still require `-build-arg KEY=VALUE`.
+
+Kadran seals values at rest. The running container receives plain environment
+variables, visible through `docker inspect` on the host.
+
 ### Commands
 
 | Command | What it does |

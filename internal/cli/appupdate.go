@@ -68,7 +68,11 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	// ve testten doğrudan çağrılabilsin.
 	// Bayraklar Parse ile o.v'ye yazıldı; değeri şimdi kopyala.
 	v := o.v
-	v.env = *o.env
+	env, err := c.resolveEnv(*o.env)
+	if err != nil {
+		return c.usageError("%v", err)
+	}
+	v.env = env
 	v.envRemove = *o.envRemove
 	v.volumes = *o.volumes
 	v.volumeRemove = *o.volumeRemove
@@ -119,6 +123,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		touchesNames, fs.Arg(1), *o.skipDNS)
 
 	if *o.asJSON {
+		hideEnvValues(s.GetEnv())
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -210,7 +215,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 // appUpdateOpts, `app update` komutunun bayrak değerleri: v doğrudan bağlananlar, öbürleri yardımcıların işaretçileri.
 type appUpdateOpts struct {
 	v              appUpdateFlags
-	env            *map[string]string
+	env            *[]string
 	envRemove      *[]string
 	volumes        *[]*kadranv1.AppVolume
 	volumeRemove   *[]string
@@ -234,9 +239,7 @@ func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	fs.StringVar(&v.health, "health-path", "",
 		"health check path; an empty value DISABLES the check")
 	fs.UintVar(&v.replicas, "replicas", 0, "number of replicas")
-	env := c.stringMapFlag(fs, "env",
-		"environment variable KEY=VALUE (repeatable); variables not "+
-			"named are LEFT ALONE")
+	env := envFlag(fs, " Variables not named are LEFT ALONE.")
 	envRemove := c.stringSliceFlag(fs, "env-rm",
 		"name of an environment variable to delete (repeatable)")
 	volumes := c.volumeFlag(fs, "volume",

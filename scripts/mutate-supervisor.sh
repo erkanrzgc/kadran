@@ -144,7 +144,7 @@ mutate "Run acilis turunu kosmuyor (once uyuyor)" "TestRunStartsWithTheStartupCy
 	for {''','''	for {''',1)"
 
 mutate "acilis turu esigi bekliyor" "TestStartupHealsAStoppedAppAtOnce" \
-    "s=s.replace('	s.cycle(ctx, 1)\n','	s.cycle(ctx, s.opts.FailuresBeforeHeal)\n',1)"
+    "s=s.replace('s.cycle(ctx, 1, startupParallel)','s.cycle(ctx, s.opts.FailuresBeforeHeal, startupParallel)',1)"
 
 mutate "tur esik parametresini yok sayiyor" "TestStartupHealsAStoppedAppAtOnce" \
     "s=s.replace('if st.failures < threshold {','if st.failures < s.opts.FailuresBeforeHeal {',1)"
@@ -159,6 +159,20 @@ mutate "basarili iyilestirme bildirilmiyor" "TestOnHealedOnlyAfterSuccessfulHeal
     "s=s.replace('''	if s.opts.OnHealed != nil {
 		s.opts.OnHealed()
 	}
+''','',1)"
+
+# ── Paralel açılış turu (K-169) ──────────────────────────────────────
+mutate "acilis turu sirali" "TestStartupHealsAppsInParallelUpToTheLimit" \
+    "s=s.replace('s.cycle(ctx, 1, startupParallel)','s.cycle(ctx, 1, 1)',1)"
+
+mutate "acilis siniri yok" "TestStartupHealsAppsInParallelUpToTheLimit" \
+    "s=s.replace('slots := make(chan struct{}, limit)','slots := make(chan struct{}, len(deps)*limit)',1)"
+
+mutate "normal tur da paralel" "TestNormalCycleStaysSequential" \
+    "s=s.replace('s.cycle(ctx, s.opts.FailuresBeforeHeal, 1)','s.cycle(ctx, s.opts.FailuresBeforeHeal, startupParallel)',1)"
+
+mutate "tur ziyaretleri beklemiyor" "TestStuckAppDoesNotHoldBackTheOthers" \
+    "s=s.replace('''	visits.Wait()
 ''','',1)"
 
 restore

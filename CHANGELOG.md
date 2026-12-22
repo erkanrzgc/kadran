@@ -12,6 +12,16 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   Unset variables stop the command. Empty values are accepted. The desktop
   console continues to require `-env KEY=VALUE` (K-170).
 
+### Changed
+
+- After a host restart, the server starts up to four stopped apps at the same
+  time instead of one after another (K-169).
+
+### Fixed
+
+- An app that is still starting no longer receives traffic when another app's
+  repair reloads the reverse proxy (K-169).
+
 ## v0.15.1 — 2026-12-20
 
 Security fixes in the Go toolchain and in the reverse proxy's dependencies, and an alarm that closes

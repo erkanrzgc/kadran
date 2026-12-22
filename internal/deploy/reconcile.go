@@ -214,7 +214,8 @@ type RepairResult struct {
 // uygulamanın canlı upstream'leri yüklemeye taşınıyor. İlk hâli yalnızca
 // beklenen rotaları gönderip o rotayı siliyordu; güvenlik incelemesi
 // buldu. Canlıya başkası da yazmış olabileceği için (K-054) taşınan her
-// adres proxydrv.LiveUpstreams'de yeniden doğrulanıyor.
+// adres proxydrv.LiveUpstreams'de yeniden doğrulanıyor. İyileştirmesi süren
+// uygulamada çalışmayan replikalar taşınmıyor (bkz. stillRunning).
 func (rc *Reconciler) Repair(ctx context.Context) (RepairResult, error) {
 	if err := rc.acquire(ctx); err != nil {
 		return RepairResult{}, err

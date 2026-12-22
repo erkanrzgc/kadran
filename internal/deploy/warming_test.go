@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/erkanrzgc/kadran/internal/execclient"
+	"github.com/erkanrzgc/kadran/internal/proxydrv"
 )
 
 // neighbourProber, uygulama yoklanırken araya giren KOMŞUYU taklit eder:
@@ -268,5 +269,33 @@ func TestDeadReplicaLeavesTheRouteDuringHeal(t *testing.T) {
 	}
 	if ups := hosts(t, proxy.loaded)["example.test"]; len(ups) != 1 || !strings.Contains(ups[0], healIP) {
 		t.Errorf("iyileştirme sürerken rota %v, yalnız %s bekleniyordu", ups, healIP)
+	}
+}
+
+// TestStillRunning: eleme yalnız canlı adresleri azaltır; hazır olduğu
+// görülmemiş replikayı eklemez ve rotayı boşaltmaz.
+func TestStillRunning(t *testing.T) {
+	up := func(dials ...string) []proxydrv.Upstream {
+		var out []proxydrv.Upstream
+		for _, d := range dials {
+			out = append(out, proxydrv.Upstream{Dial: d})
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name                string
+		live, running, want []proxydrv.Upstream
+	}{
+		{"ölü olan çıkar", up("a", "b"), up("a"), up("a")},
+		{"canlıda olmayan eklenmez", up("a", "b"), up("a", "c"), up("a")},
+		{"eşleşme yoksa rota kalır", up("a"), up("c"), up("a")},
+		{"çalışan bilinmiyorsa rota kalır", up("a", "b"), nil, up("a", "b")},
+		{"canlı rota yoksa üretilmez", nil, up("a"), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := stillRunning(tc.live, tc.running); !slices.Equal(got, tc.want) {
+				t.Errorf("%v, %v bekleniyordu", got, tc.want)
+			}
+		})
 	}
 }

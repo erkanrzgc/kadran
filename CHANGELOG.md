@@ -3,7 +3,15 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
-## Unreleased
+## v0.16.0 — 2026-12-23
+
+After a server restart, stopped apps start side by side instead of in a queue (K-169), and the CLI can
+read a variable from its own environment (K-170). The protocol stays 3 and no server call changed, so this client works with a
+v0.15.1 server and a v0.15.1 client works with a v0.16.0 server. Upgrade your servers to get the
+startup changes. On the server only `kadrand` changed, so the upgrade does not restart the reverse
+proxy. The
+desktop app is still not among the release files: build it from source in `desktop/` (see the
+[desktop guide](docs/guides/desktop.md)).
 
 ### Added
 
@@ -15,12 +23,21 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 ### Changed
 
 - After a host restart, the server starts up to four stopped apps at the same
-  time instead of one after another (K-169).
+  time instead of one after another (K-169). The time saved is not measured on a
+  live server yet.
+- The desktop app has a new logo (recorded under K-169).
 
 ### Fixed
 
 - While the server repairs an app, another app's repair no longer adds that
   app's new containers to the reverse proxy before they answer (K-169).
+
+### Security
+
+- The desktop app builds with `vite` 8.3.8, which fixes
+  [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) in its
+  development server. `vite` is a build tool and is not part of the app (recorded
+  under K-169).
 
 ## v0.15.1 — 2026-12-20
 

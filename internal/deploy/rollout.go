@@ -265,12 +265,9 @@ func (r *Rollout) Heal(
 	if _, err := r.lifecycle.EnsureNetwork(ctx, app.ID); err != nil {
 		return false, err
 	}
-	recreated, err = r.ensureReplicas(ctx, app, rel)
+	recreated, err = r.startAndAwait(ctx, app, rel)
 	if err != nil {
 		return recreated, err
-	}
-	if err := r.awaitReady(ctx, app, rel.ID, r.healGate); err != nil {
-		return recreated, fmt.Errorf("stopped at the heal gate: %w", err)
 	}
 
 	res, err := r.rec.Reconcile(ctx)
@@ -284,6 +281,32 @@ func (r *Rollout) Heal(
 	// iyileşti diye kaydettirirdi.
 	if why, skipped := res.Skipped[app.ID]; skipped {
 		return recreated, fmt.Errorf("could not write to the reverse proxy: %s", why)
+	}
+	return recreated, nil
+}
+
+// startAndAwait, replikaları başlatır ve iyileştirme kapısını bekler.
+//
+// Uygulama bu süre boyunca ATLANAN sayılıyor (Reconciler.markStarting);
+// yoksa araya giren bir komşunun yüklemesi, yeni başlayan konteyneri cevap
+// vermeden rotaya yazardı. Önce "çalışan replikası var mı" diye bakılmıyor:
+// replika bakıştan hemen sonra çöküp yeniden başlatılabilir. Çalışan
+// replikanın canlı rotası silinmiyor: atlanan uygulamanınki taşınıyor.
+//
+// İşaret her dönüşte kalkıyor, başarısızlıkta da: sonradan kendi kendine
+// açılan uygulamayı rotaya vekil izleyicisi alıyor, kalıcı işaret onu
+// gizlerdi. Heal'ın kendi uzlaştırması işaret kalktıktan SONRA koşmalı.
+func (r *Rollout) startAndAwait(
+	ctx context.Context, app store.App, rel store.Release,
+) (recreated bool, err error) {
+	defer r.rec.markStarting(app.ID)()
+
+	recreated, err = r.ensureReplicas(ctx, app, rel)
+	if err != nil {
+		return recreated, err
+	}
+	if err := r.awaitReady(ctx, app, rel.ID, r.healGate); err != nil {
+		return recreated, fmt.Errorf("stopped at the heal gate: %w", err)
 	}
 	return recreated, nil
 }

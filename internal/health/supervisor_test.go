@@ -726,6 +726,17 @@ func TestRunStartsWithTheStartupCycle(t *testing.T) {
 	}
 }
 
+// cancelingHealer, sağlık ölçümü sırasında kapanan kadrand'ı taklit eder.
+type cancelingHealer struct {
+	*fakeHealer
+	cancel context.CancelFunc
+}
+
+func (h cancelingHealer) Check(ctx context.Context, app store.App, rel string) (uint32, string) {
+	h.cancel()
+	return h.fakeHealer.Check(ctx, app, rel)
+}
+
 // TestCanceledCycleCountsNothing: kadrand açılır açılmaz durdurulursa
 // (kurulum bunu yapıyor) Check bağlam iptaliyle düşer. Bu bir sağlık
 // ölçümü değil: sağlıksızlık yazılmamalı, iyileştirme denenmemeli.
@@ -735,9 +746,14 @@ func TestCanceledCycleCountsNothing(t *testing.T) {
 	healer := &fakeHealer{healthy: false, healFixes: true}
 	h := newHarness(t, healer)
 	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	defer cancel()
+	// İptal ölçüm SÜRERKEN geliyor: önceden gelseydi ziyaret hiç başlamazdı.
+	h.sup.healer = cancelingHealer{healer, cancel}
 
 	h.sup.StartupCycle(ctx)
+	if ctx.Err() == nil {
+		t.Fatal("düzenek bozuk: ölçüm hiç yapılmadı")
+	}
 
 	if healer.heals != 0 || len(h.audit.records) != 0 {
 		t.Fatalf("iptal edilmiş turda iyileştirme %d, kayıtlar %v", healer.heals, h.audit.actions())

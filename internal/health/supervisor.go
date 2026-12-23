@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
@@ -134,9 +135,12 @@ type Options struct {
 	// uygulama koşuyor. Birkaç sağlıksız uygulamalı bir tur, uygulama
 	// sayısıyla büyüyen bir süre alır; tur sonu damgası meşru bir yükü
 	// "takılma" sanırdı.
+	//
+	// Açılış turunda birden çok goroutine'den aynı anda çağrılır.
 	Progress func()
-	// OnHealed, her başarılı Heal çağrısından hemen sonra gözetmenin
-	// goroutine'inde çalışır. Nil olabilir, gözetmeni bekletmemelidir.
+	// OnHealed, her başarılı Heal çağrısından hemen sonra, o ziyaretin
+	// goroutine'inde çalışır; açılış turunda aynı anda birden çok kez
+	// çağrılabilir. Nil olabilir, gözetmeni bekletmemelidir.
 	OnHealed func()
 }
 
@@ -181,6 +185,13 @@ type appState struct {
 	nextHealAt time.Time
 }
 
+// startupParallel, açılış turunda aynı anda ziyaret edilen uygulama sayısı.
+//
+// Sıralı turda her uygulama öncekilerin hazır olmasını bekliyordu (Hetzner'de
+// uygulama başına ~2,5 sn, K-169). Sınır, küçük bir sunucuda bütün
+// konteynerlerin birden açılmasını önlemek için; 4 değeri ölçülmedi.
+const startupParallel = 4
+
 // Supervisor, aktif dağıtımları yoklar ve çökenleri ayağa kaldırır.
 type Supervisor struct {
 	coordinator *deploy.Coordinator
@@ -191,9 +202,12 @@ type Supervisor struct {
 	clock       Clock
 	opts        Options
 
-	// state, uygulama kimliğinden duruma. Yalnızca Run/Cycle'ın
-	// goroutine'inden okunuyor ve yazılıyor.
-	state map[string]*appState
+	// state, uygulama kimliğinden duruma. stateMu yalnız HARİTAYI korur ve
+	// ölçüm, iyileştirme ya da denetim yazılırken tutulmaz. Bir *appState'e
+	// aynı anda tek ziyaret dokunur: turda uygulama başına bir dağıtım var
+	// ve tur, ziyaretleri bitmeden bitmiyor.
+	stateMu sync.Mutex
+	state   map[string]*appState
 }
 
 // New, gözetmeni kurar.
@@ -252,7 +266,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 // Hiçbir hata döndürmüyor — tek bir uygulamanın sorunu diğerlerinin
 // gözetimini durdurmamalı; hatalar günlüğe ve denetim zincirine gidiyor.
 func (s *Supervisor) Cycle(ctx context.Context) {
-	s.cycle(ctx, s.opts.FailuresBeforeHeal)
+	s.cycle(ctx, s.opts.FailuresBeforeHeal, 1)
 }
 
 // StartupCycle, açılıştaki TEK turdur: hazır olmayan uygulamayı eşik
@@ -267,13 +281,17 @@ func (s *Supervisor) Cycle(ctx context.Context) {
 // Başarısızlık geri çekilmeyi normal tur gibi ilerletiyor: bozuk imajlı
 // bir uygulama her kadrand yeniden başlangıcında ekstra deneme almıyor
 // (yalnız açılışta bir tane).
+//
+// Uygulamalar burada paralel ziyaret ediliyor: host yeniden başlayınca hepsi
+// birden kapalı ve sırayla iyileştirmek sondakini öncekiler kadar bekletirdi.
+// Normal tur sıralı kalıyor.
 func (s *Supervisor) StartupCycle(ctx context.Context) {
-	s.cycle(ctx, 1)
+	s.cycle(ctx, 1, startupParallel)
 }
 
 // cycle, bir gözetim turudur; threshold iyileştirmeden önce gereken
-// ardışık başarısız ölçüm sayısıdır.
-func (s *Supervisor) cycle(ctx context.Context, threshold int) {
+// ardışık başarısız ölçüm, limit aynı anda ziyaret edilen uygulama sayısıdır.
+func (s *Supervisor) cycle(ctx context.Context, threshold, limit int) {
 	// Uygulamasız bir sunucuda da damga tazelenmeli: boş gözetmen
 	// takılmış değildir.
 	s.progress()
@@ -285,15 +303,36 @@ func (s *Supervisor) cycle(ctx context.Context, threshold int) {
 	}
 
 	live := make(map[string]struct{}, len(deps))
+	slots := make(chan struct{}, limit)
+	var visits sync.WaitGroup
 	for _, d := range deps {
 		live[d.AppID] = struct{}{}
-		s.visit(ctx, d, threshold)
-		s.progress()
+		// Yer, goroutine başlamadan ÖNCE alınıyor: limit 1 iken ziyaretler
+		// dağıtım sırasıyla ve üst üste binmeden koşar.
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+		}
+		// Kapanışta sıradaki uygulamalara başlanmıyor.
+		if ctx.Err() != nil {
+			break
+		}
+		visits.Go(func() {
+			defer func() { <-slots }()
+			s.visit(ctx, d, threshold)
+			s.progress()
+		})
+	}
+	visits.Wait()
+	if ctx.Err() != nil {
+		return // live eksik olabilir, budama yapılmaz
 	}
 
 	// Artık aktif olmayan uygulamaların durumu bırakılıyor: silinen ya da
 	// dağıtımı kaldırılan uygulamalar için sayaç tutmak, haritayı
 	// sınırsız büyütürdü.
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
 	for id := range s.state {
 		if _, ok := live[id]; !ok {
 			delete(s.state, id)
@@ -350,12 +389,20 @@ func (s *Supervisor) visit(ctx context.Context, d store.Deployment, threshold in
 // Yeni bir dağıtım ya da geri alma, eski sürümün sayaçlarını geçersiz
 // kılar: taze sürüm, öncekinin geri çekilme cezasını miras almamalı.
 func (s *Supervisor) stateFor(d store.Deployment) *appState {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
 	st, ok := s.state[d.AppID]
 	if !ok || st.releaseID != d.ReleaseID {
 		st = &appState{releaseID: d.ReleaseID}
 		s.state[d.AppID] = st
 	}
 	return st
+}
+
+func (s *Supervisor) dropState(appID string) {
+	s.stateMu.Lock()
+	defer s.stateMu.Unlock()
+	delete(s.state, appID)
 }
 
 // markHealthy, sağlıklı ölçümü işler ve GEÇİŞ anında denetim kaydı yazar.
@@ -410,7 +457,7 @@ func (s *Supervisor) heal(ctx context.Context, app store.App, d store.Deployment
 	if err != nil || cur.ReleaseID != d.ReleaseID {
 		slog.Info("supervision: active release changed, repair skipped",
 			"app", d.AppID, "expected", d.ReleaseID, "current", cur.ReleaseID)
-		delete(s.state, d.AppID)
+		s.dropState(d.AppID)
 		return
 	}
 

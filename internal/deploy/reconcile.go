@@ -22,6 +22,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/erkanrzgc/kadran/internal/appnames"
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -65,6 +66,11 @@ type Reconciler struct {
 	// trafik, boşaltılmakta olan sürüme geri dönerdi. Kilitle her yükleme,
 	// kendinden önceki yüklemelerden sonra okunmuş durumu taşıyor.
 	gate chan struct{}
+
+	// starting, iyileştirmesi süren ve kapısı henüz bitmemiş uygulamalar
+	// (bkz. markStarting).
+	startingMu sync.Mutex
+	starting   map[string]struct{}
 }
 
 // New, uzlaştırıcıyı kurar.
@@ -83,7 +89,35 @@ func New(d Deployments, r Replicas, p Proxy, admin proxydrv.Admin) (*Reconciler,
 			"deploy: the admin block is required — a config loaded without it " +
 				"locks kadrand out of Caddy for good")
 	}
-	return &Reconciler{deployments: d, replicas: r, proxy: p, admin: admin, gate: make(chan struct{}, 1)}, nil
+	return &Reconciler{deployments: d, replicas: r, proxy: p, admin: admin,
+		gate: make(chan struct{}, 1), starting: map[string]struct{}{}}, nil
+}
+
+// markStarting, uygulamayı dönen fonksiyon çağrılana kadar ATLANAN sayar.
+//
+// `Routable` yalnız "çalışıyor ve adresi var" demek; uygulama henüz cevap
+// vermiyor olabilir. Her yükleme TÜM uygulamalardan üretildiği için, bir
+// komşunun iyileştirmesi ya da vekil izleyicisi tam o arada koşarsa hazır
+// olmayan adresi rotaya yazar ve vekil alarmını erken kapatırdı (K-169).
+//
+// Atlanan uygulamanın canlı rotası silinmiyor, taşınıyor. Uygulama başına
+// tek çağıran var: iyileştirme uygulamanın Coordinator sırasını tutuyor.
+func (rc *Reconciler) markStarting(appID string) func() {
+	rc.startingMu.Lock()
+	defer rc.startingMu.Unlock()
+	rc.starting[appID] = struct{}{}
+	return func() {
+		rc.startingMu.Lock()
+		defer rc.startingMu.Unlock()
+		delete(rc.starting, appID)
+	}
+}
+
+func (rc *Reconciler) isStarting(appID string) bool {
+	rc.startingMu.Lock()
+	defer rc.startingMu.Unlock()
+	_, ok := rc.starting[appID]
+	return ok
 }
 
 // Result, uzlaştırmanın sonucudur.
@@ -180,7 +214,8 @@ type RepairResult struct {
 // uygulamanın canlı upstream'leri yüklemeye taşınıyor. İlk hâli yalnızca
 // beklenen rotaları gönderip o rotayı siliyordu; güvenlik incelemesi
 // buldu. Canlıya başkası da yazmış olabileceği için (K-054) taşınan her
-// adres proxydrv.LiveUpstreams'de yeniden doğrulanıyor.
+// adres proxydrv.LiveUpstreams'de yeniden doğrulanıyor. İyileştirmesi süren
+// uygulamada çalışmayan replikalar taşınmıyor (bkz. stillRunning).
 func (rc *Reconciler) Repair(ctx context.Context) (RepairResult, error) {
 	if err := rc.acquire(ctx); err != nil {
 		return RepairResult{}, err
@@ -244,6 +279,8 @@ type plan struct {
 	routes         []proxydrv.AppRoute
 	skippedDomains map[string]string   // uygulama → alan adı (atlananlar)
 	skippedNames   map[string][]string // uygulama → İSTENEN yönlendirme adları (atlananlar)
+	// uygulama → çalışan replikalar (yalnız iyileştirmesi sürenlerde dolu)
+	skippedRunning map[string][]proxydrv.Upstream
 	res            Result
 
 	// domains: bütün uygulamaların (rotalanan ve atlanan) alan adı → uygulama.
@@ -293,7 +330,7 @@ func (p plan) carrySkippedRoutes(live *proxydrv.Config) []proxydrv.AppRoute {
 	sort.Strings(appIDs)
 	for _, appID := range appIDs {
 		domain := p.skippedDomains[appID]
-		ups := proxydrv.LiveUpstreams(live, domain)
+		ups := stillRunning(proxydrv.LiveUpstreams(live, domain), p.skippedRunning[appID])
 		if len(ups) == 0 {
 			continue
 		}
@@ -318,11 +355,29 @@ func (p plan) carrySkippedRoutes(live *proxydrv.Config) []proxydrv.AppRoute {
 	return routes
 }
 
+// stillRunning, canlı rotadan artık çalışmayan replikaları çıkarır.
+//
+// Hiçbiri eşleşmiyorsa canlı rota olduğu gibi kalır: eleme rotayı SİLMEMELİ.
+// Canlıda olmayan çalışan replika EKLENMEZ, çünkü hazır olduğu görülmedi.
+func stillRunning(live, running []proxydrv.Upstream) []proxydrv.Upstream {
+	var kept []proxydrv.Upstream
+	for _, u := range live {
+		if slices.Contains(running, u) {
+			kept = append(kept, u)
+		}
+	}
+	if len(kept) == 0 {
+		return live
+	}
+	return kept
+}
+
 // plan'ı kurar. Çağıran rc.gate'i tutmalı.
 func (rc *Reconciler) plan(ctx context.Context) (plan, error) {
 	p := plan{skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
-		res:     Result{Skipped: map[string]string{}, SkippedRedirects: map[string]string{}},
-		domains: map[string]string{}, redirectTo: map[string]string{}}
+		skippedRunning: map[string][]proxydrv.Upstream{},
+		res:            Result{Skipped: map[string]string{}, SkippedRedirects: map[string]string{}},
+		domains:        map[string]string{}, redirectTo: map[string]string{}}
 
 	deps, err := rc.deployments.ActiveDeployments(ctx)
 	if err != nil {
@@ -361,6 +416,7 @@ func (rc *Reconciler) plan(ctx context.Context) (plan, error) {
 		if why != "" {
 			p.res.Skipped[d.AppID] = why
 			p.skippedDomains[d.AppID] = d.Domain
+			p.skippedRunning[d.AppID] = ups
 			p.skippedNames[d.AppID] = appnames.Names(d.Domain, d.WWW, d.Redirects)
 			continue
 		}
@@ -396,6 +452,8 @@ func (rc *Reconciler) build(routes []proxydrv.AppRoute) (*proxydrv.Config, error
 // upstreamsFor, tek bir dağıtımın arka uç adreslerini KURAR.
 //
 // Boş bir sebep dizesi "sorun yok" demek; dolu olan atlama gerekçesidir.
+// İyileştirmesi süren uygulamada ikisi de dolu: adresler yeni rota değil,
+// taşınan canlı rotadan ölü replikaları elemek içindir (bkz. stillRunning).
 func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]proxydrv.Upstream, string) {
 	reps, err := rc.replicas.ListReplicas(ctx, d.AppID)
 	if err != nil {
@@ -476,6 +534,12 @@ func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]p
 			"active release (%s) has no running replica (%d containers on the host: "+
 				"%d from another release, %d not ready, %d over the scale)",
 			d.ReleaseID, len(reps), notMine, notUp, extra)
+	}
+	// Listelemeden SONRA: işaret konteyner başlatılmadan önce konuyor, yani
+	// listede çalışır görünen başlayan uygulamanın işareti burada görünür.
+	// Önce bakılsaydı, arada başlayan uygulama rotaya girerdi.
+	if rc.isStarting(d.AppID) {
+		return ups, "repair in progress"
 	}
 	return ups, ""
 }

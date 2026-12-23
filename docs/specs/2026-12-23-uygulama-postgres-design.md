@@ -80,17 +80,19 @@ derlenir. İmaj çekme yetkisi ve serbest imaj adı eklenmez **(benim kararım)*
 
 Giriş betiği kurulumu geçici bir alt dizinde yapar, rolleri ve veritabanını oluşturur, sunucuyu düzgün
 kapatır, sonra dizini tek adımda (`rename`) yerine koyar. Başlangıçta geçici dizin görürse siler ve
-baştan başlar. Hazır sayılmak için `pg_isready` yetmez: uygulama kullanıcısıyla gerçek bir sorgu
-başarılı olmalı.
+baştan başlar. `db create` bitti demek için `pg_isready` yetmez: uygulama kullanıcısıyla gerçek bir
+sorgu başarılı olmalı. Bu sorgu kurulum anında, parola henüz bellekteyken yapılır (bkz. 5). Betik sonunda
+`exec` ile Postgres'e döner ki durdurma sinyali ona ulaşsın.
 
 ### 3. Konteyner, ağ, disk
 
 - Veritabanı, uygulamanın kendi `app_id`'si altında ayrılmış `db` sürüm adıyla çalışır; böylece onun
   ağına düşer. Uygulama sürümleri `r1`, `r2`… olduğu için çakışmaz.
 - Her zaman tek kopya. Yenileme sırası: eskiyi durdur, sil, yeniyi başlat. İki Postgres aynı dizini
-  asla birlikte açmaz.
-- Veri dizini her kurulumda yeni bir ad alır (`db-<rastgele>`): eski verinin üstüne kurulum olmaz.
-  Yedekler `db-backups` diskinde durur.
+  asla birlikte açmaz. Durma süresi uygulamalarınkinden (10 sn) uzun tutulur.
+- Veri dizini her kurulumda yeni bir ad alır (`pgdata-<16 hane onaltılık>`): eski verinin üstüne kurulum
+  olmaz. Yedekler `pgdump` diskinde durur. İki ad da ayrılmıştır: kullanıcının `-volume` girdisinde
+  reddedilir, uygulamada zaten varsa `db create` durur.
 - Uygulama `db` adıyla bağlanır. Konteynerin kendi adı alt çizgi içeriyor ve bazı dillerin URL
   çözücüleri bunu kabul etmeyebilir. Bunun için yürütücü, **yalnız `db` sürümüne** sabit takma ad verir.
 
@@ -105,7 +107,9 @@ veritabanını da kaldırırlardı. Üç yol tek bir ortak süzgeçten geçer ve
 
 İki rol: yönetici (yalnız Kadran'ın yedek ve geri yükleme işleri) ve uygulamanın kullandığı, süper
 kullanıcı **olmayan**, kendi veritabanının sahibi rol. Parolalar `kadrand`'da rastgele üretilir, kasayla
-mühürlenir (K-123), ekrana ve günlüğe yazılmaz. `DATABASE_URL` uygulamada zaten varsa `db create`
+mühürlenir (K-123), ekrana ve günlüğe yazılmaz. Mührü yalnız yürütücü açabildiği ve mühür uygulama ile
+değişken adına bağlı olduğu için, her parola veritabanı ve iş konteynerlerinin kullanacağı **bütün** adlarla
+kurulum anında mühürlenir. `DATABASE_URL` uygulamada zaten varsa `db create`
 üstüne yazmaz, reddeder. Yeni değer sonraki dağıtımda geçerli olur; komut bunu söyler.
 
 ### 6. Yedek
@@ -113,25 +117,37 @@ mühürlenir (K-123), ekrana ve günlüğe yazılmaz. `DATABASE_URL` uygulamada 
 - Her gece 22:30 UTC'de ve elle. Aynı imajdan tek seferlik bir konteyner (`dbjob` sürüm adı) `pg_dump -Fc` alır,
   geçici ada yazar, **tamamını geri okur**, özetini çıkarır, ancak sonra asıl adına geçirir.
 - Yürütücü çıkış kodunu bildirmiyor. İş, en sonda tek bir başarı satırı yazar; satır yoksa **başarısız**
-  sayılır. Yeni yetki gerekmez.
-- Son 7 yedek kalır; yenisi doğrulanmadan eskisi silinmez.
+  sayılır. Yeni yetki gerekmez. Satır, o işe özel rastgele bir değer taşır; veritabanından gelen bir metin
+  onu taklit edemez.
+- Son 7 yedek kalır; yenisi doğrulanmadan eskisi silinmez. Geri yüklenmekte olan yedek asla budanmaz.
 - 23:30'daki şifreli disk yedeği dökümleri de alır ve sunucu dışına taşır. Çalışan veri dizini
-  (`db-<rastgele>`) o arşivden **çıkarılır**: çalışırken kopyalanan dosyalar tutarlı değil.
+  o arşivden **çıkarılır**: çalışırken kopyalanan dosyalar tutarlı değil. Kural yalnız
+  `<uygulama>/pgdata-<16 hane>` yoluna uyar; `pgdump` ve kullanıcının `db-data` gibi diskleri arşivde kalır.
+- Disk yedeği isteğe bağlı bir kurulum. Kapalıysa dökümler veriyle **aynı diskte** durur; `db status` bunu
+  açıkça yazar.
 - Yedek başarısızsa ya da 26 saatten eskiyse alarm verilir.
 
 ### 7. Geri yükleme
 
-1. Önce bugünkü halin yedeği alınır; alınamazsa durulur.
-2. Yedek, yeni ve boş bir veritabanına yüklenir. Hata olursa çalışan veritabanına dokunulmamıştır.
+1. Boş disk denetlenir (eski ve yeni kopya bir süre birlikte durur). Sonra bugünkü halin yedeği alınır;
+   alınamazsa durulur.
+2. Yedek, yeni ve boş bir veritabanına **uygulama rolüyle** yüklenir; yönetici yalnız veritabanı oluşturur
+   ve ad değiştirir. Böylece yedekteki kod süper kullanıcı olarak çalışmaz. Hata olursa çalışan veritabanına dokunulmamıştır.
 3. Bağlantılar kesilir, iki veritabanının adları değiştirilir. Eskisi bir sonraki geri yüklemeye kadar
    `app_old` adıyla kalır.
 
 Üstüne yükleme (`--clean`) seçilmedi **(benim kararım)**: yedekten sonra eklenmiş tablolar kalırdı. Ad
 değiştirme yolu ve kısa kesintisi henüz ölçülmedi.
 
+**Veritabanı bozulduysa** birinci adım başarısız olur. Kurtarma yolu: `db delete -skip-backup` (ayrıca
+onay ister) → `db create` (yeni veri dizini) → `db restore`. `db delete` eklediği `DATABASE_URL`'i de
+kaldırır; bozuk veri dizini ve yedekler diskte kalır.
+
 ### 8. Sağlık ve açılış
 
-Sağlık denetçisi veritabanını Postgres protokolüyle yoklar (HTTP değil), durmuşsa başlatır. Sunucu
+Sağlık denetçisi veritabanına bir Postgres bağlantı isteği yollar ve parola sorusu bekler (HTTP değil,
+parola gerekmez). **Durmuşsa başlatır; çalışıyor ama yanıt vermiyorsa yeniden başlatmaz, alarm verir:**
+çökme sonrası toparlanma uzun sürebilir, "bağlantı dolu" da arıza değildir. Sunucu
 açılışında önce veritabanları, sonra uygulamalar kalkar. Veri dizini sorunu yeniden başlatmayla
 geçmiyorsa alarm verilir; Kadran veriyi **asla kendiliğinden silmez**.
 
@@ -145,9 +161,10 @@ reddeder. GCP (1 GB) ilk sürümün hedefi değil.
 - Yeni yetenek, `--privileged`, sunucu dizini bağı, `docker.sock` ya da açık port **yok**.
 - Ele geçirilmiş bir uygulama yalnız kendi veritabanına ulaşır; oradaki rolü süper kullanıcı değildir.
 - Ele geçirilmiş bir `kadrand`, bugün uygulamalara yapabildiğini veritabanına da yapabilir (durdurma,
-  silme). Sunucu dışındaki şifreli yedekler bunun için var.
-- **Yürütücü satır sınırı (2981):** beklenen tek ek takma ad (tahmin: 10 satırdan az). Önce ölçülür;
-  sınırı aşarsa yükseltme kararı ayrıca **kullanıcıya** sorulur.
+  silme). Sunucu dışındaki şifreli yedekler bunun için var; disk yedeği kapalıysa bu koruma yoktur.
+- **Yürütücü satır sınırı (2981):** beklenen tek ek takma ad (tahmin: 10 satırdan az). Sınır, kodun o günkü
+  ölçümüne eşitlenmişti; yani bu ek büyük olasılıkla küçük bir yükseltme ister. Ölçülen sayıyla ayrıca
+  **kullanıcıya** sorulur.
 
 ## Test
 
@@ -157,6 +174,10 @@ reddeder. GCP (1 GB) ilk sürümün hedefi değil.
 - kurulum her aşamada öldürülünce sonraki başlangıç sağlam veritabanı veriyor;
 - yarım yedek reddediliyor, eskiler duruyor; başarı satırı olmayan iş başarısız sayılıyor;
 - tohumlu veri → yedek → geri yükleme → aynı özet; bozuk yedekte çalışan veri değişmiyor;
+- bozuk veritabanı: yedeksiz silme → yeni kurulum → eski yedekten geri yükleme;
+- en eski yedek seçildiğinde geri yükleme onu budamıyor;
+- disk arşivinde `pgdump` ve `db-data` var, `pgdata-…` yok;
+- çalışan ama yanıt vermeyen veritabanı yeniden başlatılmıyor;
 - başka uygulamanın ağından bağlantı yok (kontrol: aynı ağdan var).
 
 ## İş sırası

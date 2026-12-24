@@ -259,7 +259,8 @@ func appError(err error) error {
 	// durumu — henüz dağıtılmamış ya da geri alınacak bir öncesi yok.
 	// NotFound'a düşürmek, "böyle bir uygulama yok" ile karıştırılırdı ve
 	// kullanıcı yazım hatası aramaya başlardı.
-	case errors.Is(err, store.ErrNoDeployment), errors.Is(err, store.ErrNoPreviousDeployment):
+	case errors.Is(err, store.ErrNoDeployment), errors.Is(err, store.ErrNoPreviousDeployment),
+		errors.Is(err, store.ErrAppHasDatabase):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case status.Code(err) != codes.Unknown:
 		// Zaten bir gRPC hatası (ör. denetim kaydı yazılamadı).

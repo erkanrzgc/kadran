@@ -100,14 +100,19 @@ mutate "API canlilik kontrolu silindi" "$A" ./internal/api/ \
 # Veritabanı korunuyor (K-171)
 mutate "veritabani varken silme reddedilmiyor" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('if len(dbs) > 0 {','if len(dbs) > 1000 {',1)"
+    "s=s.replace('	if exists {','	if exists && false {',1)"
 
 mutate "veritabani listesi hatasi yutuluyor" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('''	dbs, err := s.exec.ListDatabase(ctx, appID)
-	if err != nil {
-		return nil, s.completed(ctx, action, tgt, params, err)
-	}''','''	dbs, _ := s.exec.ListDatabase(ctx, appID)''',1)"
+    "s=s.replace('return len(containers) > 0, err','return len(containers) > 0, nil',1)"
+
+mutate "API yalniz konteynere bakiyor, kayda degil" "$A" ./internal/api/ \
+    "TestDeleteRefusesWhileDatabaseExists" \
+    "s=s.replace('return true, nil','return false, nil',1)"
+
+mutate "DEPO veritabani kaydini silmeye engel saymiyor" "$S" ./internal/store/ \
+    "TestDeleteAppRefusesWhileDatabaseRecordExists" \
+    "s=s.replace('		return out, ErrAppHasDatabase','		_ = ErrAppHasDatabase',1)"
 
 mutate "veritabani dagitima ve budamaya replika gorunuyor" "$C" ./internal/execclient/ \
     "TestDatabaseContainersAreNotReplicas" \

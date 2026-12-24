@@ -13344,3 +13344,7 @@ uygulamanın kaydını sildi.
   dizinler (index) bozulmasın diye.
 - Dolu disk: yazan komut hata aldı, sunucu ayakta kaldı, eski veri okundu. İşlem günlüğünün (WAL) diski
   doldurması ölçülmedi. `/dev/shm` 64 MB: 50 MB'lık paralel sorgu çalıştı; daha büyüğü denenmedi.
+- Kayıt: `app_databases` tablosu (göç 0012), uygulama başına en çok bir satır. Konteynerden önce yazılır.
+  `DATABASE_URL` ile `ready` tek işlemde yazılır, silmede birlikte kalkar. Kadran'ın yazdığı adres, mühürlü metin
+  birebir karşılaştırılarak tanınır; kullanıcı değiştirdiyse dokunulmaz.
+- `app delete` artık konteynerin yanında kayda da bakıyor; depo da kayıt varken silmeyi reddediyor.

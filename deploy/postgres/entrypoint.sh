@@ -5,6 +5,7 @@
 #   server   veritabanını (gerekirse kurup) çalıştırır
 #   existing var olan veritabanını çalıştırır; veri dizini yoksa hata verir
 #   check    "db" adına uygulama rolüyle bağlanır, başarıda iş değerini yazar
+#   backup   "db"nin dökümünü alır, eskileri budar, kalanları bildirir
 set -Eeuo pipefail
 
 # Disk buraya bağlanır; taban imajın VOLUME yolu da budur. Kurulum dizini ile
@@ -16,6 +17,7 @@ readonly SETUP="$ROOT/setup.tmp"
 # bir kez çalıştıysa durur, konteyner yeniden başlasa da kalır.
 readonly STARTED=/tmp/kadran-db-started
 readonly ADMIN=kadran_admin
+readonly KEEP_BACKUPS=7
 
 fail() {
     echo "kadran-postgres: $*" >&2
@@ -89,6 +91,66 @@ check() {
     fail "the database did not accept a login"
 }
 
+# backup, dökümü geçici ada yazar ve TAMAMINI okur (`pg_restore --list` yarım
+# dosyayı yakalamıyor), ancak sonra asıl adına geçirir. Nerede kesilirse
+# kesilsin eski yedekler durur.
+backup() {
+    : "${KADRAN_DB_ADMIN_PASSWORD:?}" "${KADRAN_DB_JOB_TOKEN:?}"
+    local name="${KADRAN_DB_BACKUP_NAME:-}"
+    [[ "$name" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || fail "invalid backup name"
+    cd "$ROOT"
+    # Yarım döküm diski dolu bırakmasın: veritabanı da aynı diskte. SIGKILL'den
+    # kalanı baştaki silme temizler.
+    rm -f -- *.tmp
+    trap 'rm -f -- "$ROOT"/*.tmp' EXIT
+    [[ ! -e "$name.dump" ]] || fail "a backup named $name already exists"
+
+    # Kilitli bir tablo işi saatlerce tutmasın: öteki veritabanları sırada.
+    PGPASSWORD="$KADRAN_DB_ADMIN_PASSWORD" PGCONNECT_TIMEOUT=10 \
+        pg_dump --lock-wait-timeout=5min -w -h db -U "$ADMIN" -d app -Fc -f "$name.dump.tmp"
+    pg_restore -f /dev/null "$name.dump.tmp"
+    sha256sum <"$name.dump.tmp" | cut -d ' ' -f 1 >"$name.sha256.tmp"
+    sync "$name.dump.tmp" "$name.sha256.tmp"
+    # Özet önce: dökümü olan her yedeğin özeti de vardır.
+    mv -T "$name.sha256.tmp" "$name.sha256"
+    mv -T "$name.dump.tmp" "$name.dump"
+    sync "$ROOT"
+
+    prune_backups "$name"
+    report_backups
+    printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
+}
+
+# prune_backups <yeni>: en yeni KEEP_BACKUPS yedek kalır. Yenisi sayıya girer ama
+# asla silinmez: sunucunun saati geri alınmışsa adı en eskisi olabilir.
+prune_backups() {
+    local file old=()
+    for file in *.dump; do
+        [[ "$file" == "$1.dump" ]] || old+=("${file%.dump}")
+    done
+    local i excess=$((${#old[@]} - KEEP_BACKUPS + 1))
+    for ((i = 0; i < excess; i++)); do
+        rm -f -- "${old[i]}.dump" "${old[i]}.sha256"
+    done
+    # İki ad değiştirmenin arasında ölen işten kalan özet.
+    for file in *.sha256; do
+        [[ -e "${file%.sha256}.dump" ]] || rm -f -- "$file"
+    done
+}
+
+# report_backups: her yedek için "<iş değeri> <ad> <bayt> <sha256>". Özet
+# yedek alınırken yazılandır; okunamıyorsa dosyadan yeniden hesaplanır, tek
+# bozuk özet bütün listeyi düşürmesin.
+report_backups() {
+    local file name sum
+    for file in *.dump; do
+        name="${file%.dump}"
+        sum="$(cat "$name.sha256" 2>/dev/null || true)"
+        [[ "$sum" =~ ^[0-9a-f]{64}$ ]] || sum="$(sha256sum <"$file" | cut -d ' ' -f 1)"
+        printf '%s %s %s %s\n' "$KADRAN_DB_JOB_TOKEN" "$name" "$(stat -c %s "$file")" "$sum"
+    done
+}
+
 case "${KADRAN_DB_MODE:-}" in
 server) server ;;
 existing)
@@ -96,5 +158,6 @@ existing)
     server
     ;;
 check) check ;;
+backup) backup ;;
 *) fail "unknown mode" ;;
 esac

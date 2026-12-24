@@ -51,7 +51,7 @@ func (f *fakeDatabases) Create(_ context.Context, appID string, l dbsetup.Limits
 }
 
 func (f *fakeDatabases) Status(_ context.Context, appID string) (dbsetup.Status, error) {
-	return dbsetup.Status{Database: f.record(appID), Running: true}, f.err
+	return dbsetup.Status{Database: f.record(appID), Running: true, Backups: []store.DatabaseBackup{testBackup}}, f.err
 }
 
 func (f *fakeDatabases) Delete(_ context.Context, _ string, skip bool) (dbsetup.Deleted, error) {
@@ -61,6 +61,19 @@ func (f *fakeDatabases) Delete(_ context.Context, _ string, skip bool) (dbsetup.
 	}
 	return dbsetup.Deleted{DataVolume: "pgdata-0123456789abcdef", URLRemoved: true}, f.err
 }
+
+func (f *fakeDatabases) Backup(context.Context, string) (store.DatabaseBackup, error) {
+	if f.during != nil {
+		f.during()
+	}
+	return testBackup, f.err
+}
+
+func (f *fakeDatabases) Backups(context.Context, string) ([]store.DatabaseBackup, error) {
+	return []store.DatabaseBackup{testBackup}, f.err
+}
+
+var testBackup = store.DatabaseBackup{Name: "20261225T223000Z", SizeBytes: 77, SHA256: strings.Repeat("a", 64)}
 
 type fakeDBStream struct {
 	grpc.ServerStream
@@ -199,12 +212,57 @@ func TestDatabaseChangesHoldTheAppLock(t *testing.T) {
 	}
 }
 
+// Uzun süren bir yedek dağıtımı bekletmez.
+func TestBackupDatabase(t *testing.T) {
+	srv, fake, db := newDatabaseServer(t)
+	alarms := &clearedAlarms{}
+	srv.alarms = alarms
+	fake.during = func() {
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		release, err := srv.acquireApp(ctx, "blog")
+		if err != nil {
+			t.Fatal("yedek uygulama kilidini tutuyor")
+		}
+		release()
+	}
+	got, err := srv.BackupDatabase(t.Context(), &kadranv1.BackupDatabaseRequest{AppId: "blog"})
+	want := time.Date(2026, 12, 25, 22, 30, 0, 0, time.UTC)
+	if b := got.GetBackup(); err != nil || b.GetName() != testBackup.Name || b.GetSizeBytes() != 77 || !b.GetTakenAt().AsTime().Equal(want) {
+		t.Errorf("yedek %v (hata: %v)", got, err)
+	}
+	if rec := lastAudit(t, db); rec.Action != "db.backup" || rec.Outcome != audit.OutcomeSuccess || !strings.Contains(rec.ParamsJSON, testBackup.Name) {
+		t.Errorf("denetim %+v", rec)
+	}
+	if !slices.Equal(alarms.ids, []string{"database_backup:blog"}) {
+		t.Errorf("kapanan alarmlar %v", alarms.ids)
+	}
+	st, err := srv.GetDatabase(t.Context(), &kadranv1.GetDatabaseRequest{AppId: "blog"})
+	if err != nil || st.GetDatabase().GetLastBackup().GetName() != testBackup.Name {
+		t.Errorf("durumda son yedek %v (hata: %v)", st.GetDatabase().GetLastBackup(), err)
+	}
+	list, err := srv.ListDatabaseBackups(t.Context(), &kadranv1.ListDatabaseBackupsRequest{AppId: "blog"})
+	if err != nil || len(list.GetBackups()) != 1 || list.GetBackups()[0].GetSha256() != testBackup.SHA256 {
+		t.Errorf("liste %v (hata: %v)", list, err)
+	}
+
+	fake.err = errors.New("yarım kaldı")
+	if _, err := srv.BackupDatabase(t.Context(), &kadranv1.BackupDatabaseRequest{AppId: "blog"}); err == nil || len(alarms.ids) != 1 {
+		t.Errorf("başarısız yedek: hata %v, kapanan %v", err, alarms.ids)
+	}
+	if rec := lastAudit(t, db); rec.Outcome != audit.OutcomeFailure {
+		t.Errorf("denetim %+v", rec)
+	}
+}
+
 func TestDeployKeyCannotTouchDatabases(t *testing.T) {
 	id := connproto.Identity{Origin: "ssh", Role: connproto.RoleDeploy, Apps: []string{"blog"}, Fingerprint: "SHA256:x"}
 	for _, m := range []string{
 		kadranv1.KadranService_CreateDatabase_FullMethodName,
 		kadranv1.KadranService_GetDatabase_FullMethodName,
 		kadranv1.KadranService_DeleteDatabase_FullMethodName,
+		kadranv1.KadranService_BackupDatabase_FullMethodName,
+		kadranv1.KadranService_ListDatabaseBackups_FullMethodName,
 	} {
 		if ran, err := birimCagri(id, m, nil); ran || status.Code(err) != codes.PermissionDenied {
 			t.Errorf("%s: çalıştı=%v hata=%v", m, ran, err)
@@ -223,7 +281,7 @@ func TestDeleteDatabaseClosesItsAlarm(t *testing.T) {
 		t.Errorf("başarısız silme: hata %v, kapanan %v", err, alarms.ids)
 	}
 	fake.err = nil
-	if _, err := srv.DeleteDatabase(t.Context(), req); err != nil || !slices.Equal(alarms.ids, []string{"database_down:blog"}) {
+	if _, err := srv.DeleteDatabase(t.Context(), req); err != nil || !slices.Equal(alarms.ids, []string{"database_down:blog", "database_backup:blog"}) {
 		t.Errorf("silme: hata %v, kapanan %v", err, alarms.ids)
 	}
 }

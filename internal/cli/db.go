@@ -21,22 +21,28 @@ const (
 	// dbDeleteTimeout, sunucunun Postgres'e kapanması için verdiği süreden
 	// (50 sn) uzundur.
 	dbDeleteTimeout = 3 * time.Minute
+	// dbBackupTimeout, sunucunun bir yedeğe verdiği süreden (2 saat) uzundur.
+	dbBackupTimeout = 2*time.Hour + 5*time.Minute
 )
 
 // runDB, `db` alt komutlarını dağıtır (K-171).
 func (c *cli) runDB(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usageError("`db` needs a subcommand: create, status or delete")
+		return c.usageError("`db` needs a subcommand: create, status, backup, backups or delete")
 	}
 	switch args[0] {
 	case "create":
 		return c.runDBCreate(ctx, args[1:])
 	case "status":
 		return c.runDBStatus(ctx, args[1:])
+	case "backup":
+		return c.runDBBackup(ctx, args[1:])
+	case "backups":
+		return c.runDBBackups(ctx, args[1:])
 	case "delete":
 		return c.runDBDelete(ctx, args[1:])
 	default:
-		return c.usageError("unknown db subcommand %q — create, status or delete", args[0])
+		return c.usageError("unknown db subcommand %q — create, status, backup, backups or delete", args[0])
 	}
 }
 
@@ -119,7 +125,8 @@ func (c *cli) consumeDBCreate(stream kadranv1.KadranService_CreateDatabaseClient
 	}
 	fmt.Fprintf(c.stdout, "\nThe database of %s is ready · %s memory · %d millicpu\n"+
 		"DATABASE_URL was added to the app and takes effect on its next deploy: kadran deploy %s\n"+
-		"⚠ Kadran does not back up app databases yet.\n",
+		"It is backed up every night at 22:30 UTC. Backups stay on the server's own disk: set up the volume backup "+
+		"to copy them elsewhere.\n",
 		created.GetAppId(), formatSize(created.GetMemoryBytes()), created.GetCpuMillis(), created.GetAppId())
 	return ExitOK
 }
@@ -174,7 +181,7 @@ func (c *cli) printDatabase(db *kadranv1.Database) {
 	fmt.Fprintf(c.stdout, "  Volume    : %s\n", db.GetDataVolume())
 	fmt.Fprintf(c.stdout, "  Image     : built from Kadran commit %s\n", shortSHA(db.GetSourceCommit()))
 	fmt.Fprintf(c.stdout, "  Created   : %s\n", localTime(db.GetCreatedAt().AsTime()))
-	fmt.Fprintln(c.stdout, "  Backup    : none — Kadran does not back up app databases yet")
+	fmt.Fprintf(c.stdout, "  Backup    : %s\n", lastBackupText(db.GetLastBackup()))
 }
 
 // databaseStatusText, yarım kalmış bir işlemde ne yapılacağını da söyler.
@@ -196,7 +203,7 @@ type dbDeleteOpts struct{ skipBackup, asJSON *bool }
 func (c *cli) dbDeleteFlags() (*flag.FlagSet, *dbDeleteOpts) {
 	fs := c.newFlagSet("db delete")
 	return fs, &dbDeleteOpts{
-		skipBackup: fs.Bool("skip-backup", false, "delete without a final backup (required until backups exist)"),
+		skipBackup: fs.Bool("skip-backup", false, "delete without taking a final backup first"),
 		asJSON:     fs.Bool("json", false, "machine-readable JSON output"),
 	}
 }
@@ -207,10 +214,14 @@ func (c *cli) runDBDelete(ctx context.Context, args []string) int {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran db delete -skip-backup <app> [target] — " +
+		return c.argCountError("usage: kadran db delete [-skip-backup] <app> [target] — " +
 			"options go BEFORE the app name")
 	}
-	ctx, cancel := context.WithTimeout(ctx, dbDeleteTimeout)
+	limit := dbDeleteTimeout
+	if !*o.skipBackup {
+		limit += dbBackupTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	conn, _, err := c.connect(ctx, fs.Arg(1))
 	if err != nil {

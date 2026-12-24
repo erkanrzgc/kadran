@@ -20,7 +20,16 @@ type Deleted struct {
 // Delete, veritabanının konteynerlerini ve kaydını kaldırır; veri diskte
 // kalır. Yarıda kalırsa yeniden çağrılabilir. Kaydı olmayan bir konteyneri de
 // kaldırır: `app delete` o durumda bu işlemi gösteriyor.
+//
+// skipBackup yoksa hazır bir veritabanının önce son bir yedeği alınır;
+// alınamazsa hiçbir şey silinmez. Kurulumu bitmemiş veritabanını uygulama hiç
+// kullanmadı; yarıda kalmış silmede ise karar çoktan verildi.
 func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (Deleted, error) {
+	unlock, err := m.jobs.take(appID)
+	if err != nil {
+		return Deleted{}, err
+	}
+	defer unlock()
 	db, err := m.store.GetDatabase(ctx, appID)
 	recorded := err == nil
 	if err != nil && !errors.Is(err, store.ErrNoDatabase) {
@@ -35,9 +44,11 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 			return Deleted{}, err
 		}
 	}
-	if !skipBackup {
-		return Deleted{}, refuse("database backups are not available yet — " +
-			"to delete the database without a final backup, add -skip-backup")
+	if !skipBackup && db.Status == store.DatabaseReady {
+		if _, err := m.backup(ctx, db); err != nil {
+			return Deleted{}, refuse("the final backup failed, nothing was deleted (%v) — "+
+				"to delete the database without it, add -skip-backup", err)
+		}
 	}
 
 	if recorded {

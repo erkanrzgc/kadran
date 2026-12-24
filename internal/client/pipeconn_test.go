@@ -94,6 +94,18 @@ func (s *stubService) GetDatabase(
 	return nil, errors.New("stubService: GetDatabase beklenmiyordu")
 }
 
+func (s *stubService) BackupDatabase(
+	context.Context, *kadranv1.BackupDatabaseRequest,
+) (*kadranv1.BackupDatabaseResponse, error) {
+	return nil, errors.New("stubService: BackupDatabase beklenmiyordu")
+}
+
+func (s *stubService) ListDatabaseBackups(
+	context.Context, *kadranv1.ListDatabaseBackupsRequest,
+) (*kadranv1.ListDatabaseBackupsResponse, error) {
+	return nil, errors.New("stubService: ListDatabaseBackups beklenmiyordu")
+}
+
 func (s *stubService) DeleteDatabase(
 	context.Context, *kadranv1.DeleteDatabaseRequest,
 ) (*kadranv1.DeleteDatabaseResponse, error) {

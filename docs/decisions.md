@@ -13373,4 +13373,19 @@ uygulamanın kaydını sildi.
 - İmaj etiketi `kadran/<app_id>:<commit>` olduğu için uygulama, veritabanının commit'iyle dağıtılamaz; o commit'ten sürümü olan
   uygulamaya veritabanı kurulamaz. Depo adına bakan ilk denetim Kadran'ın çatallarını kaçırıyordu.
 - Sonraya kalanlar: konteyner ve imaj birlikte kaybolursa kurtarma yok, imaj yeniden derlenmeli (PR 4); silinen ya da
-  değiştirilen `DATABASE_URL` geri getirilemiyor (PR 4); `deploy/offsite/kadran-volume-backup.sh` canlı veri dizinini de arşivliyor (PR 3).
+  değiştirilen `DATABASE_URL` geri getirilemiyor (PR 4).
+- Yedek: `dbjob` konteyneri `pg_dump -Fc` alır, dosyanın tamamını geri okur, ancak sonra asıl adına geçirir ve 7 yedek
+  bırakır. Kanıt stdout'taki, işe özel değerle başlayan satırlardır. kadrand diski okuyamadığı için liste
+  `app_database_backups` tablosunda durur (göç 0013) ve her işten sonra diskte kalanlarla değiştirilir.
+- Yedek uygulama kilidini almaz; aynı veritabanında ikinci iş beklemez, reddedilir. `db delete`'in son yedeği kilidi tutar.
+- Zamanlayıcı "son 22:30 UTC'den beri yedek var mı" diye sorar: sunucu o an kapalıysa yedek açılınca alınır. Düşen deneme
+  bir saat sonra yinelenir. Düşen ya da 26 saati aşan yedek `database_backup` alarmı açar.
+- Disk arşivi yalnız `<uygulama>/pgdata-<16 hane>` dizinini atlar; benzer adlı kullanıcı diskleri ve iç dizinler
+  arşivde kalır (`scripts/check-offsite.sh`). `db delete`'ten kalan veri dizini de arşive girmez.
+- Yedeğin bağımsız incelemesi (25 Aralık): kritik bulgu yok. Düzeltilenler: saati ileri gidip düzelen sunucuda gelecekteki
+  yedek adı zamanlayıcıyı ve alarmı susturuyordu; başarısız döküm yarım dosyasını dolu diskte bırakıyordu; kilitli bir tablo
+  işi iki saat tutabiliyordu (sınır artık 5 dakika, süresi denenmedi); kapanan kadrand süren yedeği bekliyordu.
+- Yedeğin bilinen sınırları: başarısız işin son satırları sunucu günlüğüne yazılır, tablo adı içerebilir (parola yazılmaz;
+  konteyner kaldırıldığı için sebebin başka izi yok). İş her seferinde başarılı olup kadrand sonucu kaydedemezse saatlik
+  denemeler eski yedekleri iterek budar; alarm ilk denemede açılır. Silinip yeniden kurulan veritabanı aynı yedi yeri
+  kullanır. Süren uzun bir döküm sıradaki veritabanlarını bekletir.

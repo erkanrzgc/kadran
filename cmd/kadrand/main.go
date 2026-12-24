@@ -351,6 +351,10 @@ func run() error {
 	go runBackupScheduler(shutdown, db, alarms, *backupEvery,
 		registerLoop(beats, "backup", *backupEvery))
 
+	databases.CancelBackupsOn(shutdown)
+	go dbsetup.NewNightly(databases, alarms).Run(shutdown,
+		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark)
+
 	startWatchdog(shutdown, beats, db.DB())
 
 	slog.Info("daemon ready",

@@ -15,9 +15,12 @@ V=internal/dbsetup/revive.go
 H=internal/health/database.go
 Y=internal/api/deploy.go
 U=internal/health/supervisor.go
+B=internal/dbsetup/backup.go
+N=internal/dbsetup/nightly.go
+K=internal/store/databasebackup.go
 YEDEK=$(mktemp -d)
-for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y"; do cp "$f" "$YEDEK/${f//\//_}"; done
-restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
+for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y" "$B" "$N" "$K"; do cp "$f" "$YEDEK/${f//\//_}"; done
+restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y" "$B" "$N" "$K"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
 trap restore EXIT
 fail=0
 
@@ -162,7 +165,7 @@ mutate "imaj kimligi olmadan devam ediliyor" "$C" ./internal/dbsetup/ \
 
 mutate "is degeri satirin icinde de sayiliyor" "$J" ./internal/dbsetup/ \
     "TestLoginNeeds" \
-    "s=s.replace('string(l.line) == l.want','(len(l.line) >= len(l.want) && string(l.line[:len(l.want)]) == l.want)',1)"
+    "s=s.replace('if line == o.token {','if strings.HasPrefix(line, o.token) {',1)"
 
 mutate "stderr de kanit sayiliyor" "$J" ./internal/dbsetup/ \
     "TestLoginNeeds" \
@@ -178,7 +181,7 @@ mutate "kanit satiri olmadan basarili" "$J" ./internal/dbsetup/ \
 
 mutate "yedeksiz silme sormadan calisiyor" "$X" ./internal/dbsetup/ \
     "TestDeleteRemoves" \
-    "s=s.replace('if !skipBackup {','if !skipBackup && !recorded {',1)"
+    "s=s.replace('if !skipBackup && db.Status','if !skipBackup && !recorded && db.Status',1)"
 
 mutate "kayitsiz konteyner silinemiyor" "$X" ./internal/dbsetup/ \
     "TestDeleteCleansUp" \
@@ -291,6 +294,70 @@ mutate "kadran catali dagitilmis uygulamaya kuruluyor" "$C" ./internal/dbsetup/ 
 mutate "veritabaninin commiti dagitilabiliyor" "$Y" ./internal/api/ \
     "TestDeployRefusesTheDatabase" \
     "s=s.replace('if db.SourceCommit == sha {','if db.SourceCommit == appID {',1)"
+
+BT="TestBackup|TestUnproven|TestOneJob|TestDelete|TestInterrupted|TestFinished"
+
+mutate "bitti satiri olmayan yedek basarili" "$B" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('if !out.done {','if !out.done && len(out.lines) == 0 {',1)"
+
+mutate "bildirilmeyen yeni yedek basarili" "$B" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('if taken.Name == \"\" {','if len(list) == 0 {',1)"
+
+mutate "bos yedek dosyasi basarili" "$B" ./internal/dbsetup/ "$BT" \
+    "s=s.replace(' || size == 0','',1)"
+
+mutate "kopan istemci alinan yedegi kayitsiz birakiyor" "$B" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('context.WithoutCancel(ctx)','ctx',1)"
+
+mutate "ayni anda iki is" "$B" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('if _, ok := l.busy[appID]; ok {','if _, ok := l.busy[appID]; ok && appID == \"\" {',1)"
+
+mutate "is kilidi birakilmiyor" "$B" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('		delete(l.busy, appID)\n','',1)"
+
+mutate "yedek diski salt okunur" "$B" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('secret: envAdminPassword, timeout','secret: envAdminPassword, readOnly: true, timeout',1)"
+
+mutate "son yedek dusunce yine siliniyor" "$X" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('if _, err := m.backup(ctx, db); err != nil {','if _, err := m.backup(ctx, db); err != nil && !recorded {',1)"
+
+mutate "yarim silme yeniden yedek istiyor" "$X" ./internal/dbsetup/ "$BT" \
+    "s=s.replace('if !skipBackup && db.Status == store.DatabaseReady {','if !skipBackup {',1)"
+
+mutate "kapanis suren yedegi kesmiyor" "$B" ./internal/dbsetup/ "TestShutdown" \
+    "s=s.replace('	defer context.AfterFunc(m.stopping, cancelBackup)()\n','',1)"
+
+NT="TestFuture|TestDeletedDatabaseRaises|TestBackupDue|TestNightly|TestFailing|TestOneFailed|TestBusy|TestStale|TestLong"
+
+mutate "kapali gecen gece atlaniyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('	if night.After(now) {\n		night = night.AddDate(0, 0, -1)\n	}\n','',1)"
+
+mutate "dusen yedek her bakista yineleniyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace(' && now.Sub(lastTry) >= nightlyRetry','',1)"
+
+mutate "mesgul veritabani bir saat bekletiliyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('		return false\n	default:','		return true\n	default:',1)"
+
+mutate "gelecekteki yedek zamanlayiciyi susturuyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('if at.After(covered) && !at.After(now) {','if at.After(covered) {',1)"
+
+mutate "silinen veritabanina alarm aciliyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('err != nil || db.Status != store.DatabaseReady {','err != nil || db.Status == store.DatabaseCreating {',1)"
+
+mutate "eskiyen yedek sessiz" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('if now.Sub(covered) > backupStale {','if now.Sub(covered) > 100*backupStale {',1)"
+
+mutate "basarili yedek alarmi kapatmiyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('		n.alarms.Clear(ctx, BackupAlarmID(appID))\n','',1)"
+
+mutate "uzun yedek nabzi durduruyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('			go func() {','			func() {',1)"
+
+mutate "yarim degistirme eski listeyi goturuyor" "$K" ./internal/store/ "TestDatabaseBackupList" \
+    "s=s.replace('				appID, b.Name, b.SizeBytes, b.SHA256); err != nil {\n				return err','				appID, b.Name, b.SizeBytes, b.SHA256); err != nil {\n				return nil',1)"
+
+mutate "budanan yedek listede kaliyor" "$K" ./internal/store/ "TestDatabaseBackupList" \
+    "s=s.replace('DELETE FROM app_database_backups WHERE app_id = ?','DELETE FROM app_database_backups WHERE app_id = ? AND size_bytes < 0',1)"
 
 restore
 echo

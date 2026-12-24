@@ -161,6 +161,91 @@ code="$(docker wait "$NAME-bos")"
 [[ "$code" == 1 ]] && docker logs "$NAME-bos" 2>&1 | grep -q "data directory is missing" &&
     ok "disk boşsa yeni veritabanı kurulmadı" || bad "boş diskte çıkış $code"
 
+# backup <ad> <yedek-adı> [docker seçenekleri]: yedek işi, kendi diskiyle.
+backup() {
+    local db="$1" name="$2"
+    shift 2
+    docker run --name "$NAME-is-$name" --label "$LABEL" "${LIMITS[@]}" --network "$NAME-$db" \
+        -v "$NAME-dump:$MOUNT" -e KADRAN_DB_MODE=backup -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" \
+        -e "KADRAN_DB_JOB_TOKEN=$token" -e "KADRAN_DB_BACKUP_NAME=$name" "$@" "$NAME" 2>"$work/backup.err"
+}
+on_dump() {
+    docker run --rm --label "$LABEL" --entrypoint bash -v "$NAME-dump:$MOUNT" -w "$MOUNT" "$NAME" -c "$1"
+}
+dumps() { on_dump 'ls | grep "\.dump$" | tr "\n" " "' || true; }
+finished() { [[ "$(tail -n 1 <<<"$1")" == "$token" ]]; }
+
+echo "== Yedek"
+start yedek
+[[ "$(login yedek)" == "$token" ]] || bad "giriş başarısız, yedek ölçülmedi"
+docker volume create --label "$LABEL" "$NAME-dump" >/dev/null
+query yedek "CREATE TABLE y AS SELECT g AS x, md5(g::text) AS m FROM generate_series(1, 300000) g" >/dev/null
+out="$(backup yedek 20260101T000000Z || true)"
+line="$(sed -n "s/^$token 20260101T000000Z //p" <<<"$out")"
+real="$(on_dump 'stat -c %s 20260101T000000Z.dump; sha256sum <20260101T000000Z.dump | cut -d " " -f 1' | paste -sd ' ')"
+finished "$out" && [[ -n "$line" && "$line" == "$real" ]] && ok "alındı, bildirilen boyut ve özet dosyanınki" ||
+    bad "yedek: '$line' / '$real' $(tail -n 3 "$work/backup.err")"
+rows="$(on_dump 'pg_restore -a -t y -f - 20260101T000000Z.dump | grep -cE "^[0-9]+.[0-9a-f]{32}$"')"
+[[ "$rows" == 300000 ]] && ok "dökümde bütün satırlar var" || bad "dökümde $rows satır"
+out="$(backup yedek 20260101T000000Z --name "$NAME-is-ayni" || true)"
+finished "$out" && bad "aynı adın üstüne yazdı" || ok "aynı ad reddedildi"
+out="$(backup yedek ../kotu --name "$NAME-is-kotu" || true)"
+finished "$out" && bad "bozuk ad kabul edildi" || ok "bozuk ad reddedildi"
+
+# Yarıda kesilen yedek: geçici dosya görülene kadar bekle, sonra öldür.
+backup yedek 20260102T000000Z >/dev/null 2>&1 &
+half=""
+for _ in $(seq 100); do
+    half="$(docker exec "$NAME-is-20260102T000000Z" sh -c "ls $MOUNT/*.dump.tmp" 2>/dev/null || true)"
+    [[ -z "$half" ]] || break
+done
+docker kill -s KILL "$NAME-is-20260102T000000Z" >/dev/null 2>&1 || true
+wait || true
+if [[ -z "$half" || "$(on_dump 'ls')" != *.tmp* ]]; then
+    bad "kesme dökümün ortasına denk gelmedi, ölçüm geçersiz"
+elif [[ "$(dumps)" == "20260101T000000Z.dump " ]]; then
+    ok "yarıda ölen yedek listede yok, eskisi duruyor"
+else
+    bad "kesilen yedekten sonra: $(dumps)"
+fi
+
+# Disk dolunca: 1 MB'lık diske sığmaz (pgdump yerine tmpfs).
+out="$(docker run --rm --label "$LABEL" "${LIMITS[@]}" --network "$NAME-yedek" \
+    --tmpfs "$MOUNT:size=1m,uid=999,gid=999" -e KADRAN_DB_MODE=backup \
+    -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" -e "KADRAN_DB_JOB_TOKEN=$token" \
+    -e KADRAN_DB_BACKUP_NAME=20260103T000000Z "$NAME" 2>"$work/backup.err" || true)"
+! finished "$out" && grep -qi "no space left" "$work/backup.err" && ok "dolu diskte başarısız" ||
+    bad "dolu disk: '$out' $(tail -n 2 "$work/backup.err")"
+
+# Aynı durum kalıcı diskte: yarım dosya geride kalmamalı.
+out="$(backup yedek 20260103T000000Z --name "$NAME-is-sinir" --ulimit fsize=1000000 || true)"
+! finished "$out" && [[ "$(on_dump 'ls')" != *.tmp* && "$(dumps)" == "20260101T000000Z.dump " ]] &&
+    ok "başarısız yedek yarım dosya bırakmadı" || bad "başarısız yedekten sonra: $(on_dump 'ls' | tr '\n' ' ')"
+
+query yedek 'TRUNCATE y' >/dev/null
+for day in 3 4 5 6 7 8; do backup yedek "2026010${day}T000000Z" >/dev/null || bad "$day. yedek alınamadı"; done
+[[ "$(dumps | wc -w)" == 7 && "$(on_dump 'ls')" != *.tmp* ]] && ok "yedi yedek duruyor, yarım dosya temizlendi" ||
+    bad "yedi yedek beklenirken: $(on_dump 'ls' | tr '\n' ' ')"
+on_dump ': >20260105T000000Z.sha256; : >20200101T000000Z.sha256' # bozuk ve sahipsiz özet
+docker stop -t 30 "$NAME-yedek" >/dev/null
+before="$(dumps)"
+out="$(backup yedek 20260109T000000Z || true)"
+! finished "$out" && [[ "$(dumps)" == "$before" ]] && ok "veritabanı kapalıyken başarısız, hiçbiri silinmedi" ||
+    bad "kapalı veritabanı: $(dumps)"
+docker start "$NAME-yedek" >/dev/null
+[[ "$(login yedek)" == "$token" ]] || bad "veritabanı yeniden kalkmadı"
+# Saati geri alınmış sunucu: yeni yedeğin adı en eskisi.
+out="$(backup yedek 20250101T000000Z || true)"
+left="$(dumps)"
+finished "$out" && [[ "$left" == 20250101* && "$left" != *20260101* && "$(wc -w <<<"$left")" == 7 ]] &&
+    [[ "$(grep -cE "^$token [0-9TZ]+ [0-9]+ [0-9a-f]{64}$" <<<"$out")" == 7 && "$(on_dump 'ls | grep -c sha256')" == 7 ]] &&
+    ok "sekizincide yalnız en eskisi gitti, yenisi asla" || bad "budama: $left"
+# Kesilmiş döküm: betiğin güvendiği denetim onu gerçekten yakalıyor mu?
+verdict="$(on_dump 'f=20250101T000000Z.dump; pg_restore -f /dev/null $f && echo tam
+    head -c $(($(stat -c %s $f) - 20)) $f >/tmp/k && { pg_restore -f /dev/null /tmp/k 2>/dev/null || echo kesik; }' | paste -sd ' ')"
+[[ "$verdict" == "tam kesik" ]] && ok "tam döküm okundu, kesiği reddedildi" || bad "kesik döküm denetimi: '$verdict'"
+docker rm -f "$NAME-yedek" >/dev/null
+
 echo "== Veri dizini silinip aynı konteyner yeniden başlayınca"
 start silik
 [[ "$(login silik)" == "$token" ]] || bad "giriş başarısız, silme ölçülmedi"

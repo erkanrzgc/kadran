@@ -104,7 +104,7 @@ for g in 01 02 03; do echo eski > "$CIKTI/kadran-hacim-web-202601${g}T000000Z.ta
 
 arsivle; kod=$?
 shopt -s nullglob
-yeni_web=( "$CIKTI"/kadran-hacim-web-2026[0-9][0-9][0-9][0-9]T*Z.tar.zst.age )
+yeni_web=( "$CIKTI"/kadran-hacim-web-20[0-9][0-9][0-9][0-9][0-9][0-9]T*Z.tar.zst.age )
 dene "çıkış 0" '[[ $kod == 0 ]]'
 dene "web için KEEP=2 arşiv kaldı" '[[ ${#yeni_web[@]} == 2 ]]'
 dene "en eski web arşivleri budandı" '[[ ! -e $CIKTI/kadran-hacim-web-20260101T000000Z.tar.zst.age && ! -e $CIKTI/kadran-hacim-web-20260102T000000Z.tar.zst.age ]]'
@@ -119,6 +119,22 @@ dene "içerik: web/veri/a.txt, sahip SAYI olarak 101/101" 'grep -q "101/101 .* w
 dene "sembolik bağ BAĞ olarak (hedef okunmadı)" 'grep -q "^l.* web/veri/kacis -> /etc/shadow" "$KOK/liste"'
 dene "bağın içeriği 0 bayt" '[[ $(ac "$YENI" | tar -xOf - web/veri/kacis | wc -c) == 0 ]]'
 dene "başka uygulamanın verisi bu arşivde YOK" '! grep -q "web-2" "$KOK/liste"'
+
+echo "== Kadran'ın Postgres'i (K-171) =="
+canli=pgdata-0123456789abcdef
+mkdir -p "$HACIM/web/$canli/data" "$HACIM/web/pgdump" "$HACIM/web/veri/$canli" \
+    "$HACIM/web"/{pgdata,pgdata-yedek,db-data,pgdata-0123456789abcdef0,"$canli.old"}
+for d in "$canli/data" pgdump "veri/$canli" pgdata pgdata-yedek db-data pgdata-0123456789abcdef0 "$canli.old"; do
+    echo veri > "$HACIM/web/$d/dosya"
+done
+rm -f "$CIKTI"/kadran-hacim-web-20*; arsivle; kod=$?
+ac "$(ls "$CIKTI"/kadran-hacim-web-20*)" | tar -tf - > "$KOK/liste" 2>&1
+dene "çıkış 0" '[[ $kod == 0 ]]'
+dene "çalışan veri dizini arşivde YOK" '! grep -q "^web/$canli/" "$KOK/liste"'
+for d in pgdump "veri/$canli" pgdata pgdata-yedek db-data pgdata-0123456789abcdef0 "$canli.old"; do
+    dene "arşivde: $d" 'grep -qxF "web/$d/dosya" "$KOK/liste"'
+done
+hacim_kur
 
 echo "== Arşivleyici: reddetmesi gerekenler =="
 chmod 664 "$ETC/offsite.conf"; arsivle; kod=$?
@@ -157,7 +173,7 @@ dene "veritabanı yedekleri şifrelendi" '[[ $(head -1 "$UZAK/kadran-20260926T10
 dene "yarım arşiv (.yaziliyor-) yüklenmedi" '[[ ! -e $UZAK/.yaziliyor-web-20990101T000000Z ]]'
 yukle
 dene "ikinci koşu: yeniden yükleme yok" 'grep -q "uploaded=0 skipped=4 failed=0" "$KOK/cikti"'
-bir="$(ls "$CIKTI"/kadran-hacim-web-2026* | head -1)"; truncate -s 10 "$UZAK/$(basename "$bir")"
+bir="$(ls "$CIKTI"/kadran-hacim-web-20* | head -1)"; truncate -s 10 "$UZAK/$(basename "$bir")"
 yukle
 dene "kesik uzak arşiv yeniden yüklendi" 'grep -q "REMOTE COPY CORRUPT" "$KOK/cikti" && cmp -s "$bir" "$UZAK/$(basename "$bir")"'
 
@@ -170,7 +186,7 @@ echo "== Uzak budama =="
 conf_yaz "OFFSITE_KEEP=1"
 # web'in yerelde İKİ arşivi olsun (biri eski): tek arşiv hep en yeni
 # olduğundan "en yeniyi tut" onu da korurdu ve kural sınanmazdı.
-cp "$(ls "$CIKTI"/kadran-hacim-web-2026*)" "$CIKTI/kadran-hacim-web-20250601T000000Z.tar.zst.age"
+cp "$(ls "$CIKTI"/kadran-hacim-web-20*)" "$CIKTI/kadran-hacim-web-20250601T000000Z.tar.zst.age"
 for g in 01 02 03; do
     echo eski > "$UZAK/kadran-hacim-web-201901${g}T000000Z.tar.zst.age"
     echo eski > "$UZAK/kadran-201901${g}T000000Z.db.age"

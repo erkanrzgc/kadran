@@ -1,8 +1,11 @@
 // Package dbsetup, bir uygulamanın kendi Postgres'ini kurar, durumunu okur ve
 // kaldırır (K-171).
 //
-// Çağıran, her işlem boyunca uygulamanın kilidini (deploy.Coordinator)
-// tutmalı: aynı uygulamada iki işlem birbirinin konteynerini kaldırırdı.
+// Çağıran, Create, Delete ve Revive boyunca uygulamanın kilidini
+// (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
+// konteynerini kaldırırdı. Backup o kilidi istemez: uzun bir döküm dağıtımı ve
+// çöken uygulamanın onarımını bekletmesin (Delete'in son yedeği bekletir:
+// uygulama zaten veritabanını kaybediyor). İşlerin kendi kilidi jobs'tur.
 package dbsetup
 
 import (
@@ -28,11 +31,13 @@ const (
 	envAdminPassword = "KADRAN_DB_ADMIN_PASSWORD" //nolint:gosec // değişken adı, parola değil
 	envAppPassword   = "KADRAN_DB_APP_PASSWORD"   //nolint:gosec // değişken adı, parola değil
 	envJobToken      = "KADRAN_DB_JOB_TOKEN"      //nolint:gosec // değişken adı, değer değil
+	envBackupName    = "KADRAN_DB_BACKUP_NAME"
 
 	modeServer = "server"
 	// modeExisting, veri dizini yoksa kurmaz, hata verir.
 	modeExisting = "existing"
 	modeCheck    = "check"
+	modeBackup   = "backup"
 )
 
 const (
@@ -83,6 +88,10 @@ type Manager struct {
 	commit string
 	memory func() (total, available uint64, ok bool)
 	probe  func(ctx context.Context, addr string) (State, string)
+	now    func() time.Time
+	jobs   jobLocks
+	// stopping bitince süren yedek kesilir (CancelBackupsOn).
+	stopping context.Context //nolint:containedctx // sürecin ömrü, isteğin değil
 }
 
 // New, Manager'ı kurar.
@@ -92,14 +101,22 @@ func New(o Options) (*Manager, error) {
 	}
 	return &Manager{
 		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
-		probe: probe,
+		probe: probe, now: time.Now,
+		stopping: context.Background(),
 	}, nil
 }
+
+// CancelBackupsOn, ctx bitince süren yedeği keser; ilk işlemden önce çağrılır.
+// kadrand kapanırken açık istekleri bekliyor, uzun bir döküm onu systemd
+// öldürene kadar tutardı. Kesilen yedek hiçbir şeyi bozmaz.
+func (m *Manager) CancelBackupsOn(ctx context.Context) { m.stopping = ctx }
 
 // Status, veritabanının kaydı ve konteynerinin durumudur.
 type Status struct {
 	Database store.AppDatabase
 	Running  bool
+	// Backups, yeniden eskiye.
+	Backups []store.DatabaseBackup
 }
 
 // Status, veritabanının durumunu okur; yoksa store.ErrNoDatabase.
@@ -112,7 +129,11 @@ func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	return Status{Database: db, Running: found && c.Running()}, nil
+	backups, err := m.store.ListDatabaseBackups(ctx, appID)
+	if err != nil {
+		return Status{}, err
+	}
+	return Status{Database: db, Running: found && c.Running(), Backups: backups}, nil
 }
 
 // start, tek kopyalı bir konteyneri kurar ve başlatır. Aynı adlı eskisi önce

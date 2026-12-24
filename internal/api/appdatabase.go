@@ -19,6 +19,9 @@ type Databases interface {
 	Create(ctx context.Context, appID string, limits dbsetup.Limits, p dbsetup.Progress) (store.AppDatabase, error)
 	Status(ctx context.Context, appID string) (dbsetup.Status, error)
 	Delete(ctx context.Context, appID string, skipBackup bool) (dbsetup.Deleted, error)
+	// Backup uygulama kilidini istemez; işlerin kendi kilidi var.
+	Backup(ctx context.Context, appID string) (store.DatabaseBackup, error)
+	Backups(ctx context.Context, appID string) ([]store.DatabaseBackup, error)
 }
 
 // CreateDatabase, uygulamaya bir Postgres kurar ve ilerleyişini akıtır.
@@ -78,7 +81,60 @@ func (s *Server) GetDatabase(
 	if err != nil {
 		return nil, appError(err)
 	}
-	return &kadranv1.GetDatabaseResponse{Database: databaseToProto(st.Database, st.Running)}, nil
+	db := databaseToProto(st.Database, st.Running)
+	if len(st.Backups) > 0 {
+		if db.LastBackup, err = databaseBackupToProto(st.Backups[0]); err != nil {
+			return nil, appError(err)
+		}
+	}
+	return &kadranv1.GetDatabaseResponse{Database: db}, nil
+}
+
+// BackupDatabase, veritabanını hemen yedekler.
+func (s *Server) BackupDatabase(
+	ctx context.Context, req *kadranv1.BackupDatabaseRequest,
+) (*kadranv1.BackupDatabaseResponse, error) {
+	const action = "db.backup"
+	appID := req.GetAppId()
+	tgt, params := appTarget(appID), map[string]string{}
+
+	taken, err := s.databases.Backup(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, appError(err))
+	}
+	if s.alarms != nil {
+		s.alarms.Clear(ctx, dbsetup.BackupAlarmID(appID))
+	}
+	params["name"] = taken.Name
+	params["size_bytes"] = strconv.FormatUint(taken.SizeBytes, 10)
+	params["sha256"] = taken.SHA256
+	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
+		return nil, err
+	}
+	backup, err := databaseBackupToProto(taken)
+	if err != nil {
+		return nil, appError(err)
+	}
+	return &kadranv1.BackupDatabaseResponse{Backup: backup}, nil
+}
+
+// ListDatabaseBackups, yedekleri listeler.
+func (s *Server) ListDatabaseBackups(
+	ctx context.Context, req *kadranv1.ListDatabaseBackupsRequest,
+) (*kadranv1.ListDatabaseBackupsResponse, error) {
+	list, err := s.databases.Backups(ctx, req.GetAppId())
+	if err != nil {
+		return nil, appError(err)
+	}
+	resp := &kadranv1.ListDatabaseBackupsResponse{}
+	for _, b := range list {
+		backup, err := databaseBackupToProto(b)
+		if err != nil {
+			return nil, appError(err)
+		}
+		resp.Backups = append(resp.Backups, backup)
+	}
+	return resp, nil
 }
 
 // DeleteDatabase, veritabanını kaldırır; veri diskte kalır.
@@ -100,9 +156,10 @@ func (s *Server) DeleteDatabase(
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, appError(err))
 	}
-	// Gözetmen artık bu veritabanına bakmıyor; açık alarmı başka kapatan yok.
+	// Gözetmen artık bu veritabanına bakmıyor; açık alarmlarını başka kapatan yok.
 	if s.alarms != nil {
 		s.alarms.Clear(ctx, alarm.KindDatabaseDown+":"+appID)
+		s.alarms.Clear(ctx, dbsetup.BackupAlarmID(appID))
 	}
 	params["data_volume_kept"] = deleted.DataVolume
 	params["url_removed"] = strconv.FormatBool(deleted.URLRemoved)
@@ -127,6 +184,16 @@ func databaseToProto(db store.AppDatabase, running bool) *kadranv1.Database {
 		DataVolume:   db.DataVolume,
 		CreatedAt:    timestamppb.New(db.CreatedAt),
 	}
+}
+
+func databaseBackupToProto(b store.DatabaseBackup) (*kadranv1.DatabaseBackup, error) {
+	at, err := b.TakenAt()
+	if err != nil {
+		return nil, err
+	}
+	return &kadranv1.DatabaseBackup{
+		Name: b.Name, SizeBytes: b.SizeBytes, Sha256: b.SHA256, TakenAt: timestamppb.New(at),
+	}, nil
 }
 
 var databaseStatuses = map[store.DatabaseStatus]kadranv1.DatabaseStatus{

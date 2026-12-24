@@ -70,6 +70,11 @@ func (p Progress) output(data []byte, isStderr bool) error {
 // imaj commit'i kullanılır. Kayıt imajdan SONRA açılır; derlenemeyen imaj
 // geride bir şey bırakmaz.
 func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Progress) (store.AppDatabase, error) {
+	unlock, err := m.jobs.take(appID)
+	if err != nil {
+		return store.AppDatabase{}, err
+	}
+	defer unlock()
 	db, resuming, err := m.plan(ctx, appID, limits)
 	if err != nil {
 		return store.AppDatabase{}, err

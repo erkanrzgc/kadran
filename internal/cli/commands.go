@@ -118,10 +118,12 @@ func tree() []Command {
 				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).backupCreateFlags)},
 				{Name: "list", Class: ClassRead, flags: fsOnly((*cli).backupListFlags)},
 			}},
-		{Name: "db", Args: "<create|status|delete> <app> [target]", Summary: "gives an app its own Postgres database",
+		{Name: "db", Args: "<create|status|backup|backups|delete> <app> [target]", Summary: "gives an app its own Postgres database",
 			run: (*cli).runDB, Subs: []Command{
 				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).dbCreateFlags)},
 				{Name: "status", Class: ClassRead, flags: fsOnly((*cli).dbStatusFlags)},
+				{Name: "backup", Class: ClassChange, flags: fsOnly((*cli).dbBackupFlags)},
+				{Name: "backups", Class: ClassRead, flags: fsOnly((*cli).dbBackupsFlags)},
 				{Name: "delete", Class: ClassDanger, flags: fsOnly((*cli).dbDeleteFlags)},
 			}},
 		{Name: "domain", Args: "check <domain> [target]", Summary: "checks a domain's DNS, ports and certificate",

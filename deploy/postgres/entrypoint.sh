@@ -6,7 +6,9 @@
 #   existing var olan veritabanını çalıştırır; veri dizini yoksa hata verir
 #   check    "db" adına uygulama rolüyle bağlanır, başarıda iş değerini yazar
 #   backup   "db"nin dökümünü alır, eskileri budar, kalanları bildirir
-#   restore  bir dökümü yeni bir veritabanına yükler ve "app"in yerine koyar
+#   load     bir dökümü "app"in yanına, app_new adıyla yükler
+#   swap     app_new'i "app"in yerine koyar, eskisi app_old olur
+#   discard  yerine konmayan app_new'i siler
 set -Eeuo pipefail
 
 # Disk buraya bağlanır; taban imajın VOLUME yolu da budur. Kurulum dizini ile
@@ -19,6 +21,8 @@ readonly SETUP="$ROOT/setup.tmp"
 readonly STARTED=/tmp/kadran-db-started
 readonly ADMIN=kadran_admin
 readonly KEEP_BACKUPS=7
+# Yükleme sürerken boş kalması gereken yer: çalışan veritabanı da aynı diskte.
+readonly RESERVE=$((512 << 20))
 
 fail() {
     echo "kadran-postgres: $*" >&2
@@ -161,9 +165,18 @@ admin() {
         -h db -U "$ADMIN" -d postgres "$@"
 }
 
-# restore, yedeği yeni bir veritabanına UYGULAMA rolüyle yükler: yedekteki kod
-# yönetici olarak çalışmaz. Ad değiştirmeye kadar "app"e dokunulmaz.
-restore() {
+# drop_database <ad>: varsa siler. Sahibi onu şablon yapmışsa düz DROP reddedilir.
+drop_database() {
+    admin >/dev/null <<SQL
+SELECT format('ALTER DATABASE %I IS_TEMPLATE false', datname) FROM pg_database WHERE datname = '$1' \gexec
+DROP DATABASE IF EXISTS $1 WITH (FORCE);
+SQL
+}
+
+# load, yedeği yeni bir veritabanına UYGULAMA rolüyle yükler: yedekteki kod
+# yönetici olarak çalışmaz. "app"e hiç dokunmaz; nerede kesilirse kesilsin
+# geride yalnız app_new kalır.
+load() {
     : "${KADRAN_DB_ADMIN_PASSWORD:?}" "${KADRAN_DB_APP_PASSWORD:?}" "${KADRAN_DB_JOB_TOKEN:?}"
     local name="${KADRAN_DB_BACKUP_NAME:-}"
     [[ "$name" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || fail "invalid backup name"
@@ -173,53 +186,81 @@ restore() {
     [[ "$(sha256sum <"$name.dump" | cut -d ' ' -f 1)" == "${KADRAN_DB_BACKUP_SHA256:?}" ]] ||
         fail "the backup $name is damaged: its checksum does not match"
 
-    # app_old önceki geri yüklemeden, app_new yarıda kalmış birinden kalır.
-    admin -c 'DROP DATABASE IF EXISTS app_new WITH (FORCE)' \
-        -c 'DROP DATABASE IF EXISTS app_old WITH (FORCE)' >/dev/null
-    check_space "$name.dump"
+    drop_database app_new
+    # app_old, son geri yüklemenin yerinden ettiği veri; yalnız yer yoksa gider.
+    if ! enough_space "$name.dump"; then
+        drop_database app_old
+        enough_space "$name.dump" || fail "not enough free disk space to load the backup"
+    fi
     admin -c 'CREATE DATABASE app_new OWNER app TEMPLATE template0' \
         -c 'REVOKE ALL ON DATABASE app_new FROM PUBLIC' >/dev/null
-    PGPASSWORD="$KADRAN_DB_APP_PASSWORD" pg_restore -w -h db -U app -d app_new \
-        --exit-on-error --no-owner --no-acl "$name.dump" || {
-        admin -c 'DROP DATABASE IF EXISTS app_new WITH (FORCE)' >/dev/null || true
-        fail "the backup could not be loaded"
-    }
 
-    # Bundan sonra ölen işin sonucu belirsizdir; kadrand bunu bilmeli.
-    printf '%s swapping\n' "$KADRAN_DB_JOB_TOKEN"
-    swap || fail "the app kept its connections open, the data was not changed"
+    # PGOPTIONS: uygulama rolü salt okunur ayarlanmış olabilir.
+    PGPASSWORD="$KADRAN_DB_APP_PASSWORD" PGOPTIONS='-c default_transaction_read_only=off' \
+        pg_restore -w -h db -U app -d app_new --exit-on-error --no-owner --no-acl "$name.dump" &
+    local loader=$!
+    while kill -0 "$loader" 2>/dev/null; do
+        if (($(free_bytes) < RESERVE)); then
+            kill "$loader" 2>/dev/null || true
+            fail "the disk is almost full, loading stopped"
+        fi
+        sleep 1
+    done
+    wait "$loader" || fail "the backup could not be loaded"
     printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
 }
 
-# check_space <döküm>: eski ve yeni kopya bir süre birlikte durur. Yeni kopyanın
-# boyutu bilinmiyor; bugünkü veri ile sıkıştırılmış dökümün üç katının toplamı
-# istenir. Döküm ve veri dizini aynı dosya sisteminde.
-check_space() {
-    local size need free
+free_bytes() { df --output=avail -B1 "$ROOT" | tail -n 1; }
+
+# enough_space <döküm>: kaba bir ön denetim. Yer, bugünkü verinin yedeğine ve
+# yeni kopyaya yetmeli; yeni kopyanın boyutu bilinmiyor, sıkıştırılmış dökümün
+# üç katı sayılır. Aşarsa yükleme sürerken RESERVE durdurur.
+enough_space() {
+    local size
     size="$(admin -c "SELECT pg_database_size('app')")"
-    need=$((size + 3 * $(stat -c %s "$1")))
-    free="$(df --output=avail -B1 . | tail -n 1)"
-    ((free > need)) || fail "not enough free disk: $((need >> 20)) MB needed, $((free >> 20)) MB free"
+    (($(free_bytes) > size + 3 * $(stat -c %s "$1") + RESERVE))
 }
 
 # swap, iki adı TEK işlemde değiştirir: nerede kesilirse kesilsin "app" ya eski
 # ya yeni veridir. Bağlı istemci varken ad değişmez; kesilenler hemen geri
 # bağlanabildiği için birkaç kez denenir.
+#
+# Sonuca psql'in dediğiyle değil yeni veritabanının adıyla karar verilir:
+# yanıtı kaybolan COMMIT işlemi yapmış olabilir. "unchanged" satırı, verinin
+# değişmediği KANITLANINCA yazılır.
 swap() {
-    local try
-    for try in {1..20}; do
-        admin >/dev/null <<'SQL' && return
-SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'app';
+    : "${KADRAN_DB_ADMIN_PASSWORD:?}" "${KADRAN_DB_JOB_TOKEN:?}"
+    export PGCONNECT_TIMEOUT=10
+    local oid name=""
+    oid="$(admin -c "SELECT oid FROM pg_database WHERE datname = 'app_new'")"
+    if [[ -z "$oid" ]] || ! drop_database app_old; then
+        printf '%s unchanged\n' "$KADRAN_DB_JOB_TOKEN"
+        fail "the loaded data could not be put in place"
+    fi
+    for _ in {1..20}; do
+        admin >/dev/null <<'SQL' || true
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('app', 'app_new');
 BEGIN;
 ALTER DATABASE app RENAME TO app_old;
 ALTER DATABASE app_new RENAME TO app;
 COMMIT;
 SQL
-        echo "kadran-postgres: the app is still connected, trying again ($try)" >&2
+        name="$(admin -c "SELECT datname FROM pg_database WHERE oid = $oid")" || name=""
+        if [[ "$name" == app ]]; then
+            printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
+            return
+        fi
         sleep 0.5
     done
-    admin -c 'DROP DATABASE IF EXISTS app_new WITH (FORCE)' >/dev/null || true
-    return 1
+    [[ "$name" != app_new ]] || printf '%s unchanged\n' "$KADRAN_DB_JOB_TOKEN"
+    fail "the databases could not be switched, the app may be keeping its connections open"
+}
+
+discard() {
+    : "${KADRAN_DB_ADMIN_PASSWORD:?}" "${KADRAN_DB_JOB_TOKEN:?}"
+    export PGCONNECT_TIMEOUT=10
+    drop_database app_new
+    printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
 }
 
 case "${KADRAN_DB_MODE:-}" in
@@ -230,6 +271,8 @@ existing)
     ;;
 check) check ;;
 backup) backup ;;
-restore) restore ;;
+load) load ;;
+swap) swap ;;
+discard) discard ;;
 *) fail "unknown mode" ;;
 esac

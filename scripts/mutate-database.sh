@@ -370,14 +370,23 @@ RT="TestRestore"
 mutate "secilen yedek korunmuyor" "$R" ./internal/dbsetup/ "$RT" \
     "s=s.replace('m.backup(ctx, db, name)','m.backup(ctx, db, \"\")',1)"
 
-mutate "kanitsiz geri yukleme basarili" "$R" ./internal/dbsetup/ "$RT" \
+mutate "yuklenmeyen yedek yerine konuyor" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('	if !out.done {\n		return refuse(\"the backup could','	if !out.done && db.AppID == \"\" {\n		return refuse(\"the backup could',1)"
+
+mutate "kanitsiz degistirme basarili" "$R" ./internal/dbsetup/ "$RT" \
     "s=s.replace('if out.done {','if out.done || err == nil {',1)"
 
-mutate "son adimda kesilen is veri ayni diyor" "$R" ./internal/dbsetup/ "$RT" \
-    "s=s.replace('if slices.Contains(out.lines, jobSwapping) {','if slices.Contains(out.lines, jobSwapping+name) {',1)"
+mutate "sonucu bilinmeyen is veri ayni diyor" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('if slices.Contains(out.lines, jobUnchanged) {','if err == nil {',1)"
+
+mutate "kopan istemci degistirmeyi yarida birakiyor" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('context.WithTimeout(context.WithoutCancel(ctx), swapTimeout)','context.WithTimeout(ctx, swapTimeout)',1)"
+
+mutate "basarisiz yukleme diskte kaliyor" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('	if err := m.load(ctx, db, chosen, p); err != nil {\n		m.discard(ctx, db)','	if err := m.load(ctx, db, chosen, p); err != nil {',1)"
 
 mutate "yedegin ozeti ise verilmiyor" "$R" ./internal/dbsetup/ "$RT" \
-    "s=s.replace('envBackupSHA256: list[i].SHA256','envBackupSHA256: list[i].Name',1)"
+    "s=s.replace('envBackupSHA256: b.SHA256','envBackupSHA256: b.Name',1)"
 
 UT="TestUpgrade|TestFailedUpgrade|TestDisconnect|TestSameVersion"
 
@@ -397,7 +406,10 @@ mutate "uygulamanin commitine yukseltiliyor" "$W" ./internal/dbsetup/ "$UT" \
     "s=s.replace('if err := m.checkSource(ctx, appID); err != nil {','if err := m.checkSource(ctx, appID); err != nil && db.AppID == \"\" {',1)"
 
 mutate "kaybolan konteyner kurulmuyor" "$W" ./internal/dbsetup/ "$UT" \
-    "s=s.replace('err != nil || found {','err != nil || db.AppID != \"\" {',1)"
+    "s=s.replace('	if !found {','	if !found && db.AppID == \"\" {',1)"
+
+mutate "girisi bozuk veritabani yukseltiliyor" "$W" ./internal/dbsetup/ "$UT" \
+    "s=s.replace('	if works {\n		return nil','	if works || !works {\n		return nil',1)"
 
 mutate "adres onarimi kullanicinin degerini eziyor" "$D" ./internal/store/ "TestRestoreDatabaseURL" \
     "a,b=s.split('func (s *Store) RestoreDatabaseURL',1); b=_S(b).replace('if _, ok := env[DatabaseURLKey]; ok {','if _, ok := env[DatabaseURLKey]; ok && len(env) > 1000 {',1); s=a+'func (s *Store) RestoreDatabaseURL'+b"

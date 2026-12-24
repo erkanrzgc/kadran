@@ -63,7 +63,7 @@ func TestFailedUpgradeGoesBack(t *testing.T) {
 func TestUpgradeNeedsABackup(t *testing.T) {
 	f, _ := backupFixture(t)
 	f.m.commit = newCommit
-	f.host.jobOutput = func(string) []logFrame { return nil }
+	f.host.brokenMode, f.host.brokenOutput = modeBackup, func(string) []logFrame { return nil }
 	f.host.log = nil
 	_, err := f.upgrade(t.Context())
 	wantRefusal(t, err, "nothing was changed")
@@ -154,4 +154,30 @@ func TestCreateRestoresALostURL(t *testing.T) {
 	remove()
 	_, err = f.create(t.Context(), Limits{MemoryBytes: 1 << 30})
 	wantRefusal(t, err, "already has a database")
+}
+
+// Eski imajı silinmiş ama konteyneri çalışan veritabanı yeni sürüme geçebilmeli.
+func TestUpgradeRebuildsAMissingOldImage(t *testing.T) {
+	f, _ := backupFixture(t)
+	f.m.commit = newCommit
+	delete(f.host.images, testCommit)
+	if _, err := f.upgrade(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.runs(t, newCommit)
+	if !f.host.images[testCommit] {
+		t.Error("dönülecek imaj yok")
+	}
+}
+
+// Zaten giriş kabul etmeyen veritabanında yeni sürüm de "başarısız" görünürdü.
+func TestUpgradeNeedsAWorkingLogin(t *testing.T) {
+	f, _ := backupFixture(t)
+	f.m.commit, f.host.brokenLogin = newCommit, true
+	f.host.log = nil
+	_, err := f.upgrade(t.Context())
+	wantRefusal(t, err, "nothing was upgraded")
+	if slices.Contains(f.host.log, "stop db") || slices.Contains(f.host.log, "build") {
+		t.Errorf("çağrılar %v", f.host.log)
+	}
 }

@@ -12,7 +12,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   it. `db status` and `db delete` show and remove it; the data files stay on disk.
 - Nightly database backups at 22:30 UTC, seven kept, with a `database_backup` alarm when one fails or is
   overdue. `db backup` takes one now, `db backups` lists them (K-171).
-- `db restore <app> <backup>` goes back to a backup, after backing up the current data. `db upgrade <app>`
+- `db restore <app> <backup>` goes back to a backup. The current data is backed up and stays in use until the last step. `db upgrade <app>`
   moves a database to the Postgres image of the server's version and goes back if it does not start (K-171).
 - A `database_down` alarm when a database does not stay up. After a server restart databases start before
   apps (K-171).

@@ -40,7 +40,9 @@ const (
 	modeExisting = "existing"
 	modeCheck    = "check"
 	modeBackup   = "backup"
-	modeRestore  = "restore"
+	modeLoad     = "load"
+	modeSwap     = "swap"
+	modeDiscard  = "discard"
 )
 
 const (

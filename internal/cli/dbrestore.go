@@ -52,7 +52,7 @@ func (c *cli) consumeDBRestore(app, name string, stream kadranv1.KadranService_R
 	previous := last.GetRestored().GetPrevious().GetName()
 	fmt.Fprintf(c.stdout, "\nThe database of %s now has the data of %s.\n"+
 		"The data from just before is backup %s; to go back: kadran db restore %s %s\n"+
-		"⚠ Anything the app wrote while the restore was running is not in either one. The replaced database stays "+
+		"⚠ Anything the app wrote after that backup is only in the replaced database. It stays "+
 		"on the server as app_old until the next restore.\n",
 		app, name, previous, app, previous)
 	return ExitOK

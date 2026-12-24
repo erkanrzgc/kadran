@@ -67,30 +67,48 @@ func (m *Manager) Upgrade(ctx context.Context, appID string, p Progress) (store.
 	return next, nil
 }
 
-// repair, imajı aynı commit'te kalınacaksa ya da konteyner kaybolmuşsa yeniden
-// derler, kaybolan konteyneri veri diskiyle kurar.
+// repair, veritabanını kayıttaki commit'in imajıyla çalışır hale getirir ve
+// giriş dener: yükseltme başarısız olursa dönülecek yer burası.
+//
+// Giriş denemesi de o imajdan bir konteynerdir. Başka sürüme geçilirken imaj
+// yalnız bu deneme başlatılamazsa derlenir: eski bir imaj artık derlenemiyor
+// olabilir ve bu, yeni sürüme geçmeyi engellememeli.
 func (m *Manager) repair(ctx context.Context, db store.AppDatabase, p Progress) error {
 	_, found, err := m.server(ctx, db.AppID)
 	if err != nil {
 		return err
 	}
 	if found && db.SourceCommit != m.commit {
-		return nil
+		if works, err := m.checkLogin(ctx, db, p); err == nil {
+			return loginResult(works)
+		}
 	}
 	if err := p.step("Rebuilding the current Postgres image"); err != nil {
 		return err
 	}
-	if err := m.buildImage(ctx, db, p); err != nil || found {
+	if err := m.buildImage(ctx, db, p); err != nil {
 		return err
 	}
-	if err := p.step("Starting the missing database container"); err != nil {
+	check := m.checkLogin
+	if !found {
+		if err := p.step("Starting the missing database container"); err != nil {
+			return err
+		}
+		check = m.restartWith
+	}
+	works, err := check(ctx, db, p)
+	if err != nil {
 		return err
 	}
-	works, err := m.restartWith(ctx, db, p)
-	if err == nil && !works {
-		err = refuse("the database container was rebuilt but did not accept a login — its last log lines are above")
+	return loginResult(works)
+}
+
+func loginResult(works bool) error {
+	if works {
+		return nil
 	}
-	return err
+	return refuse("the database does not accept a login with its recorded password, nothing was upgraded — " +
+		"its last log lines are above")
 }
 
 // replace, konteyneri yeni imajla değiştirir. İstemci koparsa da sürer: yarıda

@@ -11,7 +11,7 @@ Kurallar PR 3 ile aynı. Yürütücü değişmez (2991/2991).
 1. **Ad değiştirme tek işlemdedir.** `app → app_old` ve `app_new → app` aynı transaction'da: ya ikisi ya hiçbiri. Önce
    "yeni bağlantı kabul etme" denmez; tam o anda ölen bir iş uygulamayı kendi verisinden kilitlerdi. Bunun yerine
    bağlantılar kesilip değiştirme denenir, araya bağlantı girerse birkaç kez yinelenir.
-2. **Geri yükleme öncesi yedek seçilen yedeği budamaz.** Yedek işine korunacak ad verilir; o sırada sekiz yedek olabilir.
+2. **Sıra: yükle, yedekle, değiştir.** Üç ayrı iş (incelemeden sonra değişti, gerekçe K-171). Yedek seçilen yedeği budamaz. Yedek işine korunacak ad verilir; o sırada sekiz yedek olabilir.
 3. **Yedeğin özeti kayıttakiyle karşılaştırılır.** Tutmazsa hiçbir şey değişmeden durulur.
 4. **`db restore` onay ister** (CLI'da tehlikeli sınıf): bugünkü veri yerine yedekteki gelir.
 5. **`db upgrade` geri dönebilir.** Yeni imaj derlenir, yedek alınır, konteyner yeni imajla kurulur, giriş denenir. Giriş

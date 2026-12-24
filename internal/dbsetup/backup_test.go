@@ -38,7 +38,7 @@ func TestBackupIsRecorded(t *testing.T) {
 	f, now := backupFixture(t)
 	var c *fakeContainer
 	f.host.onJobLogs = func() { c = f.host.containers[appdb.JobReleaseID] }
-	got, err := f.m.Backup(t.Context(), "blog", Progress{})
+	got, err := f.m.Backup(t.Context(), "blog")
 	if err != nil || got.Name != "20261225T223000Z" || got.SizeBytes != 1234 {
 		t.Fatalf("yedek %+v (hata: %v)", got, err)
 	}
@@ -52,7 +52,7 @@ func TestBackupIsRecorded(t *testing.T) {
 
 	for range 7 {
 		*now = now.Add(24 * time.Hour)
-		if _, err := f.m.Backup(t.Context(), "blog", Progress{}); err != nil {
+		if _, err := f.m.Backup(t.Context(), "blog"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -81,12 +81,12 @@ func TestUnprovenBackupIsAFailure(t *testing.T) {
 	} {
 		t.Run(reason, func(t *testing.T) {
 			f, now := backupFixture(t)
-			if _, err := f.m.Backup(t.Context(), "blog", Progress{}); err != nil {
+			if _, err := f.m.Backup(t.Context(), "blog"); err != nil {
 				t.Fatal(err)
 			}
 			*now = now.Add(24 * time.Hour)
 			f.host.jobOutput = frames
-			if got, err := f.m.Backup(t.Context(), "blog", Progress{}); err == nil {
+			if got, err := f.m.Backup(t.Context(), "blog"); err == nil {
 				t.Fatalf("başarılı sayıldı: %+v", got)
 			}
 			if names := f.backupNames(t); names != "20261225T223000Z" {
@@ -107,13 +107,13 @@ func TestOneJobAtATime(t *testing.T) {
 		f.host.onJobLogs = nil
 		_, err := f.m.Delete(t.Context(), "blog", true)
 		wantRefusal(t, err, "another job")
-		_, err = f.m.Backup(t.Context(), "blog", Progress{})
+		_, err = f.m.Backup(t.Context(), "blog")
 		wantRefusal(t, err, "another job")
-		if _, err := f.m.Backup(t.Context(), "web", Progress{}); !errors.Is(err, store.ErrNoDatabase) {
+		if _, err := f.m.Backup(t.Context(), "web"); !errors.Is(err, store.ErrNoDatabase) {
 			t.Errorf("öteki uygulama: %v", err)
 		}
 	}
-	if _, err := f.m.Backup(t.Context(), "blog", Progress{}); err != nil {
+	if _, err := f.m.Backup(t.Context(), "blog"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.m.Delete(t.Context(), "blog", true); err != nil {
@@ -123,12 +123,12 @@ func TestOneJobAtATime(t *testing.T) {
 
 func TestBackupNeedsAReadyDatabase(t *testing.T) {
 	f := newFixture(t)
-	if _, err := f.m.Backup(t.Context(), "blog", Progress{}); !errors.Is(err, store.ErrNoDatabase) {
+	if _, err := f.m.Backup(t.Context(), "blog"); !errors.Is(err, store.ErrNoDatabase) {
 		t.Errorf("hata %v", err)
 	}
 	f.host.brokenLogin = true
 	_, _ = f.create(t.Context(), Limits{})
-	_, err := f.m.Backup(t.Context(), "blog", Progress{})
+	_, err := f.m.Backup(t.Context(), "blog")
 	wantRefusal(t, err, "not ready")
 	_, err = f.m.Delete(t.Context(), "blog", false)
 	wantRefusal(t, err, "-skip-backup")
@@ -166,7 +166,7 @@ func TestFinishedBackupSurvivesADisconnect(t *testing.T) {
 		defer cancel()
 		return []logFrame{{data: k + " 20261225T223000Z 9 " + strings.Repeat("a", 64) + "\n" + k + "\n"}}
 	}
-	if _, err := f.m.Backup(ctx, "blog", Progress{}); err != nil {
+	if _, err := f.m.Backup(ctx, "blog"); err != nil {
 		t.Fatal(err)
 	}
 	if f.backupNames(t) == "" {

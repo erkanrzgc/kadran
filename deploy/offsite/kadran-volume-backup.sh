@@ -26,6 +26,9 @@
 # root'a eşdeğer bir birim demek. Veritabanı taşıyan uygulamalar önce
 # dökümü hacme almalı (pg_dump, `sqlite3 .backup`); döküm dosyası
 # tutarlıdır. README'de de yazıyor.
+#
+# Kadran'ın kurduğu Postgres'in çalışan dizini (pgdata-<16 onaltılık>) bu
+# yüzden HİÇ arşivlenmez; gece dökümleri (pgdump) arşivlenir (K-171).
 set -uo pipefail
 umask 0027
 export LC_ALL=C   # glob sırası = damga sırası; yerel ayar sıralamayı değiştirmesin
@@ -101,6 +104,8 @@ trap 'rm -rf "$TMP"' EXIT
 DAMGA="$(date -u +%Y%m%dT%H%M%SZ)"
 DAMGA_GLOB='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z'
 
+printf -v ONALTILIK '[0-9a-f]%.0s' {1..16}
+
 # arsivle <uygulama> — tek uygulamanın bütün hacimleri, tek arşiv.
 #
 # Arşiv önce gizli bir adla yazılıyor, ancak her aşama başarılıysa
@@ -117,7 +122,11 @@ arsivle() {
     #   İÇERİĞİ girerdi (ölçüldü: 0 bayt vs 933 bayt).
     # --numeric-owner: konteynerin kullanıcısı (ör. uid 101) host'ta
     #   başka birinin adına denk gelebilir; geri yüklemede sayı korunmalı.
-    tar --one-file-system --numeric-owner -C "$VOLUMES_DIR" -cf - "$uyg" 2>"$TMP/tar.err" |
+    # --anchored + --no-wildcards-match-slash: yalnız uygulamanın kendi
+    #   dizinindeki o ad; kullanıcının iç dizinlerinde aynı ad arşivlenir.
+    #   Ad kullanıcıya kapalı (internal/appdb/names.go).
+    tar --one-file-system --numeric-owner --anchored --no-wildcards-match-slash \
+        --exclude="$uyg/pgdata-$ONALTILIK" -C "$VOLUMES_DIR" -cf - "$uyg" 2>"$TMP/tar.err" |
         zstd -q |
         age -r "$ALICI" > "$gecici" 2>"$TMP/age.err"
     kodlar=("${PIPESTATUS[@]}")

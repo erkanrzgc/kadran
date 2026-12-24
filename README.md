@@ -326,8 +326,12 @@ kadran deploy site your-server
 apps cannot reach it. The passwords are generated on the server, sealed, and never printed. If the
 command is interrupted, run it again to finish.
 
-- **There are no backups of app databases yet.** `db delete` needs `-skip-backup` for that reason. It
-  leaves the data files on disk.
+- Every database is backed up at 22:30 UTC each night, and the last seven backups are kept. `db backup`
+  takes one now, `db backups` lists them. A failing or overdue backup raises a `database_backup` alarm.
+- **Backups are on the same disk as the database.** Set up the
+  [volume backup](deploy/offsite/README.md#volume-backup--app-data-k-111) to copy them off the server.
+- `db delete` takes a final backup first and removes nothing if that fails; `-skip-backup` skips it. The
+  data files stay on disk.
 - After a server restart databases start before apps. Kadran restarts a stopped database and raises a
   `database_down` alarm if it does not stay up. One that runs but does not answer only raises the alarm.
 - The defaults, 256 MB of memory and half a core, are also the minimum.

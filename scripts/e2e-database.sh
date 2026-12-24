@@ -182,12 +182,31 @@ running && bad "kadrand yokken kalktı; yukarıdaki yeşiller bir şey kanıtlam
 start_kadrand
 came_back "kadrand açılınca" "$before"
 
+echo "== Yedek"
+backup_files() { find "$VOLUMES" -path "*/$APP/pgdump/*.dump" 2>/dev/null; }
+contains "henüz yedek yok" "NO BACKUPS" "$(kadran db backups "$APP" "$TARGET" 2>&1)"
+out="$(kadran db backup "$APP" "$TARGET" 2>&1)"
+check "db backup çıkış kodu" 0 "$?"
+name="$(grep -oE '[0-9]{8}T[0-9]{6}Z' <<<"$out" | head -n 1)"
+check "döküm diskte" "$name.dump" "$(basename "$(backup_files)")"
+contains "listede" "$name" "$(kadran db backups "$APP" "$TARGET" 2>&1)"
+contains "durum yedeği gösteriyor" "own disk" "$(kadran db status "$APP" "$TARGET" 2>&1)"
+check "iş konteyneri kalmadı" 1 "$(docker ps -aq --filter "name=^kadran_${APP}_" | wc -l)"
+
 echo "== Silme"
-kadran db delete "$APP" "$TARGET" >/dev/null 2>&1
-check "-skip-backup olmadan reddedildi" 1 "$?"
-running && ok "reddedilen silme konteynere dokunmadı" || bad "reddedilen silme konteyneri durdurdu"
-out="$(kadran db delete -skip-backup "$APP" "$TARGET" 2>&1)"
+before="$(started_at)"
+dump_dir="$(dirname "$(backup_files)")"
+chmod 0555 "$dump_dir" # yazılamayan yedek diski
+kadran db delete "$APP" "$TARGET" >"$WORK/refused" 2>&1
+check "yedek alınamayınca silinmedi" 1 "$?"
+contains "sebebi söylendi" "nothing was deleted" "$(<"$WORK/refused")"
+chmod 0755 "$dump_dir"
+[[ "$(started_at)" == "$before" ]] && data_intact && ok "reddedilen silme konteynere dokunmadı" ||
+    bad "reddedilen silmeden sonra veritabanı aynı değil"
+out="$(kadran db delete "$APP" "$TARGET" 2>&1)"
 check "db delete çıkış kodu" 0 "$?"
+check "son yedek alındı" 2 "$(backup_files | wc -l)"
+check "veritabanı silinince yedekler listede" 2 "$(kadran db backups "$APP" "$TARGET" 2>&1 | grep -cE '^[0-9]{8}T')"
 contains "diskte kalan veri söylendi" "IS STILL ON DISK" "$out"
 # Gözetmen iki saniyede bir bakıyor; silineni geri getirmemeli.
 sleep 6

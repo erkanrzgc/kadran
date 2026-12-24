@@ -168,6 +168,14 @@ service KadranService {
   // diskte kalır.
   rpc DeleteDatabase(DeleteDatabaseRequest) returns (DeleteDatabaseResponse);
 
+  // BackupDatabase, uygulamanın veritabanını hemen yedekler. Uzun sürebilir;
+  // uygulamanın dağıtımını bekletmez.
+  rpc BackupDatabase(BackupDatabaseRequest) returns (BackupDatabaseResponse);
+
+  // ListDatabaseBackups, yedekleri yeniden eskiye listeler; veritabanı
+  // silinmiş olsa da.
+  rpc ListDatabaseBackups(ListDatabaseBackupsRequest) returns (ListDatabaseBackupsResponse);
+
   // CreateBackup, kontrol düzlemi veritabanının anlık bir yedeğini alır.
   //
   // Zamanlı yedekleme zaten arka planda koşuyor (--backup-interval);
@@ -286,7 +294,7 @@ message AlarmInfo {
   string id = 1;
 
   // Alarm türü: heal_exhausted, backup_failed, proxy_unreconciled,
-  // disk_low, database_down, login_lockout, login_recovery.
+  // disk_low, database_down, database_backup, login_lockout, login_recovery.
   string kind = 2;
 
   // Neyin bozuk olduğu: uygulama kimliği, "kadran.db" ya da "host".
@@ -1194,6 +1202,33 @@ message Database {
   string source_commit = 6;
   string data_volume = 7;
   google.protobuf.Timestamp created_at = 8;
+  // En yeni yedek; hiç alınmadıysa yok.
+  DatabaseBackup last_backup = 9;
+}
+
+// DatabaseBackup, sunucunun diskindeki tek bir döküm.
+message DatabaseBackup {
+  // Alındığı UTC an, YYYYAAGGTSSDDSSZ; geri yüklemede bununla seçilir.
+  string name = 1;
+  uint64 size_bytes = 2;
+  string sha256 = 3;
+  google.protobuf.Timestamp taken_at = 4;
+}
+
+message BackupDatabaseRequest {
+  string app_id = 1;
+}
+
+message BackupDatabaseResponse {
+  DatabaseBackup backup = 1;
+}
+
+message ListDatabaseBackupsRequest {
+  string app_id = 1;
+}
+
+message ListDatabaseBackupsResponse {
+  repeated DatabaseBackup backups = 1;
 }
 
 message GetDatabaseRequest {
@@ -1206,7 +1241,8 @@ message GetDatabaseResponse {
 
 message DeleteDatabaseRequest {
   string app_id = 1;
-  // Son yedek alınmadan silinsin. Yedek özelliği gelene kadar zorunlu.
+  // Son yedek alınmadan silinsin. Yoksa önce yedek alınır; alınamazsa
+  // hiçbir şey silinmez.
   bool skip_backup = 2;
 }
 

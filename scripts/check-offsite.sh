@@ -120,6 +120,22 @@ dene "sembolik bağ BAĞ olarak (hedef okunmadı)" 'grep -q "^l.* web/veri/kacis
 dene "bağın içeriği 0 bayt" '[[ $(ac "$YENI" | tar -xOf - web/veri/kacis | wc -c) == 0 ]]'
 dene "başka uygulamanın verisi bu arşivde YOK" '! grep -q "web-2" "$KOK/liste"'
 
+echo "== Kadran'ın Postgres'i (K-171) =="
+canli=pgdata-0123456789abcdef
+mkdir -p "$HACIM/web/$canli/data" "$HACIM/web/pgdump" "$HACIM/web/veri/$canli" \
+    "$HACIM/web"/{pgdata,pgdata-yedek,db-data,pgdata-0123456789abcdef0,"$canli.old"}
+for d in "$canli/data" pgdump "veri/$canli" pgdata pgdata-yedek db-data pgdata-0123456789abcdef0 "$canli.old"; do
+    echo veri > "$HACIM/web/$d/dosya"
+done
+rm -f "$CIKTI"/kadran-hacim-web-2026*; arsivle; kod=$?
+ac "$(ls "$CIKTI"/kadran-hacim-web-2026*)" | tar -tf - > "$KOK/liste" 2>&1
+dene "çıkış 0" '[[ $kod == 0 ]]'
+dene "çalışan veri dizini arşivde YOK" '! grep -q "^web/$canli/" "$KOK/liste"'
+for d in pgdump "veri/$canli" pgdata pgdata-yedek db-data pgdata-0123456789abcdef0 "$canli.old"; do
+    dene "arşivde: $d" 'grep -qxF "web/$d/dosya" "$KOK/liste"'
+done
+hacim_kur
+
 echo "== Arşivleyici: reddetmesi gerekenler =="
 chmod 664 "$ETC/offsite.conf"; arsivle; kod=$?
 dene "grup yazabiliyorsa REDDEDER" '[[ $kod != 0 ]] && grep -q "someone else can write" "$KOK/cikti"'

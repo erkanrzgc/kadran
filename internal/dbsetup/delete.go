@@ -48,7 +48,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 			return Deleted{}, refuse("the database was never finished, so there is nothing to back up — " +
 				"delete it with -skip-backup")
 		}
-		if _, err := m.backup(ctx, db, Progress{}); err != nil {
+		if _, err := m.backup(ctx, db); err != nil {
 			return Deleted{}, refuse("the final backup failed, nothing was deleted (%v) — "+
 				"to delete the database without it, add -skip-backup", err)
 		}

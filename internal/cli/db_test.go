@@ -5,10 +5,12 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
@@ -79,7 +81,7 @@ func TestDBStatusSaysWhatToDoNext(t *testing.T) {
 	} {
 		c, out, _ := dbCLI()
 		c.printDatabase(&kadranv1.Database{AppId: "blog", Status: st, MemoryBytes: 256 << 20, DataVolume: "pgdata-x"})
-		for _, w := range []string{want, "stopped", "256Mi", "pgdata-x", "does not back up"} {
+		for _, w := range []string{want, "stopped", "256Mi", "pgdata-x", "NONE yet"} {
 			if !strings.Contains(out.String(), w) {
 				t.Errorf("%v: çıktıda %q yok:\n%s", st, w, out)
 			}
@@ -100,9 +102,32 @@ func TestDBDeleteTellsWhatIsLeft(t *testing.T) {
 	}
 }
 
+func TestDBBackupsList(t *testing.T) {
+	c, out, _ := dbCLI()
+	if code := c.printDBBackups("blog", nil); code != ExitOK || !strings.Contains(out.String(), "NO BACKUPS") {
+		t.Errorf("boş liste: çıkış %d, %q", code, out)
+	}
+	b := &kadranv1.DatabaseBackup{
+		Name: "20261225T223000Z", SizeBytes: 2 << 20,
+		TakenAt: timestamppb.New(time.Date(2026, 12, 25, 22, 30, 0, 0, time.UTC)),
+	}
+	c, out, _ = dbCLI()
+	c.printDBBackups("blog", []*kadranv1.DatabaseBackup{b})
+	for _, w := range []string{"20261225T223000Z", humanBytes(2 << 20), "server's own disk"} {
+		if !strings.Contains(out.String(), w) {
+			t.Errorf("listede %q yok:\n%s", w, out)
+		}
+	}
+	c, out, _ = dbCLI()
+	c.printDatabase(&kadranv1.Database{AppId: "blog", LastBackup: b})
+	if s := out.String(); strings.Contains(s, "NONE") || !strings.Contains(s, humanBytes(2<<20)) || !strings.Contains(s, "own disk") {
+		t.Errorf("durum çıktısı %q", s)
+	}
+}
+
 func TestDBUsageErrorsNeverDial(t *testing.T) {
 	for _, args := range [][]string{
-		{"db"}, {"db", "drop", "blog"}, {"db", "create"}, {"db", "status"}, {"db", "delete"},
+		{"db"}, {"db", "drop", "blog"}, {"db", "create"}, {"db", "status"}, {"db", "delete"}, {"db", "backup"}, {"db", "backups"},
 		{"db", "create", "-memory", "çok", "blog"}, {"db", "create", "-cpu-millis", "4294967796", "blog"},
 	} {
 		c, dialed, _ := flagCLI(t)

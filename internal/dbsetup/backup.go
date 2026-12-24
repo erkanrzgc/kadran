@@ -3,11 +3,15 @@ package dbsetup
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -18,7 +22,7 @@ const backupTimeout = 2 * time.Hour
 
 // Backup, veritabanının bir yedeğini alır ve diskte kalan yedekleri kaydeder.
 // Uygulamanın kilidini istemez.
-func (m *Manager) Backup(ctx context.Context, appID string, p Progress) (store.DatabaseBackup, error) {
+func (m *Manager) Backup(ctx context.Context, appID string) (store.DatabaseBackup, error) {
 	unlock, err := m.jobs.take(appID)
 	if err != nil {
 		return store.DatabaseBackup{}, err
@@ -33,7 +37,7 @@ func (m *Manager) Backup(ctx context.Context, appID string, p Progress) (store.D
 	if db.Status != store.DatabaseReady {
 		return store.DatabaseBackup{}, refuse("the database of %s is not ready", appID)
 	}
-	return m.backup(ctx, db, p)
+	return m.backup(ctx, db)
 }
 
 // Backups, uygulamanın yedeklerini yeniden eskiye döndürür; veritabanı
@@ -45,13 +49,17 @@ func (m *Manager) Backups(ctx context.Context, appID string) ([]store.DatabaseBa
 	return m.store.ListDatabaseBackups(ctx, appID)
 }
 
-// backup, işin kilidi alınmışken çağrılır.
-func (m *Manager) backup(ctx context.Context, db store.AppDatabase, p Progress) (store.DatabaseBackup, error) {
+// backup, işin kilidi alınmışken çağrılır. Başarısız işin son satırları yalnız
+// günlüğe yazılır: içinde tablo adları ve veri parçaları olabilir.
+func (m *Manager) backup(ctx context.Context, db store.AppDatabase) (store.DatabaseBackup, error) {
 	name := store.DatabaseBackupName(m.now())
 	out, err := m.runJob(ctx, db, job{
 		mode: modeBackup, secret: envAdminPassword, timeout: backupTimeout,
 		env: map[string]string{envBackupName: name},
-	}, p)
+	}, Progress{Output: func(data []byte, _ bool) error {
+		slog.Warn("database backup output", "app", db.AppID, "output", string(data))
+		return nil
+	}})
 	if err != nil {
 		return store.DatabaseBackup{}, fmt.Errorf("could not back up the database: %w", err)
 	}
@@ -102,6 +110,18 @@ func parseBackup(line string) (store.DatabaseBackup, error) {
 	return b, nil
 }
 
+// busyError, veritabanında başka bir işin sürdüğünü bildirir.
+type busyError struct{ appID string }
+
+func (e busyError) Error() string {
+	return "another job is running on the database of " + e.appID + ", probably a backup — try again when it ends"
+}
+
+// GRPCStatus, hatayı refuse'un döndürdükleriyle aynı koda çevirir.
+func (e busyError) GRPCStatus() *status.Status {
+	return status.New(codes.FailedPrecondition, e.Error())
+}
+
 // jobLocks, veritabanı başına en çok bir işe izin verir: hepsi aynı adlı
 // konteyneri kullanıyor. Bekletmez, reddeder.
 type jobLocks struct {
@@ -113,7 +133,7 @@ func (l *jobLocks) take(appID string) (release func(), _ error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if _, ok := l.busy[appID]; ok {
-		return nil, refuse("another job is running on the database of %s, probably a backup — try again when it ends", appID)
+		return nil, busyError{appID}
 	}
 	if l.busy == nil {
 		l.busy = map[string]struct{}{}

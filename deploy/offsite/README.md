@@ -278,6 +278,10 @@ pg_dump -U app app > /data/dump.sql              # PostgreSQL
 sqlite3 /data/app.db ".backup /data/backup.db"   # SQLite
 ```
 
+Databases made with `kadran db create` need nothing: their nightly dumps (volume `pgdump`) are archived, and
+their live data directory (`pgdata-…`) is left out. The dumps are taken at 22:30 **UTC** and this unit runs
+at 23:30 **server time**: on a server that is not on UTC the archive may carry the previous night's dump.
+
 ### Setup
 
 The offsite backup (above) must be set up: the recipient key is read from `offsite.conf`.

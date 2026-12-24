@@ -41,6 +41,9 @@ const (
 	// KindDatabaseDown, Kadran'ın ayakta tutamadığı ya da yanıt alamadığı bir
 	// uygulama veritabanıdır (K-171); hedef uygulama.
 	KindDatabaseDown = "database_down"
+	// KindDatabaseBackup, bir uygulama veritabanının gece yedeğinin
+	// alınamadığını ya da geciktiğini bildirir (K-171).
+	KindDatabaseBackup = "database_backup"
 	// KindLoginLockout, çok fazla yanlış TOTP kodu yüzünden kilitlenen bir
 	// anahtardır (K-155); hedef anahtarın parmak izi.
 	KindLoginLockout = "login_lockout"

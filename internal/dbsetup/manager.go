@@ -106,6 +106,8 @@ func New(o Options) (*Manager, error) {
 type Status struct {
 	Database store.AppDatabase
 	Running  bool
+	// Backups, yeniden eskiye.
+	Backups []store.DatabaseBackup
 }
 
 // Status, veritabanının durumunu okur; yoksa store.ErrNoDatabase.
@@ -118,7 +120,11 @@ func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	return Status{Database: db, Running: found && c.Running()}, nil
+	backups, err := m.store.ListDatabaseBackups(ctx, appID)
+	if err != nil {
+		return Status{}, err
+	}
+	return Status{Database: db, Running: found && c.Running(), Backups: backups}, nil
 }
 
 // start, tek kopyalı bir konteyneri kurar ve başlatır. Aynı adlı eskisi önce

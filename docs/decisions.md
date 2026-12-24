@@ -13325,3 +13325,8 @@ uygulamanın kaydını sildi.
   Kural `validateVolumes` içinde değil: güncelleme birleşik tanımı da ondan geçiriyor, adı daha önce almış
   uygulama hiç güncellenemezdi. Böyle bir uygulama diskini kullanmayı ve ayırmayı sürdürür.
 - Yürütücü, proto ve şema değişmedi.
+- Bağımsız inceleme (24 Aralık): ciddi bulgu yok. PR 2'ye kalanlar: veritabanı işlemlerinin hepsi
+  `acquireApp` almalı; `app delete` konteynerin yanında kalıcı kayda da bakmalı (eski konteyner silinip
+  yenisi başlamadan çökülürse konteyner görünmez); kaynak kullanımı süzgeçten geçmiyor, veritabanı
+  uygulamanın toplamına sayılacak; elle acil geri dönüş betiği (`internal/bootstrap/geri.sh`) veritabanı
+  konteynerini de kaldırıyor, diskteki veri kalıyor.

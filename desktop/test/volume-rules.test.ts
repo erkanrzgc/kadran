@@ -5,7 +5,8 @@ import { draftToSpec, newAppDraft, validateAppDraft } from "../src/renderer/lib/
 
 // Arayüzün metin doğrulayıcısı; aynı tablo Go tarafında yük doğrulayıcısına da
 // verilir (desktop/internal/guard/payload_test.go). İkisi de sunucunun
-// internal/api/volumevalidate.go kuralıyla aynı olmalı.
+// internal/api/volumevalidate.go kuralıyla aynı olmalı. Ayrılmış adları (K-171)
+// yalnız sunucu reddeder.
 interface Row { text: string; volumes: Array<{ name: string; mount_path: string; read_only: boolean }>; ok: boolean; why: string }
 const v = (name: string, mount_path: string, read_only = false) => ({ name, mount_path, read_only });
 const many = Array.from({ length: 17 }, (_, i) => v(`v${i}`, `/m${i}`));

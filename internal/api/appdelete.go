@@ -156,7 +156,8 @@ func (s *Server) DeleteApp(
 	}, nil
 }
 
-// removeContainers, uygulamanın BÜTÜN konteynerlerini durdurup siler.
+// removeContainers, uygulamanın bütün SÜRÜM konteynerlerini durdurup siler.
+// Veritabanı bunlardan değil; o varken buraya gelinmez (DeleteApp).
 //
 // Sürümler kontrol düzleminden değil, HOST'tan okunuyor: gerçek olan
 // orada duran konteynerler. Kayıtlarda olmayan bir konteyner (elle

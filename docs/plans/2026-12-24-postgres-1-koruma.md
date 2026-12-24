@@ -2,8 +2,8 @@
 
 **Amaç:** Dağıtım, budama, onarım ve silme, uygulamanın ağındaki veritabanı konteynerine dokunamaz.
 
-**Mimari:** Ayrılmış adlar tek pakette (`internal/appdb`). Süzgeç, konteyner listesinin tek kapısı olan
-`execclient.ListReplicas`'ta: bugünkü ve gelecekteki her çağıran güvenli tarafta başlar. Veritabanı
+**Mimari:** Ayrılmış adlar tek pakette (`internal/appdb`). Süzgeç, konteyner durduran ve kaldıran her
+yolun listeyi aldığı `execclient.ListReplicas`'ta: bugünkü ve gelecekteki her çağıran güvenli tarafta başlar. Veritabanı
 konteynerleri ayrı bir çağrıyla (`ListDatabase`) görülür.
 
 **Tasarım:** [docs/specs/2026-12-23-uygulama-postgres-design.md](../specs/2026-12-23-uygulama-postgres-design.md), bölüm 3 ve 4 (K-171).
@@ -55,8 +55,9 @@ Dosyalar: `internal/api/volumevalidate.go`, `apps.go`, `appupdate.go`, `appvolum
 
 ## Görev 4: mutantlar, karar kaydı, inceleme
 
-- [ ] `mutate-prune.sh`: liste süzgeci kalktı, durmuş konteyner atlandı; `mutate-appdelete.sh`: denetim
-      kalktı, liste hatası yutuldu; `mutate-volumes.sh`: create ve update denetimi ayrı ayrı kalktı.
+- [ ] `mutate-appdelete.sh`: liste süzgeci kalktı, `dbjob` ayrılmış sayılmıyor, veri dizini deseni sonda
+      açık, silme denetimi kalktı, liste hatası yutuldu; `mutate-volumes.sh`: create ve update denetimi
+      ayrı ayrı kalktı, yasak var olan diske uygulandı.
 - [ ] K-171 açılır. CHANGELOG'a satır girmez: kullanıcının göreceği özellik henüz yok; disk adı yasağı
       özellikle birlikte duyurulur.
 - [ ] Bütün testler, `-race` (değişen paketler), lint, linux vet; bağımsız inceleme; PR.

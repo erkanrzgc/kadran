@@ -13348,3 +13348,11 @@ uygulamanın kaydını sildi.
   `DATABASE_URL` ile `ready` tek işlemde yazılır, silmede birlikte kalkar. Kadran'ın yazdığı adres, mühürlü metin
   birebir karşılaştırılarak tanınır; kullanıcı değiştirdiyse dokunulmaz.
 - `app delete` artık konteynerin yanında kayda da bakıyor; depo da kayıt varken silmeyi reddediyor.
+- Kurulum akışı `internal/dbsetup`: ön denetim → imaj → kayıt → ağ → konteyner → giriş denemesi → `DATABASE_URL` +
+  `ready`. Taklit yürütücüyle kurulum ve silme, her yürütücü çağrısında (etkiden önce ve sonra) kesilip yeniden
+  çalıştırıldı: hepsinde tek disk ve ilk parolayla bitti. Gerçek Docker'da uçtan uca henüz koşmadı.
+- Giriş denemesinin konteyneri `pgdump` diskini salt okunur bağlar. Bağsız olsaydı taban imajın `VOLUME` satırı
+  her denemede adsız bir disk bırakırdı: yürütücü konteyneri `v=false` ile kaldırıyor.
+- En küçük kota varsayılanla aynı (256 MB, 0,5 çekirdek): daha azı denenmedi.
+- `kadran db create|status|delete`. Dağıtım anahtarı üç çağrıyı da yapamaz. Tam commit `main.sourceCommit` ile yalnız
+  `kadrand`'a damgalanır; yanlış ada yazılan damganın ikiliye girmediği kontrol olarak ölçüldü.

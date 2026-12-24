@@ -43,6 +43,7 @@ type Server struct {
 	coordinator *deploy.Coordinator
 	alarms      Alarms
 	host        HostMetrics
+	databases   Databases
 	// git, kadran-git yonetim istemcisi; nil olabilir (hizmet yok).
 	git GitAdmin
 	// githubMu, github.connected karsilastir-denetle-sakla adimini siralar.
@@ -121,6 +122,10 @@ type ServerOptions struct {
 	// en kritik yarısının fark edilmeden kaybolması demekti.
 	Rollout Rollout
 
+	// Databases, uygulama veritabanlarını yönetir (K-171). Zorunlu: nil
+	// kalsaydı eksik bağlama ancak ilk `db create`'te görünürdü.
+	Databases Databases
+
 	// Reconciler, kontrol düzlemindeki gerçeği ters vekile yansıtır.
 	// Zorunlu — Rollout ile TAM OLARAK aynı gerekçeyle.
 	//
@@ -183,6 +188,9 @@ func NewServer(opts ServerOptions) (*Server, error) {
 	if err := checkNotTypedNil(opts.Reconciler, "proxy reconciler"); err != nil {
 		return nil, err
 	}
+	if err := checkNotTypedNil(opts.Databases, "database manager"); err != nil {
+		return nil, err
+	}
 	if opts.Coordinator == nil {
 		opts.Coordinator = deploy.NewCoordinator()
 	}
@@ -205,6 +213,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		rollout:     opts.Rollout,
 		reconciler:  opts.Reconciler,
 		coordinator: opts.Coordinator,
+		databases:   opts.Databases,
 		alarms:      opts.Alarms,
 		git:         opts.Git,
 		now:         time.Now,

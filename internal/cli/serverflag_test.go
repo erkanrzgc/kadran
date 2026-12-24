@@ -133,13 +133,13 @@ func TestServerFlagWithTargetNeverDials(t *testing.T) {
 		"status", "alarms", "app list", "app show blog", "app delete blog",
 		"app update -domain a.example.com blog", "deploy blog", "rollback blog", "logs blog",
 		"prune blog", "backup list", "backup create", "audit list", "audit verify",
-		"domain check example.com", "login", "logout", "totp status",
+		"db create blog", "db status blog", "db delete blog", "domain check example.com", "login", "logout", "totp status",
 	} {
 		c, dialed, _ := flagCLI(t)
 		// -s komutun hemen ardında, fazladan hedef sonda: kullanıcının yazacağı biçim.
 		words := strings.Fields(cmd)
 		head := 1
-		if slices.Contains([]string{"app", "backup", "audit", "domain", "totp"}, words[0]) {
+		if slices.Contains([]string{"app", "backup", "audit", "db", "domain", "totp"}, words[0]) {
 			head = 2
 		}
 		args := slices.Concat(words[:head], []string{"-s", "hetzner"}, words[head:], []string{"kadran-client@other"})

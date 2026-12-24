@@ -232,7 +232,10 @@ jobs:
           ldflags="$ldflags -X $mod/internal/version.Version=$version"
           ldflags="$ldflags -X $mod/internal/version.Commit=${GITHUB_SHA::12}"
           for binary in kadrand kadran-exec kadran-connect kadran-proxy kadran-vault kadran-git kadran; do
-            go build -trimpath -ldflags "$ldflags" -o "dist/$binary" "./cmd/$binary"
+            # Tam commit yalnız kadrand'da (K-171).
+            extra=""
+            [[ $binary != kadrand ]] || extra=" -X main.sourceCommit=$GITHUB_SHA"
+            go build -trimpath -ldflags "$ldflags$extra" -o "dist/$binary" "./cmd/$binary"
           done
           ls -la dist/
 

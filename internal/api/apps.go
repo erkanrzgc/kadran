@@ -243,9 +243,10 @@ func appError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.Is(err, store.ErrAppNotFound), errors.Is(err, store.ErrReleaseNotFound):
+	case errors.Is(err, store.ErrAppNotFound), errors.Is(err, store.ErrReleaseNotFound),
+		errors.Is(err, store.ErrNoDatabase):
 		return status.Error(codes.NotFound, err.Error())
-	case errors.Is(err, store.ErrAppExists):
+	case errors.Is(err, store.ErrAppExists), errors.Is(err, store.ErrDatabaseExists):
 		return status.Error(codes.AlreadyExists, err.Error())
 	// ⚠ ErrAppExists ile AYNI kola konulmadı. İkisi de AlreadyExists'e
 	// düşüyor ama farklı şeyler söylüyorlar: biri "bu kimlik dolu", öteki
@@ -260,7 +261,7 @@ func appError(err error) error {
 	// NotFound'a düşürmek, "böyle bir uygulama yok" ile karıştırılırdı ve
 	// kullanıcı yazım hatası aramaya başlardı.
 	case errors.Is(err, store.ErrNoDeployment), errors.Is(err, store.ErrNoPreviousDeployment),
-		errors.Is(err, store.ErrAppHasDatabase):
+		errors.Is(err, store.ErrAppHasDatabase), errors.Is(err, store.ErrDatabaseURLTaken):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case status.Code(err) != codes.Unknown:
 		// Zaten bir gRPC hatası (ör. denetim kaydı yazılamadı).

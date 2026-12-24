@@ -35,8 +35,11 @@ for arch in "${ARCHES[@]}"; do
     mkdir -p "$out"
     echo "==> linux/$arch"
     for binary in "${SERVER_BINARIES[@]}"; do
+        # Tam commit yalnız kadrand'da: veritabanı imajı ondan derleniyor (K-171).
+        extra=""
+        [[ $binary != kadrand ]] || extra=" -X main.sourceCommit=$(git rev-parse HEAD)"
         GOOS=linux GOARCH="$arch" CGO_ENABLED=0 \
-            go build -trimpath -ldflags "$LDFLAGS" -o "$out/$binary" "./cmd/$binary"
+            go build -trimpath -ldflags "$LDFLAGS$extra" -o "$out/$binary" "./cmd/$binary"
         printf '    %s\n' "$out/$binary"
     done
 

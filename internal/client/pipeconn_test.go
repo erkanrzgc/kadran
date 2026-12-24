@@ -82,6 +82,24 @@ func (s *stubService) DeleteApp(
 // PruneApp de sessizce başarı DÖNMÜYOR. Bu stub taşıma katmanını
 // sınıyor; bir RPC'yi "çalışıyor" gösterip hiçbir şey yapmamak,
 // K-011'in önlemek için var olduğu sessiz boşluğun ta kendisi olurdu.
+func (s *stubService) CreateDatabase(
+	*kadranv1.CreateDatabaseRequest, grpc.ServerStreamingServer[kadranv1.CreateDatabaseResponse],
+) error {
+	return errors.New("stubService: CreateDatabase beklenmiyordu")
+}
+
+func (s *stubService) GetDatabase(
+	context.Context, *kadranv1.GetDatabaseRequest,
+) (*kadranv1.GetDatabaseResponse, error) {
+	return nil, errors.New("stubService: GetDatabase beklenmiyordu")
+}
+
+func (s *stubService) DeleteDatabase(
+	context.Context, *kadranv1.DeleteDatabaseRequest,
+) (*kadranv1.DeleteDatabaseResponse, error) {
+	return nil, errors.New("stubService: DeleteDatabase beklenmiyordu")
+}
+
 func (s *stubService) PruneApp(
 	context.Context, *kadranv1.PruneAppRequest,
 ) (*kadranv1.PruneAppResponse, error) {

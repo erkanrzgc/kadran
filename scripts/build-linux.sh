@@ -23,7 +23,10 @@ ldflags="$ldflags -X $mod/internal/version.Version=$version"
 ldflags="$ldflags -X $mod/internal/version.Commit=$commit"
 
 for binary in kadrand kadran-exec kadran-connect kadran-proxy kadran-vault kadran-git kadran; do
-    GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$ldflags" \
+    # Tam commit yalnız kadrand'da: veritabanı imajı ondan derleniyor (K-171).
+    extra=""
+    [[ $binary != kadrand ]] || extra=" -X main.sourceCommit=$(git rev-parse HEAD)"
+    GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$ldflags$extra" \
         -o "$out/$binary" "./cmd/$binary"
 done
 

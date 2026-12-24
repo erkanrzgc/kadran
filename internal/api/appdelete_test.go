@@ -31,7 +31,7 @@ func newDeleteServer(t *testing.T, exec *fakeExec) (*Server, *store.Store) {
 
 	srv, err := NewServer(ServerOptions{
 		Store: db, Executor: exec,
-		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{},
+		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{},
 	})
 	if err != nil {
 		t.Fatalf("sunucu kurulamadı: %v", err)

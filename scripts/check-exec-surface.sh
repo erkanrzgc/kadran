@@ -163,7 +163,11 @@ SCHEMA="${1:-$REPO_ROOT/proto/kadran/v1/exec.proto}"
 # doldurabilir; toplam açılmış boyut ve çıktı yazma sınırı, ARCHIVE
 # sonrası parçalar arası boşta kalma süresi ve günlük kategorisi için
 # enjekte edilebilir günlükçü eklendi. Sınır ölçülen sayıya çekildi.
-MAX_EXEC_LINES="${MAX_EXEC_LINES:-2981}"
+# ── 2981 → 2991: veritabanının ağdaki adı (K-171), kullanıcı kararı ──
+# Ölçüm: 2981 → 2991 (+10). ContainerCreate, yalnız ayrılmış "db" sürümüne
+# sabit "db" takma adını veriyor; ad istekten gelmiyor, proto değişmedi.
+# Eklenmeseydi uygulama konteyner adıyla bağlanırdı ve o ad alt çizgi içeriyor.
+MAX_EXEC_LINES="${MAX_EXEC_LINES:-2991}"
 
 fail=0
 note_failure() {

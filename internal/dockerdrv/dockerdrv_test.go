@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/erkanrzgc/kadran/internal/appdb"
 )
 
 // Testler SAHTE bir Docker daemon'ına konuşur.
@@ -217,6 +219,34 @@ func TestCreateSendsExpectedBody(t *testing.T) {
 	}
 	if !strings.Contains(op.Query, "kadran_blog_r1_0") {
 		t.Errorf("konteyner adı beklenen biçimde değil: %s", op.Query)
+	}
+}
+
+// Uygulama veritabanına "db" adıyla ulaşır (K-171). Takma ad istekten gelmez,
+// yalnız ayrılmış sürüm adından türer: bir uygulama sürümü onu alabilseydi
+// parolalı bağlantıyı kendine çekebilirdi.
+func TestOnlyTheDatabaseGetsANetworkAlias(t *testing.T) {
+	for _, tc := range []struct{ release, want string }{
+		{appdb.ReleaseID, `{"EndpointsConfig":{"kadran-blog":{"Aliases":["db"]}}}`},
+		{appdb.JobReleaseID, ""},
+		{"r1", ""},
+	} {
+		t.Run(tc.release, func(t *testing.T) {
+			f := newFakeDocker(t)
+			c := f.client(hardenedRoot(t, "rw,nosuid,nodev,relatime"))
+			spec := validSpec()
+			spec.ReleaseID = tc.release
+			if err := c.ContainerCreate(t.Context(), spec); err != nil {
+				t.Fatal(err)
+			}
+			var body struct{ NetworkingConfig json.RawMessage }
+			if err := json.Unmarshal(f.op(t).Body, &body); err != nil {
+				t.Fatal(err)
+			}
+			if got := string(body.NetworkingConfig); got != tc.want {
+				t.Errorf("NetworkingConfig %q, %q bekleniyordu", got, tc.want)
+			}
+		})
 	}
 }
 

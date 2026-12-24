@@ -13330,3 +13330,8 @@ uygulamanın kaydını sildi.
   yenisi başlamadan çökülürse konteyner görünmez); kaynak kullanımı süzgeçten geçmiyor, veritabanı
   uygulamanın toplamına sayılacak; elle acil geri dönüş betiği (`internal/bootstrap/geri.sh`) veritabanı
   konteynerini de kaldırıyor, diskteki veri kalıyor.
+
+**PR 2, kurulum (dal `app-postgres-kurulum`).**
+
+- Yürütücü sınırı 2981 → 2991 (kullanıcı kararı, 24 Aralık). Ölçülen artış +10: `ContainerCreate`, yalnız `db`
+  sürümüne ağda sabit `db` adını veriyor. Ad istekten gelmiyor, proto değişmedi, `r1` ve `dbjob` almıyor.

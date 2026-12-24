@@ -223,7 +223,7 @@ func TestImageBuildRejectsMissingContext(t *testing.T) {
 func TestContainerLogsSeparatesStreamsOnRealDocker(t *testing.T) {
 	c := e2eClient(t)
 	ctx := context.Background()
-	buildTaggedImage(t, c, e2eSHA,
+	buildTaggedImage(t, c, e2eApp, e2eSHA,
 		`CMD ["sh", "-c", "echo cikti-satiri; echo hata-satiri 1>&2; sleep 30"]`)
 	cleanup(t, c)
 	t.Cleanup(func() { cleanup(t, c) })

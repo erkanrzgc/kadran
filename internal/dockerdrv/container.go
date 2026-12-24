@@ -97,7 +97,19 @@ type createBody struct {
 	Env          []string            `json:"Env,omitempty"`
 	ExposedPorts map[string]struct{} `json:"ExposedPorts,omitempty"`
 	HostConfig   hostConfig          `json:"HostConfig"`
+
+	NetworkingConfig map[string]map[string]endpointConfig `json:"NetworkingConfig,omitempty"`
 }
+
+// endpointConfig, konteynerin ağ içindeki ek adıdır.
+type endpointConfig struct {
+	Aliases []string `json:"Aliases"`
+}
+
+// databaseReleaseID, uygulamanın veritabanına ayrılmış sürüm adıdır ve ağdaki
+// takma adı da odur (K-171). appdb.ReleaseID ile aynı olduğunu test denetler;
+// o paket yetkili koda girmesin diye içe aktarılmıyor.
+const databaseReleaseID = "db"
 
 type hostConfig struct {
 	Binds       []string `json:"Binds,omitempty"`
@@ -215,6 +227,12 @@ func (c *Client) ContainerCreate(ctx context.Context, spec CreateSpec) error {
 	if spec.ContainerPort > 0 {
 		body.ExposedPorts = map[string]struct{}{
 			strconv.FormatUint(uint64(spec.ContainerPort), 10) + "/tcp": {},
+		}
+	}
+
+	if spec.ReleaseID == databaseReleaseID {
+		body.NetworkingConfig = map[string]map[string]endpointConfig{
+			"EndpointsConfig": {NetworkName(spec.AppID): {Aliases: []string{databaseReleaseID}}},
 		}
 	}
 

@@ -87,10 +87,10 @@ func e2eClient(t *testing.T) *Client {
 // kapatmaya çalıştığımız kapıyı açardı.
 func buildTestImage(t *testing.T, c *Client) {
 	t.Helper()
-	buildTaggedImage(t, c, e2eSHA, `CMD ["sleep", "60"]`)
+	buildTaggedImage(t, c, e2eApp, e2eSHA, `CMD ["sleep", "60"]`)
 }
 
-func buildTaggedImage(t *testing.T, c *Client, sha, cmd string) {
+func buildTaggedImage(t *testing.T, c *Client, app, sha, cmd string) {
 	t.Helper()
 
 	var ctxTar bytes.Buffer
@@ -115,7 +115,7 @@ func buildTaggedImage(t *testing.T, c *Client, sha, cmd string) {
 		t.Fatalf("API sürümü uzlaşılamadı: %v", err)
 	}
 
-	q := url.Values{"t": {ImageTag(e2eApp, sha)}}
+	q := url.Values{"t": {ImageTag(app, sha)}}
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost,
 		c.base+"/"+ver+"/build?"+q.Encode(), &ctxTar)
 	if err != nil {
@@ -317,7 +317,7 @@ func TestVolumeMountIsHardenedEndToEnd(t *testing.T) {
 	// görünüyor". Docker'ın local sürücüsü tam da burada sessizce
 	// başarısız oluyordu (K-038).
 	const mntSHA = "1111111111111111111111111111111111111111"
-	buildTaggedImage(t, c, mntSHA, `CMD ["cat", "/proc/self/mountinfo"]`)
+	buildTaggedImage(t, c, e2eApp, mntSHA, `CMD ["cat", "/proc/self/mountinfo"]`)
 
 	if err := os.MkdirAll(c.volumePath(e2eApp, "data"), 0o750); err != nil {
 		t.Fatal(err)

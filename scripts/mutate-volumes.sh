@@ -247,6 +247,20 @@ mutate "bilinmeyen sonek kabul ediliyor" "$CLI_FLAG" \
     "s=s.replace('\t\tdefault:\n\t\t\treturn volumeSpec{}, fmt.Errorf(','\t\tdefault:\n\t\t\t_ = fmt.Sprintf(',1)" \
     "./internal/cli/" "TestParseVolumeFlag"
 
+# ── Veritabanına ayrılmış adlar (K-171) ──────────────────────────────
+
+mutate "app create ayrilmis disk adini kabul ediyor" "$API_APPS" \
+    "s=s.replace('validateNewVolumeNames(spec.GetVolumes())','validateNewVolumeNames(nil)',1)" \
+    "./internal/api/" "TestReservedVolumeNamesAreRefusedOnInput"
+
+mutate "app update ayrilmis disk adini kabul ediyor" "$API_UPD" \
+    "s=s.replace('validateNewVolumeNames(req.GetVolumes())','validateNewVolumeNames(nil)',1)" \
+    "./internal/api/" "TestReservedVolumeNamesAreRefusedOnInput"
+
+mutate "yasak var olan diske de uygulaniyor" "$API_UPD" \
+    "s=s.replace('	if err := validateAppSpec(merged); err != nil {','	if err := errors.Join(validateAppSpec(merged), validateNewVolumeNames(merged.GetVolumes())); err != nil {',1)" \
+    "./internal/api/" "TestExistingReservedVolumeDoesNotLockTheApp"
+
 echo
 if [[ $fail -ne 0 ]]; then
     echo "SONUÇ: en az bir mutasyon yakalanmadı — koruma eksik."

@@ -47,7 +47,7 @@ func (f *fakeExecutor) ImageBuild(
 // Dial() ATLANIYOR çünkü o unix soketi ister ve bu test hem Windows iş
 // istasyonunda hem Linux CI'da koşmalı. Sınanan şey Dial değil,
 // ImageBuild'in GÖVDESİ — hatanın yaşayacağı yer tam olarak orası.
-func newFakeClient(t *testing.T, srv *fakeExecutor) *Client {
+func newFakeClient(t *testing.T, srv kadranv1.ExecutorServiceServer) *Client {
 	t.Helper()
 
 	lis := bufconn.Listen(1 << 20)

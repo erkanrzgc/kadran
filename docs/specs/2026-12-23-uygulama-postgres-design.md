@@ -2,7 +2,7 @@
 
 Karar kaydı: K-171 (uygulama başlayınca açılır). Tasarım konuşması 23 Aralık 2026.
 **(kullanıcı)** onun kararını, **(benim kararım)** bu belgede verdiğim kararı gösterir.
-**Durum: ONAY BEKLİYOR. Ürün kodu yazılmadı.**
+**Durum: ONAYLANDI (kullanıcı, 24 Aralık 2026).**
 
 ## Neden
 

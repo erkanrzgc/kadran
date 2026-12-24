@@ -28,6 +28,9 @@ func (s *Server) CreateApp(
 	if err := validateAppSpec(spec); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
+	if err := validateNewVolumeNames(spec.GetVolumes()); err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
 
 	release, err := s.acquireApp(ctx, spec.GetAppId())
 	if err != nil {

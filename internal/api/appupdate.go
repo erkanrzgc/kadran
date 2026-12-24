@@ -59,6 +59,9 @@ func (s *Server) UpdateApp(
 	if err := validateVolumeRemove(req.GetVolumes(), req.GetVolumeRemove()); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
+	if err := validateNewVolumeNames(req.GetVolumes()); err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
 	if err := validateRedirectChange(req.GetRedirectAdd(), req.GetRedirectRemove()); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}

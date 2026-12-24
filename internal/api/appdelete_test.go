@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -89,6 +90,62 @@ func TestDeleteRemovesContainersThenRecords(t *testing.T) {
 	}
 	if _, err := db.GetApp(context.Background(), "blog"); !errors.Is(err, store.ErrAppNotFound) {
 		t.Errorf("kayıt silinmedi: %v", err)
+	}
+}
+
+// Uygulama silinip veritabanı kalsaydı, ona ulaşan kayıt da giderdi. Liste
+// okunamıyorsa veritabanı olup olmadığı bilinmiyor: o da silmeye izin değildir.
+func TestDeleteRefusesWhileDatabaseExists(t *testing.T) {
+	cases := []struct {
+		name    string
+		dbRel   string
+		listErr error
+		want    codes.Code
+	}{
+		{name: "veritabanı var", dbRel: appdb.ReleaseID, want: codes.FailedPrecondition},
+		{name: "yarım kalmış iş var", dbRel: appdb.JobReleaseID, want: codes.FailedPrecondition},
+		{name: "liste okunamadı", listErr: status.Error(codes.Unavailable, "executor yok"), want: codes.Unavailable},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			exec := &fakeExec{
+				replicas:  []execclient.Replica{replica("blog", "r1", 0)},
+				dbListErr: tc.listErr,
+			}
+			if tc.dbRel != "" {
+				exec.replicas = append(exec.replicas, replica("blog", tc.dbRel, 0))
+			}
+			srv, db := newDeleteServer(t, exec)
+			seedDeletableApp(t, db, "blog")
+
+			_, err := srv.DeleteApp(t.Context(), &kadranv1.DeleteAppRequest{AppId: "blog"})
+			if got := status.Code(err); got != tc.want {
+				t.Errorf("gRPC kodu %s, %s bekleniyordu (hata: %v)", got, tc.want, err)
+			}
+			if len(exec.stopCalls) != 0 || len(exec.rmCalls) != 0 {
+				t.Errorf("reddedilen silme konteynerlere dokundu: durdur=%v kaldır=%v",
+					exec.stopCalls, exec.rmCalls)
+			}
+			if _, err := db.GetApp(t.Context(), "blog"); err != nil {
+				t.Errorf("reddedilen silme kaydı bozdu: %v", err)
+			}
+		})
+	}
+}
+
+// Başka uygulamanın veritabanı bu uygulamanın silinmesini engellemez.
+func TestDeleteIgnoresAnotherAppsDatabase(t *testing.T) {
+	exec := &fakeExec{replicas: []execclient.Replica{
+		replica("blog", "r1", 0), replica("shop", appdb.ReleaseID, 0),
+	}}
+	srv, db := newDeleteServer(t, exec)
+	seedDeletableApp(t, db, "blog")
+
+	if _, err := srv.DeleteApp(t.Context(), &kadranv1.DeleteAppRequest{AppId: "blog"}); err != nil {
+		t.Fatalf("silme başarısız: %v", err)
+	}
+	if len(exec.replicas) != 1 || exec.replicas[0].AppID != "shop" {
+		t.Errorf("kalan konteynerler %v, yalnız shop'un veritabanı bekleniyordu", exec.replicas)
 	}
 }
 

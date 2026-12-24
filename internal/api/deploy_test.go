@@ -13,6 +13,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -63,6 +64,7 @@ type fakeExec struct {
 	stopErr    error
 	rmErr      error
 	listErr    error
+	dbListErr  error
 
 	// ── Kaynak kullanımı (K-166) ────────────────────────────────────
 	stats      []*kadranv1.ContainerUsage
@@ -81,13 +83,25 @@ func (f *fakeExec) ListReplicas(_ context.Context, appID string) ([]execclient.R
 	if f.listErr != nil {
 		return nil, f.listErr
 	}
+	return f.listed(appID, func(rel string) bool { return !appdb.ReservedRelease(rel) }), nil
+}
+
+// ListDatabase, execclient'taki gibi yalnız veritabanı konteynerlerini görür.
+func (f *fakeExec) ListDatabase(_ context.Context, appID string) ([]execclient.Replica, error) {
+	if f.dbListErr != nil {
+		return nil, f.dbListErr
+	}
+	return f.listed(appID, appdb.ReservedRelease), nil
+}
+
+func (f *fakeExec) listed(appID string, want func(string) bool) []execclient.Replica {
 	out := []execclient.Replica{}
 	for _, r := range f.replicas {
-		if r.AppID == appID {
+		if r.AppID == appID && want(r.ReleaseID) {
 			out = append(out, r)
 		}
 	}
-	return out, nil
+	return out
 }
 
 func (f *fakeExec) ContainerLogs(

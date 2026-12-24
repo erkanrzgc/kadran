@@ -74,6 +74,13 @@ func (s *Store) DeleteApp(ctx context.Context, appID string) (DeletedCounts, err
 		return out, fmt.Errorf("could not query the live release: %w", err)
 	}
 
+	// Kayıt silinseydi parolaların tek mühürlü kopyası da giderdi (K-171).
+	if _, err := readDatabase(ctx, tx, appID); err == nil {
+		return out, ErrAppHasDatabase
+	} else if !errors.Is(err, ErrNoDatabase) {
+		return out, err
+	}
+
 	deployments, err := deleteRows(ctx, tx,
 		`DELETE FROM deployments WHERE app_id = ?`, appID)
 	if err != nil {

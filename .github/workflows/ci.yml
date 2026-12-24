@@ -232,7 +232,10 @@ jobs:
           ldflags="$ldflags -X $mod/internal/version.Version=$version"
           ldflags="$ldflags -X $mod/internal/version.Commit=${GITHUB_SHA::12}"
           for binary in kadrand kadran-exec kadran-connect kadran-proxy kadran-vault kadran-git kadran; do
-            go build -trimpath -ldflags "$ldflags" -o "dist/$binary" "./cmd/$binary"
+            # Tam commit yalnız kadrand'da (K-171).
+            extra=""
+            [[ $binary != kadrand ]] || extra=" -X main.sourceCommit=$GITHUB_SHA"
+            go build -trimpath -ldflags "$ldflags$extra" -o "dist/$binary" "./cmd/$binary"
           done
           ls -la dist/
 
@@ -350,7 +353,9 @@ jobs:
       - name: Binary'leri derle
         run: |
           mkdir -p bin/linux
-          go build -o bin/linux/kadrand ./cmd/kadrand
+          # Damga: veritabanı imajı bu commit'ten derlenir (K-171).
+          go build -ldflags "-X main.sourceCommit=$GITHUB_SHA" -o bin/linux/kadrand ./cmd/kadrand
+          go build -o bin/linux/kadran-exec ./cmd/kadran-exec
           go build -o bin/linux/kadran ./cmd/kadran
           go build -o bin/linux/kadran-connect ./cmd/kadran-connect
           go build -o bin/linux/kadran-vault ./cmd/kadran-vault
@@ -420,6 +425,16 @@ jobs:
         run: |
           sudo -E env "PATH=$PATH" \
             go test -tags dockere2e -count=1 -v ./internal/dockerdrv/
+
+      # Veritabanı imajı (K-171) yürütücünün kısıtlarıyla koşar: kurulum
+      # altı farklı anda SIGKILL ile kesilir ve her seferinde kalkmalıdır.
+      - name: Postgres imajı
+        run: bash scripts/check-postgres-image.sh
+
+      # Gerçek kadrand ve yürütücüyle bir uygulama veritabanı (K-171). Hacim
+      # kökü hâlâ sertleştirilmiş olmalı: aşağıdaki adım onu söküyor.
+      - name: Uygulama veritabanı (gerçek kadrand ve Docker)
+        run: sudo bash scripts/e2e-database.sh "$PWD/bin/linux" "$GITHUB_SHA"
 
       # Testin KENDİSİ sınanıyor: sertleştirme kaldırılınca hacim testi
       # BAŞARISIZ olmalı, sessizce geçmemeli.

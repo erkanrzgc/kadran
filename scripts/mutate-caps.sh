@@ -28,7 +28,7 @@ restore() { cp "$BAK" "$SRC"; }
 trap restore EXIT
 
 fail=0
-WANT='TestCreateDropsAllCapabilities|TestPidsLimitIsBounded|TestCreatePinsSecurityOpt'
+WANT='TestCreateDropsAllCapabilities|TestPidsLimitIsBounded|TestCreatePinsSecurityOpt|TestOnlyTheDatabaseGetsANetworkAlias'
 
 # ── Taban YEŞİL olmalı ───────────────────────────────────────────────
 #
@@ -128,6 +128,13 @@ mutate "PidsLimit fork bombasını durduramayacak kadar yüksek" \
 
 mutate "CapAdd geri açıldı" \
     "s=s.replace('\tCapDrop []string \`json:\"CapDrop\"\`','\tCapDrop []string \`json:\"CapDrop\"\`\n\tCapAdd  []string \`json:\"CapAdd\"\`',1); s=s.replace('CapDrop:     []string{\"ALL\"},','CapDrop:     []string{\"ALL\"},\n\t\t\tCapAdd:      []string{\"NET_RAW\"},',1)"
+
+# Veritabanının ağdaki adı (K-171)
+mutate "her sürüm db takma adını alıyor" \
+    "s=s.replace('if spec.ReleaseID == databaseReleaseID {','if spec.ReleaseID != \"\" {',1)"
+
+mutate "veritabanı takma adsız kalıyor" \
+    "s=s.replace('if spec.ReleaseID == databaseReleaseID {','if spec.ReleaseID == \"\" {',1)"
 
 restore
 echo

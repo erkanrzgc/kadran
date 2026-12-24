@@ -196,6 +196,7 @@ const startupParallel = 4
 type Supervisor struct {
 	coordinator *deploy.Coordinator
 	healer      Healer
+	databases   Databases
 	store       Deployments
 	audit       Auditor
 	alarms      Alarms
@@ -208,15 +209,17 @@ type Supervisor struct {
 	// ve tur, ziyaretleri bitmeden bitmiyor.
 	stateMu sync.Mutex
 	state   map[string]*appState
+	// databaseStates, aynı kural: harita stateMu altında, değer tek ziyarette.
+	databaseStates map[string]*databaseState
 }
 
 // New, gözetmeni kurar.
 func New(
-	h Healer, d Deployments, a Auditor, al Alarms, c Clock, o Options,
+	h Healer, dbs Databases, d Deployments, a Auditor, al Alarms, c Clock, o Options,
 ) (*Supervisor, error) {
-	if h == nil || d == nil || a == nil || al == nil || c == nil {
+	if h == nil || dbs == nil || d == nil || a == nil || al == nil || c == nil {
 		return nil, errors.New(
-			"health: healer, store, auditor, alarm and clock are required")
+			"health: healer, databases, store, auditor, alarm and clock are required")
 	}
 	if o.Interval <= 0 || o.FailuresBeforeHeal <= 0 {
 		return nil, errors.New("health: interval and failure threshold must not be zero")
@@ -232,8 +235,8 @@ func New(
 	}
 	return &Supervisor{
 		coordinator: o.Coordinator,
-		healer:      h, store: d, audit: a, alarms: al, clock: c, opts: o,
-		state: map[string]*appState{},
+		healer:      h, databases: dbs, store: d, audit: a, alarms: al, clock: c, opts: o,
+		state: map[string]*appState{}, databaseStates: map[string]*databaseState{},
 	}, nil
 }
 
@@ -265,7 +268,10 @@ func (s *Supervisor) Run(ctx context.Context) error {
 // Dışa açık: testler döngüyü gerçek zamanla koşturmak zorunda kalmasın.
 // Hiçbir hata döndürmüyor — tek bir uygulamanın sorunu diğerlerinin
 // gözetimini durdurmamalı; hatalar günlüğe ve denetim zincirine gidiyor.
+//
+// Veritabanları her turda uygulamalardan önce (K-171).
 func (s *Supervisor) Cycle(ctx context.Context) {
+	s.databaseCycle(ctx, func(ctx context.Context, db store.AppDatabase) { s.visitDatabase(ctx, db) })
 	s.cycle(ctx, s.opts.FailuresBeforeHeal, 1)
 }
 
@@ -285,7 +291,10 @@ func (s *Supervisor) Cycle(ctx context.Context) {
 // Uygulamalar burada paralel ziyaret ediliyor: host yeniden başlayınca hepsi
 // birden kapalı ve sırayla iyileştirmek sondakini öncekiler kadar bekletirdi.
 // Normal tur sıralı kalıyor.
+//
+// Önce veritabanları: uygulamalar en çok databaseStartupWait bekler (K-171).
 func (s *Supervisor) StartupCycle(ctx context.Context) {
+	s.startDatabases(ctx)
 	s.cycle(ctx, 1, startupParallel)
 }
 

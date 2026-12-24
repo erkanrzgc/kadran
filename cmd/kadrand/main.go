@@ -22,11 +22,13 @@ import (
 	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/api"
 	"github.com/erkanrzgc/kadran/internal/audit"
+	"github.com/erkanrzgc/kadran/internal/dbsetup"
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	"github.com/erkanrzgc/kadran/internal/gitclient"
 	"github.com/erkanrzgc/kadran/internal/grpcserve"
 	"github.com/erkanrzgc/kadran/internal/health"
+	"github.com/erkanrzgc/kadran/internal/hostmetrics"
 	"github.com/erkanrzgc/kadran/internal/liveness"
 	"github.com/erkanrzgc/kadran/internal/logutil"
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
@@ -36,6 +38,12 @@ import (
 	"github.com/erkanrzgc/kadran/internal/vault"
 	"github.com/erkanrzgc/kadran/internal/version"
 )
+
+// sourceCommit, derlemenin 40 haneli commit'i; veritabanı imajı ondan
+// derlenir (K-171). Derleme betikleri `-X main.sourceCommit=…` ile doldurur,
+// geliştirme derlemesinde boştur. internal/version'da DEĞİL: orası ayrıcalıklı
+// kodun satır sınırına giriyor.
+var sourceCommit string
 
 const (
 	defaultSocket      = "/run/kadran/api.sock"
@@ -235,12 +243,20 @@ func run() error {
 	// Tespit o kararı beklemek zorunda değil.
 	alarms := alarm.New(db, alarm.LogSink{})
 
+	databases, err := dbsetup.New(dbsetup.Options{
+		Store: db, Executor: exec, Sealer: sealer, SourceCommit: sourceCommit,
+		Memory: hostmetrics.Default().Memory,
+	})
+	if err != nil {
+		return err
+	}
+
 	coordinator := deploy.NewCoordinator()
 	// Alarm yöneticisi API'ye de veriliyor: TOTP kilidi ve kurtarma kodu
 	// kullanımı alarm üretir (K-155).
 	service, err := api.NewServer(api.ServerOptions{
 		Store: db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
-		Coordinator: coordinator, Alarms: alarms, Git: git,
+		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases,
 	})
 	if err != nil {
 		return err
@@ -306,7 +322,7 @@ func run() error {
 	supOpts.Coordinator = coordinator
 	supOpts.Progress = registerLoop(beats, "supervisor", supOpts.Interval).Mark
 	supervisor, err := health.New(
-		rollout, db, db, alarms, health.SystemClock(), supOpts)
+		rollout, databases, db, db, alarms, health.SystemClock(), supOpts)
 	if err != nil {
 		return err
 	}

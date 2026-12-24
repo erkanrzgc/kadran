@@ -108,14 +108,15 @@ func (s *Server) DeleteApp(
 
 	// Veritabanı ListReplicas'ta görünmüyor, yani aşağıdaki kaldırma ona
 	// dokunmaz. Ama kayıtlar silinince ona ulaşan app_id de giderdi: çalışan,
-	// sahipsiz bir veritabanı kalırdı (K-171). Liste okunamıyorsa var olup
-	// olmadığı bilinmiyor; o da silmeye izin değildir.
-	dbs, err := s.exec.ListDatabase(ctx, appID)
+	// sahipsiz bir veritabanı kalırdı (K-171). Okunamıyorsa var olup olmadığı
+	// bilinmiyor; o da silmeye izin değildir.
+	exists, err := s.databaseExists(ctx, appID)
 	if err != nil {
-		return nil, s.completed(ctx, action, tgt, params, err)
+		return nil, s.completed(ctx, action, tgt, params, appError(err))
 	}
-	if len(dbs) > 0 {
-		cause := errors.New("the app still has a database — deleting the app would orphan it")
+	if exists {
+		cause := fmt.Errorf(
+			"the app has a database — remove it first with: kadran db delete %s", appID)
 		_ = s.recordAction(ctx, action, tgt, params, audit.OutcomeDenied, cause.Error())
 		return nil, status.Error(codes.FailedPrecondition, cause.Error())
 	}
@@ -154,6 +155,21 @@ func (s *Server) DeleteApp(
 		DeploymentsDeleted: counts.Deployments,
 		VolumesKept:        kept,
 	}, nil
+}
+
+// databaseExists, uygulamanın veritabanı kaydına VE konteynerlerine bakar.
+// Yalnız biri kalmış olabilir: kayıt konteynerden önce yazılıyor, konteyner de
+// geri yüklenen eski bir kontrol veritabanında kayıtsız kalabilir.
+func (s *Server) databaseExists(ctx context.Context, appID string) (bool, error) {
+	_, err := s.store.GetDatabase(ctx, appID)
+	if err == nil {
+		return true, nil
+	}
+	if !errors.Is(err, store.ErrNoDatabase) {
+		return false, err
+	}
+	containers, err := s.exec.ListDatabase(ctx, appID)
+	return len(containers) > 0, err
 }
 
 // removeContainers, uygulamanın bütün SÜRÜM konteynerlerini durdurup siler.

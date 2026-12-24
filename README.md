@@ -299,6 +299,7 @@ variables, visible through `docker inspect` on the host.
 | `prune [-dry-run] <app>\|-all` | Remove old releases' containers |
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
+| `db create\|status\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
@@ -312,6 +313,25 @@ variables, visible through `docker inspect` on the host.
 Targets: empty means the local socket; `user@host[:port]` or `host` means SSH, with
 `kadran-client` as the default user. Exit codes: `0` success · `1` error · `2` usage ·
 `3` **audit chain broken**. `alarms` also exits `1` while alarms are active.
+
+#### App databases
+
+```bash
+kadran db create -memory 512Mi site your-server
+kadran deploy site your-server
+```
+
+`db create` builds a Postgres 18 image on the server, starts it on the app's own network and adds
+`DATABASE_URL` to the app. The app reaches it as `db:5432`; no port is opened on the server and other
+apps cannot reach it. The passwords are generated on the server, sealed, and never printed. If the
+command is interrupted, run it again to finish.
+
+- **There are no backups of app databases yet.** `db delete` needs `-skip-backup` for that reason. It
+  leaves the data files on disk.
+- After a server restart databases start before apps. Kadran restarts a stopped database and raises a
+  `database_down` alarm if it does not stay up. One that runs but does not answer only raises the alarm.
+- The defaults, 256 MB of memory and half a core, are also the minimum.
+- If the executor has an `--allow-repo` list, `erkanrzgc/kadran` must be on it.
 
 #### Saved servers
 
@@ -439,7 +459,7 @@ removed:
   CVE-2026-33748 are unrepresentable, independently of BuildKit's own validation.
 - **Every container is confined:** empty capability bounding set, `no-new-privileges`, a PID
   limit and memory/CPU/IO limits from the app definition.
-- **Privileged code is size-capped** at 2981 lines, measured from the *actual import graph*
+- **Privileged code is size-capped** at 2991 lines, measured from the *actual import graph*
   of `cmd/kadran-exec` (not a hand-kept path list a new package could walk around), comments
   excluded. CI fails the build otherwise: a least-privilege boundary that keeps growing
   stops being one.

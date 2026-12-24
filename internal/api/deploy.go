@@ -2,10 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -83,6 +86,9 @@ func (s *Server) Deploy(
 		return appError(err)
 	}
 	params["source"] = app.GitHost + "/" + app.GitOwner + "/" + app.GitRepo
+	if err := s.refuseDatabaseCommit(ctx, appID, req.GetCommitSha()); err != nil {
+		return s.completed(ctx, action, tgt, params, err)
+	}
 
 	// Sürüm kaydı derleme BAŞLAMADAN açılır: istemci düşse bile sürüm
 	// veritabanında adreslenebilir kalmalı ve hostta oluşabilecek bir
@@ -162,6 +168,24 @@ func (s *Server) Deploy(
 		return s.completed(ctx, action, tgt, params, err)
 	}
 	return s.completed(ctx, action, tgt, params, nil)
+}
+
+// refuseDatabaseCommit, uygulamanın veritabanı imajıyla aynı commit'i reddeder
+// (K-171). Etiket kadran/<app_id>:<commit>: Kadran'ın kendisi ya da bir çatalı
+// dağıtılırsa uygulamanın imajı veritabanınınkinin yerine geçerdi.
+func (s *Server) refuseDatabaseCommit(ctx context.Context, appID, sha string) error {
+	db, err := s.store.GetDatabase(ctx, appID)
+	if errors.Is(err, store.ErrNoDatabase) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if db.SourceCommit == sha {
+		return status.Errorf(codes.FailedPrecondition,
+			"the database of %s was built from this same commit — their images would get the same name", appID)
+	}
+	return nil
 }
 
 // buildRequest, uygulama tanımı ve çözülmüş sha'dan executor isteğini

@@ -34,7 +34,7 @@ func newTestServer(t *testing.T) (*Server, *store.Store) {
 
 	srv, err := NewServer(ServerOptions{
 		Store: db, Executor: exec,
-		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{},
+		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{},
 	})
 	if err != nil {
 		t.Fatalf("sunucu oluşturulamadı: %v", err)
@@ -64,6 +64,16 @@ func TestNewServerRequiresExecutor(t *testing.T) {
 
 	if _, err := NewServer(ServerOptions{Store: db, Rollout: &fakeRollout{}}); err == nil {
 		t.Fatal("executor olmadan sunucu oluşturuldu")
+	}
+}
+
+func TestNewServerRequiresDatabases(t *testing.T) {
+	_, db := newTestServer(t)
+	_, err := NewServer(ServerOptions{
+		Store: db, Executor: &fakeExec{}, Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{},
+	})
+	if err == nil || !strings.Contains(err.Error(), "database manager") {
+		t.Fatalf("hata %v; veritabanı yöneticisi olmadan sunucu kurulmamalı", err)
 	}
 }
 

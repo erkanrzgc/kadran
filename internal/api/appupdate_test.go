@@ -49,6 +49,7 @@ func newUpdateServer(t *testing.T, rec *fakeReconciler) (*Server, *store.Store) 
 	srv, err := NewServer(ServerOptions{
 		Store: db, Executor: &fakeExec{},
 		Rollout: &fakeRollout{}, Reconciler: rec,
+		Databases: &fakeDatabases{},
 	})
 	if err != nil {
 		t.Fatalf("sunucu oluşturulamadı: %v", err)

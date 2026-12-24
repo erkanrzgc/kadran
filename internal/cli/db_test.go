@@ -1,0 +1,113 @@
+package cli
+
+import (
+	"bytes"
+	"io"
+	"strings"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+)
+
+type fakeDBStream struct {
+	grpc.ClientStream
+	msgs []*kadranv1.CreateDatabaseResponse
+	err  error
+}
+
+func (f *fakeDBStream) Recv() (*kadranv1.CreateDatabaseResponse, error) {
+	if len(f.msgs) > 0 {
+		m := f.msgs[0]
+		f.msgs = f.msgs[1:]
+		return m, nil
+	}
+	if f.err != nil {
+		return nil, f.err
+	}
+	return nil, io.EOF
+}
+
+func dbCLI() (*cli, *bytes.Buffer, *bytes.Buffer) {
+	var out, errOut bytes.Buffer
+	return &cli{stdout: &out, stderr: &errOut}, &out, &errOut
+}
+
+func TestDBCreateNeedsTheCreatedEvent(t *testing.T) {
+	step := &kadranv1.CreateDatabaseResponse{Event: &kadranv1.CreateDatabaseResponse_Step{Step: "Building"}}
+	output := &kadranv1.CreateDatabaseResponse{Event: &kadranv1.CreateDatabaseResponse_Output{
+		Output: &kadranv1.BuildOutput{Data: []byte("katman\n")},
+	}}
+	created := &kadranv1.CreateDatabaseResponse{Event: &kadranv1.CreateDatabaseResponse_Created{
+		Created: &kadranv1.Database{AppId: "blog", MemoryBytes: 256 << 20, CpuMillis: 500},
+	}}
+	for _, tc := range []struct {
+		name          string
+		msgs          []*kadranv1.CreateDatabaseResponse
+		err           error
+		want          int
+		stdout, stder string
+	}{
+		{"başarı", []*kadranv1.CreateDatabaseResponse{step, output, created}, nil, ExitOK, "kadran deploy blog", "katman"},
+		{"kanıtsız bitiş", []*kadranv1.CreateDatabaseResponse{step, output}, nil, ExitError, "", "without reporting success"},
+		{"eski sunucu", nil, status.Error(codes.Unimplemented, "unknown method"), ExitError, "", "upgrade the server"},
+		{"sunucu reddi", nil, status.Error(codes.FailedPrecondition, "only 300 MB free"), ExitError, "", "only 300 MB free"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, out, errOut := dbCLI()
+			if got := c.consumeDBCreate(&fakeDBStream{msgs: tc.msgs, err: tc.err}); got != tc.want {
+				t.Errorf("çıkış %d, %d bekleniyordu", got, tc.want)
+			}
+			if !strings.Contains(out.String(), tc.stdout) || !strings.Contains(errOut.String(), tc.stder) {
+				t.Errorf("stdout %q, stderr %q", out, errOut)
+			}
+			if tc.want != ExitOK && out.Len() != 0 {
+				t.Errorf("başarısızlık stdout'a yazdı: %q", out)
+			}
+		})
+	}
+}
+
+func TestDBStatusSaysWhatToDoNext(t *testing.T) {
+	for st, want := range map[kadranv1.DatabaseStatus]string{
+		kadranv1.DatabaseStatus_DATABASE_STATUS_READY:    "Status    : ready",
+		kadranv1.DatabaseStatus_DATABASE_STATUS_CREATING: "kadran db create blog",
+		kadranv1.DatabaseStatus_DATABASE_STATUS_DELETING: "kadran db delete blog",
+	} {
+		c, out, _ := dbCLI()
+		c.printDatabase(&kadranv1.Database{AppId: "blog", Status: st, MemoryBytes: 256 << 20, DataVolume: "pgdata-x"})
+		for _, w := range []string{want, "stopped", "256Mi", "pgdata-x", "does not back up"} {
+			if !strings.Contains(out.String(), w) {
+				t.Errorf("%v: çıktıda %q yok:\n%s", st, w, out)
+			}
+		}
+	}
+}
+
+func TestDBDeleteTellsWhatIsLeft(t *testing.T) {
+	c, out, _ := dbCLI()
+	c.printDatabaseDeleted(&kadranv1.DeleteDatabaseResponse{AppId: "blog", DataVolume: "pgdata-x", UrlRemoved: true})
+	if s := out.String(); !strings.Contains(s, "STILL ON DISK, in volume pgdata-x") || !strings.Contains(s, "DATABASE_URL was removed") {
+		t.Errorf("çıktı %q", s)
+	}
+	c, out, _ = dbCLI()
+	c.printDatabaseDeleted(&kadranv1.DeleteDatabaseResponse{AppId: "blog"})
+	if s := out.String(); strings.Contains(s, "ON DISK") || !strings.Contains(s, "left alone") {
+		t.Errorf("çıktı %q", s)
+	}
+}
+
+func TestDBUsageErrorsNeverDial(t *testing.T) {
+	for _, args := range [][]string{
+		{"db"}, {"db", "drop", "blog"}, {"db", "create"}, {"db", "status"}, {"db", "delete"},
+		{"db", "create", "-memory", "çok", "blog"}, {"db", "create", "-cpu-millis", "4294967796", "blog"},
+	} {
+		c, dialed, _ := flagCLI(t)
+		if code := c.run(t.Context(), args); code != ExitUsage || len(*dialed) != 0 {
+			t.Errorf("%v: çıkış %d, bağlantı %d", args, code, len(*dialed))
+		}
+	}
+}

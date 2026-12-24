@@ -157,6 +157,17 @@ service KadranService {
   // FAILED_PRECONDITION döner.
   rpc PruneApp(PruneAppRequest) returns (PruneAppResponse);
 
+  // CreateDatabase, uygulamaya kendi Postgres'ini kurar ve DATABASE_URL'i
+  // ekler (K-171). Yarıda kalmış kurulumu sürdürür.
+  rpc CreateDatabase(CreateDatabaseRequest) returns (stream CreateDatabaseResponse);
+
+  // GetDatabase, uygulamanın veritabanının durumunu okur; yoksa NOT_FOUND.
+  rpc GetDatabase(GetDatabaseRequest) returns (GetDatabaseResponse);
+
+  // DeleteDatabase, veritabanının konteynerini ve kaydını kaldırır; veri
+  // diskte kalır.
+  rpc DeleteDatabase(DeleteDatabaseRequest) returns (DeleteDatabaseResponse);
+
   // CreateBackup, kontrol düzlemi veritabanının anlık bir yedeğini alır.
   //
   // Zamanlı yedekleme zaten arka planda koşuyor (--backup-interval);
@@ -275,7 +286,7 @@ message AlarmInfo {
   string id = 1;
 
   // Alarm türü: heal_exhausted, backup_failed, proxy_unreconciled,
-  // disk_low.
+  // disk_low, database_down, login_lockout, login_recovery.
   string kind = 2;
 
   // Neyin bozuk olduğu: uygulama kimliği, "kadran.db" ya da "host".
@@ -1138,4 +1149,71 @@ message LockedLogin {
   string key_fingerprint = 1;
   google.protobuf.Timestamp until = 2;
   uint32 failures = 3;
+}
+
+// ── Uygulama veritabanı (K-171) ───────────────────────────────────────
+
+message CreateDatabaseRequest {
+  string app_id = 1;
+  // 0: sunucunun varsayılanı (256 MB, 500).
+  uint64 memory_bytes = 2;
+  uint32 cpu_millis = 3;
+}
+
+// CreateDatabaseResponse, kurulum akışının tek bir olayıdır. Deploy'daki
+// gibi: `created` görmeden biten akış BAŞARISIZDIR.
+message CreateDatabaseResponse {
+  oneof event {
+    // Başlayan adımın adı.
+    string step = 1;
+    // Derleyicinin çıktısı; giriş başarısızsa veritabanının son satırları.
+    BuildOutput output = 2;
+    // Son mesaj, YALNIZCA başarıda.
+    Database created = 3;
+  }
+}
+
+enum DatabaseStatus {
+  DATABASE_STATUS_UNSPECIFIED = 0;
+  // Kurulum sürüyor ya da yarıda kaldı.
+  DATABASE_STATUS_CREATING = 1;
+  DATABASE_STATUS_READY = 2;
+  // Silme sürüyor ya da yarıda kaldı.
+  DATABASE_STATUS_DELETING = 3;
+}
+
+// Database, parola TAŞIMAZ: kadrand da onları yalnız mühürlü biliyor.
+message Database {
+  string app_id = 1;
+  DatabaseStatus status = 2;
+  // Konteyner şu an çalışıyor mu; yanıt verdiğini söylemez.
+  bool running = 3;
+  uint64 memory_bytes = 4;
+  uint32 cpu_millis = 5;
+  // İmajın derlendiği Kadran commit'i.
+  string source_commit = 6;
+  string data_volume = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message GetDatabaseRequest {
+  string app_id = 1;
+}
+
+message GetDatabaseResponse {
+  Database database = 1;
+}
+
+message DeleteDatabaseRequest {
+  string app_id = 1;
+  // Son yedek alınmadan silinsin. Yedek özelliği gelene kadar zorunlu.
+  bool skip_backup = 2;
+}
+
+message DeleteDatabaseResponse {
+  string app_id = 1;
+  // Diskte BIRAKILAN verinin adı; kaydı olmayan konteyner silindiyse boş.
+  string data_volume = 2;
+  // DATABASE_URL uygulamadan kaldırıldı mı; kullanıcı değiştirdiyse kalır.
+  bool url_removed = 3;
 }

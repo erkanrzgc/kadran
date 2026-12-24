@@ -1,0 +1,259 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/erkanrzgc/kadran/internal/audit"
+	"github.com/erkanrzgc/kadran/internal/connproto"
+	"github.com/erkanrzgc/kadran/internal/dbsetup"
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/store"
+)
+
+const sealedSecret = "muhurlu-parola"
+
+// fakeDatabases, veritabanı akışının sahtesi; akışın kendisi dbsetup'ta
+// sınanıyor.
+type fakeDatabases struct {
+	err    error
+	limits dbsetup.Limits
+	skip   bool
+	// during, işlem sürerken çağrılır.
+	during func()
+}
+
+func (f *fakeDatabases) record(appID string) store.AppDatabase {
+	return store.AppDatabase{
+		AppID: appID, Status: store.DatabaseReady, SourceCommit: strings.Repeat("c", 40),
+		DataVolume: "pgdata-0123456789abcdef", MemoryBytes: 256 << 20, CPUMillis: 500,
+		Secrets: map[string]string{store.DatabaseURLKey: sealedSecret}, CreatedAt: time.Unix(1000, 0),
+	}
+}
+
+func (f *fakeDatabases) Create(_ context.Context, appID string, l dbsetup.Limits, p dbsetup.Progress) (store.AppDatabase, error) {
+	f.limits = l
+	if f.during != nil {
+		f.during()
+	}
+	if f.err != nil {
+		return store.AppDatabase{}, f.err
+	}
+	return f.record(appID), errors.Join(p.Step("Building"), p.Output([]byte("katman"), true))
+}
+
+func (f *fakeDatabases) Status(_ context.Context, appID string) (dbsetup.Status, error) {
+	return dbsetup.Status{Database: f.record(appID), Running: true}, f.err
+}
+
+func (f *fakeDatabases) Delete(_ context.Context, _ string, skip bool) (dbsetup.Deleted, error) {
+	f.skip = skip
+	if f.during != nil {
+		f.during()
+	}
+	return dbsetup.Deleted{DataVolume: "pgdata-0123456789abcdef", URLRemoved: true}, f.err
+}
+
+type fakeDBStream struct {
+	grpc.ServerStream
+	ctx  context.Context
+	sent []*kadranv1.CreateDatabaseResponse
+}
+
+func (f *fakeDBStream) Context() context.Context { return f.ctx }
+
+func (f *fakeDBStream) Send(m *kadranv1.CreateDatabaseResponse) error {
+	f.sent = append(f.sent, m)
+	return nil
+}
+
+func newDatabaseServer(t *testing.T) (*Server, *fakeDatabases, *store.Store) {
+	t.Helper()
+	srv, db := newDeleteServer(t, &fakeExec{})
+	fake := &fakeDatabases{}
+	srv.databases = fake
+	return srv, fake, db
+}
+
+func lastAudit(t *testing.T, db *store.Store) audit.Record {
+	t.Helper()
+	recs, err := db.ListAudit(t.Context(), 0, 100)
+	if err != nil || len(recs) == 0 {
+		t.Fatalf("denetim kaydı okunamadı: %v", err)
+	}
+	return recs[len(recs)-1]
+}
+
+func TestCreateDatabaseStreamsAndRecords(t *testing.T) {
+	srv, fake, db := newDatabaseServer(t)
+	stream := &fakeDBStream{ctx: t.Context()}
+	if err := srv.CreateDatabase(&kadranv1.CreateDatabaseRequest{
+		AppId: "blog", MemoryBytes: 512 << 20, CpuMillis: 700,
+	}, stream); err != nil {
+		t.Fatal(err)
+	}
+	if fake.limits != (dbsetup.Limits{MemoryBytes: 512 << 20, CPUMillis: 700}) {
+		t.Errorf("kotalar %+v", fake.limits)
+	}
+	if len(stream.sent) != 3 || stream.sent[0].GetStep() != "Building" ||
+		string(stream.sent[1].GetOutput().GetData()) != "katman" || !stream.sent[1].GetOutput().GetIsStderr() {
+		t.Fatalf("akış %v", stream.sent)
+	}
+	got := stream.sent[2].GetCreated()
+	if got.GetAppId() != "blog" || got.GetStatus() != kadranv1.DatabaseStatus_DATABASE_STATUS_READY ||
+		!got.GetRunning() || got.GetDataVolume() != "pgdata-0123456789abcdef" {
+		t.Errorf("son mesaj %v", got)
+	}
+	rec := lastAudit(t, db)
+	if rec.Action != "db.create" || rec.Outcome != audit.OutcomeSuccess || rec.Target != "app/blog" {
+		t.Errorf("denetim %+v", rec)
+	}
+	for _, m := range stream.sent {
+		if strings.Contains(m.String()+rec.ParamsJSON, sealedSecret) {
+			t.Error("mühürlü parola istemciye ya da denetime gitti")
+		}
+	}
+}
+
+func TestCreateDatabaseErrors(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want codes.Code
+	}{
+		{"uygulama yok", store.ErrAppNotFound, codes.NotFound},
+		{"zaten var", store.ErrDatabaseExists, codes.AlreadyExists},
+		{"adres alınmış", store.ErrDatabaseURLTaken, codes.FailedPrecondition},
+		{"ret", status.Error(codes.FailedPrecondition, "x"), codes.FailedPrecondition},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, fake, db := newDatabaseServer(t)
+			fake.err = tc.err
+			stream := &fakeDBStream{ctx: t.Context()}
+			err := srv.CreateDatabase(&kadranv1.CreateDatabaseRequest{AppId: "blog"}, stream)
+			if status.Code(err) != tc.want || lastAudit(t, db).Outcome != audit.OutcomeFailure {
+				t.Errorf("hata %v, denetim %s", err, lastAudit(t, db).Outcome)
+			}
+			for _, m := range stream.sent {
+				if m.GetCreated() != nil {
+					t.Error("başarısız kurulum `created` gönderdi")
+				}
+			}
+		})
+	}
+}
+
+func TestGetAndDeleteDatabase(t *testing.T) {
+	srv, fake, db := newDatabaseServer(t)
+	got, err := srv.GetDatabase(t.Context(), &kadranv1.GetDatabaseRequest{AppId: "blog"})
+	if err != nil || !got.GetDatabase().GetRunning() || got.GetDatabase().GetMemoryBytes() != 256<<20 {
+		t.Errorf("durum %v (hata: %v)", got, err)
+	}
+	del, err := srv.DeleteDatabase(t.Context(), &kadranv1.DeleteDatabaseRequest{AppId: "blog", SkipBackup: true})
+	if err != nil || !fake.skip || !del.GetUrlRemoved() || del.GetDataVolume() != "pgdata-0123456789abcdef" {
+		t.Errorf("silme %v (hata: %v)", del, err)
+	}
+	if rec := lastAudit(t, db); rec.Action != "db.delete" || !strings.Contains(rec.ParamsJSON, "pgdata-0123456789abcdef") {
+		t.Errorf("denetim %+v", rec)
+	}
+
+	fake.err = store.ErrNoDatabase
+	if _, err := srv.GetDatabase(t.Context(), &kadranv1.GetDatabaseRequest{AppId: "blog"}); status.Code(err) != codes.NotFound {
+		t.Errorf("durum hatası %v, NotFound bekleniyordu", err)
+	}
+	if _, err := srv.DeleteDatabase(t.Context(), &kadranv1.DeleteDatabaseRequest{AppId: "blog"}); status.Code(err) != codes.NotFound || fake.skip {
+		t.Errorf("silme hatası %v (skip=%v)", err, fake.skip)
+	}
+}
+
+// Dağıtım, budama ya da ikinci bir kurulum araya girememeli.
+func TestDatabaseChangesHoldTheAppLock(t *testing.T) {
+	srv, fake, _ := newDatabaseServer(t)
+	calls := 0
+	fake.during = func() {
+		calls++
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		if release, err := srv.acquireApp(ctx, "blog"); err == nil {
+			release()
+			t.Error("işlem sürerken uygulama kilidi boştaydı")
+		}
+	}
+	stream := &fakeDBStream{ctx: t.Context()}
+	if err := srv.CreateDatabase(&kadranv1.CreateDatabaseRequest{AppId: "blog"}, stream); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.DeleteDatabase(t.Context(), &kadranv1.DeleteDatabaseRequest{AppId: "blog"}); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("%d işlem görüldü, 2 bekleniyordu", calls)
+	}
+}
+
+func TestDeployKeyCannotTouchDatabases(t *testing.T) {
+	id := connproto.Identity{Origin: "ssh", Role: connproto.RoleDeploy, Apps: []string{"blog"}, Fingerprint: "SHA256:x"}
+	for _, m := range []string{
+		kadranv1.KadranService_CreateDatabase_FullMethodName,
+		kadranv1.KadranService_GetDatabase_FullMethodName,
+		kadranv1.KadranService_DeleteDatabase_FullMethodName,
+	} {
+		if ran, err := birimCagri(id, m, nil); ran || status.Code(err) != codes.PermissionDenied {
+			t.Errorf("%s: çalıştı=%v hata=%v", m, ran, err)
+		}
+	}
+}
+
+// kadrand yeniden başladıysa gözetmen eski alarmı bilmiyor; silme kapatmalı.
+func TestDeleteDatabaseClosesItsAlarm(t *testing.T) {
+	srv, fake, _ := newDatabaseServer(t)
+	alarms := &clearedAlarms{}
+	srv.alarms = alarms
+	req := &kadranv1.DeleteDatabaseRequest{AppId: "blog"}
+	fake.err = errors.New("yürütücü yok")
+	if _, err := srv.DeleteDatabase(t.Context(), req); err == nil || len(alarms.ids) != 0 {
+		t.Errorf("başarısız silme: hata %v, kapanan %v", err, alarms.ids)
+	}
+	fake.err = nil
+	if _, err := srv.DeleteDatabase(t.Context(), req); err != nil || !slices.Equal(alarms.ids, []string{"database_down:blog"}) {
+		t.Errorf("silme: hata %v, kapanan %v", err, alarms.ids)
+	}
+}
+
+type clearedAlarms struct {
+	Alarms
+	ids []string
+}
+
+func (a *clearedAlarms) Clear(_ context.Context, id string) { a.ids = append(a.ids, id) }
+
+// Aynı commit aynı imaj etiketi demek: uygulamanın imajı veritabanınınkinin
+// yerine geçerdi.
+func TestDeployRefusesTheDatabaseCommit(t *testing.T) {
+	fe := &fakeExec{}
+	srv, db := newDeployServer(t, fe)
+	mustCreateApp(t, srv, testSpec())
+	if _, err := db.CreateDatabase(t.Context(), store.AppDatabase{
+		AppID: "blog", SourceCommit: apiSHA, DataVolume: "pgdata-0123456789abcdef",
+		MemoryBytes: 256 << 20, CPUMillis: 500, Secrets: map[string]string{"X": "y"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	err := srv.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: apiSHA}, newDeployStream(t.Context()))
+	if status.Code(err) != codes.FailedPrecondition || fe.buildCalls != 0 {
+		t.Errorf("hata %v, %d derleme; ret bekleniyordu", err, fe.buildCalls)
+	}
+	other := strings.Repeat("e", 40)
+	_ = srv.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: other}, newDeployStream(t.Context()))
+	if fe.buildCalls != 1 {
+		t.Error("başka commit de reddedildi")
+	}
+}

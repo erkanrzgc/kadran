@@ -13330,3 +13330,47 @@ uygulamanın kaydını sildi.
   yenisi başlamadan çökülürse konteyner görünmez); kaynak kullanımı süzgeçten geçmiyor, veritabanı
   uygulamanın toplamına sayılacak; elle acil geri dönüş betiği (`internal/bootstrap/geri.sh`) veritabanı
   konteynerini de kaldırıyor, diskteki veri kalıyor.
+
+**PR 2, kurulum (dal `app-postgres-kurulum`).**
+
+- Yürütücü sınırı 2981 → 2991 (kullanıcı kararı, 24 Aralık). Ölçülen artış +10: `ContainerCreate`, yalnız `db`
+  sürümüne ağda sabit `db` adını veriyor. Ad istekten gelmiyor, proto değişmedi, `r1` ve `dbjob` almıyor.
+- İmaj `deploy/postgres/`. Kurulum geçici dizinde yapılıp tek `rename` ile yerine konuyor. Denetim
+  (`scripts/check-postgres-image.sh`, CI'da) kurulumu farklı anlarda `SIGKILL` ile kesiyor; her seferinde kalktı.
+  Kontrol: `rename` kaldırılınca 0,3, 1 ve 2. saniyede kesilenlerin üçü de bozuk kaldı.
+- Durdurma sinyali `SIGINT` olmalı. Bağlı bir istemci varken 1 sn'de düzgün kapandı; `SIGTERM` ile 30 sn'lik
+  sürenin sonunda zorla öldürüldü (çıkış 137).
+- Sıralama Postgres'in kendi `C.UTF-8`'i: işletim sisteminin kitaplığına bağlı değil, taban imaj değişince
+  dizinler (index) bozulmasın diye.
+- Dolu disk: yazan komut hata aldı, sunucu ayakta kaldı, eski veri okundu. İşlem günlüğünün (WAL) diski
+  doldurması ölçülmedi. `/dev/shm` 64 MB: 50 MB'lık paralel sorgu çalıştı; daha büyüğü denenmedi.
+- Kayıt: `app_databases` tablosu (göç 0012), uygulama başına en çok bir satır. Konteynerden önce yazılır.
+  `DATABASE_URL` ile `ready` tek işlemde yazılır, silmede birlikte kalkar. Kadran'ın yazdığı adres, mühürlü metin
+  birebir karşılaştırılarak tanınır; kullanıcı değiştirdiyse dokunulmaz.
+- `app delete` artık konteynerin yanında kayda da bakıyor; depo da kayıt varken silmeyi reddediyor.
+- Kurulum akışı `internal/dbsetup`: ön denetim → imaj → kayıt → ağ → konteyner → giriş denemesi → `DATABASE_URL` +
+  `ready`. Taklit yürütücüyle kurulum ve silme, her yürütücü çağrısında (etkiden önce ve sonra) kesilip yeniden
+  çalıştırıldı: hepsinde tek disk ve ilk parolayla bitti. Gerçek kadrand, yürütücü
+  ve Docker ile uçtan uca denetim (`scripts/e2e-database.sh`, CI, 25 Aralık) geçti: durdurulan ve silinen konteyner veriyle kalktı,
+  kadrand kapalıyken duran veritabanı kadrand açılınca kalktı, silme veriyi diskte bıraktı.
+- Giriş denemesinin konteyneri `pgdump` diskini salt okunur bağlar. Bağsız olsaydı taban imajın `VOLUME` satırı
+  her denemede adsız bir disk bırakırdı: yürütücü konteyneri `v=false` ile kaldırıyor.
+- En küçük kota varsayılanla aynı (256 MB, 0,5 çekirdek): daha azı denenmedi.
+- `kadran db create|status|delete`. Dağıtım anahtarı üç çağrıyı da yapamaz. Tam commit `main.sourceCommit` ile yalnız
+  `kadrand`'a damgalanır; yanlış ada yazılan damganın ikiliye girmediği kontrol olarak ölçüldü.
+- Gözetim: `ready` veritabanlarına her turda, uygulamalardan önce bakılır. Yoklama parola sormasını bekler, oturum
+  açmaz; gerçek imajda 20 yoklama günlüğe satır yazmadı, dolu bağlantı sınırı (53300) da yaşıyor sayıldı.
+- Duran veritabanı kilit altında başlatılır. Başlatmanın başarısı düzelme sayılmaz: bir dakika ayakta kalmadan sayaç
+  sıfırlanmaz, üç başlatmadan sonra hâlâ duruyorsa `database_down` alarmı açılır. Yanıt vermeyen ama çalışan veritabanı
+  yeniden başlatılmaz, bir dakika sonra alarm açılır.
+- Kaybolan konteyner `existing` türüyle kurulur: disk boşsa yeni veritabanı açmaz, hata verir (gerçek imajda ölçüldü).
+- Açılışta uygulamalar veritabanlarını en çok 20 sn bekler. Bedeli: yanıt vermeyen tek bir veritabanı, durmuş bütün
+  uygulamaların başlamasını o kadar geciktirir. Gerçek sunucu açılışı ölçülmedi.
+- Bağımsız güvenlik incelemesi (25 Aralık): kritik ya da yüksek bulgu yok. Düzeltilenler: veri dizini silinmiş bir konteyner
+  yeniden başlayınca artık boş veritabanı kurmaz (konteyner bir kez çalıştığını kendi katmanında tutar); 15 dakikadır
+  "açılıyorum" diyen veritabanı alarm verir; Postgres'in kapanma süresi 60 → 50 sn (yürütücünün Docker sınırı 60 sn);
+  kurulumda dizin yerine konmadan önce dosyalar diske yazılır (elektrik kesintisi denenmedi).
+- İmaj etiketi `kadran/<app_id>:<commit>` olduğu için uygulama, veritabanının commit'iyle dağıtılamaz; o commit'ten sürümü olan
+  uygulamaya veritabanı kurulamaz. Depo adına bakan ilk denetim Kadran'ın çatallarını kaçırıyordu.
+- Sonraya kalanlar: konteyner ve imaj birlikte kaybolursa kurtarma yok, imaj yeniden derlenmeli (PR 4); silinen ya da
+  değiştirilen `DATABASE_URL` geri getirilemiyor (PR 4); `deploy/offsite/kadran-volume-backup.sh` canlı veri dizinini de arşivliyor (PR 3).

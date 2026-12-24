@@ -1,0 +1,156 @@
+// Package dbsetup, bir uygulamanın kendi Postgres'ini kurar, durumunu okur ve
+// kaldırır (K-171).
+//
+// Çağıran, her işlem boyunca uygulamanın kilidini (deploy.Coordinator)
+// tutmalı: aynı uygulamada iki işlem birbirinin konteynerini kaldırırdı.
+package dbsetup
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/erkanrzgc/kadran/internal/appdb"
+	"github.com/erkanrzgc/kadran/internal/execclient"
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/store"
+	"github.com/erkanrzgc/kadran/internal/vault"
+)
+
+// İmajın giriş betiğinin okuduğu değişkenler (deploy/postgres/entrypoint.sh).
+// Tür de değişkenle veriliyor: yürütücü komut kabul etmiyor.
+const (
+	envMode          = "KADRAN_DB_MODE"
+	envAdminPassword = "KADRAN_DB_ADMIN_PASSWORD" //nolint:gosec // değişken adı, parola değil
+	envAppPassword   = "KADRAN_DB_APP_PASSWORD"   //nolint:gosec // değişken adı, parola değil
+	envJobToken      = "KADRAN_DB_JOB_TOKEN"      //nolint:gosec // değişken adı, değer değil
+
+	modeServer = "server"
+	// modeExisting, veri dizini yoksa kurmaz, hata verir.
+	modeExisting = "existing"
+	modeCheck    = "check"
+)
+
+const (
+	// postgresPort konteynerin iç portudur; sunucuda port açılmaz.
+	postgresPort = 5432
+	// dataMount, taban imajın VOLUME yoludur. Bağsız bir konteyner orada
+	// adsız bir disk bırakır: yürütücü konteyneri kaldırırken onu silmiyor.
+	dataMount   = "/var/lib/postgresql"
+	blkioWeight = 500
+
+	// stopGrace, Postgres'in belleğindekini diske yazıp kapanması için.
+	// Yürütücünün Docker'a verdiği 60 sn'den kısa olmalı: eşit olsaydı süreyi
+	// sonuna kadar kullanan kapanış, zaman aşımı hatası gibi görünürdü.
+	stopGrace    = 50 * time.Second
+	jobStopGrace = 5 * time.Second
+)
+
+// Executor, bu paketin yürütücüden kullandığı çağrılardır.
+type Executor interface {
+	HostInfo(ctx context.Context) (*kadranv1.HostInfo, error)
+	ImageBuild(ctx context.Context, req *kadranv1.ImageBuildRequest, sink execclient.BuildSink) (string, error)
+	EnsureNetwork(ctx context.Context, appID string) (string, error)
+	CreateReplica(ctx context.Context, opts execclient.CreateReplicaOptions) error
+	StartReplica(ctx context.Context, appID, releaseID string, index uint32) error
+	StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error)
+	RemoveRelease(ctx context.Context, appID, releaseID string) (uint32, error)
+	ListDatabase(ctx context.Context, appID string) ([]execclient.Replica, error)
+	ContainerLogs(ctx context.Context, opts execclient.LogOptions, sink execclient.LogSink) error
+}
+
+// Options, Manager'ın bağımlılıklarıdır. SourceCommit dışında hepsi zorunlu.
+type Options struct {
+	Store    *store.Store
+	Executor Executor
+	Sealer   *vault.Sealer
+	// SourceCommit, çalışan kadrand'ın 40 haneli commit'i; imaj ondan
+	// derlenir. Geliştirme derlemesinde boştur, Create reddeder.
+	SourceCommit string
+	// Memory, sunucunun toplam ve boş belleği (hostmetrics.Reader.Memory).
+	Memory func() (total, available uint64, ok bool)
+}
+
+// Manager, veritabanı işlemlerini yürütür.
+type Manager struct {
+	store  *store.Store
+	exec   Executor
+	sealer *vault.Sealer
+	commit string
+	memory func() (total, available uint64, ok bool)
+	probe  func(ctx context.Context, addr string) (State, string)
+}
+
+// New, Manager'ı kurar.
+func New(o Options) (*Manager, error) {
+	if o.Store == nil || o.Executor == nil || o.Sealer == nil || o.Memory == nil {
+		return nil, errors.New("dbsetup: store, executor, sealer and memory are required")
+	}
+	return &Manager{
+		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
+		probe: probe,
+	}, nil
+}
+
+// Status, veritabanının kaydı ve konteynerinin durumudur.
+type Status struct {
+	Database store.AppDatabase
+	Running  bool
+}
+
+// Status, veritabanının durumunu okur; yoksa store.ErrNoDatabase.
+func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
+	db, err := m.store.GetDatabase(ctx, appID)
+	if err != nil {
+		return Status{}, err
+	}
+	c, found, err := m.server(ctx, appID)
+	if err != nil {
+		return Status{}, err
+	}
+	return Status{Database: db, Running: found && c.Running()}, nil
+}
+
+// start, tek kopyalı bir konteyneri kurar ve başlatır. Aynı adlı eskisi önce
+// kaldırılır: iki Postgres aynı diski açamaz.
+func (m *Manager) start(
+	ctx context.Context, db store.AppDatabase, releaseID string,
+	env map[string]string, volume execclient.VolumeMount,
+) error {
+	if err := m.remove(ctx, db.AppID, releaseID); err != nil {
+		return err
+	}
+	if err := m.exec.CreateReplica(ctx, execclient.CreateReplicaOptions{
+		AppID: db.AppID, ReleaseID: releaseID, CommitSHA: db.SourceCommit,
+		Env: env, ContainerPort: postgresPort, Volumes: []execclient.VolumeMount{volume},
+		Limits: execclient.Limits{
+			MemoryBytes: db.MemoryBytes, CPUMillis: db.CPUMillis, BlkioWeight: blkioWeight,
+		},
+	}); err != nil {
+		return err
+	}
+	return m.exec.StartReplica(ctx, db.AppID, releaseID, 0)
+}
+
+// remove, konteyneri düzgün durdurup kaldırır; yoksa bir şey yapmaz. Durdurma
+// atlanamaz: kaldırma çalışan konteyneri SIGKILL ile keser.
+func (m *Manager) remove(ctx context.Context, appID, releaseID string) error {
+	grace := stopGrace
+	if releaseID == appdb.JobReleaseID {
+		grace = jobStopGrace
+	}
+	if _, err := m.exec.StopRelease(ctx, appID, releaseID, grace); err != nil {
+		return err
+	}
+	_, err := m.exec.RemoveRelease(ctx, appID, releaseID)
+	return err
+}
+
+// refuse, isteğin kusursuz ama durumun uygun olmadığını bildirir.
+func refuse(format string, args ...any) error {
+	return status.Error(codes.FailedPrecondition, fmt.Sprintf(format, args...))
+}

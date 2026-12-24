@@ -1,0 +1,94 @@
+package dbsetup
+
+import (
+	"context"
+	"errors"
+	"net"
+	"strconv"
+
+	"github.com/erkanrzgc/kadran/internal/appdb"
+	"github.com/erkanrzgc/kadran/internal/execclient"
+	"github.com/erkanrzgc/kadran/internal/store"
+)
+
+// ErrChanged, veritabanının gözetmenin son bakışından beri değiştiğini
+// bildirir: siliniyor, yeniden kurulmuş ya da çoktan çalışıyor.
+var ErrChanged = errors.New("the database changed since it was checked")
+
+// Ready, gözetilecek veritabanlarını döndürür: kurulumu bitmiş, silinmeyen.
+// Uygulamanın dağıtılmış olması gerekmez.
+func (m *Manager) Ready(ctx context.Context) ([]store.AppDatabase, error) {
+	return m.store.ReadyDatabases(ctx)
+}
+
+// Check, veritabanının durumuna bakar; hiçbir şeyi değiştirmez. Hata, durumun
+// OKUNAMADIĞINI söyler, durduğunu değil.
+func (m *Manager) Check(ctx context.Context, db store.AppDatabase) (State, string, error) {
+	c, found, err := m.server(ctx, db.AppID)
+	switch {
+	case err != nil:
+		return 0, "", err
+	case !found:
+		return Missing, "the container is missing", nil
+	case !c.Running():
+		return Stopped, "the container is not running", nil
+	case c.IPAddress == "":
+		return Silent, "the container has no network address", nil
+	}
+	state, why := m.probe(ctx, net.JoinHostPort(c.IPAddress, strconv.Itoa(postgresPort)))
+	return state, why, nil
+}
+
+// Revive, durmuş konteyneri başlatır, kaybolmuşsa kayıttan yeniden kurar.
+// Uygulamanın kilidi alınmış olmalı; kayıt ve konteyner kilidin altında
+// yeniden okunur, yoksa `db delete`in az önce durdurduğu başlatılırdı.
+func (m *Manager) Revive(ctx context.Context, db store.AppDatabase) (recreated bool, _ error) {
+	cur, err := m.store.GetDatabase(ctx, db.AppID)
+	if errors.Is(err, store.ErrNoDatabase) {
+		return false, ErrChanged
+	}
+	if err != nil {
+		return false, err
+	}
+	if cur.Status != store.DatabaseReady || cur.DataVolume != db.DataVolume {
+		return false, ErrChanged
+	}
+	c, found, err := m.server(ctx, db.AppID)
+	switch {
+	case err != nil:
+		return false, err
+	case !found:
+		return true, m.recreate(ctx, cur)
+	case c.Running():
+		return false, ErrChanged
+	}
+	return false, m.exec.StartReplica(ctx, db.AppID, appdb.ReleaseID, 0)
+}
+
+// recreate, konteyneri veri diskiyle yeniden kurar. Kurulum türü değil
+// modeExisting: disk de kaybolmuşsa boş bir veritabanı açılmamalı.
+func (m *Manager) recreate(ctx context.Context, db store.AppDatabase) error {
+	mode, err := m.sealer.Seal(db.AppID, envMode, modeExisting)
+	if err != nil {
+		return err
+	}
+	if _, err := m.exec.EnsureNetwork(ctx, db.AppID); err != nil {
+		return err
+	}
+	return m.start(ctx, db, appdb.ReleaseID, map[string]string{envMode: mode},
+		execclient.VolumeMount{VolumeName: db.DataVolume, MountPath: dataMount})
+}
+
+// server, veritabanı konteynerini bulur; iş konteynerini saymaz.
+func (m *Manager) server(ctx context.Context, appID string) (_ execclient.Replica, found bool, _ error) {
+	containers, err := m.exec.ListDatabase(ctx, appID)
+	if err != nil {
+		return execclient.Replica{}, false, err
+	}
+	for _, c := range containers {
+		if c.ReleaseID == appdb.ReleaseID {
+			return c, true, nil
+		}
+	}
+	return execclient.Replica{}, false, nil
+}

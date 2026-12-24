@@ -13335,3 +13335,12 @@ uygulamanın kaydını sildi.
 
 - Yürütücü sınırı 2981 → 2991 (kullanıcı kararı, 24 Aralık). Ölçülen artış +10: `ContainerCreate`, yalnız `db`
   sürümüne ağda sabit `db` adını veriyor. Ad istekten gelmiyor, proto değişmedi, `r1` ve `dbjob` almıyor.
+- İmaj `deploy/postgres/`. Kurulum geçici dizinde yapılıp tek `rename` ile yerine konuyor. Denetim
+  (`scripts/check-postgres-image.sh`, CI'da) kurulumu farklı anlarda `SIGKILL` ile kesiyor; her seferinde kalktı.
+  Kontrol: `rename` kaldırılınca 0,3, 1 ve 2. saniyede kesilenlerin üçü de bozuk kaldı.
+- Durdurma sinyali `SIGINT` olmalı. Bağlı bir istemci varken 1 sn'de düzgün kapandı; `SIGTERM` ile 30 sn'lik
+  sürenin sonunda zorla öldürüldü (çıkış 137).
+- Sıralama Postgres'in kendi `C.UTF-8`'i: işletim sisteminin kitaplığına bağlı değil, taban imaj değişince
+  dizinler (index) bozulmasın diye.
+- Dolu disk: yazan komut hata aldı, sunucu ayakta kaldı, eski veri okundu. İşlem günlüğünün (WAL) diski
+  doldurması ölçülmedi. `/dev/shm` 64 MB: 50 MB'lık paralel sorgu çalıştı; daha büyüğü denenmedi.

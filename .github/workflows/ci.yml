@@ -421,6 +421,11 @@ jobs:
           sudo -E env "PATH=$PATH" \
             go test -tags dockere2e -count=1 -v ./internal/dockerdrv/
 
+      # Veritabanı imajı (K-171) yürütücünün kısıtlarıyla koşar: kurulum
+      # altı farklı anda SIGKILL ile kesilir ve her seferinde kalkmalıdır.
+      - name: Postgres imajı
+        run: bash scripts/check-postgres-image.sh
+
       # Testin KENDİSİ sınanıyor: sertleştirme kaldırılınca hacim testi
       # BAŞARISIZ olmalı, sessizce geçmemeli.
       - name: Sertleştirme testi gerçekten ateşliyor mu?

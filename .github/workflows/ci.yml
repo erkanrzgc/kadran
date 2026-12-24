@@ -353,7 +353,9 @@ jobs:
       - name: Binary'leri derle
         run: |
           mkdir -p bin/linux
-          go build -o bin/linux/kadrand ./cmd/kadrand
+          # Damga: veritabanı imajı bu commit'ten derlenir (K-171).
+          go build -ldflags "-X main.sourceCommit=$GITHUB_SHA" -o bin/linux/kadrand ./cmd/kadrand
+          go build -o bin/linux/kadran-exec ./cmd/kadran-exec
           go build -o bin/linux/kadran ./cmd/kadran
           go build -o bin/linux/kadran-connect ./cmd/kadran-connect
           go build -o bin/linux/kadran-vault ./cmd/kadran-vault
@@ -428,6 +430,11 @@ jobs:
       # altı farklı anda SIGKILL ile kesilir ve her seferinde kalkmalıdır.
       - name: Postgres imajı
         run: bash scripts/check-postgres-image.sh
+
+      # Gerçek kadrand ve yürütücüyle bir uygulama veritabanı (K-171). Hacim
+      # kökü hâlâ sertleştirilmiş olmalı: aşağıdaki adım onu söküyor.
+      - name: Uygulama veritabanı (gerçek kadrand ve Docker)
+        run: sudo bash scripts/e2e-database.sh "$PWD/bin/linux" "$GITHUB_SHA"
 
       # Testin KENDİSİ sınanıyor: sertleştirme kaldırılınca hacim testi
       # BAŞARISIZ olmalı, sessizce geçmemeli.

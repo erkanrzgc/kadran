@@ -15,8 +15,8 @@ const (
 	NightlyPoll = 5 * time.Minute
 
 	// Gece yedeği 22:30 UTC'de. Şifreli disk arşivi (kadran-volume-backup.timer)
-	// sunucunun saatiyle 23:30'da koşuyor; saati UTC olan sunucuda döküm bir
-	// saat önce hazır olur.
+	// sunucunun saatiyle 23:30'da koşuyor; saati UTC olan sunucuda dökümlere
+	// bir saat kalır.
 	nightlyHour   = 22
 	nightlyMinute = 30
 	// nightlyRetry, düşen bir yedeğin yeniden denenmesi için beklenen süre.
@@ -38,7 +38,7 @@ func BackupAlarmID(appID string) string { return alarm.KindDatabaseBackup + ":" 
 type Nightly struct {
 	m      *Manager
 	alarms Alarms
-	// tries, son denemenin anı; başarılı yedek kayıttan okunuyor.
+	// tries, son denemenin bittiği an; başarılı yedek kayıttan okunuyor.
 	tries map[string]time.Time
 }
 
@@ -102,15 +102,16 @@ func (n *Nightly) tick(ctx context.Context) {
 }
 
 func (n *Nightly) visit(ctx context.Context, db store.AppDatabase) {
-	covered, err := n.coveredUntil(ctx, db)
+	now := n.m.now()
+	covered, err := n.coveredUntil(ctx, db, now)
 	if err != nil {
 		slog.Warn("nightly backup: the backup list could not be read", "app", db.AppID, "error", err)
 		return
 	}
-	now := n.m.now()
 	if backupDue(now, covered, n.tries[db.AppID]) {
-		n.tries[db.AppID] = now
-		n.backup(ctx, db.AppID)
+		if n.backup(ctx, db.AppID) {
+			n.tries[db.AppID] = n.m.now()
+		}
 		return
 	}
 	if now.Sub(covered) > backupStale {
@@ -121,19 +122,25 @@ func (n *Nightly) visit(ctx context.Context, db store.AppDatabase) {
 // coveredUntil, verinin en son ne zamana kadar güvende olduğunu söyler: son
 // yedek ya da, daha yeniyse, kurulum. Yeniden kurulan veritabanı eskisinin
 // yedeğiyle korunmuş sayılmaz ama ilk geceye kadar gecikmiş de değildir.
-func (n *Nightly) coveredUntil(ctx context.Context, db store.AppDatabase) (time.Time, error) {
+//
+// Gelecekte görünen anlar sayılmaz: saati bir süre ileri gitmiş sunucuda
+// yoksa o güne kadar ne yedek alınır ne alarm verilirdi.
+func (n *Nightly) coveredUntil(ctx context.Context, db store.AppDatabase, now time.Time) (time.Time, error) {
 	list, err := n.m.store.ListDatabaseBackups(ctx, db.AppID)
 	if err != nil {
 		return time.Time{}, err
 	}
-	covered := db.CreatedAt
-	if len(list) > 0 {
-		last, err := list[0].TakenAt()
+	var covered time.Time
+	if !db.CreatedAt.After(now) {
+		covered = db.CreatedAt
+	}
+	for _, b := range list {
+		at, err := b.TakenAt()
 		if err != nil {
 			return time.Time{}, err
 		}
-		if last.After(covered) {
-			covered = last
+		if at.After(covered) && !at.After(now) {
+			covered = at
 		}
 	}
 	return covered, nil
@@ -150,7 +157,8 @@ func backupDue(now, covered, lastTry time.Time) bool {
 	return covered.Before(night) && now.Sub(lastTry) >= nightlyRetry
 }
 
-func (n *Nightly) backup(ctx context.Context, appID string) {
+// backup, yedeği dener; bu bir deneme sayılmıyorsa false döner.
+func (n *Nightly) backup(ctx context.Context, appID string) (tried bool) {
 	taken, err := n.m.Backup(ctx, appID)
 	var busy busyError
 	switch {
@@ -160,24 +168,25 @@ func (n *Nightly) backup(ctx context.Context, appID string) {
 	case ctx.Err() != nil:
 	case errors.As(err, &busy):
 		// Elle alınan bir yedek ya da silme sürüyor; sonraki bakışta yeniden denenir.
-		delete(n.tries, appID)
+		return false
 	default:
 		slog.Error("DATABASE BACKUP FAILED", "app", appID, "error", err)
-		// Bu sırada silinmiş olabilir; alarmını kapatacak kimse kalmazdı.
-		if db, getErr := n.m.store.GetDatabase(ctx, appID); getErr != nil || db.Status != store.DatabaseReady {
-			return
-		}
 		n.raise(ctx, appID)
 	}
+	return true
 }
 
 // raise: hatanın metni alarma yazılmaz; alarm ayrıntısı, silinemeyen denetim
 // zincirine de düşüyor.
 func (n *Nightly) raise(ctx context.Context, appID string) {
+	// Bu sırada silinmiş olabilir; alarmını kapatacak kimse kalmazdı.
+	if db, err := n.m.store.GetDatabase(ctx, appID); err != nil || db.Status != store.DatabaseReady {
+		return
+	}
 	n.alarms.Raise(ctx, store.Alarm{
 		ID: BackupAlarmID(appID), Kind: alarm.KindDatabaseBackup, Target: appID,
 		Severity: store.SeverityCritical, Since: n.m.now(),
-		Detail: "the nightly backup of this app's database is failing or overdue — older backups were kept, " +
-			"see them with: kadran db backups " + appID,
+		Detail: "the nightly backup of this app's database is failing or overdue — " +
+			"see the backups there are with: kadran db backups " + appID,
 	})
 }

@@ -50,8 +50,12 @@ func (m *Manager) Backups(ctx context.Context, appID string) ([]store.DatabaseBa
 }
 
 // backup, işin kilidi alınmışken çağrılır. Başarısız işin son satırları yalnız
-// günlüğe yazılır: içinde tablo adları ve veri parçaları olabilir.
+// günlüğe yazılır: içinde tablo adları olabilir, sebebin başka izi de kalmıyor.
 func (m *Manager) backup(ctx context.Context, db store.AppDatabase) (store.DatabaseBackup, error) {
+	ctx, cancelBackup := context.WithCancel(ctx)
+	defer cancelBackup()
+	defer context.AfterFunc(m.stopping, cancelBackup)()
+
 	name := store.DatabaseBackupName(m.now())
 	out, err := m.runJob(ctx, db, job{
 		mode: modeBackup, secret: envAdminPassword, timeout: backupTimeout,
@@ -64,7 +68,7 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase) (store.Datab
 		return store.DatabaseBackup{}, fmt.Errorf("could not back up the database: %w", err)
 	}
 	if !out.done {
-		return store.DatabaseBackup{}, refuse("the backup of %s did not finish; older backups were kept", db.AppID)
+		return store.DatabaseBackup{}, refuse("the backup of %s did not finish — the server log has the reason", db.AppID)
 	}
 	var taken store.DatabaseBackup
 	list := make([]store.DatabaseBackup, 0, len(out.lines))

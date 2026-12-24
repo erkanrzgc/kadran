@@ -330,6 +330,7 @@ command is interrupted, run it again to finish.
   takes one now, `db backups` lists them. A failing or overdue backup raises a `database_backup` alarm.
 - **Backups are on the same disk as the database.** Set up the
   [volume backup](deploy/offsite/README.md#volume-backup--app-data-k-111) to copy them off the server.
+- Backups outlive `db delete`, but a new database of the same app shares the same seven places.
 - `db delete` takes a final backup first and removes nothing if that fails; `-skip-backup` skips it. The
   data files stay on disk.
 - After a server restart databases start before apps. Kadran restarts a stopped database and raises a

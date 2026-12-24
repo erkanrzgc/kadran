@@ -130,8 +130,10 @@ func TestBackupNeedsAReadyDatabase(t *testing.T) {
 	_, _ = f.create(t.Context(), Limits{})
 	_, err := f.m.Backup(t.Context(), "blog")
 	wantRefusal(t, err, "not ready")
-	_, err = f.m.Delete(t.Context(), "blog", false)
-	wantRefusal(t, err, "-skip-backup")
+	// Uygulamanın hiç kullanmadığı veritabanı için yedek istenmez.
+	if _, err := f.m.Delete(t.Context(), "blog", false); err != nil {
+		t.Errorf("bitmemiş kurulum silinemedi: %v", err)
+	}
 }
 
 func TestDeleteTakesAFinalBackup(t *testing.T) {
@@ -154,6 +156,19 @@ func TestInterruptedDeleteDoesNotAskForAnotherBackup(t *testing.T) {
 	f.host.containers[appdb.ReleaseID].running = false
 	if _, err := f.m.Delete(t.Context(), "blog", false); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestShutdownCancelsABackup(t *testing.T) {
+	f, _ := backupFixture(t)
+	stopping, stop := context.WithCancel(t.Context())
+	f.m.CancelBackupsOn(stopping)
+	f.host.longJob, f.host.onJobLogs = true, stop
+	if _, err := f.m.Backup(t.Context(), "blog"); !errors.Is(err, context.Canceled) {
+		t.Errorf("hata %v; kapanış yedeği kesmeliydi", err)
+	}
+	if f.host.containers[appdb.JobReleaseID] != nil {
+		t.Error("iş konteyneri kaldı")
 	}
 }
 

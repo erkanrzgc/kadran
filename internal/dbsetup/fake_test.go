@@ -52,6 +52,8 @@ type fakeHost struct {
 	jobOutput func(token string) []logFrame
 	// onJobLogs, işin günlüğü izlenmeye başlayınca çağrılır.
 	onJobLogs func()
+	// longJob: iş kesilene kadar sürer.
+	longJob bool
 	// dumps, yedek diskindeki adlar.
 	dumps []string
 }
@@ -205,6 +207,12 @@ func (h *fakeHost) ContainerLogs(
 			}
 			// Gerçek istemci iptalde çıktı da hata da döndürmüyor.
 			frames = nil
+			if h.longJob {
+				select {
+				case <-ctx.Done():
+				case <-time.After(5 * time.Second):
+				}
+			}
 			if ctx.Err() == nil {
 				frames = h.runCheck(c)
 				c.running = false

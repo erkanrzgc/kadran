@@ -4,7 +4,8 @@
 // Çağıran, Create, Delete ve Revive boyunca uygulamanın kilidini
 // (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
 // konteynerini kaldırırdı. Backup o kilidi istemez: uzun bir döküm dağıtımı ve
-// çöken uygulamanın onarımını bekletmesin. İşlerin kendi kilidi jobs'tur.
+// çöken uygulamanın onarımını bekletmesin (Delete'in son yedeği bekletir:
+// uygulama zaten veritabanını kaybediyor). İşlerin kendi kilidi jobs'tur.
 package dbsetup
 
 import (
@@ -89,6 +90,8 @@ type Manager struct {
 	probe  func(ctx context.Context, addr string) (State, string)
 	now    func() time.Time
 	jobs   jobLocks
+	// stopping bitince süren yedek kesilir (CancelBackupsOn).
+	stopping context.Context //nolint:containedctx // sürecin ömrü, isteğin değil
 }
 
 // New, Manager'ı kurar.
@@ -99,8 +102,14 @@ func New(o Options) (*Manager, error) {
 	return &Manager{
 		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
 		probe: probe, now: time.Now,
+		stopping: context.Background(),
 	}, nil
 }
+
+// CancelBackupsOn, ctx bitince süren yedeği keser; ilk işlemden önce çağrılır.
+// kadrand kapanırken açık istekleri bekliyor, uzun bir döküm onu systemd
+// öldürene kadar tutardı. Kesilen yedek hiçbir şeyi bozmaz.
+func (m *Manager) CancelBackupsOn(ctx context.Context) { m.stopping = ctx }
 
 // Status, veritabanının kaydı ve konteynerinin durumudur.
 type Status struct {

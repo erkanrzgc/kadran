@@ -21,8 +21,9 @@ type Deleted struct {
 // kalır. Yarıda kalırsa yeniden çağrılabilir. Kaydı olmayan bir konteyneri de
 // kaldırır: `app delete` o durumda bu işlemi gösteriyor.
 //
-// skipBackup yoksa önce son bir yedek alınır; alınamazsa hiçbir şey silinmez.
-// Yarıda kalmış bir silmede o karar çoktan verilmiştir, yeniden sorulmaz.
+// skipBackup yoksa hazır bir veritabanının önce son bir yedeği alınır;
+// alınamazsa hiçbir şey silinmez. Kurulumu bitmemiş veritabanını uygulama hiç
+// kullanmadı; yarıda kalmış silmede ise karar çoktan verildi.
 func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (Deleted, error) {
 	unlock, err := m.jobs.take(appID)
 	if err != nil {
@@ -43,11 +44,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 			return Deleted{}, err
 		}
 	}
-	if !skipBackup && db.Status != store.DatabaseDeleting {
-		if db.Status != store.DatabaseReady {
-			return Deleted{}, refuse("the database was never finished, so there is nothing to back up — " +
-				"delete it with -skip-backup")
-		}
+	if !skipBackup && db.Status == store.DatabaseReady {
 		if _, err := m.backup(ctx, db); err != nil {
 			return Deleted{}, refuse("the final backup failed, nothing was deleted (%v) — "+
 				"to delete the database without it, add -skip-backup", err)

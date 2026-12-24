@@ -157,9 +157,11 @@ check "yeniden başlatma politikası (kaldıran yalnız kadrand)" no \
 
 password="$(docker inspect "$SERVER" --format '{{range .Config.Env}}{{println .}}{{end}}' |
     sed -n 's/^KADRAN_DB_APP_PASSWORD=//p')"
-[[ ${#password} -ge 32 ]] || {
+admin_password="$(docker inspect "$SERVER" --format '{{range .Config.Env}}{{println .}}{{end}}' |
+    sed -n 's/^KADRAN_DB_ADMIN_PASSWORD=//p')"
+[[ ${#password} -ge 32 && ${#admin_password} -ge 32 ]] || {
     fail=1
-    die "uygulama parolası okunamadı"
+    die "parolalar okunamadı"
 }
 sql 'CREATE TABLE kalici(x int); INSERT INTO kalici VALUES (42)' >/dev/null
 data_intact && ok "uygulama rolüyle yazıldı ve okundu" || bad "yazılan veri okunamadı"
@@ -219,7 +221,7 @@ check "durum artık veritabanı bulmuyor" 1 "$?"
 echo "== Kayıtlar"
 kadran audit verify "$TARGET" >"$WORK/verify" 2>&1
 check "iki denetim zinciri de sağlam" 0 "$?"
-if grep -aqF "$password" "$WORK"/{create,kadrand.log,exec.log,exec-audit.log}; then
+if grep -aqF -e "$password" -e "$admin_password" "$WORK"/{create,kadrand.log,exec.log,exec-audit.log}; then
     bad "parola günlükte ya da çıktıda"
 else
     ok "parola günlüklerde ve kurulum çıktısında yok"

@@ -322,9 +322,12 @@ mutate "son yedek dusunce yine siliniyor" "$X" ./internal/dbsetup/ "$BT" \
     "s=s.replace('if _, err := m.backup(ctx, db); err != nil {','if _, err := m.backup(ctx, db); err != nil && !recorded {',1)"
 
 mutate "yarim silme yeniden yedek istiyor" "$X" ./internal/dbsetup/ "$BT" \
-    "s=s.replace('if !skipBackup && db.Status != store.DatabaseDeleting {','if !skipBackup {',1)"
+    "s=s.replace('if !skipBackup && db.Status == store.DatabaseReady {','if !skipBackup {',1)"
 
-NT="TestBackupDue|TestNightly|TestFailing|TestOneFailed|TestBusy|TestStale|TestLong"
+mutate "kapanis suren yedegi kesmiyor" "$B" ./internal/dbsetup/ "TestShutdown" \
+    "s=s.replace('	defer context.AfterFunc(m.stopping, cancelBackup)()\n','',1)"
+
+NT="TestFuture|TestDeletedDatabaseRaises|TestBackupDue|TestNightly|TestFailing|TestOneFailed|TestBusy|TestStale|TestLong"
 
 mutate "kapali gecen gece atlaniyor" "$N" ./internal/dbsetup/ "$NT" \
     "s=s.replace('	if night.After(now) {\n		night = night.AddDate(0, 0, -1)\n	}\n','',1)"
@@ -333,7 +336,13 @@ mutate "dusen yedek her bakista yineleniyor" "$N" ./internal/dbsetup/ "$NT" \
     "s=s.replace(' && now.Sub(lastTry) >= nightlyRetry','',1)"
 
 mutate "mesgul veritabani bir saat bekletiliyor" "$N" ./internal/dbsetup/ "$NT" \
-    "s=s.replace('		delete(n.tries, appID)\n','',1)"
+    "s=s.replace('		return false\n	default:','		return true\n	default:',1)"
+
+mutate "gelecekteki yedek zamanlayiciyi susturuyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('if at.After(covered) && !at.After(now) {','if at.After(covered) {',1)"
+
+mutate "silinen veritabanina alarm aciliyor" "$N" ./internal/dbsetup/ "$NT" \
+    "s=s.replace('err != nil || db.Status != store.DatabaseReady {','err != nil || db.Status == store.DatabaseCreating {',1)"
 
 mutate "eskiyen yedek sessiz" "$N" ./internal/dbsetup/ "$NT" \
     "s=s.replace('if now.Sub(covered) > backupStale {','if now.Sub(covered) > 100*backupStale {',1)"

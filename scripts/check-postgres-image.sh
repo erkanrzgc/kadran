@@ -217,10 +217,16 @@ out="$(docker run --rm --label "$LABEL" "${LIMITS[@]}" --network "$NAME-yedek" \
 ! finished "$out" && grep -qi "no space left" "$work/backup.err" && ok "dolu diskte başarısız" ||
     bad "dolu disk: '$out' $(tail -n 2 "$work/backup.err")"
 
+# Aynı durum kalıcı diskte: yarım dosya geride kalmamalı.
+out="$(backup yedek 20260103T000000Z --name "$NAME-is-sinir" --ulimit fsize=1000000 || true)"
+! finished "$out" && [[ "$(on_dump 'ls')" != *.tmp* && "$(dumps)" == "20260101T000000Z.dump " ]] &&
+    ok "başarısız yedek yarım dosya bırakmadı" || bad "başarısız yedekten sonra: $(on_dump 'ls' | tr '\n' ' ')"
+
 query yedek 'TRUNCATE y' >/dev/null
 for day in 3 4 5 6 7 8; do backup yedek "2026010${day}T000000Z" >/dev/null || bad "$day. yedek alınamadı"; done
 [[ "$(dumps | wc -w)" == 7 && "$(on_dump 'ls')" != *.tmp* ]] && ok "yedi yedek duruyor, yarım dosya temizlendi" ||
     bad "yedi yedek beklenirken: $(on_dump 'ls' | tr '\n' ' ')"
+on_dump ': >20260105T000000Z.sha256; : >20200101T000000Z.sha256' # bozuk ve sahipsiz özet
 docker stop -t 30 "$NAME-yedek" >/dev/null
 before="$(dumps)"
 out="$(backup yedek 20260109T000000Z || true)"
@@ -232,11 +238,12 @@ docker start "$NAME-yedek" >/dev/null
 out="$(backup yedek 20250101T000000Z || true)"
 left="$(dumps)"
 finished "$out" && [[ "$left" == 20250101* && "$left" != *20260101* && "$(wc -w <<<"$left")" == 7 ]] &&
-    [[ "$(grep -c "^$token 2" <<<"$out")" == 7 && "$(on_dump 'ls | grep -c sha256')" == 7 ]] &&
+    [[ "$(grep -cE "^$token [0-9TZ]+ [0-9]+ [0-9a-f]{64}$" <<<"$out")" == 7 && "$(on_dump 'ls | grep -c sha256')" == 7 ]] &&
     ok "sekizincide yalnız en eskisi gitti, yenisi asla" || bad "budama: $left"
 # Kesilmiş döküm: betiğin güvendiği denetim onu gerçekten yakalıyor mu?
-on_dump 'f=20250101T000000Z.dump; head -c $(($(stat -c %s $f) - 20)) $f >/tmp/k; pg_restore -f /dev/null /tmp/k' \
-    >/dev/null 2>&1 && bad "kesik döküm okundu" || ok "kesik döküm reddedildi"
+verdict="$(on_dump 'f=20250101T000000Z.dump; pg_restore -f /dev/null $f && echo tam
+    head -c $(($(stat -c %s $f) - 20)) $f >/tmp/k && { pg_restore -f /dev/null /tmp/k 2>/dev/null || echo kesik; }' | paste -sd ' ')"
+[[ "$verdict" == "tam kesik" ]] && ok "tam döküm okundu, kesiği reddedildi" || bad "kesik döküm denetimi: '$verdict'"
 docker rm -f "$NAME-yedek" >/dev/null
 
 echo "== Veri dizini silinip aynı konteyner yeniden başlayınca"

@@ -140,6 +140,41 @@ func TestStaleBackupAlarmsBetweenRetries(t *testing.T) {
 	}
 }
 
+// Saati bir süre ileri giden sunucuda alınmış yedek, gelecekteki adıyla
+// bugünkü yedeği ve alarmı susturmamalı.
+func TestFutureBackupDoesNotSilenceTheSchedule(t *testing.T) {
+	f, n, alarms, now := nightlyFixture(t)
+	real := *now
+	*now = real.AddDate(1, 0, 0)
+	if _, err := f.m.Backup(t.Context(), "blog"); err != nil {
+		t.Fatal(err)
+	}
+	*now = real
+	f.host.jobOutput = func(string) []logFrame { return nil }
+	n.tick(t.Context())
+	if len(alarms.raised) != 1 {
+		t.Errorf("düşen yedek alarm vermedi: %+v", alarms)
+	}
+	f.host.jobOutput = nil
+	*now = now.Add(time.Hour)
+	n.tick(t.Context())
+	if len(f.host.dumps) != 2 {
+		t.Errorf("yedekler %v", f.host.dumps)
+	}
+}
+
+// Tur başladıktan sonra silinen veritabanı için açılan alarmı kimse kapatmazdı.
+func TestDeletedDatabaseRaisesNoAlarm(t *testing.T) {
+	f, n, alarms, _ := nightlyFixture(t)
+	if err := f.store.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+		t.Fatal(err)
+	}
+	n.raise(t.Context(), "blog")
+	if len(alarms.raised) != 0 {
+		t.Errorf("alarmlar %+v", alarms)
+	}
+}
+
 func TestLongBackupDoesNotStopTheHeartbeat(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())

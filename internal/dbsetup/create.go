@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"strings"
 	"time"
 
 	"google.golang.org/grpc/codes"
@@ -152,12 +151,17 @@ func (m *Manager) planNew(ctx context.Context, app store.App, limits Limits) (st
 		return store.AppDatabase{}, refuse(
 			"this server does not know which commit it was built from — databases need a release build")
 	}
-	// İmaj etiketi kadran/<app_id>:<commit>. Uygulama da bu depodan
-	// derleniyorsa iki imaj aynı etiketi alabilir.
-	if strings.EqualFold(app.GitOwner, sourceOwner) && strings.EqualFold(app.GitRepo, sourceRepo) {
+	// İmaj etiketi kadran/<app_id>:<commit>. Kadran'ın kendisi ya da bir
+	// çatalı dağıtılmışsa iki imaj aynı etiketi alırdı. Sonraki dağıtımları
+	// api.Deploy denetliyor.
+	taken, err := m.store.HasReleaseOfCommit(ctx, app.ID, m.commit)
+	if err != nil {
+		return store.AppDatabase{}, err
+	}
+	if taken {
 		return store.AppDatabase{}, refuse(
-			"app %s is built from %s/%s itself — its image and the database image could get the same image name",
-			app.ID, sourceOwner, sourceRepo)
+			"app %s has a release of commit %s, the commit this server was built from — "+
+				"its image and the database image would get the same name", app.ID, m.commit)
 	}
 	for _, v := range app.Volumes {
 		if appdb.ReservedVolume(v.Name) {

@@ -19,6 +19,9 @@ const (
 	// databaseSilentLimit, çalışan ama yanıt vermeyen veritabanının alarm
 	// verene kadar beklendiği süre.
 	databaseSilentLimit = time.Minute
+	// databaseStartingLimit, "açılıyorum" diyen veritabanının alarm verene
+	// kadar beklendiği süre. Daha uzun: çökme sonrası toparlanma sürebilir.
+	databaseStartingLimit = 15 * time.Minute
 	// databaseStable, başlatılan veritabanının düzelmiş sayılması için
 	// geçmesi gereken süre. Olmasaydı kalkıp hemen çöken bir veritabanı her
 	// turda beklemeden yeniden başlatılır, alarm da hiç açılmazdı.
@@ -42,12 +45,13 @@ type Databases interface {
 type databaseState struct {
 	volume string
 	// starts, son kararlı çalışmadan beri yapılan başlatmalar.
-	starts      int
-	lastStart   time.Time
-	nextStartAt time.Time
-	silentSince time.Time
-	unreadable  bool
-	alarmed     bool
+	starts        int
+	lastStart     time.Time
+	nextStartAt   time.Time
+	silentSince   time.Time
+	startingSince time.Time
+	unreadable    bool
+	alarmed       bool
 }
 
 // databaseCycle, veritabanlarının hepsine aynı anda bakar. Ayrıca sınır yok:
@@ -123,6 +127,9 @@ func (s *Supervisor) visitDatabase(ctx context.Context, db store.AppDatabase) (c
 	if state != dbsetup.Silent {
 		st.silentSince = time.Time{}
 	}
+	if state != dbsetup.Starting {
+		st.startingSince = time.Time{}
+	}
 
 	switch state {
 	case dbsetup.Accepting:
@@ -131,6 +138,7 @@ func (s *Supervisor) visitDatabase(ctx context.Context, db store.AppDatabase) (c
 	case dbsetup.Starting:
 		// Sayaçlar sıfırlanmıyor: her açılışta kısa süre böyle görünüp çöken
 		// bir veritabanı da var.
+		s.databaseStarting(ctx, db, st)
 		return true
 	case dbsetup.Silent:
 		s.databaseSilent(ctx, db, st, why)
@@ -165,6 +173,20 @@ func (s *Supervisor) databaseAccepting(ctx context.Context, db store.AppDatabase
 	st.nextStartAt = time.Time{}
 	st.alarmed = false
 	s.alarms.Clear(ctx, alarm.KindDatabaseDown+":"+db.AppID)
+}
+
+// databaseStarting, açılışı bitmeyen veritabanını yalnız bildirir.
+func (s *Supervisor) databaseStarting(ctx context.Context, db store.AppDatabase, st *databaseState) {
+	now := s.clock.Now()
+	if st.startingSince.IsZero() {
+		st.startingSince = now
+	}
+	if now.Sub(st.startingSince) < databaseStartingLimit {
+		return
+	}
+	s.raiseDatabaseDown(ctx, db, st, fmt.Sprintf(
+		"the database has been starting up for over %s and accepts no connections — Kadran does not restart it, "+
+			"it may still be recovering", databaseStartingLimit))
 }
 
 // databaseSilent, yanıt vermeyen veritabanını yeniden BAŞLATMAZ: çökme sonrası

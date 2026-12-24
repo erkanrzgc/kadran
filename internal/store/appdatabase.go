@@ -273,3 +273,15 @@ func (s *Store) inTx(ctx context.Context, fn func(tx *sql.Tx) error) error {
 	}
 	return nil
 }
+
+// HasReleaseOfCommit, uygulamanın o commit'ten bir sürümü olup olmadığını
+// söyler; derlemesi başarısız olanlar da sayılır.
+func (s *Store) HasReleaseOfCommit(ctx context.Context, appID, commitSHA string) (bool, error) {
+	var found bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM releases WHERE app_id = ? AND commit_sha = ?)`, appID, commitSHA,
+	).Scan(&found); err != nil {
+		return false, fmt.Errorf("could not look for a release of the commit: %w", err)
+	}
+	return found, nil
+}

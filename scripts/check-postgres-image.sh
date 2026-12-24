@@ -161,6 +161,16 @@ code="$(docker wait "$NAME-bos")"
 [[ "$code" == 1 ]] && docker logs "$NAME-bos" 2>&1 | grep -q "data directory is missing" &&
     ok "disk boşsa yeni veritabanı kurulmadı" || bad "boş diskte çıkış $code"
 
+echo "== Veri dizini silinip aynı konteyner yeniden başlayınca"
+start silik
+[[ "$(login silik)" == "$token" ]] || bad "giriş başarısız, silme ölçülmedi"
+docker stop -t 30 "$NAME-silik" >/dev/null
+docker run --rm --label "$LABEL" --entrypoint rm -v "$NAME-silik:$MOUNT" "$NAME" -rf "$MOUNT/data"
+docker start "$NAME-silik" >/dev/null
+code="$(timeout 60 docker wait "$NAME-silik" || echo çalışıyor)"
+[[ "$code" == 1 ]] && docker logs "$NAME-silik" 2>&1 | grep -q "data directory is missing" &&
+    ok "boş veritabanı kurulmadı" || bad "silinen veriden sonra çıkış $code"
+
 echo "== Kurulum yarıda SIGKILL ile kesilince"
 # Hepsi birlikte: altı konteyner, her biri yarım çekirdek.
 for after in "${KILL_AFTER[@]}"; do

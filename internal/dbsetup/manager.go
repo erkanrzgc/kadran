@@ -44,7 +44,9 @@ const (
 	blkioWeight = 500
 
 	// stopGrace, Postgres'in belleğindekini diske yazıp kapanması için.
-	stopGrace    = 60 * time.Second
+	// Yürütücünün Docker'a verdiği 60 sn'den kısa olmalı: eşit olsaydı süreyi
+	// sonuna kadar kullanan kapanış, zaman aşımı hatası gibi görünürdü.
+	stopGrace    = 50 * time.Second
 	jobStopGrace = 5 * time.Second
 )
 

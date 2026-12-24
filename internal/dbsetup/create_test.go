@@ -219,9 +219,13 @@ func TestCreateRefusals(t *testing.T) {
 
 func TestCreateRefusesUnsafeApps(t *testing.T) {
 	f := newFixture(t)
-	f.addApp(t, "panel", "ErkanRzgc", "Kadran")
+	// Çatalın commit'leri Kadran'ınkilerle aynıdır; depo adına bakmak yetmez.
+	f.addApp(t, "panel", "someone", "catal")
+	if _, err := f.store.StartRelease(t.Context(), "panel", testCommit); err != nil {
+		t.Fatal(err)
+	}
 	f.addApp(t, "eski", "someone", "eski", store.VolumeMount{Name: "pgdump", MountPath: "/d"})
-	for id, mentions := range map[string]string{"panel": "same image name", "eski": "pgdump"} {
+	for id, mentions := range map[string]string{"panel": "would get the same name", "eski": "pgdump"} {
 		_, err := f.m.Create(t.Context(), id, Limits{}, Progress{})
 		wantRefusal(t, err, mentions)
 	}

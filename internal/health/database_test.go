@@ -176,9 +176,28 @@ func TestSilentDatabaseIsNeverRestarted(t *testing.T) {
 func TestRecoveringDatabaseIsLeftAlone(t *testing.T) {
 	dbs := &fakeDatabases{next: always(dbsetup.Starting)}
 	h := databaseHarness(t, dbs)
-	h.run(t, 10*time.Minute)
+	h.run(t, 14*time.Minute)
 	if dbs.revives != 0 || len(h.alarms.raised) != 0 {
 		t.Errorf("%d başlatma, %d alarm", dbs.revives, len(h.alarms.raised))
+	}
+	// Hiç bitmeyen açılış sessiz kalmamalı; yine de yeniden başlatılmaz.
+	h.run(t, 2*time.Minute)
+	if dbs.revives != 0 || len(h.alarms.raised) == 0 {
+		t.Errorf("15 dakikadan sonra %d başlatma, %d alarm", dbs.revives, len(h.alarms.raised))
+	}
+}
+
+// Araya giren tek bir yanıt süreyi baştan başlatır.
+func TestStartingTimeIsNotAddedUp(t *testing.T) {
+	state := dbsetup.Starting
+	h := databaseHarness(t, &fakeDatabases{next: func(int) dbsetup.State { return state }})
+	h.run(t, 14*time.Minute)
+	state = dbsetup.Accepting
+	h.cycles(1)
+	state = dbsetup.Starting
+	h.run(t, 14*time.Minute)
+	if len(h.alarms.raised) != 0 {
+		t.Error("iki ayrı açılışın süresi toplandı")
 	}
 }
 

@@ -234,3 +234,26 @@ type clearedAlarms struct {
 }
 
 func (a *clearedAlarms) Clear(_ context.Context, id string) { a.ids = append(a.ids, id) }
+
+// Aynı commit aynı imaj etiketi demek: uygulamanın imajı veritabanınınkinin
+// yerine geçerdi.
+func TestDeployRefusesTheDatabaseCommit(t *testing.T) {
+	fe := &fakeExec{}
+	srv, db := newDeployServer(t, fe)
+	mustCreateApp(t, srv, testSpec())
+	if _, err := db.CreateDatabase(t.Context(), store.AppDatabase{
+		AppID: "blog", SourceCommit: apiSHA, DataVolume: "pgdata-0123456789abcdef",
+		MemoryBytes: 256 << 20, CPUMillis: 500, Secrets: map[string]string{"X": "y"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	err := srv.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: apiSHA}, newDeployStream(t.Context()))
+	if status.Code(err) != codes.FailedPrecondition || fe.buildCalls != 0 {
+		t.Errorf("hata %v, %d derleme; ret bekleniyordu", err, fe.buildCalls)
+	}
+	other := strings.Repeat("e", 40)
+	_ = srv.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: other}, newDeployStream(t.Context()))
+	if fe.buildCalls != 1 {
+		t.Error("başka commit de reddedildi")
+	}
+}

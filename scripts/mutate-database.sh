@@ -13,10 +13,11 @@ I=internal/cli/db.go
 P=internal/dbsetup/probe.go
 V=internal/dbsetup/revive.go
 H=internal/health/database.go
+Y=internal/api/deploy.go
 U=internal/health/supervisor.go
 YEDEK=$(mktemp -d)
-for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U"; do cp "$f" "$YEDEK/${f//\//_}"; done
-restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
+for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y"; do cp "$f" "$YEDEK/${f//\//_}"; done
+restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
 trap restore EXIT
 fail=0
 
@@ -131,9 +132,9 @@ mutate "eski konteyner kaldirilmadan yenisi kuruluyor" "$G" ./internal/dbsetup/ 
     "TestCreateResumes" \
     "s=s.replace('if err := m.remove(ctx, db.AppID, releaseID); err != nil {','if err := ctx.Err(); err != nil {',1)"
 
-mutate "is konteyneri db yerine calisiyor sayiliyor" "$G" ./internal/dbsetup/ \
+mutate "durmus veritabani calisiyor gosteriliyor" "$G" ./internal/dbsetup/ \
     "TestStatus" \
-    "s=s.replace('c.ReleaseID == appdb.ReleaseID && c.Running()','c.Running()',1)"
+    "s=s.replace('Running: found && c.Running()','Running: found || c.Running()',1)"
 
 mutate "kayit imajdan sonra yeniden acilmiyor, plan parolasi kullaniliyor" "$C" ./internal/dbsetup/ \
     "TestCreate" \
@@ -142,10 +143,6 @@ mutate "kayit imajdan sonra yeniden acilmiyor, plan parolasi kullaniliyor" "$C" 
 mutate "surdurmede kota farki yok sayiliyor" "$C" ./internal/dbsetup/ \
     "TestResume" \
     "s=s.replace('limits.MemoryBytes != 0 && limits.MemoryBytes != db.MemoryBytes','false',1)"
-
-mutate "kadran deposundan derlenen uygulama reddedilmiyor" "$C" ./internal/dbsetup/ \
-    "TestCreateRefusesUnsafe" \
-    "s=s.replace('strings.EqualFold(app.GitOwner, sourceOwner)','app.GitOwner == sourceOwner',1)"
 
 mutate "ayrilmis disk adi reddedilmiyor" "$C" ./internal/dbsetup/ \
     "TestCreateRefusesUnsafe" \
@@ -278,6 +275,22 @@ mutate "uygulamalar veritabanlarindan once basliyor" "$U" ./internal/health/ \
 mutate "silme alarmi kapatmiyor" "$A" ./internal/api/ \
     "TestDeleteDatabaseCloses" \
     "s=s.replace('s.alarms.Clear(ctx, alarm.KindDatabaseDown+','_ = (alarm.KindDatabaseDown+',1)"
+
+mutate "bitmeyen acilis bildirilmiyor" "$H" ./internal/health/ \
+    "TestRecoveringDatabase" \
+    "s=s.replace('		s.databaseStarting(ctx, db, st)\n','',1)"
+
+mutate "acilis suresi araya giren yanitla sifirlanmiyor" "$H" ./internal/health/ \
+    "TestStartingTime" \
+    "s=s.replace('		st.startingSince = time.Time{}\n','		st.unreadable = false\n',1)"
+
+mutate "kadran catali dagitilmis uygulamaya kuruluyor" "$C" ./internal/dbsetup/ \
+    "TestCreateRefusesUnsafe" \
+    "s=s.replace('	if taken {','	if taken && app.ID == \"\" {',1)"
+
+mutate "veritabaninin commiti dagitilabiliyor" "$Y" ./internal/api/ \
+    "TestDeployRefusesTheDatabase" \
+    "s=s.replace('if db.SourceCommit == sha {','if db.SourceCommit == appID {',1)"
 
 restore
 echo

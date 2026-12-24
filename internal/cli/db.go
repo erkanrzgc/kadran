@@ -19,7 +19,7 @@ import (
 const (
 	msgDBUpgrade = "this server does not support app databases: upgrade the server"
 	// dbDeleteTimeout, sunucunun Postgres'e kapanması için verdiği süreden
-	// (60 sn) uzundur.
+	// (50 sn) uzundur.
 	dbDeleteTimeout = 3 * time.Minute
 )
 

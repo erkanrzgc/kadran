@@ -13350,7 +13350,9 @@ uygulamanın kaydını sildi.
 - `app delete` artık konteynerin yanında kayda da bakıyor; depo da kayıt varken silmeyi reddediyor.
 - Kurulum akışı `internal/dbsetup`: ön denetim → imaj → kayıt → ağ → konteyner → giriş denemesi → `DATABASE_URL` +
   `ready`. Taklit yürütücüyle kurulum ve silme, her yürütücü çağrısında (etkiden önce ve sonra) kesilip yeniden
-  çalıştırıldı: hepsinde tek disk ve ilk parolayla bitti. Gerçek Docker'da uçtan uca henüz koşmadı.
+  çalıştırıldı: hepsinde tek disk ve ilk parolayla bitti. Gerçek kadrand, yürütücü
+  ve Docker ile uçtan uca denetim (`scripts/e2e-database.sh`, CI, 25 Aralık) geçti: durdurulan ve silinen konteyner veriyle kalktı,
+  kadrand kapalıyken duran veritabanı kadrand açılınca kalktı, silme veriyi diskte bıraktı.
 - Giriş denemesinin konteyneri `pgdump` diskini salt okunur bağlar. Bağsız olsaydı taban imajın `VOLUME` satırı
   her denemede adsız bir disk bırakırdı: yürütücü konteyneri `v=false` ile kaldırıyor.
 - En küçük kota varsayılanla aynı (256 MB, 0,5 çekirdek): daha azı denenmedi.
@@ -13364,3 +13366,11 @@ uygulamanın kaydını sildi.
 - Kaybolan konteyner `existing` türüyle kurulur: disk boşsa yeni veritabanı açmaz, hata verir (gerçek imajda ölçüldü).
 - Açılışta uygulamalar veritabanlarını en çok 20 sn bekler. Bedeli: yanıt vermeyen tek bir veritabanı, durmuş bütün
   uygulamaların başlamasını o kadar geciktirir. Gerçek sunucu açılışı ölçülmedi.
+- Bağımsız güvenlik incelemesi (25 Aralık): kritik ya da yüksek bulgu yok. Düzeltilenler: veri dizini silinmiş bir konteyner
+  yeniden başlayınca artık boş veritabanı kurmaz (konteyner bir kez çalıştığını kendi katmanında tutar); 15 dakikadır
+  "açılıyorum" diyen veritabanı alarm verir; Postgres'in kapanma süresi 60 → 50 sn (yürütücünün Docker sınırı 60 sn);
+  kurulumda dizin yerine konmadan önce dosyalar diske yazılır (elektrik kesintisi denenmedi).
+- İmaj etiketi `kadran/<app_id>:<commit>` olduğu için uygulama, veritabanının commit'iyle dağıtılamaz; o commit'ten sürümü olan
+  uygulamaya veritabanı kurulamaz. Depo adına bakan ilk denetim Kadran'ın çatallarını kaçırıyordu.
+- Sonraya kalanlar: konteyner ve imaj birlikte kaybolursa kurtarma yok, imaj yeniden derlenmeli (PR 4); silinen ya da
+  değiştirilen `DATABASE_URL` geri getirilemiyor (PR 4); `deploy/offsite/kadran-volume-backup.sh` canlı veri dizinini de arşivliyor (PR 3).

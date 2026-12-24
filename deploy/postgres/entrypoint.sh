@@ -12,6 +12,9 @@ set -Eeuo pipefail
 readonly ROOT=/var/lib/postgresql
 readonly DATA="$ROOT/data"
 readonly SETUP="$ROOT/setup.tmp"
+# Konteynerin kendi dosya sisteminde, diskte DEĞİL: veritabanı bu konteynerde
+# bir kez çalıştıysa durur, konteyner yeniden başlasa da kalır.
+readonly STARTED=/tmp/kadran-db-started
 readonly ADMIN=kadran_admin
 
 fail() {
@@ -52,12 +55,20 @@ setup() {
     create_roles
     pg_ctl -D "$SETUP" -w -s -m fast stop
 
+    # Önce içerik diske: elektrik kesilirse yarım dosyalı bir dizin asıl adı
+    # almış olmasın.
+    sync -f "$SETUP"
     mv -T "$SETUP" "$DATA"
     sync "$ROOT"
 }
 
 server() {
-    [[ -d "$DATA" ]] || setup
+    if [[ ! -d "$DATA" ]]; then
+        # Yerine boş bir veritabanı kurmak veri kaybını gizlerdi.
+        [[ ! -e "$STARTED" ]] || fail "the data directory is missing"
+        setup
+    fi
+    : >"$STARTED"
     unset KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_APP_PASSWORD
     # exec: durdurma sinyali doğrudan Postgres'e ulaşsın.
     exec postgres -D "$DATA" -c listen_addresses='*'

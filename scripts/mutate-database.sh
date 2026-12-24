@@ -18,9 +18,11 @@ U=internal/health/supervisor.go
 B=internal/dbsetup/backup.go
 N=internal/dbsetup/nightly.go
 K=internal/store/databasebackup.go
+R=internal/dbsetup/restore.go
+W=internal/dbsetup/upgrade.go
 YEDEK=$(mktemp -d)
-for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y" "$B" "$N" "$K"; do cp "$f" "$YEDEK/${f//\//_}"; done
-restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y" "$B" "$N" "$K"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
+for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y" "$B" "$N" "$K" "$R" "$W"; do cp "$f" "$YEDEK/${f//\//_}"; done
+restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U" "$Y" "$B" "$N" "$K" "$R" "$W"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
 trap restore EXIT
 fail=0
 
@@ -175,9 +177,9 @@ mutate "iptalde is konteyneri kaliyor" "$J" ./internal/dbsetup/ \
     "TestCancelled|TestLoginNeeds" \
     "s=s.replace('	defer m.removeJob(ctx, db.AppID)\n','',1)"
 
-mutate "kanit satiri olmadan basarili" "$J" ./internal/dbsetup/ \
+mutate "kanit satiri olmadan basarili" "$C" ./internal/dbsetup/ \
     "TestLoginNeeds" \
-    "s=s.replace('	return refuse(\"the database started','	if db.AppID != \"\" {\n\t\treturn nil\n\t}\n	return refuse(\"the database started',1)"
+    "s=s.replace('	if !works {','	if !works && db.AppID == \"\" {',1)"
 
 mutate "yedeksiz silme sormadan calisiyor" "$X" ./internal/dbsetup/ \
     "TestDeleteRemoves" \
@@ -189,7 +191,11 @@ mutate "kayitsiz konteyner silinemiyor" "$X" ./internal/dbsetup/ \
 
 mutate "kurulum uygulama kilidini almiyor" "$A" ./internal/api/ \
     "TestDatabaseChangesHold" \
-    "a,b=s.split('// GetDatabase, veri',1); a=_S(a).replace('	defer release()','	release()',1); s=a+'// GetDatabase, veri'+b"
+    "a,b=s.split('// RestoreDatabase, veri',1); a=_S(a).replace('	defer release()','	release()',1); s=a+'// RestoreDatabase, veri'+b"
+
+mutate "geri yukleme uygulama kilidini almiyor" "$A" ./internal/api/ \
+    "TestRestoreAndUpgrade" \
+    "a,b=s.split('// UpgradeDatabase, veri',1); c,d=a.split('// RestoreDatabase, veri',1); d=_S(d).replace('	defer release()','	release()',1); s=c+'// RestoreDatabase, veri'+d+'// UpgradeDatabase, veri'+b"
 
 mutate "silme uygulama kilidini almiyor" "$A" ./internal/api/ \
     "TestDatabaseChangesHold" \
@@ -316,16 +322,16 @@ mutate "is kilidi birakilmiyor" "$B" ./internal/dbsetup/ "$BT" \
     "s=s.replace('		delete(l.busy, appID)\n','',1)"
 
 mutate "yedek diski salt okunur" "$B" ./internal/dbsetup/ "$BT" \
-    "s=s.replace('secret: envAdminPassword, timeout','secret: envAdminPassword, readOnly: true, timeout',1)"
+    "s=s.replace('secrets: []string{envAdminPassword}, timeout','secrets: []string{envAdminPassword}, readOnly: true, timeout',1)"
 
 mutate "son yedek dusunce yine siliniyor" "$X" ./internal/dbsetup/ "$BT" \
-    "s=s.replace('if _, err := m.backup(ctx, db); err != nil {','if _, err := m.backup(ctx, db); err != nil && !recorded {',1)"
+    "s=s.replace('if _, err := m.backup(ctx, db, \"\"); err != nil {','if _, err := m.backup(ctx, db, \"\"); err != nil && !recorded {',1)"
 
 mutate "yarim silme yeniden yedek istiyor" "$X" ./internal/dbsetup/ "$BT" \
     "s=s.replace('if !skipBackup && db.Status == store.DatabaseReady {','if !skipBackup {',1)"
 
-mutate "kapanis suren yedegi kesmiyor" "$B" ./internal/dbsetup/ "TestShutdown" \
-    "s=s.replace('	defer context.AfterFunc(m.stopping, cancelBackup)()\n','',1)"
+mutate "kapanis suren yedegi kesmiyor" "$G" ./internal/dbsetup/ "TestShutdown" \
+    "s=s.replace('context.AfterFunc(m.stopping, cancel)','context.AfterFunc(context.WithoutCancel(m.stopping), cancel)',1)"
 
 NT="TestFuture|TestDeletedDatabaseRaises|TestBackupDue|TestNightly|TestFailing|TestOneFailed|TestBusy|TestStale|TestLong"
 
@@ -358,6 +364,43 @@ mutate "yarim degistirme eski listeyi goturuyor" "$K" ./internal/store/ "TestDat
 
 mutate "budanan yedek listede kaliyor" "$K" ./internal/store/ "TestDatabaseBackupList" \
     "s=s.replace('DELETE FROM app_database_backups WHERE app_id = ?','DELETE FROM app_database_backups WHERE app_id = ? AND size_bytes < 0',1)"
+
+RT="TestRestore"
+
+mutate "secilen yedek korunmuyor" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('m.backup(ctx, db, name)','m.backup(ctx, db, \"\")',1)"
+
+mutate "kanitsiz geri yukleme basarili" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('if out.done {','if out.done || err == nil {',1)"
+
+mutate "son adimda kesilen is veri ayni diyor" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('if slices.Contains(out.lines, jobSwapping) {','if slices.Contains(out.lines, jobSwapping+name) {',1)"
+
+mutate "yedegin ozeti ise verilmiyor" "$R" ./internal/dbsetup/ "$RT" \
+    "s=s.replace('envBackupSHA256: list[i].SHA256','envBackupSHA256: list[i].Name',1)"
+
+UT="TestUpgrade|TestFailedUpgrade|TestDisconnect|TestSameVersion"
+
+mutate "acilmayan yeni surumde kaliniyor" "$W" ./internal/dbsetup/ "$UT" \
+    "s=s.replace('back, err := m.restartWith(ctx, old, p)','back, err := m.restartWith(ctx, next, p)',1)"
+
+mutate "yeni surum kayda gecmiyor" "$W" ./internal/dbsetup/ "$UT" \
+    "s=s.replace('return m.store.SetDatabaseCommit(ctx, next.AppID, next.SourceCommit)','return m.store.SetDatabaseCommit(ctx, next.AppID, old.SourceCommit)',1)"
+
+mutate "kopan istemci veritabanini durmus birakiyor" "$W" ./internal/dbsetup/ "$UT" \
+    "s=s.replace('context.WithTimeout(context.WithoutCancel(ctx), replaceTimeout)','context.WithTimeout(ctx, replaceTimeout)',1)"
+
+mutate "yedeksiz yukseltiliyor" "$W" ./internal/dbsetup/ "$UT" \
+    "s=s.replace('if _, err := m.backup(ctx, db, \"\"); err != nil {','if _, err := m.backup(ctx, db, \"\"); err != nil && db.AppID == \"\" {',1)"
+
+mutate "uygulamanin commitine yukseltiliyor" "$W" ./internal/dbsetup/ "$UT" \
+    "s=s.replace('if err := m.checkSource(ctx, appID); err != nil {','if err := m.checkSource(ctx, appID); err != nil && db.AppID == \"\" {',1)"
+
+mutate "kaybolan konteyner kurulmuyor" "$W" ./internal/dbsetup/ "$UT" \
+    "s=s.replace('err != nil || found {','err != nil || db.AppID != \"\" {',1)"
+
+mutate "adres onarimi kullanicinin degerini eziyor" "$D" ./internal/store/ "TestRestoreDatabaseURL" \
+    "a,b=s.split('func (s *Store) RestoreDatabaseURL',1); b=_S(b).replace('if _, ok := env[DatabaseURLKey]; ok {','if _, ok := env[DatabaseURLKey]; ok && len(env) > 1000 {',1); s=a+'func (s *Store) RestoreDatabaseURL'+b"
 
 restore
 echo

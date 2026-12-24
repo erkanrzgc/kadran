@@ -351,7 +351,7 @@ func run() error {
 	go runBackupScheduler(shutdown, db, alarms, *backupEvery,
 		registerLoop(beats, "backup", *backupEvery))
 
-	databases.CancelBackupsOn(shutdown)
+	databases.CancelJobsOn(shutdown)
 	go dbsetup.NewNightly(databases, alarms).Run(shutdown,
 		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark)
 

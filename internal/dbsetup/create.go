@@ -69,12 +69,19 @@ func (p Progress) output(data []byte, isStderr bool) error {
 // Yarıda kalırsa yeniden çağrılabilir: kayıttaki disk, parolalar, kotalar ve
 // imaj commit'i kullanılır. Kayıt imajdan SONRA açılır; derlenemeyen imaj
 // geride bir şey bırakmaz.
+//
+// Hazır bir veritabanının DATABASE_URL'i silinmişse yalnız onu geri ekler.
 func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Progress) (store.AppDatabase, error) {
 	unlock, err := m.jobs.take(appID)
 	if err != nil {
 		return store.AppDatabase{}, err
 	}
 	defer unlock()
+	if limits == (Limits{}) {
+		if db, restored, err := m.restoreURL(ctx, appID); restored || err != nil {
+			return db, err
+		}
+	}
 	db, resuming, err := m.plan(ctx, appID, limits)
 	if err != nil {
 		return store.AppDatabase{}, err
@@ -99,8 +106,13 @@ func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Pro
 	if err := p.step("Checking the login"); err != nil {
 		return store.AppDatabase{}, err
 	}
-	if err := m.checkLogin(ctx, db, p); err != nil {
+	works, err := m.checkLogin(ctx, db, p)
+	if err != nil {
 		return store.AppDatabase{}, err
+	}
+	if !works {
+		return store.AppDatabase{}, refuse("the database started but did not accept a login — its last log lines are above. "+
+			"Run create again to continue, or start over after: kadran db delete %s", appID)
 	}
 
 	// Giriş kanıtlandı; bağlantı tam şu anda koparsa da kurulum bitsin.
@@ -110,6 +122,18 @@ func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Pro
 		return store.AppDatabase{}, err
 	}
 	return m.store.GetDatabase(ctx, appID)
+}
+
+func (m *Manager) restoreURL(ctx context.Context, appID string) (_ store.AppDatabase, restored bool, _ error) {
+	db, err := m.store.GetDatabase(ctx, appID)
+	if errors.Is(err, store.ErrNoDatabase) || (err == nil && db.Status != store.DatabaseReady) {
+		return store.AppDatabase{}, false, nil
+	}
+	if err != nil {
+		return store.AppDatabase{}, false, err
+	}
+	restored, err = m.store.RestoreDatabaseURL(ctx, appID)
+	return db, restored, err
 }
 
 // plan, bütün ön denetimleri yapar; hiçbir şeyi değiştirmez. Yarım kalmış bir
@@ -152,21 +176,8 @@ func (m *Manager) plan(ctx context.Context, appID string, limits Limits) (_ stor
 
 // planNew, sıfırdan kurulumun denetimlerini yapar ve kaydını hazırlar.
 func (m *Manager) planNew(ctx context.Context, app store.App, limits Limits) (store.AppDatabase, error) {
-	if !fullCommit.MatchString(m.commit) {
-		return store.AppDatabase{}, refuse(
-			"this server does not know which commit it was built from — databases need a release build")
-	}
-	// İmaj etiketi kadran/<app_id>:<commit>. Kadran'ın kendisi ya da bir
-	// çatalı dağıtılmışsa iki imaj aynı etiketi alırdı. Sonraki dağıtımları
-	// api.Deploy denetliyor.
-	taken, err := m.store.HasReleaseOfCommit(ctx, app.ID, m.commit)
-	if err != nil {
+	if err := m.checkSource(ctx, app.ID); err != nil {
 		return store.AppDatabase{}, err
-	}
-	if taken {
-		return store.AppDatabase{}, refuse(
-			"app %s has a release of commit %s, the commit this server was built from — "+
-				"its image and the database image would get the same name", app.ID, m.commit)
 	}
 	for _, v := range app.Volumes {
 		if appdb.ReservedVolume(v.Name) {
@@ -190,6 +201,28 @@ func (m *Manager) planNew(ctx context.Context, app store.App, limits Limits) (st
 		AppID: app.ID, SourceCommit: m.commit, DataVolume: "pgdata-" + randomHex(volumeBytes),
 		MemoryBytes: limits.MemoryBytes, CPUMillis: limits.CPUMillis, Secrets: newSecrets(),
 	}, nil
+}
+
+// checkSource, bu kadrand'ın commit'inden veritabanı imajı derlenip
+// derlenemeyeceğine bakar.
+func (m *Manager) checkSource(ctx context.Context, appID string) error {
+	if !fullCommit.MatchString(m.commit) {
+		return refuse(
+			"this server does not know which commit it was built from — databases need a release build")
+	}
+	// İmaj etiketi kadran/<app_id>:<commit>. Kadran'ın kendisi ya da bir
+	// çatalı dağıtılmışsa iki imaj aynı etiketi alırdı. Sonraki dağıtımları
+	// api.Deploy denetliyor.
+	taken, err := m.store.HasReleaseOfCommit(ctx, appID, m.commit)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return refuse(
+			"app %s has a release of commit %s, the commit this server was built from — "+
+				"its image and the database image would get the same name", appID, m.commit)
+	}
+	return nil
 }
 
 // checkLimits, varsayılanları doldurur ve sunucunun kaldıramayacağını reddeder.

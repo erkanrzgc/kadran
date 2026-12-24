@@ -1,7 +1,7 @@
 // Package dbsetup, bir uygulamanın kendi Postgres'ini kurar, durumunu okur ve
 // kaldırır (K-171).
 //
-// Çağıran, Create, Delete ve Revive boyunca uygulamanın kilidini
+// Çağıran, Create, Delete, Restore, Upgrade ve Revive boyunca uygulamanın kilidini
 // (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
 // konteynerini kaldırırdı. Backup o kilidi istemez: uzun bir döküm dağıtımı ve
 // çöken uygulamanın onarımını bekletmesin (Delete'in son yedeği bekletir:
@@ -32,12 +32,15 @@ const (
 	envAppPassword   = "KADRAN_DB_APP_PASSWORD"   //nolint:gosec // değişken adı, parola değil
 	envJobToken      = "KADRAN_DB_JOB_TOKEN"      //nolint:gosec // değişken adı, değer değil
 	envBackupName    = "KADRAN_DB_BACKUP_NAME"
+	envBackupSHA256  = "KADRAN_DB_BACKUP_SHA256"
+	envKeepBackup    = "KADRAN_DB_KEEP_BACKUP"
 
 	modeServer = "server"
 	// modeExisting, veri dizini yoksa kurmaz, hata verir.
 	modeExisting = "existing"
 	modeCheck    = "check"
 	modeBackup   = "backup"
+	modeRestore  = "restore"
 )
 
 const (
@@ -90,7 +93,7 @@ type Manager struct {
 	probe  func(ctx context.Context, addr string) (State, string)
 	now    func() time.Time
 	jobs   jobLocks
-	// stopping bitince süren yedek kesilir (CancelBackupsOn).
+	// stopping bitince süren iş kesilir (CancelJobsOn).
 	stopping context.Context //nolint:containedctx // sürecin ömrü, isteğin değil
 }
 
@@ -106,10 +109,10 @@ func New(o Options) (*Manager, error) {
 	}, nil
 }
 
-// CancelBackupsOn, ctx bitince süren yedeği keser; ilk işlemden önce çağrılır.
-// kadrand kapanırken açık istekleri bekliyor, uzun bir döküm onu systemd
-// öldürene kadar tutardı. Kesilen yedek hiçbir şeyi bozmaz.
-func (m *Manager) CancelBackupsOn(ctx context.Context) { m.stopping = ctx }
+// CancelJobsOn, ctx bitince süren yedeği ya da geri yüklemeyi keser; ilk işlemden önce çağrılır.
+// kadrand kapanırken açık istekleri bekliyor, uzun bir iş onu systemd
+// öldürene kadar tutardı. İkisi de her adımda kesilebilir.
+func (m *Manager) CancelJobsOn(ctx context.Context) { m.stopping = ctx }
 
 // Status, veritabanının kaydı ve konteynerinin durumudur.
 type Status struct {
@@ -169,6 +172,16 @@ func (m *Manager) remove(ctx context.Context, appID, releaseID string) error {
 	}
 	_, err := m.exec.RemoveRelease(ctx, appID, releaseID)
 	return err
+}
+
+// untilShutdown, kadrand kapanırken de kesilen bir bağlam verir.
+func (m *Manager) untilShutdown(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	unhook := context.AfterFunc(m.stopping, cancel)
+	return ctx, func() {
+		unhook()
+		cancel()
+	}
 }
 
 // refuse, isteğin kusursuz ama durumun uygun olmadığını bildirir.

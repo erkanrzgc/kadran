@@ -39,7 +39,7 @@ func joinPath(p []string) string { return strings.Join(p, " ") }
 var dispatchedLeaves = []string{
 	"status", "app create", "app update", "app list", "app show", "app delete",
 	"deploy", "rollback", "logs", "prune", "alarms",
-	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db delete", "domain check",
+	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete", "domain check",
 	"audit list", "audit verify",
 	"server add", "server list", "server rm", "server rename",
 	"sidecar", "bootstrap",
@@ -133,6 +133,8 @@ func TestClassTable(t *testing.T) {
 		{[]string{"backup", "create"}, ClassChange},
 		{[]string{"db", "create", "web"}, ClassChange},
 		{[]string{"db", "backup", "web"}, ClassChange},
+		{[]string{"db", "upgrade", "web"}, ClassChange},
+		{[]string{"db", "restore", "web", "20261225T223000Z"}, ClassDanger},
 		{[]string{"prune", "-dry-run", "web"}, ClassChange},
 		{[]string{"github", "connect"}, ClassChange},
 

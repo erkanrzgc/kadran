@@ -246,6 +246,111 @@ verdict="$(on_dump 'f=20250101T000000Z.dump; pg_restore -f /dev/null $f && echo 
 [[ "$verdict" == "tam kesik" ]] && ok "tam döküm okundu, kesiği reddedildi" || bad "kesik döküm denetimi: '$verdict'"
 docker rm -f "$NAME-yedek" >/dev/null
 
+# restore_opts <ad> <özet>: geri yükleme işinin seçenekleri, RESTORE dizisine.
+restore_opts() {
+    RESTORE=(--label "$LABEL" "${LIMITS[@]}" --network "$NAME-geri" -v "$NAME-dump:$MOUNT:ro"
+        -e KADRAN_DB_MODE=restore -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password"
+        -e "KADRAN_DB_APP_PASSWORD=$app_password" -e "KADRAN_DB_JOB_TOKEN=$token"
+        -e "KADRAN_DB_BACKUP_NAME=$1" -e "KADRAN_DB_BACKUP_SHA256=$2" "$NAME")
+}
+restore() {
+    restore_opts "$1" "$2"
+    docker run --rm "${RESTORE[@]}" 2>"$work/restore.err" || true
+}
+# as_admin <veritabanı> <sql>
+as_admin() {
+    docker exec -e "PGPASSWORD=$admin_password" "$NAME-geri" \
+        psql -X -w -Atq -h 127.0.0.1 -U kadran_admin -d "$1" -c "$2" 2>&1
+}
+digest() { query geri "SELECT md5(string_agg(x || m, ',' ORDER BY x)) FROM y"; }
+databases() { as_admin postgres "SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE datname LIKE 'app%'"; }
+# kill_when <koşul…>: geri yüklemeyi koşul doğru olunca öldürür.
+kill_when() {
+    restore_opts "$name" "$sum"
+    docker rm -f "$NAME-oldur" >/dev/null 2>&1 || true
+    docker run -d --name "$NAME-oldur" "${RESTORE[@]}" >/dev/null
+    for _ in $(seq 200); do
+        ! "$@" || {
+            docker kill -s KILL "$NAME-oldur" >/dev/null 2>&1 || return 1
+            return 0
+        }
+    done
+    return 1
+}
+loading() { [[ "$(databases)" == *app_new* ]]; }
+swapping() { docker logs "$NAME-oldur" 2>/dev/null | grep -q "^$token swapping$"; }
+
+echo "== Geri yükleme"
+start geri
+[[ "$(login geri)" == "$token" ]] || bad "giriş başarısız, geri yükleme ölçülmedi"
+# h: yedekteki kod hangi rolle çalışıyor? Süper kullanıcıysa yükleme düşer.
+query geri "CREATE EXTENSION pgcrypto;
+    CREATE TABLE y AS SELECT g AS x, md5(g::text) AS m FROM generate_series(1, 200000) g; CREATE INDEX ON y (m);
+    CREATE FUNCTION denet(int) RETURNS bool LANGUAGE plpgsql AS \$\$ BEGIN
+        IF (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) THEN RAISE EXCEPTION 'YONETICI'; END IF;
+        RETURN true; END \$\$;
+    CREATE TABLE h (x int CHECK (denet(x))); INSERT INTO h VALUES (1)" >/dev/null
+old="$(digest)"
+name=20270101T000000Z
+sum="$(backup geri "$name" | sed -n "s/^$token $name [0-9]* //p")"
+query geri "DELETE FROM y WHERE x > 1000; CREATE TABLE sonradan (x int)" >/dev/null
+new="$(digest)"
+[[ ${#old} == 32 && ${#new} == 32 && "$old" != "$new" && ${#sum} == 64 ]] || bad "ölçüm hazırlanamadı: $old $new $sum"
+
+out="$(restore "$name" "$(printf '0%.0s' {1..64})")"
+! finished "$out" && grep -q "checksum" "$work/restore.err" && [[ "$(digest)" == "$new" ]] &&
+    ok "özeti tutmayan yedek reddedildi" || bad "yanlış özet: $(tail -n 2 "$work/restore.err")"
+on_dump "head -c \$((\$(stat -c %s $name.dump) / 2)) $name.dump >20270102T000000Z.dump"
+broken="$(on_dump 'sha256sum <20270102T000000Z.dump | cut -d " " -f 1')"
+out="$(restore 20270102T000000Z "$broken")"
+on_dump 'rm 20270102T000000Z.dump'
+! finished "$out" && [[ "$(digest)" == "$new" && "$(databases)" == app ]] &&
+    ok "yarısı eksik yedek yüklenmedi, veri aynı, artık kalmadı" || bad "yarım yedek: $(databases) $(tail -n 2 "$work/restore.err")"
+
+if kill_when loading; then
+    [[ "$(databases)" == "app app_new" && "$(digest)" == "$new" ]] &&
+        ok "yüklemenin ortasında öldürüldü, veri aynı" || bad "yarıda ölünce: $(databases)"
+else
+    bad "yüklemenin ortası yakalanamadı, ölçüm geçersiz"
+fi
+
+# Hiç durmadan yeniden bağlanan uygulama.
+docker exec -d -e "PGPASSWORD=$app_password" "$NAME-geri" bash -c \
+    'while [ ! -e /tmp/dur ]; do psql -X -w -q -h 127.0.0.1 -U app -d app -c "SELECT pg_sleep(1)" >/dev/null 2>&1; done'
+out="$(restore "$name" "$sum")"
+docker exec "$NAME-geri" touch /tmp/dur
+if finished "$out" && [[ "$(digest)" == "$old" && "$(databases)" == "app app_old" ]]; then
+    ok "bağlı uygulamayla geri yüklendi, özet aynı"
+else
+    bad "geri yükleme: $(databases) $(tail -n 3 "$work/restore.err")"
+fi
+[[ "$(query geri "SELECT to_regclass('sonradan') IS NULL")" == t ]] &&
+    ok "yedekten sonra açılan tablo yok" || bad "yedekten sonra açılan tablo kaldı"
+[[ "$(as_admin app_old 'SELECT count(*) FROM y')" == 1000 ]] && ok "eski veri app_old'da" || bad "eski veri yok"
+[[ "$(query geri "INSERT INTO h VALUES (2); SELECT count(*) FROM h")" == 2 &&
+    "$(query geri "SELECT datdba::regrole FROM pg_database WHERE datname = 'app'")" == app ]] &&
+    ok "yedekteki kod uygulama rolüyle çalıştı" || bad "sahiplik beklenmedik"
+# Kontrol: aynı yedek yönetici olarak yüklenseydi kodu yönetici çalıştırırdı.
+as_admin postgres 'CREATE DATABASE kontrol TEMPLATE template0' >/dev/null
+docker run --rm --label "$LABEL" --network "$NAME-geri" --entrypoint pg_restore -v "$NAME-dump:$MOUNT:ro" \
+    -e "PGPASSWORD=$admin_password" "$NAME" -h db -U kadran_admin -d kontrol "$MOUNT/$name.dump" 2>&1 |
+    grep -q YONETICI && ok "kontrol: yönetici olarak yüklenince kod yakalandı" || bad "kontrol çalışmadı, rol ölçülmedi"
+
+query geri "DELETE FROM y WHERE x > 500" >/dev/null
+new="$(digest)"
+if kill_when swapping; then
+    left="$(digest)"
+    [[ "$left" == "$old" || "$left" == "$new" ]] && ok "ad değişirken öldürüldü, veri ikisinden biri" ||
+        bad "ad değişirken ölünce veri bozuk: $left $(databases)"
+else
+    # İş bizden hızlı bittiyse sonuç yeni veri olmalı.
+    [[ "$(digest)" == "$old" ]] && ok "ad değiştirme öldürülemeden bitti, veri yedekteki" || bad "ad değişimi: $(databases)"
+fi
+out="$(restore "$name" "$sum")"
+finished "$out" && [[ "$(digest)" == "$old" ]] && ok "ölen işten sonra yeniden geri yüklendi" ||
+    bad "sonraki geri yükleme: $(tail -n 3 "$work/restore.err")"
+docker rm -f "$NAME-geri" >/dev/null
+
 echo "== Veri dizini silinip aynı konteyner yeniden başlayınca"
 start silik
 [[ "$(login silik)" == "$token" ]] || bad "giriş başarısız, silme ölçülmedi"

@@ -26,27 +26,26 @@ type job struct {
 	mode string
 	// env, mühürlenecek ek değişkenler.
 	env map[string]string
-	// secret, kayıttaki mühürlü parolalardan işin alacağı.
-	secret   string
+	// secrets, kayıttaki mühürlü parolalardan işin alacakları.
+	secrets  []string
 	readOnly bool
 	timeout  time.Duration
 }
 
-// checkLogin, uygulama rolüyle gerçek bir giriş yapar.
-func (m *Manager) checkLogin(ctx context.Context, db store.AppDatabase, p Progress) error {
+// checkLogin, uygulama rolüyle gerçek bir giriş yapar. Giriş olmazsa
+// veritabanının son satırlarını gösterir ve false döner.
+func (m *Manager) checkLogin(ctx context.Context, db store.AppDatabase, p Progress) (bool, error) {
 	// Bu iş diske bir şey yazmıyor; bağ, adsız disk kalmasın diye var.
 	out, err := m.runJob(ctx, db, job{
-		mode: modeCheck, secret: envAppPassword, readOnly: true, timeout: checkTimeout,
+		mode: modeCheck, secrets: []string{envAppPassword}, readOnly: true, timeout: checkTimeout,
 	}, p)
 	if err != nil {
-		return fmt.Errorf("could not check the database login: %w", err)
+		return false, fmt.Errorf("could not check the database login: %w", err)
 	}
-	if out.done {
-		return nil
+	if !out.done {
+		m.showLogs(ctx, db.AppID, appdb.ReleaseID, p)
 	}
-	m.showLogs(ctx, db.AppID, appdb.ReleaseID, p)
-	return refuse("the database started but did not accept a login — its last log lines are above. "+
-		"Run create again to continue, or start over after: kadran db delete %s", db.AppID)
+	return out.done, nil
 }
 
 // runJob, işi çalıştırır ve sonuç satırlarını döndürür. İşin kilidi alınmış
@@ -63,7 +62,9 @@ func (m *Manager) runJob(ctx context.Context, db store.AppDatabase, j job, p Pro
 	if err != nil {
 		return jobOutput{}, err
 	}
-	env[j.secret] = db.Secrets[j.secret]
+	for _, name := range j.secrets {
+		env[name] = db.Secrets[name]
+	}
 
 	defer m.removeJob(ctx, db.AppID)
 	if err := m.start(ctx, db, appdb.JobReleaseID, env, execclient.VolumeMount{

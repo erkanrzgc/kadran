@@ -37,7 +37,7 @@ func (m *Manager) Backup(ctx context.Context, appID string) (store.DatabaseBacku
 	if db.Status != store.DatabaseReady {
 		return store.DatabaseBackup{}, refuse("the database of %s is not ready", appID)
 	}
-	return m.backup(ctx, db)
+	return m.backup(ctx, db, "")
 }
 
 // Backups, uygulamanın yedeklerini yeniden eskiye döndürür; veritabanı
@@ -51,15 +51,16 @@ func (m *Manager) Backups(ctx context.Context, appID string) ([]store.DatabaseBa
 
 // backup, işin kilidi alınmışken çağrılır. Başarısız işin son satırları yalnız
 // günlüğe yazılır: içinde tablo adları olabilir, sebebin başka izi de kalmıyor.
-func (m *Manager) backup(ctx context.Context, db store.AppDatabase) (store.DatabaseBackup, error) {
-	ctx, cancelBackup := context.WithCancel(ctx)
-	defer cancelBackup()
-	defer context.AfterFunc(m.stopping, cancelBackup)()
+//
+// keep, budanmayacak yedeğin adıdır; boş olabilir.
+func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string) (store.DatabaseBackup, error) {
+	ctx, release := m.untilShutdown(ctx)
+	defer release()
 
 	name := store.DatabaseBackupName(m.now())
 	out, err := m.runJob(ctx, db, job{
-		mode: modeBackup, secret: envAdminPassword, timeout: backupTimeout,
-		env: map[string]string{envBackupName: name},
+		mode: modeBackup, secrets: []string{envAdminPassword}, timeout: backupTimeout,
+		env: map[string]string{envBackupName: name, envKeepBackup: keep},
 	}, Progress{Output: func(data []byte, _ bool) error {
 		slog.Warn("database backup output", "app", db.AppID, "output", string(data))
 		return nil

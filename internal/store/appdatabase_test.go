@@ -292,3 +292,44 @@ func TestDatabaseRecordSurvivesSnapshotAndRestore(t *testing.T) {
 		t.Errorf("yedekten dönen kayıt farklı (hata: %v): %+v", err, got)
 	}
 }
+
+func TestRestoreDatabaseURLNeverOverwrites(t *testing.T) {
+	s := newAppStore(t)
+	seedApp(t, s, "blog")
+	db := mustCreateDatabase(t, s, "blog")
+	if _, err := s.RestoreDatabaseURL(t.Context(), "blog"); err == nil {
+		t.Error("kurulumu bitmemiş veritabanının adresi eklendi")
+	}
+	if err := s.FinishDatabaseCreate(t.Context(), "blog"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateApp(t.Context(), "blog", AppUpdate{EnvRemove: []string{DatabaseURLKey}}); err != nil {
+		t.Fatal(err)
+	}
+	if restored, err := s.RestoreDatabaseURL(t.Context(), "blog"); err != nil || !restored {
+		t.Errorf("eklendi=%v, hata %v", restored, err)
+	}
+	if got := appEnv(t, s, "blog")[DatabaseURLKey]; got != db.Secrets[DatabaseURLKey] {
+		t.Error("adres kayıttaki değil")
+	}
+	setEnv(t, s, "blog", DatabaseURLKey, "postgres://benim")
+	mine := appEnv(t, s, "blog")[DatabaseURLKey]
+	if restored, err := s.RestoreDatabaseURL(t.Context(), "blog"); err != nil || restored || appEnv(t, s, "blog")[DatabaseURLKey] != mine {
+		t.Errorf("kullanıcının adresi ezildi (eklendi=%v, hata %v)", restored, err)
+	}
+}
+
+func TestSetDatabaseCommit(t *testing.T) {
+	s := newAppStore(t)
+	seedApp(t, s, "blog")
+	if err := s.SetDatabaseCommit(t.Context(), "blog", "x"); !errors.Is(err, ErrNoDatabase) {
+		t.Errorf("hata %v", err)
+	}
+	mustCreateDatabase(t, s, "blog")
+	if err := s.SetDatabaseCommit(t.Context(), "blog", strings.Repeat("e", 40)); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := s.GetDatabase(t.Context(), "blog"); err != nil || db.SourceCommit != strings.Repeat("e", 40) {
+		t.Errorf("commit %q (hata: %v)", db.SourceCommit, err)
+	}
+}

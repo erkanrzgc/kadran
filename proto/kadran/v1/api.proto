@@ -176,6 +176,15 @@ service KadranService {
   // silinmiş olsa da.
   rpc ListDatabaseBackups(ListDatabaseBackupsRequest) returns (ListDatabaseBackupsResponse);
 
+  // RestoreDatabase, veritabanını seçilen yedekteki haline döndürür. Önce
+  // bugünkü halin yedeğini alır; alamazsa hiçbir şey değişmez.
+  rpc RestoreDatabase(RestoreDatabaseRequest) returns (stream RestoreDatabaseResponse);
+
+  // UpgradeDatabase, veritabanını bu sunucunun sürümündeki Postgres imajına
+  // geçirir; yeni imajla giriş yapılamazsa eskisine döner. Sürüm aynıysa imajı
+  // onarır.
+  rpc UpgradeDatabase(UpgradeDatabaseRequest) returns (stream UpgradeDatabaseResponse);
+
   // CreateBackup, kontrol düzlemi veritabanının anlık bir yedeğini alır.
   //
   // Zamanlı yedekleme zaten arka planda koşuyor (--backup-interval);
@@ -1229,6 +1238,43 @@ message ListDatabaseBackupsRequest {
 
 message ListDatabaseBackupsResponse {
   repeated DatabaseBackup backups = 1;
+}
+
+message RestoreDatabaseRequest {
+  string app_id = 1;
+  // ListDatabaseBackups'taki ad.
+  string backup_name = 2;
+}
+
+// RestoreDatabaseResponse, akışın tek bir olayıdır: `restored` görmeden biten
+// akış BAŞARISIZDIR.
+message RestoreDatabaseResponse {
+  oneof event {
+    string step = 1;
+    BuildOutput output = 2;
+    // Son mesaj, YALNIZCA başarıda.
+    DatabaseRestored restored = 3;
+  }
+}
+
+message DatabaseRestored {
+  // Geri yüklemeden hemen önceki halin yedeği.
+  DatabaseBackup previous = 1;
+}
+
+message UpgradeDatabaseRequest {
+  string app_id = 1;
+}
+
+// UpgradeDatabaseResponse, akışın tek bir olayıdır: `upgraded` görmeden biten
+// akış BAŞARISIZDIR.
+message UpgradeDatabaseResponse {
+  oneof event {
+    string step = 1;
+    BuildOutput output = 2;
+    // Son mesaj, YALNIZCA başarıda.
+    Database upgraded = 3;
+  }
 }
 
 message GetDatabaseRequest {

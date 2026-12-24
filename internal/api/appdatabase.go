@@ -22,6 +22,8 @@ type Databases interface {
 	// Backup uygulama kilidini istemez; işlerin kendi kilidi var.
 	Backup(ctx context.Context, appID string) (store.DatabaseBackup, error)
 	Backups(ctx context.Context, appID string) ([]store.DatabaseBackup, error)
+	Restore(ctx context.Context, appID, backup string, p dbsetup.Progress) (before store.DatabaseBackup, err error)
+	Upgrade(ctx context.Context, appID string, p dbsetup.Progress) (store.AppDatabase, error)
 }
 
 // CreateDatabase, uygulamaya bir Postgres kurar ve ilerleyişini akıtır.
@@ -69,6 +71,93 @@ func (s *Server) CreateDatabase(
 	}
 	return stream.Send(&kadranv1.CreateDatabaseResponse{
 		Event: &kadranv1.CreateDatabaseResponse_Created{Created: databaseToProto(db, true)},
+	})
+}
+
+// RestoreDatabase, veritabanını bir yedeğe döndürür ve ilerleyişini akıtır.
+func (s *Server) RestoreDatabase(
+	req *kadranv1.RestoreDatabaseRequest,
+	stream grpc.ServerStreamingServer[kadranv1.RestoreDatabaseResponse],
+) error {
+	const action = "db.restore"
+	ctx, appID := stream.Context(), req.GetAppId()
+	tgt, params := appTarget(appID), map[string]string{"backup": req.GetBackupName()}
+
+	release, err := s.acquireApp(ctx, appID)
+	if err != nil {
+		return s.completed(ctx, action, tgt, params, err)
+	}
+	defer release()
+
+	before, err := s.databases.Restore(ctx, appID, req.GetBackupName(), dbsetup.Progress{
+		Step: func(text string) error {
+			return stream.Send(&kadranv1.RestoreDatabaseResponse{
+				Event: &kadranv1.RestoreDatabaseResponse_Step{Step: text},
+			})
+		},
+		Output: func(data []byte, isStderr bool) error {
+			return stream.Send(&kadranv1.RestoreDatabaseResponse{
+				Event: &kadranv1.RestoreDatabaseResponse_Output{Output: &kadranv1.BuildOutput{
+					Data: data, IsStderr: isStderr,
+				}},
+			})
+		},
+	})
+	if err != nil {
+		return s.completed(ctx, action, tgt, params, appError(err))
+	}
+	params["previous_backup"] = before.Name
+	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
+		return err
+	}
+	previous, err := databaseBackupToProto(before)
+	if err != nil {
+		return appError(err)
+	}
+	return stream.Send(&kadranv1.RestoreDatabaseResponse{
+		Event: &kadranv1.RestoreDatabaseResponse_Restored{Restored: &kadranv1.DatabaseRestored{Previous: previous}},
+	})
+}
+
+// UpgradeDatabase, veritabanını bu sunucunun imajına geçirir ve ilerleyişini
+// akıtır.
+func (s *Server) UpgradeDatabase(
+	req *kadranv1.UpgradeDatabaseRequest,
+	stream grpc.ServerStreamingServer[kadranv1.UpgradeDatabaseResponse],
+) error {
+	const action = "db.upgrade"
+	ctx, appID := stream.Context(), req.GetAppId()
+	tgt, params := appTarget(appID), map[string]string{}
+
+	release, err := s.acquireApp(ctx, appID)
+	if err != nil {
+		return s.completed(ctx, action, tgt, params, err)
+	}
+	defer release()
+
+	db, err := s.databases.Upgrade(ctx, appID, dbsetup.Progress{
+		Step: func(text string) error {
+			return stream.Send(&kadranv1.UpgradeDatabaseResponse{
+				Event: &kadranv1.UpgradeDatabaseResponse_Step{Step: text},
+			})
+		},
+		Output: func(data []byte, isStderr bool) error {
+			return stream.Send(&kadranv1.UpgradeDatabaseResponse{
+				Event: &kadranv1.UpgradeDatabaseResponse_Output{Output: &kadranv1.BuildOutput{
+					Data: data, IsStderr: isStderr,
+				}},
+			})
+		},
+	})
+	if err != nil {
+		return s.completed(ctx, action, tgt, params, appError(err))
+	}
+	params["source_commit"] = db.SourceCommit
+	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
+		return err
+	}
+	return stream.Send(&kadranv1.UpgradeDatabaseResponse{
+		Event: &kadranv1.UpgradeDatabaseResponse_Upgraded{Upgraded: databaseToProto(db, true)},
 	})
 }
 

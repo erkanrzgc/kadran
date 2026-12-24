@@ -13372,8 +13372,6 @@ uygulamanın kaydını sildi.
   kurulumda dizin yerine konmadan önce dosyalar diske yazılır (elektrik kesintisi denenmedi).
 - İmaj etiketi `kadran/<app_id>:<commit>` olduğu için uygulama, veritabanının commit'iyle dağıtılamaz; o commit'ten sürümü olan
   uygulamaya veritabanı kurulamaz. Depo adına bakan ilk denetim Kadran'ın çatallarını kaçırıyordu.
-- Sonraya kalanlar: konteyner ve imaj birlikte kaybolursa kurtarma yok, imaj yeniden derlenmeli (PR 4); silinen ya da
-  değiştirilen `DATABASE_URL` geri getirilemiyor (PR 4).
 - Yedek: `dbjob` konteyneri `pg_dump -Fc` alır, dosyanın tamamını geri okur, ancak sonra asıl adına geçirir ve 7 yedek
   bırakır. Kanıt stdout'taki, işe özel değerle başlayan satırlardır. kadrand diski okuyamadığı için liste
   `app_database_backups` tablosunda durur (göç 0013) ve her işten sonra diskte kalanlarla değiştirilir.
@@ -13389,3 +13387,12 @@ uygulamanın kaydını sildi.
   konteyner kaldırıldığı için sebebin başka izi yok). İş her seferinde başarılı olup kadrand sonucu kaydedemezse saatlik
   denemeler eski yedekleri iterek budar; alarm ilk denemede açılır. Silinip yeniden kurulan veritabanı aynı yedi yeri
   kullanır. Süren uzun bir döküm sıradaki veritabanlarını bekletir.
+- Geri yükleme (`db restore`): önce bugünkü halin yedeği alınır, seçilen yedek o sırada budanmaz. Yedek `app_new` adlı yeni
+  bir veritabanına uygulama rolüyle yüklenir; içindeki kod süper kullanıcı olarak çalışmaz. Sonra `app → app_old` ve
+  `app_new → app` tek işlemde yapılır. "Önce yeni bağlantı kabul etme" yolu seçilmedi: tam orada ölen bir iş uygulamayı kendi
+  verisinden kilitlerdi. İş ad değiştirmeden hemen önce bunu bildirir; ondan sonra kesilirse kullanıcıya sonucun belirsiz
+  olduğu söylenir.
+- Geri yükleme sürerken uygulamanın yazdıkları yalnız `app_old`'da kalır. `ALTER DATABASE … SET` ayarları yedekte yok.
+- `db upgrade` veritabanını kadrand'ın commit'indeki imaja geçirir: önce yedek, sonra yeni konteyner ve giriş denemesi; giriş
+  olmazsa eski imaja döner. Kayıt ancak giriş kanıtlanınca değişir. Commit aynıysa imajı yeniden derler, kaybolan konteyneri kurar.
+- `DATABASE_URL` silinmişse `db create` onu geri ekler; kullanıcının yazdığı değere dokunmaz.

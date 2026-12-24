@@ -333,6 +333,14 @@ command is interrupted, run it again to finish.
 - Backups outlive `db delete`, but a new database of the same app shares the same seven places.
 - `db delete` takes a final backup first and removes nothing if that fails; `-skip-backup` skips it. The
   data files stay on disk.
+- `db restore site <backup>` puts a backup in place of the current data, which is backed up first. A failed
+  restore changes nothing. The app stays connected until a short switch at the end; what it writes during the
+  restore stays only in the replaced database, kept on the server as `app_old` until the next restore.
+  Settings made with `ALTER DATABASE` are not in a backup.
+- If the database is too broken to back up: `db delete -skip-backup`, `db create`, then `db restore`.
+- A server upgrade leaves databases on the Postgres image they have. `db upgrade site` moves one to the new
+  image after a backup, and goes back if it does not start. It also rebuilds an image removed by hand.
+- If `DATABASE_URL` was removed from the app, `db create` adds it back.
 - After a server restart databases start before apps. Kadran restarts a stopped database and raises a
   `database_down` alarm if it does not stay up. One that runs but does not answer only raises the alarm.
 - The defaults, 256 MB of memory and half a core, are also the minimum.

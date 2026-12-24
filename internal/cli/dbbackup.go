@@ -101,7 +101,7 @@ func (c *cli) printDBBackups(app string, backups []*kadranv1.DatabaseBackup) int
 	if err := w.Flush(); err != nil {
 		return c.fail(err)
 	}
-	fmt.Fprintf(c.stdout, "\n%s\n", sameDiskWarning)
+	fmt.Fprintf(c.stdout, "\nGo back to one with: kadran db restore %s <name>\n%s\n", app, sameDiskWarning)
 	return ExitOK
 }
 

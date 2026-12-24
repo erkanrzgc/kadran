@@ -224,6 +224,50 @@ func (s *Store) FinishDatabaseDelete(ctx context.Context, appID string) (urlRemo
 	return urlRemoved, nil
 }
 
+// RestoreDatabaseURL, hazır bir veritabanının kaybolan DATABASE_URL'ini geri
+// ekler. Değişken varsa, değeri ne olursa olsun, dokunmaz ve false döner.
+func (s *Store) RestoreDatabaseURL(ctx context.Context, appID string) (restored bool, err error) {
+	err = s.inTx(ctx, func(tx *sql.Tx) error {
+		db, err := readDatabase(ctx, tx, appID)
+		if err != nil {
+			return err
+		}
+		if db.Status != DatabaseReady {
+			return fmt.Errorf("the database of %s is %s, not %s", appID, db.Status, DatabaseReady)
+		}
+		env, err := readAppEnv(ctx, tx, appID)
+		if err != nil {
+			return err
+		}
+		if _, ok := env[DatabaseURLKey]; ok {
+			return nil
+		}
+		next := map[string]string{DatabaseURLKey: db.Secrets[DatabaseURLKey]}
+		for k, v := range env {
+			next[k] = v
+		}
+		restored = true
+		return writeAppEnv(ctx, tx, appID, next)
+	})
+	return restored && err == nil, err
+}
+
+// SetDatabaseCommit, veritabanının artık hangi commit'in imajıyla çalıştığını
+// kaydeder.
+func (s *Store) SetDatabaseCommit(ctx context.Context, appID, commitSHA string) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		if _, err := readDatabase(ctx, tx, appID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx,
+			`UPDATE app_databases SET source_commit = ?, updated_at = ? WHERE app_id = ?`,
+			commitSHA, time.Now().UnixNano(), appID); err != nil {
+			return fmt.Errorf("could not update the database record: %w", err)
+		}
+		return nil
+	})
+}
+
 func setDatabaseStatus(ctx context.Context, tx *sql.Tx, appID string, status DatabaseStatus) error {
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE app_databases SET status = ?, updated_at = ? WHERE app_id = ?`,

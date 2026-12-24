@@ -15,7 +15,8 @@ Kurallar PR 3 ile aynı. Yürütücü değişmez (2991/2991).
 3. **Yedeğin özeti kayıttakiyle karşılaştırılır.** Tutmazsa hiçbir şey değişmeden durulur.
 4. **`db restore` onay ister** (CLI'da tehlikeli sınıf): bugünkü veri yerine yedekteki gelir.
 5. **`db upgrade` geri dönebilir.** Yeni imaj derlenir, yedek alınır, konteyner yeni imajla kurulur, giriş denenir. Giriş
-   olmazsa eski commit'in imajıyla yeniden kurulur. Ana sürüm farklıysa (veri dizinindeki `PG_VERSION`) hiç başlamaz.
+   olmazsa eski commit'in imajıyla yeniden kurulur. Ana sürümü farklı bir imaj veri
+   dizinini açmayı kendisi reddeder; sonuç yine eskiye dönüştür.
 6. **Onarım yeni komut getirmez.** İmaj ve konteyner birlikte kaybolduysa `db upgrade` imajı yeniden derler. `DATABASE_URL`
    silinmişse `db create` onu yeniden ekler; kullanıcının kendi koyduğu değerin üstüne yazmaz.
 

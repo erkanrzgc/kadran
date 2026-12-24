@@ -87,7 +87,7 @@ type Executor interface {
 	// ContainerStats, çalışan Kadran konteynerlerinin sayaçları (K-166).
 	ContainerStats(ctx context.Context) ([]*kadranv1.ContainerUsage, error)
 
-	// Aşağıdaki üçü YALNIZCA silme yolunda kullanılıyor.
+	// Aşağıdakiler silme ve budama yollarında kullanılıyor.
 	//
 	// ⚠ Sürümler `ListReleases` ile DEĞİL, konteynerler `ListReplicas`
 	// ile bulunuyor. Sebep: `ListReleases` üst sınırla kısıtlı
@@ -95,7 +95,10 @@ type Executor interface {
 	// konteynerler atlanırdı. Kayıtlar silindikten sonra o konteynerlere
 	// ulaşacak hiçbir şey kalmazdı — adları app_id/release_id'den
 	// türüyor ve o kayıtlar artık yok.
+	//
+	// ListReplicas veritabanını göstermez; ListDatabase yalnız onu gösterir (K-171).
 	ListReplicas(ctx context.Context, appID string) ([]execclient.Replica, error)
+	ListDatabase(ctx context.Context, appID string) ([]execclient.Replica, error)
 	StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error)
 	RemoveRelease(ctx context.Context, appID, releaseID string) (uint32, error)
 }

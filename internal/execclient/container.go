@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -253,14 +254,37 @@ func (c *Client) RemoveRelease(ctx context.Context, appID, releaseID string) (ui
 	return resp.GetAffected(), nil
 }
 
-// ListReplicas, uygulamanın hostta duran TÜM konteynerlerini döndürür.
+// ListReplicas, uygulamanın sürümlerine ait, hostta duran TÜM konteynerleri
+// döndürür.
 //
 // ── Neden hostu soruyoruz, SQLite'ı değil? ──────────────────────────
 //
 // SQLite ne İSTEDİĞİMİZİ biliyor, host ne OLDUĞUNU. Blue-green geçişinin
 // sağlık kapısı ikincisine bakmak zorunda: "kaydettim" ile "çalışıyor"
 // arasındaki farkı görmeyen bir kapı, trafiği ölü bir sürüme taşır.
+//
+// ── Veritabanı konteynerleri burada GÖRÜNMEZ (K-171) ────────────────
+//
+// Dağıtım, budama ve silme, "etkin sürüm değil" dedikleri her konteyneri
+// durduruyor ya da kaldırıyor. Uygulamanın veritabanı aynı app_id'yi
+// taşıdığı için onlara eski bir sürüm gibi görünürdü. Süzgeç çağıranlarda
+// değil burada: yeni bir çağıran onu unutamaz. Veritabanı için ListDatabase.
 func (c *Client) ListReplicas(ctx context.Context, appID string) ([]Replica, error) {
+	return c.listContainers(ctx, appID, func(releaseID string) bool {
+		return !appdb.ReservedRelease(releaseID)
+	})
+}
+
+// ListDatabase, uygulamanın veritabanına ait konteynerleri döndürür:
+// veritabanının kendisi ve tek seferlik işleri. Durmuş olanlar da dahildir.
+func (c *Client) ListDatabase(ctx context.Context, appID string) ([]Replica, error) {
+	return c.listContainers(ctx, appID, appdb.ReservedRelease)
+}
+
+// listContainers, sürüm adı want'tan geçen konteynerleri döndürür.
+func (c *Client) listContainers(
+	ctx context.Context, appID string, want func(releaseID string) bool,
+) ([]Replica, error) {
 	ctx, cancel := context.WithTimeout(ctx, containerTimeout)
 	defer cancel()
 
@@ -272,6 +296,9 @@ func (c *Client) ListReplicas(ctx context.Context, appID string) ([]Replica, err
 	out := make([]Replica, 0, len(resp.GetContainers()))
 	for _, mc := range resp.GetContainers() {
 		ref := mc.GetRef()
+		if !want(ref.GetRelease().GetReleaseId()) {
+			continue
+		}
 		out = append(out, Replica{
 			AppID:     ref.GetRelease().GetAppId(),
 			ReleaseID: ref.GetRelease().GetReleaseId(),

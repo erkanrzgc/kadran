@@ -13306,3 +13306,27 @@ eden özel ayrıştırma incelemede çıkarıldı: seçenekler her komutta addan
 **Durum:** PR #50 → `e85b956`, main'de (22 Aralık, CI yeşil). v0.16.0'da yayımlandı, canlı sunucuda
 denenmedi. Yalnız istemci değişti, sunucu yükseltmesi gerekmez.
 Dört yeni mutant (`mutate-env.sh`), hepsi yakalandı. Canlı sunucuda denenmedi.
+
+## K-171 — Uygulama başına Postgres (2026-12-24)
+
+Tasarım: `docs/specs/2026-12-23-uygulama-postgres-design.md` (kullanıcı onayı 24 Aralık). Dört PR; yedek ve
+geri yükleme olmadan yayınlanmaz.
+
+**PR 1, koruma (dal `app-postgres`).** Veritabanı, uygulamanın kendi `app_id`'si altında ayrılmış `db`
+sürüm adıyla çalışacak (tek seferlik işler `dbjob`). Dağıtım, budama ve silme "etkin sürüm değil" dedikleri
+her konteyneri durduruyor ya da kaldırıyor; testte düzeltmeden önce `app delete` veritabanı varken
+uygulamanın kaydını sildi.
+
+- Süzgeç üç çağıranda değil, tek kapıda: `execclient.ListReplicas` ayrılmış adları döndürmüyor. Yeni bir
+  çağıran unutamaz. Veritabanı `ListDatabase` ile görülür.
+- `app delete`, `db` ya da `dbjob` konteyneri varken `FailedPrecondition` döner; liste okunamıyorsa da
+  hiçbir şey kaldırmaz.
+- `pgdump` ve `pgdata-<16 onaltılık hane>` disk adları `app create` ve `app update` girdisinde reddedilir.
+  Kural `validateVolumes` içinde değil: güncelleme birleşik tanımı da ondan geçiriyor, adı daha önce almış
+  uygulama hiç güncellenemezdi. Böyle bir uygulama diskini kullanmayı ve ayırmayı sürdürür.
+- Yürütücü, proto ve şema değişmedi.
+- Bağımsız inceleme (24 Aralık): ciddi bulgu yok. PR 2'ye kalanlar: veritabanı işlemlerinin hepsi
+  `acquireApp` almalı; `app delete` konteynerin yanında kalıcı kayda da bakmalı (eski konteyner silinip
+  yenisi başlamadan çökülürse konteyner görünmez); kaynak kullanımı süzgeçten geçmiyor, veritabanı
+  uygulamanın toplamına sayılacak; elle acil geri dönüş betiği (`internal/bootstrap/geri.sh`) veritabanı
+  konteynerini de kaldırıyor, diskteki veri kalıyor.

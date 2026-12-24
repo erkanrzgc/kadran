@@ -28,7 +28,8 @@ const deleteGrace = 10 * time.Second
 //
 // ── Sıra ────────────────────────────────────────────────────────────
 //
-//	canlılık kontrolü → konteynerleri durdur+sil → KAYITLARI sil
+//	canlılık kontrolü → veritabanı kontrolü → konteynerleri durdur+sil
+//	→ KAYITLARI sil
 //
 // Kayıtlar EN SONA bırakılıyor ve bu taşıyıcı bir karar: konteyner
 // adları `app_id`/`release_id`'den türüyor, yani veritabanı satırı o
@@ -105,6 +106,20 @@ func (s *Server) DeleteApp(
 		return nil, s.completed(ctx, action, tgt, params, appError(err))
 	}
 
+	// Veritabanı ListReplicas'ta görünmüyor, yani aşağıdaki kaldırma ona
+	// dokunmaz. Ama kayıtlar silinince ona ulaşan app_id de giderdi: çalışan,
+	// sahipsiz bir veritabanı kalırdı (K-171). Liste okunamıyorsa var olup
+	// olmadığı bilinmiyor; o da silmeye izin değildir.
+	dbs, err := s.exec.ListDatabase(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
+	if len(dbs) > 0 {
+		cause := errors.New("the app still has a database — deleting the app would orphan it")
+		_ = s.recordAction(ctx, action, tgt, params, audit.OutcomeDenied, cause.Error())
+		return nil, status.Error(codes.FailedPrecondition, cause.Error())
+	}
+
 	removed, err := s.removeContainers(ctx, appID)
 	params["containers_removed"] = strconv.FormatUint(uint64(removed), 10)
 	if err != nil {
@@ -141,7 +156,8 @@ func (s *Server) DeleteApp(
 	}, nil
 }
 
-// removeContainers, uygulamanın BÜTÜN konteynerlerini durdurup siler.
+// removeContainers, uygulamanın bütün SÜRÜM konteynerlerini durdurup siler.
+// Veritabanı bunlardan değil; o varken buraya gelinmez (DeleteApp).
 //
 // Sürümler kontrol düzleminden değil, HOST'tan okunuyor: gerçek olan
 // orada duran konteynerler. Kayıtlarda olmayan bir konteyner (elle

@@ -152,6 +152,7 @@ func TestPayloadKeepsOrderAndNumberSpelling(t *testing.T) {
 
 // Arayüzün metin doğrulayıcısıyla aynı tablo (desktop/test/volume-rules.test.ts);
 // ikisi de sunucunun internal/api/volumevalidate.go kuralıyla aynı olmalı.
+// Ayrılmış adları (K-171) yalnız sunucu reddeder.
 func TestVolumeRulesTable(t *testing.T) {
 	v := func(name, mount string, ro bool) obj { return obj{"name": name, "mount_path": mount, "read_only": ro} }
 	long4096 := "/" + strings.Repeat("a", 4095)

@@ -4,9 +4,11 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 A=internal/api/appdelete.go
 S=internal/store/appdelete.go
-BA=$(mktemp); BS=$(mktemp)
-cp "$A" "$BA"; cp "$S" "$BS"
-restore() { cp "$BA" "$A"; cp "$BS" "$S"; }
+C=internal/execclient/container.go
+N=internal/appdb/names.go
+BA=$(mktemp); BS=$(mktemp); BC=$(mktemp); BN=$(mktemp)
+cp "$A" "$BA"; cp "$S" "$BS"; cp "$C" "$BC"; cp "$N" "$BN"
+restore() { cp "$BA" "$A"; cp "$BS" "$S"; cp "$BC" "$C"; cp "$BN" "$N"; }
 trap restore EXIT
 fail=0
 
@@ -94,6 +96,30 @@ mutate "konteyner hatasina ragmen kayitlar siliniyor" "$A" ./internal/api/ \
 mutate "API canlilik kontrolu silindi" "$A" ./internal/api/ \
     "TestDeleteRefusesLiveApp" \
     "s=s.replace('if live, err := s.store.ActiveDeployment(ctx, appID); err == nil {','if live, err := s.store.ActiveDeployment(ctx, appID); false and err == nil {'.replace(' and ',' && '),1)"
+
+# Veritabanı korunuyor (K-171)
+mutate "veritabani varken silme reddedilmiyor" "$A" ./internal/api/ \
+    "TestDeleteRefusesWhileDatabaseExists" \
+    "s=s.replace('if len(dbs) > 0 {','if len(dbs) > 1000 {',1)"
+
+mutate "veritabani listesi hatasi yutuluyor" "$A" ./internal/api/ \
+    "TestDeleteRefusesWhileDatabaseExists" \
+    "s=s.replace('''	dbs, err := s.exec.ListDatabase(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}''','''	dbs, _ := s.exec.ListDatabase(ctx, appID)''',1)"
+
+mutate "veritabani dagitima ve budamaya replika gorunuyor" "$C" ./internal/execclient/ \
+    "TestDatabaseContainersAreNotReplicas" \
+    "s=s.replace('return !appdb.ReservedRelease(releaseID)','return !appdb.ReservedRelease(\"\")',1)"
+
+mutate "tek seferlik is konteyneri ayrilmis sayilmiyor" "$N" ./internal/execclient/ \
+    "TestDatabaseContainersAreNotReplicas" \
+    "s=s.replace('id == ReleaseID || id == JobReleaseID','id == ReleaseID',1)"
+
+mutate "veri dizini deseni sonda sabitlenmemis" "$N" ./internal/appdb/ \
+    "TestReservedVolume" \
+    "s=s.replace('{16}\$','{16}',1)"
 
 mutate "durdurma atlandi (dogrudan kaldir)" "$A" ./internal/api/ \
     "TestDeleteRemovesContainersThenRecords" \

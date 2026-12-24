@@ -4,7 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/store"
 )
 
 func protoVolumes() []*kadranv1.AppVolume {
@@ -274,5 +278,55 @@ func TestCreateAppRejectsInvalidVolume(t *testing.T) {
 	if _, err := srv.CreateApp(t.Context(),
 		&kadranv1.CreateAppRequest{Spec: spec}); err == nil {
 		t.Fatal("göreli bağlama noktası kabul edildi")
+	}
+}
+
+// Ayrılmış bir disk adı uygulamaya verilebilseydi, uygulama veritabanının
+// dosyalarını kendi içine bağlayabilirdi.
+func TestReservedVolumeNamesAreRefusedOnInput(t *testing.T) {
+	for _, name := range []string{"pgdump", "pgdata-0123456789abcdef"} {
+		vols := []*kadranv1.AppVolume{{Name: name, MountPath: "/data"}}
+
+		t.Run("create "+name, func(t *testing.T) {
+			srv, _ := newUpdateServer(t, &fakeReconciler{})
+			spec := testSpec()
+			spec.Volumes = vols
+			_, err := srv.CreateApp(t.Context(), &kadranv1.CreateAppRequest{Spec: spec})
+			if status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), "reserved") {
+				t.Errorf("hata %v — reserved diyen InvalidArgument bekleniyordu", err)
+			}
+		})
+		t.Run("update "+name, func(t *testing.T) {
+			srv, _ := newUpdateServer(t, &fakeReconciler{})
+			mustCreateApp(t, srv, testSpec())
+			_, err := srv.UpdateApp(t.Context(), &kadranv1.UpdateAppRequest{AppId: "blog", Volumes: vols})
+			if status.Code(err) != codes.InvalidArgument || !strings.Contains(err.Error(), "reserved") {
+				t.Errorf("hata %v — reserved diyen InvalidArgument bekleniyordu", err)
+			}
+			if got := mustGetSpec(t, srv, "blog").GetVolumes(); len(got) != 0 {
+				t.Errorf("reddedilen disk kaydedildi: %v", got)
+			}
+		})
+	}
+}
+
+// Yasak YALNIZ yeni girdide. Güncelleme birleşik tanımı da doğruluyor: yasak
+// orada olsaydı, adı daha önce almış bir uygulama bir daha güncellenemezdi.
+func TestExistingReservedVolumeDoesNotLockTheApp(t *testing.T) {
+	srv, _ := newUpdateServer(t, &fakeReconciler{})
+	app := appFromProto(testSpec())
+	app.Volumes = []store.VolumeMount{{Name: "pgdump", MountPath: "/dump"}}
+	if _, err := srv.store.CreateApp(t.Context(), app); err != nil {
+		t.Fatalf("eski uygulama kurulamadı: %v", err)
+	}
+
+	update(t, srv, &kadranv1.UpdateAppRequest{AppId: "blog", GitBranch: strp("release")})
+	if got := mustGetSpec(t, srv, "blog"); got.GetGitBranch() != "release" || len(got.GetVolumes()) != 1 {
+		t.Errorf("güncelleme sonrası dal %q, diskler %v", got.GetGitBranch(), got.GetVolumes())
+	}
+
+	update(t, srv, &kadranv1.UpdateAppRequest{AppId: "blog", VolumeRemove: []string{"pgdump"}})
+	if got := mustGetSpec(t, srv, "blog").GetVolumes(); len(got) != 0 {
+		t.Errorf("disk ayrılamadı: %v", got)
 	}
 }

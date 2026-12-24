@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -284,6 +286,31 @@ func TestPruneNeverTouchesForeignContainers(t *testing.T) {
 	if !strings.Contains(touched, "blog/r1") {
 		t.Errorf("hedef uygulamaya hiç dokunulmamış (%s) — yukarıdaki "+
 			"kontrol grubu iddiası ölçüm DEĞİL", touched)
+	}
+}
+
+// Veritabanı aynı uygulamanın konteyneri ve hiçbir sürüm kaydında yok: süzgeç
+// olmasa budama onu "eski sürüm" diye kaldırırdı (K-171).
+func TestPruneKeepsTheDatabase(t *testing.T) {
+	exec := &fakeExec{replicas: []execclient.Replica{
+		replica("blog", "r1", 0), replica("blog", "r2", 0), replica("blog", "r3", 0),
+		replica("blog", appdb.ReleaseID, 0), replica("blog", appdb.JobReleaseID, 0),
+	}}
+	srv, db := newDeleteServer(t, exec)
+	seedReleases(t, db, "blog", 3)
+	activate(t, db, "blog", "r1", "r2", "r3")
+
+	resp, err := srv.PruneApp(t.Context(), &kadranv1.PruneAppRequest{AppId: "blog"})
+	if err != nil {
+		t.Fatalf("budama başarısız: %v", err)
+	}
+	if got := resp.GetPrunedReleases(); !slices.Equal(got, []string{"r1"}) {
+		t.Errorf("budanan sürümler %v, yalnız r1 bekleniyordu", got)
+	}
+	for _, call := range append(exec.stopCalls, exec.rmCalls...) {
+		if call != "blog/r1" {
+			t.Errorf("budama %s konteynerine dokundu", call)
+		}
 	}
 }
 

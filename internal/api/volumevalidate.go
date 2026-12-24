@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -80,6 +81,22 @@ func validateVolumes(vols []*kadranv1.AppVolume) error {
 			}
 		}
 		seenPaths = append(seenPaths, mp)
+	}
+	return nil
+}
+
+// validateNewVolumeNames, istekle GELEN disklerin veritabanına ayrılmış bir ad
+// almadığını denetler (K-171). Ayrılmış diski bağlayan uygulama, veritabanının
+// dosyalarını doğrudan okuyup yazardı.
+//
+// validateVolumes'un içinde DEĞİL: güncelleme, birleşik tanımı da ondan
+// geçiriyor. Adı bu kuraldan önce almış bir uygulama orada takılır ve hiçbir
+// alanı güncellenemezdi.
+func validateNewVolumeNames(vols []*kadranv1.AppVolume) error {
+	for _, v := range vols {
+		if appdb.ReservedVolume(v.GetName()) {
+			return fmt.Errorf("volume name %q is reserved for the app's database", v.GetName())
+		}
 	}
 	return nil
 }

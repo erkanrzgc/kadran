@@ -30,6 +30,9 @@ function parseEnv(text: string): Record<string, string> | null {
 
 // Hacim kuralları sunucunun internal/api/volumevalidate.go dosyasıyla BİREBİR aynıdır
 // (ne daha gevşek ne daha sıkı); ana süreçteki doğrulayıcı da aynı kuralı taşır.
+// Tek fark: veritabanına ayrılmış adları (K-171) yalnız sunucu reddeder. Bu form
+// uygulamanın var olan disklerini de doğruluyor; o adı daha önce almış bir
+// uygulama burada takılır ve düzenlenemezdi.
 const VOLUME_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_VOLUMES = 16;
 const MAX_MOUNT_PATH = 4096;

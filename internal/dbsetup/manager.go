@@ -1,8 +1,10 @@
 // Package dbsetup, bir uygulamanın kendi Postgres'ini kurar, durumunu okur ve
 // kaldırır (K-171).
 //
-// Çağıran, her işlem boyunca uygulamanın kilidini (deploy.Coordinator)
-// tutmalı: aynı uygulamada iki işlem birbirinin konteynerini kaldırırdı.
+// Çağıran, Create, Delete ve Revive boyunca uygulamanın kilidini
+// (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
+// konteynerini kaldırırdı. Backup o kilidi istemez: uzun bir döküm dağıtımı ve
+// çöken uygulamanın onarımını bekletmesin. İşlerin kendi kilidi jobs'tur.
 package dbsetup
 
 import (
@@ -28,11 +30,13 @@ const (
 	envAdminPassword = "KADRAN_DB_ADMIN_PASSWORD" //nolint:gosec // değişken adı, parola değil
 	envAppPassword   = "KADRAN_DB_APP_PASSWORD"   //nolint:gosec // değişken adı, parola değil
 	envJobToken      = "KADRAN_DB_JOB_TOKEN"      //nolint:gosec // değişken adı, değer değil
+	envBackupName    = "KADRAN_DB_BACKUP_NAME"
 
 	modeServer = "server"
 	// modeExisting, veri dizini yoksa kurmaz, hata verir.
 	modeExisting = "existing"
 	modeCheck    = "check"
+	modeBackup   = "backup"
 )
 
 const (
@@ -83,6 +87,8 @@ type Manager struct {
 	commit string
 	memory func() (total, available uint64, ok bool)
 	probe  func(ctx context.Context, addr string) (State, string)
+	now    func() time.Time
+	jobs   jobLocks
 }
 
 // New, Manager'ı kurar.
@@ -92,7 +98,7 @@ func New(o Options) (*Manager, error) {
 	}
 	return &Manager{
 		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
-		probe: probe,
+		probe: probe, now: time.Now,
 	}, nil
 }
 

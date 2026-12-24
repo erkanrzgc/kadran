@@ -86,6 +86,10 @@ func (s *Store) DeleteApp(ctx context.Context, appID string) (DeletedCounts, err
 	if err != nil {
 		return out, fmt.Errorf("could not delete the deployment history: %w", err)
 	}
+	// Yalnız liste: dökümler, uygulamanın öbür diskleri gibi yerinde kalır.
+	if _, err := deleteRows(ctx, tx, `DELETE FROM app_database_backups WHERE app_id = ?`, appID); err != nil {
+		return out, fmt.Errorf("could not delete the database backup list: %w", err)
+	}
 	releases, err := deleteRows(ctx, tx, `DELETE FROM releases WHERE app_id = ?`, appID)
 	if err != nil {
 		return out, fmt.Errorf("could not delete releases: %w", err)

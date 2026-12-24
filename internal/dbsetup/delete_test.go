@@ -13,8 +13,10 @@ func TestDeleteRemovesTheDatabaseAndKeepsTheData(t *testing.T) {
 	f := newFixture(t)
 	db := f.mustCreate(t)
 
+	f.host.jobOutput = func(string) []logFrame { return nil }
 	_, err := f.m.Delete(t.Context(), "blog", false)
 	wantRefusal(t, err, "-skip-backup")
+	f.host.jobOutput = nil
 	if c := f.host.containers[appdb.ReleaseID]; c == nil || !c.running {
 		t.Fatal("reddedilen silme veritabanını durdurdu")
 	}

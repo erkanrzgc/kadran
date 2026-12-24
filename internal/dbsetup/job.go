@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
+	"strings"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/appdb"
@@ -19,49 +21,77 @@ const checkTimeout = 5 * time.Minute
 // failureLogLines, başarısız girişte her konteynerden gösterilen satır sayısı.
 const failureLogLines = 20
 
-// checkLogin, uygulama rolüyle gerçek bir giriş yapan tek seferlik bir
-// konteyner çalıştırır.
+// job, veritabanı imajından tek seferlik bir konteynerdir.
+type job struct {
+	mode string
+	// env, mühürlenecek ek değişkenler.
+	env map[string]string
+	// secret, kayıttaki mühürlü parolalardan işin alacağı.
+	secret   string
+	readOnly bool
+	timeout  time.Duration
+}
+
+// checkLogin, uygulama rolüyle gerçek bir giriş yapar.
+func (m *Manager) checkLogin(ctx context.Context, db store.AppDatabase, p Progress) error {
+	// Bu iş diske bir şey yazmıyor; bağ, adsız disk kalmasın diye var.
+	out, err := m.runJob(ctx, db, job{
+		mode: modeCheck, secret: envAppPassword, readOnly: true, timeout: checkTimeout,
+	}, p)
+	if err != nil {
+		return fmt.Errorf("could not check the database login: %w", err)
+	}
+	if out.done {
+		return nil
+	}
+	m.showLogs(ctx, db.AppID, appdb.ReleaseID, p)
+	return refuse("the database started but did not accept a login — its last log lines are above. "+
+		"Run create again to continue, or start over after: kadran db delete %s", db.AppID)
+}
+
+// runJob, işi çalıştırır ve sonuç satırlarını döndürür. İşin kilidi alınmış
+// olmalı.
 //
 // Yürütücü çıkış kodunu bildirmiyor. Kanıt, konteynerin stdout'a yazdığı ve bu
-// işe özel rastgele değerdir: başka hiçbir çıktı onu taklit edemez.
-func (m *Manager) checkLogin(ctx context.Context, db store.AppDatabase, p Progress) error {
+// işe özel rastgele değerle başlayan satırlardır: başka hiçbir çıktı onları
+// taklit edemez. İş bitti demek, out.done demektir.
+func (m *Manager) runJob(ctx context.Context, db store.AppDatabase, j job, p Progress) (jobOutput, error) {
 	token := randomHex(secretBytes)
-	env, err := m.sealer.SealEnv(db.AppID, map[string]string{envMode: modeCheck, envJobToken: token})
+	plain := map[string]string{envMode: j.mode, envJobToken: token}
+	maps.Copy(plain, j.env)
+	env, err := m.sealer.SealEnv(db.AppID, plain)
 	if err != nil {
-		return err
+		return jobOutput{}, err
 	}
-	env[envAppPassword] = db.Secrets[envAppPassword]
+	env[j.secret] = db.Secrets[j.secret]
 
 	defer m.removeJob(ctx, db.AppID)
-	// Bu iş diske bir şey yazmıyor; bağ, adsız disk kalmasın diye var.
 	if err := m.start(ctx, db, appdb.JobReleaseID, env, execclient.VolumeMount{
-		VolumeName: appdb.DumpVolume, MountPath: dataMount, ReadOnly: true,
+		VolumeName: appdb.DumpVolume, MountPath: dataMount, ReadOnly: j.readOnly,
 	}); err != nil {
-		return err
+		return jobOutput{}, err
 	}
 
-	found := lineMatcher{want: token}
-	jobCtx, cancel := context.WithTimeout(ctx, checkTimeout)
+	out := jobOutput{token: token}
+	jobCtx, cancel := context.WithTimeout(ctx, j.timeout)
 	defer cancel()
 	err = m.exec.ContainerLogs(jobCtx, execclient.LogOptions{
 		AppID: db.AppID, ReleaseID: appdb.JobReleaseID, TailLines: 1000, Follow: true,
 	}, func(data []byte, isStderr bool) error {
 		if !isStderr {
-			found.write(data)
+			out.write(data)
 		}
 		return nil
 	})
-	if found.seen {
-		return nil
+	if out.done {
+		return out, nil
 	}
 	// İptal edilen bir akış HATASIZ biter; satır yoksa sonuç yine başarısızdır.
-	if err := errors.Join(err, ctx.Err()); err != nil {
-		return fmt.Errorf("could not check the database login: %w", err)
+	if err := errors.Join(err, jobCtx.Err()); err != nil {
+		return out, err
 	}
 	m.showLogs(ctx, db.AppID, appdb.JobReleaseID, p)
-	m.showLogs(ctx, db.AppID, appdb.ReleaseID, p)
-	return refuse("the database started but did not accept a login — its last log lines are above. "+
-		"Run create again to continue, or start over after: kadran db delete %s", db.AppID)
+	return out, nil
 }
 
 // showLogs, teşhis için son satırları gösterir; okunamaması asıl hatayı
@@ -84,23 +114,42 @@ func (m *Manager) removeJob(ctx context.Context, appID string) {
 	}
 }
 
-// lineMatcher, parça parça gelen çıktıda want'ın TAM bir satır olarak geçip
-// geçmediğine bakar. Uzun satırların yalnız başını tutar.
-type lineMatcher struct {
-	want string
+const (
+	maxJobLine  = 256
+	maxJobLines = 64
+)
+
+// jobOutput, parça parça gelen çıktıdan işin sonuç satırlarını toplar. Yalnız
+// değer varsa iş bitmiştir; "<değer> <metin>" bir sonuç satırıdır. Uzun
+// satırların yalnız başını tutar.
+type jobOutput struct {
+	token string
+	done  bool
+	lines []string
+
 	line []byte
-	seen bool
 }
 
-func (l *lineMatcher) write(data []byte) {
+func (o *jobOutput) write(data []byte) {
 	for _, b := range data {
-		if b == '\n' {
-			l.seen = l.seen || string(l.line) == l.want
-			l.line = l.line[:0]
+		if b != '\n' {
+			if len(o.line) <= maxJobLine {
+				o.line = append(o.line, b)
+			}
 			continue
 		}
-		if len(l.line) <= len(l.want) {
-			l.line = append(l.line, b)
-		}
+		o.take(string(o.line))
+		o.line = o.line[:0]
+	}
+}
+
+func (o *jobOutput) take(line string) {
+	if line == o.token {
+		o.done = true
+		return
+	}
+	result, ok := strings.CutPrefix(line, o.token+" ")
+	if ok && len(line) <= maxJobLine && len(o.lines) < maxJobLines {
+		o.lines = append(o.lines, result)
 	}
 }

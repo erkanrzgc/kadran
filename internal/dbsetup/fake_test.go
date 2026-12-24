@@ -3,6 +3,7 @@ package dbsetup
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -51,6 +52,8 @@ type fakeHost struct {
 	jobOutput func(token string) []logFrame
 	// onJobLogs, işin günlüğü izlenmeye başlayınca çağrılır.
 	onJobLogs func()
+	// dumps, yedek diskindeki adlar.
+	dumps []string
 }
 
 type fakeContainer struct {
@@ -222,6 +225,9 @@ func (h *fakeHost) runCheck(c *fakeContainer) []logFrame {
 	if h.jobOutput != nil {
 		return h.jobOutput(token)
 	}
+	if h.open(c, envMode) == modeBackup {
+		return h.runBackup(c, token)
+	}
 	db := h.containers[appdb.ReleaseID]
 	if h.open(c, envMode) != modeCheck || h.brokenLogin || db == nil || !db.running ||
 		h.open(db, envMode) != modeServer ||
@@ -229,6 +235,21 @@ func (h *fakeHost) runCheck(c *fakeContainer) []logFrame {
 		return []logFrame{{data: "giriş reddedildi\n", isStderr: true}}
 	}
 	return []logFrame{{data: token[:10]}, {data: token[10:] + "\n"}}
+}
+
+// runBackup, imajın `backup` türünün yaptığını yapar.
+func (h *fakeHost) runBackup(c *fakeContainer, token string) []logFrame {
+	db := h.containers[appdb.ReleaseID]
+	if db == nil || !db.running || c.opts.Volumes[0].ReadOnly || h.open(c, envAdminPassword) == "" {
+		return []logFrame{{data: "bağlanamadı\n", isStderr: true}}
+	}
+	h.dumps = append(h.dumps, h.open(c, envBackupName))
+	h.dumps = h.dumps[max(0, len(h.dumps)-7):]
+	var out strings.Builder
+	for _, name := range h.dumps {
+		fmt.Fprintf(&out, "%s %s 1234 %s\n", token, name, strings.Repeat("a", 64))
+	}
+	return []logFrame{{data: out.String() + token + "\n"}}
 }
 
 // open, yürütücü gibi davranır: mühür uygulamaya ve değişken adına bağlıdır.

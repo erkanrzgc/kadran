@@ -30,7 +30,9 @@ const (
 	envJobToken      = "KADRAN_DB_JOB_TOKEN"      //nolint:gosec // değişken adı, değer değil
 
 	modeServer = "server"
-	modeCheck  = "check"
+	// modeExisting, veri dizini yoksa kurmaz, hata verir.
+	modeExisting = "existing"
+	modeCheck    = "check"
 )
 
 const (
@@ -78,6 +80,7 @@ type Manager struct {
 	sealer *vault.Sealer
 	commit string
 	memory func() (total, available uint64, ok bool)
+	probe  func(ctx context.Context, addr string) (State, string)
 }
 
 // New, Manager'ı kurar.
@@ -87,6 +90,7 @@ func New(o Options) (*Manager, error) {
 	}
 	return &Manager{
 		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
+		probe: probe,
 	}, nil
 }
 
@@ -102,17 +106,11 @@ func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	containers, err := m.exec.ListDatabase(ctx, appID)
+	c, found, err := m.server(ctx, appID)
 	if err != nil {
 		return Status{}, err
 	}
-	out := Status{Database: db}
-	for _, c := range containers {
-		if c.ReleaseID == appdb.ReleaseID && c.Running() {
-			out.Running = true
-		}
-	}
-	return out, nil
+	return Status{Database: db, Running: found && c.Running()}, nil
 }
 
 // start, tek kopyalı bir konteyneri kurar ve başlatır. Aynı adlı eskisi önce

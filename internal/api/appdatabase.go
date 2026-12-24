@@ -7,6 +7,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/dbsetup"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -98,6 +99,10 @@ func (s *Server) DeleteDatabase(
 	deleted, err := s.databases.Delete(ctx, appID, req.GetSkipBackup())
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, appError(err))
+	}
+	// Gözetmen artık bu veritabanına bakmıyor; açık alarmı başka kapatan yok.
+	if s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindDatabaseDown+":"+appID)
 	}
 	params["data_volume_kept"] = deleted.DataVolume
 	params["url_removed"] = strconv.FormatBool(deleted.URLRemoved)

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -210,3 +211,26 @@ func TestDeployKeyCannotTouchDatabases(t *testing.T) {
 		}
 	}
 }
+
+// kadrand yeniden başladıysa gözetmen eski alarmı bilmiyor; silme kapatmalı.
+func TestDeleteDatabaseClosesItsAlarm(t *testing.T) {
+	srv, fake, _ := newDatabaseServer(t)
+	alarms := &clearedAlarms{}
+	srv.alarms = alarms
+	req := &kadranv1.DeleteDatabaseRequest{AppId: "blog"}
+	fake.err = errors.New("yürütücü yok")
+	if _, err := srv.DeleteDatabase(t.Context(), req); err == nil || len(alarms.ids) != 0 {
+		t.Errorf("başarısız silme: hata %v, kapanan %v", err, alarms.ids)
+	}
+	fake.err = nil
+	if _, err := srv.DeleteDatabase(t.Context(), req); err != nil || !slices.Equal(alarms.ids, []string{"database_down:blog"}) {
+		t.Errorf("silme: hata %v, kapanan %v", err, alarms.ids)
+	}
+}
+
+type clearedAlarms struct {
+	Alarms
+	ids []string
+}
+
+func (a *clearedAlarms) Clear(_ context.Context, id string) { a.ids = append(a.ids, id) }

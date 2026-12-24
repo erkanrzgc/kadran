@@ -56,6 +56,7 @@ type fakeHost struct {
 type fakeContainer struct {
 	opts    execclient.CreateReplicaOptions
 	running bool
+	noIP    bool
 }
 
 type logFrame struct {
@@ -175,7 +176,11 @@ func (h *fakeHost) ListDatabase(_ context.Context, appID string) ([]execclient.R
 			if c.running {
 				state = kadranv1.ContainerState_CONTAINER_STATE_RUNNING
 			}
-			out = append(out, execclient.Replica{AppID: appID, ReleaseID: rel, State: state})
+			rep := execclient.Replica{AppID: appID, ReleaseID: rel, State: state}
+			if c.running && !c.noIP {
+				rep.IPAddress = "172.18.0.2"
+			}
+			out = append(out, rep)
 		}
 		return nil
 	})

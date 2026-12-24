@@ -18,7 +18,7 @@ func TestImageAgreesWithTheConstants(t *testing.T) {
 	}
 	for _, want := range []string{
 		"${" + envMode + ":-}", "$" + envAdminPassword + "\"", "$" + envAppPassword + "\"", "$" + envJobToken + "\"",
-		"\n" + modeServer + ") ", "\n" + modeCheck + ") ", "ROOT=" + dataMount + "\n",
+		"\n" + modeServer + ") ", "\n" + modeCheck + ") ", "\n" + modeExisting + ")\n", "ROOT=" + dataMount + "\n",
 		"-h db -U app -d app",
 	} {
 		if !strings.Contains(string(script), want) {

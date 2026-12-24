@@ -13356,3 +13356,11 @@ uygulamanın kaydını sildi.
 - En küçük kota varsayılanla aynı (256 MB, 0,5 çekirdek): daha azı denenmedi.
 - `kadran db create|status|delete`. Dağıtım anahtarı üç çağrıyı da yapamaz. Tam commit `main.sourceCommit` ile yalnız
   `kadrand`'a damgalanır; yanlış ada yazılan damganın ikiliye girmediği kontrol olarak ölçüldü.
+- Gözetim: `ready` veritabanlarına her turda, uygulamalardan önce bakılır. Yoklama parola sormasını bekler, oturum
+  açmaz; gerçek imajda 20 yoklama günlüğe satır yazmadı, dolu bağlantı sınırı (53300) da yaşıyor sayıldı.
+- Duran veritabanı kilit altında başlatılır. Başlatmanın başarısı düzelme sayılmaz: bir dakika ayakta kalmadan sayaç
+  sıfırlanmaz, üç başlatmadan sonra hâlâ duruyorsa `database_down` alarmı açılır. Yanıt vermeyen ama çalışan veritabanı
+  yeniden başlatılmaz, bir dakika sonra alarm açılır.
+- Kaybolan konteyner `existing` türüyle kurulur: disk boşsa yeni veritabanı açmaz, hata verir (gerçek imajda ölçüldü).
+- Açılışta uygulamalar veritabanlarını en çok 20 sn bekler. Bedeli: yanıt vermeyen tek bir veritabanı, durmuş bütün
+  uygulamaların başlamasını o kadar geciktirir. Gerçek sunucu açılışı ölçülmedi.

@@ -322,7 +322,7 @@ func run() error {
 	supOpts.Coordinator = coordinator
 	supOpts.Progress = registerLoop(beats, "supervisor", supOpts.Interval).Mark
 	supervisor, err := health.New(
-		rollout, db, db, alarms, health.SystemClock(), supOpts)
+		rollout, databases, db, db, alarms, health.SystemClock(), supOpts)
 	if err != nil {
 		return err
 	}

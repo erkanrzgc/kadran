@@ -10,9 +10,13 @@ X=internal/dbsetup/delete.go
 G=internal/dbsetup/manager.go
 A=internal/api/appdatabase.go
 I=internal/cli/db.go
+P=internal/dbsetup/probe.go
+V=internal/dbsetup/revive.go
+H=internal/health/database.go
+U=internal/health/supervisor.go
 YEDEK=$(mktemp -d)
-for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I"; do cp "$f" "$YEDEK/${f//\//_}"; done
-restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
+for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U"; do cp "$f" "$YEDEK/${f//\//_}"; done
+restore() { for f in "$D" "$C" "$J" "$X" "$G" "$A" "$I" "$P" "$V" "$H" "$U"; do cp "$YEDEK/${f//\//_}" "$f"; done; }
 trap restore EXIT
 fail=0
 
@@ -194,6 +198,86 @@ mutate "silme uygulama kilidini almiyor" "$A" ./internal/api/ \
 mutate "CLI kanitsiz bitisi basarili sayiyor" "$I" ./internal/cli/ \
     "TestDBCreateNeeds" \
     "s=s.replace('	if created == nil {','	if created == nil && c == nil {',1)"
+
+mutate "acilan postgres kabul ediyor sayiliyor" "$P" ./internal/dbsetup/ \
+    "TestProbe$" \
+    "s=s.replace('return Starting, ','return Accepting, ',1)"
+
+mutate "dolu baglanti siniri ariza sayiliyor" "$P" ./internal/dbsetup/ \
+    "TestProbe$" \
+    "s=s.replace('case codeTooManyConnections:\n			return Accepting, ','case codeTooManyConnections:\n			return Silent, ',1)"
+
+mutate "parola sormayan sunucu kabul ediliyor" "$P" ./internal/dbsetup/ \
+    "TestProbe$" \
+    "s=s.replace(' || binary.BigEndian.Uint32(body) == 0','',1)"
+
+mutate "yoklama susan sunucuda takiliyor" "$P" ./internal/dbsetup/ \
+    "TestProbeGivesUp" \
+    "s=s.replace('conn.SetDeadline(deadline)','conn.SetDeadline(deadline.Add(probeTimeout * 4))',1)"
+
+mutate "silinen veritabani yeniden baslatiliyor" "$V" ./internal/dbsetup/ \
+    "TestReviveLeaves" \
+    "s=s.replace('cur.Status != store.DatabaseReady || ','',1)"
+
+mutate "baska diskli yeni kurulum eskisi saniliyor" "$V" ./internal/dbsetup/ \
+    "TestReviveLeaves" \
+    "s=s.replace(' || cur.DataVolume != db.DataVolume','',1)"
+
+mutate "kaybolan konteyner bos disk kurabiliyor" "$V" ./internal/dbsetup/ \
+    "TestReviveRecreates" \
+    "s=s.replace('envMode, modeExisting','envMode, modeServer',1)"
+
+mutate "is konteyneri veritabani saniliyor" "$V" ./internal/dbsetup/ \
+    "TestCheckReports" \
+    "s=s.replace('if c.ReleaseID == appdb.ReleaseID {','if c.ReleaseID != '+chr(34)*2+' {',1)"
+
+mutate "kisa sureli yanit sayaci sifirliyor" "$H" ./internal/health/ \
+    "TestCrashLooping" \
+    "s=s.replace('if s.clock.Now().Sub(st.lastStart) < databaseStable {','if false {',1)"
+
+mutate "acilirken gorunen veritabani duzeldi sayiliyor" "$H" ./internal/health/ \
+    "TestCrashLooping" \
+    "s=s.replace('case dbsetup.Starting:\n','case dbsetup.Starting:\n		st.starts = 0\n',1)"
+
+mutate "yanit vermeyen veritabani yeniden baslatiliyor" "$H" ./internal/health/ \
+    "TestSilentDatabase" \
+    "s=s.replace('	s.databaseSilent(ctx, db, st, why)\n		return true','	return s.startDatabase(ctx, db, st, why)',1)"
+
+mutate "okunamayan durum durmus sayiliyor" "$H" ./internal/health/ \
+    "TestUnreadable" \
+    "s=s.replace('st.unreadable = true\n		return false','st.unreadable = true\n		return s.startDatabase(ctx, db, st, why)',1)"
+
+mutate "kilit alinmadan baslatiliyor" "$H" ./internal/health/ \
+    "TestBusyApp" \
+    "s=s.replace('postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		return false\n	}\n	defer release()','postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		release = func() {}\n	}\n	defer release()',1)"
+
+mutate "degisen veritabani deneme sayiliyor" "$H" ./internal/health/ \
+    "TestChangedDatabase" \
+    "s=s.replace('if errors.Is(err, dbsetup.ErrChanged) {','if errors.Is(err, context.Canceled) {',1)"
+
+mutate "silinen veritabaninin alarmi acik kaliyor" "$H" ./internal/health/ \
+    "TestDeletedDatabase" \
+    "s=s.replace('if st.alarmed {','if st.alarmed && false {',1)"
+
+mutate "yeni kurulum eski sayaclari devraliyor" "$H" ./internal/health/ \
+    "TestNewDatabase" \
+    "s=s.replace(' || st.volume != db.DataVolume','',1)"
+
+mutate "acilista veritabani beklenmiyor" "$H" ./internal/health/ \
+    "TestStartupWaits" \
+    "s=s.replace('for s.visitDatabase(ctx, db) {','if s.visitDatabase(ctx, db) {',1)"
+
+mutate "bozuk veritabani acilisi sinirsiz tutuyor" "$H" ./internal/health/ \
+    "TestBrokenDatabase" \
+    "s=s.replace('context.WithTimeout(ctx, databaseStartupWait)','context.WithTimeout(ctx, 10*databaseStartupWait)',1)"
+
+mutate "uygulamalar veritabanlarindan once basliyor" "$U" ./internal/health/ \
+    "TestStartupWaits" \
+    "s=s.replace('	s.startDatabases(ctx)\n	s.cycle(ctx, 1, startupParallel)','	s.cycle(ctx, 1, startupParallel)\n	s.startDatabases(ctx)',1)"
+
+mutate "silme alarmi kapatmiyor" "$A" ./internal/api/ \
+    "TestDeleteDatabaseCloses" \
+    "s=s.replace('s.alarms.Clear(ctx, alarm.KindDatabaseDown+','_ = (alarm.KindDatabaseDown+',1)"
 
 restore
 echo

@@ -38,6 +38,9 @@ const (
 	KindBackupFailed      = "backup_failed"
 	KindProxyUnreconciled = "proxy_unreconciled"
 	KindDiskLow           = "disk_low"
+	// KindDatabaseDown, Kadran'ın ayakta tutamadığı ya da yanıt alamadığı bir
+	// uygulama veritabanıdır (K-171); hedef uygulama.
+	KindDatabaseDown = "database_down"
 	// KindLoginLockout, çok fazla yanlış TOTP kodu yüzünden kilitlenen bir
 	// anahtardır (K-155); hedef anahtarın parmak izi.
 	KindLoginLockout = "login_lockout"

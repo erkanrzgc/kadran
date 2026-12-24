@@ -3,6 +3,7 @@
 #
 # Ne yapılacağını KADRAN_DB_MODE söyler; yürütücü komut kabul etmiyor:
 #   server   veritabanını (gerekirse kurup) çalıştırır
+#   existing var olan veritabanını çalıştırır; veri dizini yoksa hata verir
 #   check    "db" adına uygulama rolüyle bağlanır, başarıda iş değerini yazar
 set -Eeuo pipefail
 
@@ -79,6 +80,10 @@ check() {
 
 case "${KADRAN_DB_MODE:-}" in
 server) server ;;
+existing)
+    [[ -d "$DATA" ]] || fail "the data directory is missing"
+    server
+    ;;
 check) check ;;
 *) fail "unknown mode" ;;
 esac

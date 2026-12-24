@@ -7,8 +7,12 @@
 set -Eeuo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash konteyner yollarını çevirmesin
 
+repo="$(cd "$(dirname "$0")/.." && pwd)"
 context="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
-command -v cygpath >/dev/null && context="$(cygpath -m "$context")"
+if command -v cygpath >/dev/null; then
+    context="$(cygpath -m "$context")"
+    repo="$(cygpath -m "$repo")"
+fi
 
 readonly NAME="kadran-pgcheck-$$"
 readonly LABEL="kadran.pgcheck=$NAME"
@@ -41,14 +45,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# start <ad>: sunucuyu kendi diski ve ağıyla başlatır (varsa aynılarını kullanır).
+# start <ad> [tür]: sunucuyu kendi diski ve ağıyla başlatır (varsa aynılarını
+# kullanır). Yalnız `ana` bu makinenin yerel adresinde port açar: yoklama testi
+# dışarıdan bağlanıyor.
 start() {
+    local publish=()
+    [[ "$1" != ana ]] || publish=(-p 127.0.0.1::5432)
     docker volume create --label "$LABEL" "$NAME-$1" >/dev/null
     docker network inspect "$NAME-$1" >/dev/null 2>&1 ||
         docker network create --label "$LABEL" "$NAME-$1" >/dev/null
     docker run -d --name "$NAME-$1" --label "$LABEL" "${LIMITS[@]}" \
         --network "$NAME-$1" --network-alias db -v "$NAME-$1:$MOUNT" \
-        -e KADRAN_DB_MODE=server -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" \
+        ${publish[@]+"${publish[@]}"} -e "KADRAN_DB_MODE=${2-server}" -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" \
         -e "KADRAN_DB_APP_PASSWORD=$app_password" "$NAME" >/dev/null
 }
 
@@ -106,6 +114,21 @@ else
     ok "parola günlükte ve Postgres'in ortamında yok"
 fi
 
+# probe [doldur]: kadrand'ın sağlık yoklamasını gerçek sunucuya karşı koşar.
+# Testin koştuğu çıktıdan aranıyor: atlanan test de "ok" yazar.
+probe() {
+    KADRAN_PG_ADDR="$(docker port "$NAME-ana" 5432/tcp | head -n 1)" KADRAN_PG_FILL="${1-}" \
+        go test -C "$repo" -count=1 -v -run '^TestProbeRealPostgres$' ./internal/dbsetup/ >"$work/probe" 2>&1 &&
+        grep -q '^--- PASS: TestProbeRealPostgres' "$work/probe"
+}
+echo "== Sağlık yoklaması"
+before="$(docker logs "$NAME-ana" 2>&1 | wc -l)"
+probe && ok "yirmi yoklama parola sorusu aldı" || bad "yoklama: $(tail -n 5 "$work/probe")"
+after="$(docker logs "$NAME-ana" 2>&1 | wc -l)"
+[[ "$before" == "$after" ]] && ok "yoklama günlüğe satır yazmadı" ||
+    bad "yoklama günlüğe $((after - before)) satır yazdı"
+probe doldur && ok "bağlantı sınırı dolunca da yaşıyor sayıldı" || bad "dolu sınır: $(tail -n 5 "$work/probe")"
+
 echo "== Bağlı istemci varken kapanış"
 query ana 'CREATE TABLE kalici(x int); INSERT INTO kalici VALUES (42)' >/dev/null
 query ana 'SELECT pg_sleep(300)' >/dev/null 2>&1 &
@@ -125,7 +148,18 @@ fi
 docker start "$NAME-ana" >/dev/null
 [[ "$(login ana)" == "$token" && "$(query ana 'SELECT x FROM kalici')" == 42 ]] &&
     ok "yeniden başlayınca veri yerinde" || bad "veri kayboldu"
+docker stop -t 30 "$NAME-ana" >/dev/null
+docker rm "$NAME-ana" >/dev/null
+
+echo "== Kaybolan konteyner yeniden kurulunca"
+start ana existing
+[[ "$(login ana)" == "$token" && "$(query ana 'SELECT x FROM kalici')" == 42 ]] &&
+    ok "aynı diskle veri yerinde" || bad "veri kayboldu"
 docker rm -f "$NAME-ana" >/dev/null
+start bos existing
+code="$(docker wait "$NAME-bos")"
+[[ "$code" == 1 ]] && docker logs "$NAME-bos" 2>&1 | grep -q "data directory is missing" &&
+    ok "disk boşsa yeni veritabanı kurulmadı" || bad "boş diskte çıkış $code"
 
 echo "== Kurulum yarıda SIGKILL ile kesilince"
 # Hepsi birlikte: altı konteyner, her biri yarım çekirdek.

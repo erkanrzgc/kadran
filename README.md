@@ -328,6 +328,8 @@ command is interrupted, run it again to finish.
 
 - **There are no backups of app databases yet.** `db delete` needs `-skip-backup` for that reason. It
   leaves the data files on disk.
+- After a server restart databases start before apps. Kadran restarts a stopped database and raises a
+  `database_down` alarm if it does not stay up. One that runs but does not answer only raises the alarm.
 - The defaults, 256 MB of memory and half a core, are also the minimum.
 - If the executor has an `--allow-repo` list, `erkanrzgc/kadran` must be on it.
 

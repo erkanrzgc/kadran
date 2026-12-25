@@ -73,6 +73,48 @@ func TestDBCreateNeedsTheCreatedEvent(t *testing.T) {
 	}
 }
 
+type fakeStream[T any] struct {
+	grpc.ClientStream
+	msgs []*T
+}
+
+func (f *fakeStream[T]) Recv() (*T, error) {
+	if len(f.msgs) == 0 {
+		return nil, io.EOF
+	}
+	m := f.msgs[0]
+	f.msgs = f.msgs[1:]
+	return m, nil
+}
+
+func TestDBRestoreAndUpgradeNeedTheLastEvent(t *testing.T) {
+	restored := &kadranv1.RestoreDatabaseResponse{Event: &kadranv1.RestoreDatabaseResponse_Restored{
+		Restored: &kadranv1.DatabaseRestored{Previous: &kadranv1.DatabaseBackup{Name: "20261225T223000Z"}},
+	}}
+	step := &kadranv1.RestoreDatabaseResponse{Event: &kadranv1.RestoreDatabaseResponse_Step{Step: "Restoring"}}
+	c, out, errOut := dbCLI()
+	if code := c.consumeDBRestore("blog", "x", &fakeStream[kadranv1.RestoreDatabaseResponse]{msgs: []*kadranv1.RestoreDatabaseResponse{step, restored}}); code != ExitOK ||
+		!strings.Contains(out.String(), "kadran db restore blog 20261225T223000Z") || !strings.Contains(errOut.String(), "Restoring") {
+		t.Errorf("çıkış %d, %q, %q", code, out, errOut)
+	}
+	c, out, _ = dbCLI()
+	if code := c.consumeDBRestore("blog", "x", &fakeStream[kadranv1.RestoreDatabaseResponse]{msgs: []*kadranv1.RestoreDatabaseResponse{step}}); code != ExitError || out.Len() != 0 {
+		t.Errorf("kanıtsız geri yükleme: çıkış %d, %q", code, out)
+	}
+
+	upgraded := &kadranv1.UpgradeDatabaseResponse{Event: &kadranv1.UpgradeDatabaseResponse_Upgraded{
+		Upgraded: &kadranv1.Database{AppId: "blog", SourceCommit: strings.Repeat("e", 40)},
+	}}
+	c, out, _ = dbCLI()
+	if code := c.consumeDBUpgrade(&fakeStream[kadranv1.UpgradeDatabaseResponse]{msgs: []*kadranv1.UpgradeDatabaseResponse{upgraded}}); code != ExitOK || !strings.Contains(out.String(), "eeeeeee") {
+		t.Errorf("çıkış %d, %q", code, out)
+	}
+	c, out, _ = dbCLI()
+	if code := c.consumeDBUpgrade(&fakeStream[kadranv1.UpgradeDatabaseResponse]{}); code != ExitError || out.Len() != 0 {
+		t.Errorf("kanıtsız yükseltme: çıkış %d, %q", code, out)
+	}
+}
+
 func TestDBStatusSaysWhatToDoNext(t *testing.T) {
 	for st, want := range map[kadranv1.DatabaseStatus]string{
 		kadranv1.DatabaseStatus_DATABASE_STATUS_READY:    "Status    : ready",
@@ -128,6 +170,7 @@ func TestDBBackupsList(t *testing.T) {
 func TestDBUsageErrorsNeverDial(t *testing.T) {
 	for _, args := range [][]string{
 		{"db"}, {"db", "drop", "blog"}, {"db", "create"}, {"db", "status"}, {"db", "delete"}, {"db", "backup"}, {"db", "backups"},
+		{"db", "restore", "blog"}, {"db", "restore", "a", "b", "c", "d"}, {"db", "upgrade"},
 		{"db", "create", "-memory", "çok", "blog"}, {"db", "create", "-cpu-millis", "4294967796", "blog"},
 	} {
 		c, dialed, _ := flagCLI(t)

@@ -3,6 +3,25 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
+## Unreleased
+
+### Added
+
+- **A Postgres database per app** (K-171). `kadran db create <app>` builds a Postgres 18 image on the server,
+  starts it on the app's own network and adds `DATABASE_URL`. No port is opened and other apps cannot reach
+  it. `db status` and `db delete` show and remove it; the data files stay on disk.
+- Nightly database backups at 22:30 UTC, seven kept, with a `database_backup` alarm when one fails or is
+  overdue. `db backup` takes one now, `db backups` lists them (K-171).
+- `db restore <app> <backup>` goes back to a backup. The current data is backed up and stays in use until the last step. `db upgrade <app>`
+  moves a database to the Postgres image of the server's version and goes back if it does not start (K-171).
+- A `database_down` alarm when a database does not stay up. After a server restart databases start before
+  apps (K-171).
+
+### Changed
+
+- The volume backup leaves out the data directories of these databases and carries their dumps instead.
+  Install the new `kadran-volume-backup.sh` if you set it up by hand (K-171).
+
 ## v0.16.0 — 2026-12-23
 
 After a server restart, stopped apps start side by side instead of in a queue (K-169), and the CLI can

@@ -43,7 +43,7 @@ func TestBackupIsRecorded(t *testing.T) {
 		t.Fatalf("yedek %+v (hata: %v)", got, err)
 	}
 	// Uygulamanın parolası bu işe verilmez; disk yazılabilir bağlanır.
-	if len(c.opts.Env) != 4 || c.opts.Env[envAppPassword] != "" || c.opts.Volumes[0].VolumeName != appdb.DumpVolume {
+	if len(c.opts.Env) != 5 || c.opts.Env[envAppPassword] != "" || c.opts.Volumes[0].VolumeName != appdb.DumpVolume {
 		t.Errorf("değişkenler %v, diskler %+v", len(c.opts.Env), c.opts.Volumes)
 	}
 	if f.host.containers[appdb.JobReleaseID] != nil {
@@ -162,7 +162,7 @@ func TestInterruptedDeleteDoesNotAskForAnotherBackup(t *testing.T) {
 func TestShutdownCancelsABackup(t *testing.T) {
 	f, _ := backupFixture(t)
 	stopping, stop := context.WithCancel(t.Context())
-	f.m.CancelBackupsOn(stopping)
+	f.m.CancelJobsOn(stopping)
 	f.host.longJob, f.host.onJobLogs = true, stop
 	if _, err := f.m.Backup(t.Context(), "blog"); !errors.Is(err, context.Canceled) {
 		t.Errorf("hata %v; kapanış yedeği kesmeliydi", err)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +57,15 @@ type fakeHost struct {
 	longJob bool
 	// dumps, yedek diskindeki adlar.
 	dumps []string
+	// loaded, "app"in yanına yüklenen yedek; restored, yerine konan.
+	loaded, restored string
+	// brokenMode türündeki iş, hiçbir şey yapmadan brokenOutput'u yazar.
+	brokenMode   string
+	brokenOutput func(token string) []logFrame
+	// jobs, sonuna kadar izlenen işlerin türleri.
+	jobs []string
+	// brokenCommit'in imajı girişi reddeder.
+	brokenCommit string
 }
 
 type fakeContainer struct {
@@ -233,12 +243,20 @@ func (h *fakeHost) runCheck(c *fakeContainer) []logFrame {
 	if h.jobOutput != nil {
 		return h.jobOutput(token)
 	}
-	if h.open(c, envMode) == modeBackup {
+	mode := h.open(c, envMode)
+	h.jobs = append(h.jobs, mode)
+	if mode == h.brokenMode {
+		return h.brokenOutput(token)
+	}
+	switch mode {
+	case modeBackup:
 		return h.runBackup(c, token)
+	case modeLoad, modeSwap, modeDiscard:
+		return h.runRestore(c, mode, token)
 	}
 	db := h.containers[appdb.ReleaseID]
-	if h.open(c, envMode) != modeCheck || h.brokenLogin || db == nil || !db.running ||
-		h.open(db, envMode) != modeServer ||
+	if mode != modeCheck || h.brokenLogin || db == nil || !db.running ||
+		(h.open(db, envMode) != modeServer && h.open(db, envMode) != modeExisting) || db.opts.CommitSHA == h.brokenCommit ||
 		h.volumes[db.opts.Volumes[0].VolumeName] != h.open(c, envAppPassword) {
 		return []logFrame{{data: "giriş reddedildi\n", isStderr: true}}
 	}
@@ -252,12 +270,44 @@ func (h *fakeHost) runBackup(c *fakeContainer, token string) []logFrame {
 		return []logFrame{{data: "bağlanamadı\n", isStderr: true}}
 	}
 	h.dumps = append(h.dumps, h.open(c, envBackupName))
-	h.dumps = h.dumps[max(0, len(h.dumps)-7):]
+	for i := 0; len(h.dumps) > 7 && i < len(h.dumps); {
+		if h.dumps[i] == h.open(c, envKeepBackup) {
+			i++
+			continue
+		}
+		h.dumps = slices.Delete(h.dumps, i, i+1)
+	}
 	var out strings.Builder
 	for _, name := range h.dumps {
 		fmt.Fprintf(&out, "%s %s 1234 %s\n", token, name, strings.Repeat("a", 64))
 	}
 	return []logFrame{{data: out.String() + token + "\n"}}
+}
+
+// runRestore, imajın `load`, `swap` ve `discard` türlerinin yaptığını yapar.
+func (h *fakeHost) runRestore(c *fakeContainer, mode, token string) []logFrame {
+	db := h.containers[appdb.ReleaseID]
+	broken := []logFrame{{data: "yapılamadı\n", isStderr: true}}
+	if db == nil || !db.running || !c.opts.Volumes[0].ReadOnly || h.open(c, envAdminPassword) == "" {
+		return broken
+	}
+	switch mode {
+	case modeLoad:
+		name := h.open(c, envBackupName)
+		if !slices.Contains(h.dumps, name) || h.open(c, envBackupSHA256) != strings.Repeat("a", 64) ||
+			h.volumes[db.opts.Volumes[0].VolumeName] != h.open(c, envAppPassword) {
+			return broken
+		}
+		h.loaded = name
+	case modeSwap:
+		if h.loaded == "" {
+			return broken
+		}
+		h.restored, h.loaded = h.loaded, ""
+	case modeDiscard:
+		h.loaded = ""
+	}
+	return []logFrame{{data: token + "\n"}}
 }
 
 // open, yürütücü gibi davranır: mühür uygulamaya ve değişken adına bağlıdır.

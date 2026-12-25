@@ -106,6 +106,18 @@ func (s *stubService) ListDatabaseBackups(
 	return nil, errors.New("stubService: ListDatabaseBackups beklenmiyordu")
 }
 
+func (s *stubService) RestoreDatabase(
+	*kadranv1.RestoreDatabaseRequest, grpc.ServerStreamingServer[kadranv1.RestoreDatabaseResponse],
+) error {
+	return errors.New("stubService: RestoreDatabase beklenmiyordu")
+}
+
+func (s *stubService) UpgradeDatabase(
+	*kadranv1.UpgradeDatabaseRequest, grpc.ServerStreamingServer[kadranv1.UpgradeDatabaseResponse],
+) error {
+	return errors.New("stubService: UpgradeDatabase beklenmiyordu")
+}
+
 func (s *stubService) DeleteDatabase(
 	context.Context, *kadranv1.DeleteDatabaseRequest,
 ) (*kadranv1.DeleteDatabaseResponse, error) {

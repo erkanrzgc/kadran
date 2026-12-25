@@ -28,7 +28,7 @@ const (
 // runDB, `db` alt komutlarını dağıtır (K-171).
 func (c *cli) runDB(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usageError("`db` needs a subcommand: create, status, backup, backups or delete")
+		return c.usageError("`db` needs a subcommand: create, status, backup, backups, restore, upgrade or delete")
 	}
 	switch args[0] {
 	case "create":
@@ -39,10 +39,14 @@ func (c *cli) runDB(ctx context.Context, args []string) int {
 		return c.runDBBackup(ctx, args[1:])
 	case "backups":
 		return c.runDBBackups(ctx, args[1:])
+	case "restore":
+		return c.runDBRestore(ctx, args[1:])
+	case "upgrade":
+		return c.runDBUpgrade(ctx, args[1:])
 	case "delete":
 		return c.runDBDelete(ctx, args[1:])
 	default:
-		return c.usageError("unknown db subcommand %q — create, status, backup, backups or delete", args[0])
+		return c.usageError("unknown db subcommand %q — create, status, backup, backups, restore, upgrade or delete", args[0])
 	}
 }
 
@@ -99,29 +103,45 @@ func (c *cli) runDBCreate(ctx context.Context, args []string) int {
 	return c.consumeDBCreate(stream)
 }
 
+// errDBUnproven, başarı olayı olmadan biten akışın hatasıdır.
+var errDBUnproven = errors.New("the server ended without reporting success — check it with: kadran db status")
+
+// dbEvent, veritabanı akışlarının ortak yanıdır.
+type dbEvent interface {
+	GetStep() string
+	GetOutput() *kadranv1.BuildOutput
+}
+
+// followDB, adımları ve çıktıyı stderr'e yazar, akışın son olayını döndürür.
+func followDB[E dbEvent](c *cli, recv func() (E, error)) (last E, _ error) {
+	for {
+		msg, err := recv()
+		if errors.Is(err, io.EOF) {
+			return last, nil
+		}
+		if err != nil {
+			return last, err
+		}
+		last = msg
+		if step := msg.GetStep(); step != "" {
+			fmt.Fprintf(c.stderr, "\n%s…\n", step)
+		}
+		if out := msg.GetOutput(); out != nil {
+			_, _ = c.stderr.Write(out.GetData())
+		}
+	}
+}
+
 // consumeDBCreate, akışı gösterir. Başarı yalnız `created` olayıdır: akışın
 // hatasız bitmesi kanıt değildir.
 func (c *cli) consumeDBCreate(stream kadranv1.KadranService_CreateDatabaseClient) int {
-	var created *kadranv1.Database
-	for {
-		msg, err := stream.Recv()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return c.fail(dbErr("db create", err))
-		}
-		switch {
-		case msg.GetStep() != "":
-			fmt.Fprintf(c.stderr, "\n%s…\n", msg.GetStep())
-		case msg.GetOutput() != nil:
-			_, _ = c.stderr.Write(msg.GetOutput().GetData())
-		case msg.GetCreated() != nil:
-			created = msg.GetCreated()
-		}
+	last, err := followDB(c, stream.Recv)
+	if err != nil {
+		return c.fail(dbErr("db create", err))
 	}
+	created := last.GetCreated()
 	if created == nil {
-		return c.fail(errors.New("the server ended without reporting success — check it with: kadran db status"))
+		return c.fail(errDBUnproven)
 	}
 	fmt.Fprintf(c.stdout, "\nThe database of %s is ready · %s memory · %d millicpu\n"+
 		"DATABASE_URL was added to the app and takes effect on its next deploy: kadran deploy %s\n"+

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Uygulama veritabanını (K-171) GERÇEK kadrand, kadran-exec ve Docker ile
-# uçtan uca sınar: kurulum, durum, düşünce kalkma, açılış, silme.
+# uçtan uca sınar: kurulum, durum, düşünce kalkma, açılış, yedek, geri yükleme,
+# sürüm geçişi, onarım, silme.
 #
 # Root ister: yürütücü root çalışır, kadrand ise root çalışmayı reddeder.
 # Hacim kökü (/var/lib/kadran/volumes) nodev,nosuid bağlı olmalı. İmaj
@@ -19,6 +20,8 @@ readonly APP=e2edb
 readonly SERVER="kadran_${APP}_db_0"
 readonly VOLUMES="/var/lib/kadran/volumes/$APP"
 readonly WAIT=60
+# Var olmayan bir commit: sürüm geçişinde "eski sürüm" yerine geçer.
+readonly OLD_SHA=0123456789abcdef0123456789abcdef01234567
 
 die() {
     echo "HATA: $*" >&2
@@ -69,7 +72,7 @@ cleanup() {
     fi >&2 2>&1
     docker ps -aq --filter "name=^kadran_${APP}_" | xargs -r docker rm -f >/dev/null 2>&1
     docker network rm "kadran-$APP" >/dev/null 2>&1
-    docker image rm "kadran/$APP:$SHA" >/dev/null 2>&1
+    docker image rm "kadran/$APP:$SHA" "kadran/$APP:$OLD_SHA" >/dev/null 2>&1
     rm -rf "$VOLUMES" "$WORK"
     userdel "$RUN_USER"
 }
@@ -195,9 +198,60 @@ contains "listede" "$name" "$(kadran db backups "$APP" "$TARGET" 2>&1)"
 contains "durum yedeği gösteriyor" "own disk" "$(kadran db status "$APP" "$TARGET" 2>&1)"
 check "iş konteyneri kalmadı" 1 "$(docker ps -aq --filter "name=^kadran_${APP}_" | wc -l)"
 
-echo "== Silme"
+echo "== Geri yükleme"
+sql 'DELETE FROM kalici; CREATE TABLE sonradan(x int)' >/dev/null
+data_intact && bad "veri silinmedi, geri yükleme ölçülmedi"
+kadran db restore "$APP" 20200101T000000Z "$TARGET" >/dev/null 2>&1
+check "olmayan yedek reddedildi" 1 "$?"
+sleep 1 # yedek adları saniyelik
+kadran db restore "$APP" "$name" "$TARGET" >"$WORK/restore" 2>&1
+check "db restore çıkış kodu" 0 "$?"
+data_intact && ok "veri yedekteki" || bad "veri dönmedi: $(tail -n 5 "$WORK/restore")"
+contains "sonradan açılan tablo yok" "does not exist" "$(sql 'SELECT * FROM sonradan')"
+check "önceki halin yedeği de var" 2 "$(backup_files | wc -l)"
+
+echo "== DATABASE_URL onarımı"
+kadran app update -env-rm DATABASE_URL "$APP" "$TARGET" >/dev/null 2>&1
+lacks "adres silindi" "DATABASE_URL" "$(kadran app show "$APP" "$TARGET" 2>&1)"
+kadran db create "$APP" "$TARGET" >/dev/null 2>&1
+contains "adres geri geldi" "DATABASE_URL" "$(kadran app show "$APP" "$TARGET" 2>&1)"
+
+echo "== Sürüm geçişi"
+# Kaydı ve imajı eski bir sürümden gelmiş gibi göster.
+stop_process "$DAEMON_PID"
+DAEMON_PID=""
+docker tag "kadran/$APP:$SHA" "kadran/$APP:$OLD_SHA"
+"${AS_USER[@]}" python3 - "$WORK/state/kadran.db" "$APP" "$OLD_SHA" <<'EOF' || bad "kayıt değiştirilemedi"
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+with db:
+    n = db.execute("UPDATE app_databases SET source_commit = ? WHERE app_id = ?", (sys.argv[3], sys.argv[2])).rowcount
+db.close()
+sys.exit(n != 1)
+EOF
+start_kadrand
+contains "durum eski sürümü gösteriyor" "Kadran commit ${OLD_SHA:0:7}" "$(kadran db status "$APP" "$TARGET" 2>&1)"
 before="$(started_at)"
-dump_dir="$(dirname "$(backup_files)")"
+kadran db upgrade "$APP" "$TARGET" >"$WORK/upgrade" 2>&1
+check "db upgrade çıkış kodu" 0 "$?"
+contains "durum yeni sürümü gösteriyor" "Kadran commit ${SHA:0:7}" "$(kadran db status "$APP" "$TARGET" 2>&1)"
+restarted_since "$before" && wait_for data_intact && ok "yeni konteyner veriyle çalışıyor" ||
+    bad "yükseltme: $(tail -n 5 "$WORK/upgrade")"
+
+echo "== İmajı da silinmiş veritabanı"
+docker rm -f "$SERVER" >/dev/null
+docker image rm -f "kadran/$APP:$SHA" "kadran/$APP:$OLD_SHA" >/dev/null 2>&1
+docker rm -f "$SERVER" >/dev/null 2>&1 # gözetmen arada kurmuş olabilir
+sleep 5
+running && bad "imajsız kalktı, onarım ölçülmedi" || ok "gözetmen imajsız kaldıramadı"
+kadran db upgrade "$APP" "$TARGET" >"$WORK/repair" 2>&1
+check "onarım çıkış kodu" 0 "$?"
+wait_for data_intact && ok "imaj yeniden derlendi, veri yerinde" || bad "onarım: $(tail -n 5 "$WORK/repair")"
+
+echo "== Silme"
+kept="$(backup_files | wc -l)"
+before="$(started_at)"
+dump_dir="$(dirname "$(backup_files | head -n 1)")"
 chmod 0555 "$dump_dir" # yazılamayan yedek diski
 kadran db delete "$APP" "$TARGET" >"$WORK/refused" 2>&1
 check "yedek alınamayınca silinmedi" 1 "$?"
@@ -207,8 +261,8 @@ chmod 0755 "$dump_dir"
     bad "reddedilen silmeden sonra veritabanı aynı değil"
 out="$(kadran db delete "$APP" "$TARGET" 2>&1)"
 check "db delete çıkış kodu" 0 "$?"
-check "son yedek alındı" 2 "$(backup_files | wc -l)"
-check "veritabanı silinince yedekler listede" 2 "$(kadran db backups "$APP" "$TARGET" 2>&1 | grep -cE '^[0-9]{8}T')"
+check "son yedek alındı" $((kept + 1)) "$(backup_files | wc -l)"
+check "veritabanı silinince yedekler listede" $((kept + 1)) "$(kadran db backups "$APP" "$TARGET" 2>&1 | grep -cE '^[0-9]{8}T')"
 contains "diskte kalan veri söylendi" "IS STILL ON DISK" "$out"
 # Gözetmen iki saniyede bir bakıyor; silineni geri getirmemeli.
 sleep 6
@@ -221,7 +275,7 @@ check "durum artık veritabanı bulmuyor" 1 "$?"
 echo "== Kayıtlar"
 kadran audit verify "$TARGET" >"$WORK/verify" 2>&1
 check "iki denetim zinciri de sağlam" 0 "$?"
-if grep -aqF -e "$password" -e "$admin_password" "$WORK"/{create,kadrand.log,exec.log,exec-audit.log}; then
+if grep -aqF -e "$password" -e "$admin_password" "$WORK"/{create,restore,upgrade,repair,kadrand.log,exec.log,exec-audit.log}; then
     bad "parola günlükte ya da çıktıda"
 else
     ok "parola günlüklerde ve kurulum çıktısında yok"

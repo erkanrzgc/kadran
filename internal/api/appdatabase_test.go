@@ -73,6 +73,84 @@ func (f *fakeDatabases) Backups(context.Context, string) ([]store.DatabaseBackup
 	return []store.DatabaseBackup{testBackup}, f.err
 }
 
+func (f *fakeDatabases) Restore(_ context.Context, _, backup string, p dbsetup.Progress) (store.DatabaseBackup, error) {
+	if f.during != nil {
+		f.during()
+	}
+	_ = p.Step("Restoring " + backup)
+	return testBackup, f.err
+}
+
+func (f *fakeDatabases) Upgrade(_ context.Context, appID string, p dbsetup.Progress) (store.AppDatabase, error) {
+	if f.during != nil {
+		f.during()
+	}
+	_ = p.Step("Restarting")
+	return store.AppDatabase{AppID: appID, Status: store.DatabaseReady, SourceCommit: "yeni"}, f.err
+}
+
+// fakeStream, herhangi bir sunucu akışının sahtesidir.
+type fakeStream[T any] struct {
+	grpc.ServerStream
+	ctx  context.Context
+	sent []*T
+}
+
+func (f *fakeStream[T]) Context() context.Context { return f.ctx }
+func (f *fakeStream[T]) Send(m *T) error          { f.sent = append(f.sent, m); return nil }
+
+func TestRestoreAndUpgradeDatabase(t *testing.T) {
+	srv, fake, db := newDatabaseServer(t)
+	restore := func() ([]*kadranv1.RestoreDatabaseResponse, error) {
+		stream := &fakeStream[kadranv1.RestoreDatabaseResponse]{ctx: t.Context()}
+		err := srv.RestoreDatabase(&kadranv1.RestoreDatabaseRequest{AppId: "blog", BackupName: "20260101T000000Z"}, stream)
+		return stream.sent, err
+	}
+	upgrade := func() ([]*kadranv1.UpgradeDatabaseResponse, error) {
+		stream := &fakeStream[kadranv1.UpgradeDatabaseResponse]{ctx: t.Context()}
+		err := srv.UpgradeDatabase(&kadranv1.UpgradeDatabaseRequest{AppId: "blog"}, stream)
+		return stream.sent, err
+	}
+	calls := 0
+	fake.during = func() {
+		calls++
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+		defer cancel()
+		if release, err := srv.acquireApp(ctx, "blog"); err == nil {
+			release()
+			t.Error("işlem sürerken uygulama kilidi boştaydı")
+		}
+	}
+
+	sent, err := restore()
+	if err != nil || len(sent) != 2 || sent[0].GetStep() != "Restoring 20260101T000000Z" ||
+		sent[1].GetRestored().GetPrevious().GetName() != testBackup.Name {
+		t.Errorf("geri yükleme %v (hata: %v)", sent, err)
+	}
+	if rec := lastAudit(t, db); rec.Action != "db.restore" || rec.Outcome != audit.OutcomeSuccess ||
+		!strings.Contains(rec.ParamsJSON, "20260101T000000Z") || !strings.Contains(rec.ParamsJSON, testBackup.Name) {
+		t.Errorf("denetim %+v", rec)
+	}
+	up, err := upgrade()
+	if err != nil || len(up) != 2 || up[1].GetUpgraded().GetSourceCommit() != "yeni" {
+		t.Errorf("yükseltme %v (hata: %v)", up, err)
+	}
+	if rec := lastAudit(t, db); rec.Action != "db.upgrade" || rec.Outcome != audit.OutcomeSuccess {
+		t.Errorf("denetim %+v", rec)
+	}
+
+	fake.err = errors.New("yarım kaldı")
+	if sent, err := restore(); err == nil || len(sent) != 1 || lastAudit(t, db).Outcome != audit.OutcomeFailure {
+		t.Errorf("başarısız geri yükleme %v (hata: %v)", sent, err)
+	}
+	if up, err := upgrade(); err == nil || len(up) != 1 || lastAudit(t, db).Outcome != audit.OutcomeFailure {
+		t.Errorf("başarısız yükseltme %v (hata: %v)", up, err)
+	}
+	if calls != 4 {
+		t.Errorf("%d işlem görüldü", calls)
+	}
+}
+
 var testBackup = store.DatabaseBackup{Name: "20261225T223000Z", SizeBytes: 77, SHA256: strings.Repeat("a", 64)}
 
 type fakeDBStream struct {
@@ -263,6 +341,8 @@ func TestDeployKeyCannotTouchDatabases(t *testing.T) {
 		kadranv1.KadranService_DeleteDatabase_FullMethodName,
 		kadranv1.KadranService_BackupDatabase_FullMethodName,
 		kadranv1.KadranService_ListDatabaseBackups_FullMethodName,
+		kadranv1.KadranService_RestoreDatabase_FullMethodName,
+		kadranv1.KadranService_UpgradeDatabase_FullMethodName,
 	} {
 		if ran, err := birimCagri(id, m, nil); ran || status.Code(err) != codes.PermissionDenied {
 			t.Errorf("%s: çalıştı=%v hata=%v", m, ran, err)

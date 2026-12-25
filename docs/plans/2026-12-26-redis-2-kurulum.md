@@ -33,4 +33,4 @@ yayınlanmaz.
 - [x] **5. API ve CLI.** Üç RPC, denetim kayıtları, `app delete` doğru komutu gösterir; masaüstünün onay metinleri.
 - [x] **6. Gözetim.** İkinci izleyici, `redis_down` alarmı, `redis.start` kaydı; `main.go`.
 - [x] **7. Uçtan uca ve mutasyon.** Postgres ile yan yana, konteyner kaybı, `mutate-redis.sh`.
-- [ ] **8. İnceleme, K-172, PR.**
+- [x] **8. İnceleme, K-172, PR.**

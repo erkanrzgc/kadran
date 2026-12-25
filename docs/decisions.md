@@ -13440,6 +13440,7 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
   aynı).
 - İmajın adı `kadran/<uygulama>:redis-<commit>`: aynı commit'li uygulama sürümüyle ve Postgres imajıyla çakışmaz.
 - Hazır bir Redis yalnız `-skip-backup` ile silinir. Bu sürüm onu yedekleyemiyor; sessizce yedeksiz silmek yerine reddeder.
+- Yürütücü sınırı 2991 → 3000 (kullanıcı kararı, 26 Aralık). Ölçülen artış +9: imaj adı ve ağdaki `redis` adı.
 - Yoklama parolasız `PING` yollar, sağlıklı yanıt `NOAUTH`tur. Parola sormayan sunucu bozuk sayılır.
 - İmaj denetiminde ölçülenler (Docker Desktop, 128 MB, 0,5 çekirdek; `scripts/check-redis-image.sh`):
   - Veri yüklenirken parolasız istek yine `NOAUTH`, parolalı istek `LOADING` alıyor. Yoklama yüklemeyi göremez; o sırada

@@ -167,7 +167,11 @@ SCHEMA="${1:-$REPO_ROOT/proto/kadran/v1/exec.proto}"
 # Ölçüm: 2981 → 2991 (+10). ContainerCreate, yalnız ayrılmış "db" sürümüne
 # sabit "db" takma adını veriyor; ad istekten gelmiyor, proto değişmedi.
 # Eklenmeseydi uygulama konteyner adıyla bağlanırdı ve o ad alt çizgi içeriyor.
-MAX_EXEC_LINES="${MAX_EXEC_LINES:-2991}"
+# ── 2991 → 3000: Redis'in imaj adı ve ağdaki adı (K-172), kullanıcı kararı ──
+# Ölçüm: 2991 → 3000 (+9). İmaj etiketi, yalnız ayrılmış "redis" ve "redisjob"
+# sürümlerinde "redis-<commit>" oluyor; sabit "redis" takma adını yalnız "redis"
+# alıyor. Yeni yetki, bağ, port ya da istekten gelen ad yok.
+MAX_EXEC_LINES="${MAX_EXEC_LINES:-3000}"
 
 fail=0
 note_failure() {

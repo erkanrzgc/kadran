@@ -274,7 +274,7 @@ func (s *databaseWatch) startDatabase(
 	release, err := s.coordinator.Acquire(waitCtx, db.AppID)
 	cancel()
 	if err != nil {
-		slog.Debug("supervision: app lifecycle busy, database start postponed", "app", db.AppID, "error", err)
+		slog.Debug("supervision: app lifecycle busy, start postponed", "service", s.name, "app", db.AppID, "error", err)
 		return true
 	}
 	defer release()

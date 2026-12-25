@@ -110,7 +110,7 @@ func (m *Manager) removeJob(ctx context.Context, appID string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
 	if err := m.remove(ctx, appID, m.engine.jobReleaseID); err != nil {
-		slog.Warn("could not remove the database job container", "app", appID, "error", err)
+		slog.Warn("could not remove the job container", "service", m.engine.name, "app", appID, "error", err)
 	}
 }
 

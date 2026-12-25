@@ -13448,4 +13448,8 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
     komut başlarken bakıldığı için tek bir büyük Lua betiği onu aştı ve çekirdek sunucuyu öldürdü; gözetmen yeniden başlatır.
   - Docker, dışarı port açılmış bir konteynere başka ağlardan da izin veriyor. Kadran port açmadığı için etkilenmez.
   - BullMQ 5.34.0 uygulamanın kısıtlı kullanıcısıyla kuyruk, işçi ve olay dinleyicisi olarak çalıştı.
+- Bağımsız inceleme (kod ve güvenlik ayrı): ciddi ya da orta bulgu yok. `RESTORE` uygulamaya açıktı (`@admin` grubunda değil);
+  `restore-asking` ile birlikte kapatıldı.
+- PR 3'e kalan: uzak yedek betiği yalnız `pgdata-*`'ı dışlıyor, `redisdata-*` de dışlanmalı; canlı günlüğün arşivi bozuk
+  olabilir.
 - Ölçülmedi: `vm.overcommit_memory=0` (yerelde 1; betik CI'da değeri yazar), gerçek sunucu.

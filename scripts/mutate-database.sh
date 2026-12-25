@@ -255,7 +255,7 @@ mutate "okunamayan durum durmus sayiliyor" "$H" ./internal/health/ \
 
 mutate "kilit alinmadan baslatiliyor" "$H" ./internal/health/ \
     "TestBusyApp" \
-    "s=s.replace('postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		return true\n	}\n	defer release()','postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		release = func() {}\n	}\n	defer release()',1)"
+    "s=s.replace('postponed\x22, \x22service\x22, s.name, \x22app\x22, db.AppID, \x22error\x22, err)\n		return true\n	}\n	defer release()','postponed\x22, \x22service\x22, s.name, \x22app\x22, db.AppID, \x22error\x22, err)\n		release = func() {}\n	}\n	defer release()',1)"
 
 mutate "degisen veritabani deneme sayiliyor" "$H" ./internal/health/ \
     "TestChangedDatabase" \
@@ -440,7 +440,7 @@ mutate "takilan servis otekini bekletiyor" "$H" ./internal/health/ "$WT" \
     "s=s.replace('services.Go(func() { run(w) })','run(w)',1)"
 
 mutate "kilidi bekleyen servis acilista atlaniyor" "$H" ./internal/health/ "TestStartupStartsBoth" \
-    "a,b=s.split('database start postponed',1); b=_S(b); s=a+'database start postponed'+str.replace(b,'return true','return false',1)"
+    "a,b=s.split('start postponed',1); b=_S(b); s=a+'start postponed'+str.replace(b,'return true','return false',1)"
 
 mutate "izleyiciler durumu paylasiyor" "$H" ./internal/health/ "$WT" \
     "s=s.replace('st, ok := s.databaseStates[db.AppID]','s.databaseStates = s.services[0].databaseStates; st, ok := s.databaseStates[db.AppID]',1)"

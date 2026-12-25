@@ -52,9 +52,10 @@ configure() {
     # Dosyada parolanın kendisi değil özeti durur. "default" uygulamanındır:
     # adresteki kullanıcı adını desteklemeyen istemciler de bağlanabilsin.
     # Uygulama sunucuyu yönetemez; kuyruk araçlarının okuduğu iki bilgi açık.
-    # migrate, veriyi başka bir sunucuya gönderir.
+    # migrate, veriyi başka bir sunucuya gönderir; restore, dışarıdan gelen ikili
+    # veriyi sunucuya çözdürür.
     printf '%s\n' \
-        "user default on #$(digest "$KADRAN_DB_APP_PASSWORD") ~* &* +@all -@admin -migrate +client|list +config|get" \
+        "user default on #$(digest "$KADRAN_DB_APP_PASSWORD") ~* &* +@all -@admin -migrate -restore -restore-asking +client|list +config|get" \
         "user kadran_admin on #$(digest "$KADRAN_DB_ADMIN_PASSWORD") ~* &* +@all" >"$ACL"
 
     # Bellek payı: günlük küçültülürken ek bellek gerekiyor; pay olmasa çekirdek

@@ -318,7 +318,8 @@ message AlarmInfo {
   string id = 1;
 
   // Alarm türü: heal_exhausted, backup_failed, proxy_unreconciled,
-  // disk_low, database_down, database_backup, login_lockout, login_recovery.
+  // disk_low, database_down, database_backup, redis_down, login_lockout,
+  // login_recovery.
   string kind = 2;
 
   // Neyin bozuk olduğu: uygulama kimliği, "kadran.db" ya da "host".

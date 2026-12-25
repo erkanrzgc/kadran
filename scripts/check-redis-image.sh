@@ -110,7 +110,8 @@ server_checks() {
 
     echo "== İzinler"
     for command in "config set maxmemory 0" "shutdown nosave" "replicaof 10.0.0.1 6379" "sync" "acl list" \
-        "monitor" "module list" "debug sleep 0" "save" "migrate 10.0.0.1 6379 k 0 100" "failover"; do
+        "monitor" "module list" "debug sleep 0" "save" "migrate 10.0.0.1 6379 k 0 100" "failover" \
+        "restore k 0 x" "restore-asking k 0 x"; do
         # shellcheck disable=SC2086 # komut sözcüklerine ayrılmalı
         out="$(cli ana $command)"
         # debug yapılandırmayla kapalı; yanıtı yetkiden önce geliyor.

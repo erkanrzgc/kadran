@@ -85,8 +85,8 @@ func validateVolumes(vols []*kadranv1.AppVolume) error {
 	return nil
 }
 
-// validateNewVolumeNames, istekle GELEN disklerin veritabanına ayrılmış bir ad
-// almadığını denetler (K-171). Ayrılmış diski bağlayan uygulama, veritabanının
+// validateNewVolumeNames, istekle GELEN disklerin Postgres'e ya da Redis'e ayrılmış bir ad
+// almadığını denetler (K-171, K-172). Ayrılmış diski bağlayan uygulama, veritabanının
 // dosyalarını doğrudan okuyup yazardı.
 //
 // validateVolumes'un içinde DEĞİL: güncelleme, birleşik tanımı da ondan
@@ -95,7 +95,7 @@ func validateVolumes(vols []*kadranv1.AppVolume) error {
 func validateNewVolumeNames(vols []*kadranv1.AppVolume) error {
 	for _, v := range vols {
 		if appdb.ReservedVolume(v.GetName()) {
-			return fmt.Errorf("volume name %q is reserved for the app's database", v.GetName())
+			return fmt.Errorf("volume name %q is reserved for Kadran's databases and Redis servers", v.GetName())
 		}
 	}
 	return nil

@@ -78,7 +78,7 @@ func databaseHarness(t *testing.T, dbs *fakeDatabases) *harness {
 	t.Helper()
 	h := newHarness(t, &fakeHealer{healthy: true})
 	h.store.deps = nil
-	h.sup.databases = dbs
+	h.sup.services[0].databases = dbs
 	return h
 }
 
@@ -346,4 +346,84 @@ func TestStartupWithoutDatabasesDoesNotWait(t *testing.T) {
 	if order, took := startupOrder(t, &fakeDatabases{gone: true}); order != "app" || took != 0 {
 		t.Errorf("sıra %q, süre %s", order, took)
 	}
+}
+
+// lockedAlarms: iki servis aynı anda alarm açabilir.
+type lockedAlarms struct {
+	mu sync.Mutex
+	fakeAlarms
+}
+
+func (f *lockedAlarms) Raise(ctx context.Context, a store.Alarm) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fakeAlarms.Raise(ctx, a)
+}
+
+func (f *lockedAlarms) Clear(ctx context.Context, id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fakeAlarms.Clear(ctx, id)
+}
+
+// Aynı uygulamada iki servis: biri silinince ötekinin alarmı ve sayaçları
+// durur, ikisinin alarmı ayrı kimlik taşır.
+func TestServicesOfOneAppAreWatchedSeparately(t *testing.T) {
+	first := &fakeDatabases{next: always(dbsetup.Silent)}
+	h := databaseHarness(t, first)
+	alarms := &lockedAlarms{}
+	h.sup.alarms = alarms
+	second := &fakeDatabases{next: always(dbsetup.Silent), volume: "ikinci"}
+	h.sup.services = append(h.sup.services, &databaseWatch{
+		Supervisor: h.sup, databases: second, name: "second database", releaseID: "ikinci",
+		alarmKind: "second_down", auditAction: "ikinci.start", databaseStates: map[string]*databaseState{},
+	})
+	h.run(t, 2*time.Minute)
+	kinds := map[string]string{}
+	for _, a := range alarms.raised {
+		kinds[a.ID] = a.Kind + " " + a.Detail
+	}
+	if len(kinds) != 2 || !strings.HasPrefix(kinds["database_down:"+testApp], "database_down the database container") ||
+		!strings.HasPrefix(kinds["second_down:"+testApp], "second_down the second database container") {
+		t.Fatalf("alarmlar %v", kinds)
+	}
+
+	first.gone = true
+	since := h.sup.services[1].databaseStates[testApp].silentSince
+	h.run(t, 2*time.Minute)
+	if strings.Join(alarms.cleared, " ") != "database_down:"+testApp {
+		t.Errorf("kapanan alarmlar %v; yalnız silinenin alarmı kapanmalıydı", alarms.cleared)
+	}
+	if st := h.sup.services[1].databaseStates[testApp]; st == nil || since.IsZero() || !st.silentSince.Equal(since) {
+		t.Error("öteki servisin sayaçları sıfırlandı")
+	}
+
+	second.next = always(dbsetup.Stopped)
+	h.cycles(1)
+	if r := h.audit.records; len(r) != 1 || r[0].Action != "ikinci.start" || !strings.HasSuffix(r[0].Target, "/release/ikinci") {
+		t.Errorf("denetim %+v", r)
+	}
+}
+
+// Açılışta takılan bir servis, ötekinin başlamasını bekletmez.
+func TestStartupDoesNotQueueServices(t *testing.T) {
+	stuck := &fakeDatabases{next: always(dbsetup.Silent)}
+	h := databaseHarness(t, stuck)
+	h.sup.clock = SystemClock()
+	second := &fakeDatabases{next: always(dbsetup.Stopped), volume: "ikinci"}
+	h.sup.services = append(h.sup.services, newPostgresWatch(h.sup, second))
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		done := make(chan struct{})
+		go func() { h.sup.startDatabases(t.Context()); close(done) }()
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if second.revives != 1 {
+			t.Errorf("öteki servis %d kez başlatıldı, 1 bekleniyordu", second.revives)
+		}
+		<-done
+		if d := time.Since(start); d != databaseStartupWait {
+			t.Errorf("açılış %s bekledi, %s bekleniyordu", d, databaseStartupWait)
+		}
+	})
 }

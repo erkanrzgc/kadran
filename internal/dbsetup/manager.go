@@ -1,5 +1,6 @@
-// Package dbsetup, bir uygulamanın kendi Postgres'ini kurar, durumunu okur ve
-// kaldırır (K-171).
+// Package dbsetup, bir uygulamanın kendi veritabanını kurar, durumunu okur ve
+// kaldırır (K-171). Servisleri ayıran değerler engine'dedir (K-172); kayıt
+// tablosu ve Restore bugün yalnız Postgres içindir.
 //
 // Çağıran, Create, Delete, Restore, Upgrade ve Revive boyunca uygulamanın kilidini
 // (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
@@ -17,14 +18,13 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/vault"
 )
 
-// İmajın giriş betiğinin okuduğu değişkenler (deploy/postgres/entrypoint.sh).
+// İmajların giriş betiğinin okuduğu değişkenler (deploy/postgres/entrypoint.sh).
 // Tür de değişkenle veriliyor: yürütücü komut kabul etmiyor.
 const (
 	envMode          = "KADRAN_DB_MODE"
@@ -46,14 +46,12 @@ const (
 )
 
 const (
-	// postgresPort konteynerin iç portudur; sunucuda port açılmaz.
 	postgresPort = 5432
-	// dataMount, taban imajın VOLUME yoludur. Bağsız bir konteyner orada
-	// adsız bir disk bırakır: yürütücü konteyneri kaldırırken onu silmiyor.
+	// dataMount, Postgres imajının VOLUME yolu.
 	dataMount   = "/var/lib/postgresql"
 	blkioWeight = 500
 
-	// stopGrace, Postgres'in belleğindekini diske yazıp kapanması için.
+	// stopGrace, veritabanının belleğindekini diske yazıp kapanması için.
 	// Yürütücünün Docker'a verdiği 60 sn'den kısa olmalı: eşit olsaydı süreyi
 	// sonuna kadar kullanan kapanış, zaman aşımı hatası gibi görünürdü.
 	stopGrace    = 50 * time.Second
@@ -87,6 +85,7 @@ type Options struct {
 
 // Manager, veritabanı işlemlerini yürütür.
 type Manager struct {
+	engine engine
 	store  *store.Store
 	exec   Executor
 	sealer *vault.Sealer
@@ -104,9 +103,11 @@ func New(o Options) (*Manager, error) {
 	if o.Store == nil || o.Executor == nil || o.Sealer == nil || o.Memory == nil {
 		return nil, errors.New("dbsetup: store, executor, sealer and memory are required")
 	}
+	e := postgres
 	return &Manager{
+		engine: e, jobs: jobLocks{name: e.name},
 		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
-		probe: probe, now: time.Now,
+		probe: e.probe, now: time.Now,
 		stopping: context.Background(),
 	}, nil
 }
@@ -143,7 +144,7 @@ func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
 }
 
 // start, tek kopyalı bir konteyneri kurar ve başlatır. Aynı adlı eskisi önce
-// kaldırılır: iki Postgres aynı diski açamaz.
+// kaldırılır: iki sunucu aynı diski açamaz.
 func (m *Manager) start(
 	ctx context.Context, db store.AppDatabase, releaseID string,
 	env map[string]string, volume execclient.VolumeMount,
@@ -153,7 +154,7 @@ func (m *Manager) start(
 	}
 	if err := m.exec.CreateReplica(ctx, execclient.CreateReplicaOptions{
 		AppID: db.AppID, ReleaseID: releaseID, CommitSHA: db.SourceCommit,
-		Env: env, ContainerPort: postgresPort, Volumes: []execclient.VolumeMount{volume},
+		Env: env, ContainerPort: m.engine.port, Volumes: []execclient.VolumeMount{volume},
 		Limits: execclient.Limits{
 			MemoryBytes: db.MemoryBytes, CPUMillis: db.CPUMillis, BlkioWeight: blkioWeight,
 		},
@@ -167,7 +168,7 @@ func (m *Manager) start(
 // atlanamaz: kaldırma çalışan konteyneri SIGKILL ile keser.
 func (m *Manager) remove(ctx context.Context, appID, releaseID string) error {
 	grace := stopGrace
-	if releaseID == appdb.JobReleaseID {
+	if releaseID == m.engine.jobReleaseID {
 		grace = jobStopGrace
 	}
 	if _, err := m.exec.StopRelease(ctx, appID, releaseID, grace); err != nil {

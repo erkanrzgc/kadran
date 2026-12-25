@@ -24,8 +24,8 @@ const (
 	dockerfile  = "deploy/postgres/Dockerfile"
 )
 
-// Varsayılan kotalar en küçük kabul edilen değerlerdir: imaj daha azıyla
-// sınanmadı.
+// Postgres'in varsayılan kotaları en küçük kabul edilen değerlerdir: imaj daha
+// azıyla sınanmadı.
 const (
 	DefaultMemoryBytes uint64 = 256 << 20
 	DefaultCPUMillis   uint32 = 500
@@ -64,13 +64,13 @@ func (p Progress) output(data []byte, isStderr bool) error {
 	return p.Output(data, isStderr)
 }
 
-// Create, uygulamaya bir Postgres kurar ve DATABASE_URL'i ekler.
+// Create, uygulamaya bir veritabanı kurar ve adresini uygulamaya ekler.
 //
 // Yarıda kalırsa yeniden çağrılabilir: kayıttaki disk, parolalar, kotalar ve
 // imaj commit'i kullanılır. Kayıt imajdan SONRA açılır; derlenemeyen imaj
 // geride bir şey bırakmaz.
 //
-// Hazır bir veritabanının DATABASE_URL'i silinmişse yalnız onu geri ekler.
+// Hazır bir veritabanının adresi uygulamadan silinmişse yalnız onu geri ekler.
 func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Progress) (store.AppDatabase, error) {
 	unlock, err := m.jobs.take(appID)
 	if err != nil {
@@ -86,7 +86,7 @@ func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Pro
 	if err != nil {
 		return store.AppDatabase{}, err
 	}
-	if err := p.step("Building the Postgres image"); err != nil {
+	if err := p.step("Building the " + m.engine.product + " image"); err != nil {
 		return store.AppDatabase{}, err
 	}
 	if err := m.buildImage(ctx, db, p); err != nil {
@@ -97,7 +97,7 @@ func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Pro
 			return store.AppDatabase{}, err
 		}
 	}
-	if err := p.step("Starting the database"); err != nil {
+	if err := p.step("Starting the " + m.engine.name); err != nil {
 		return store.AppDatabase{}, err
 	}
 	if err := m.startServer(ctx, db); err != nil {
@@ -111,8 +111,8 @@ func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Pro
 		return store.AppDatabase{}, err
 	}
 	if !works {
-		return store.AppDatabase{}, refuse("the database started but did not accept a login — its last log lines are above. "+
-			"Run create again to continue, or start over after: kadran db delete %s", appID)
+		return store.AppDatabase{}, refuse("the %s started but did not accept a login — its last log lines are above. "+
+			"Run create again to continue, or start over after: %s delete %s", m.engine.name, m.engine.command, appID)
 	}
 
 	// Giriş kanıtlandı; bağlantı tam şu anda koparsa da kurulum bitsin.
@@ -151,22 +151,22 @@ func (m *Manager) plan(ctx context.Context, appID string, limits Limits) (_ stor
 
 	switch db.Status {
 	case store.DatabaseReady:
-		return store.AppDatabase{}, false, refuse("app %s already has a database", appID)
+		return store.AppDatabase{}, false, refuse("app %s already has a %s", appID, m.engine.name)
 	case store.DatabaseDeleting:
 		return store.AppDatabase{}, false, refuse(
-			"the database of %s is being deleted — finish with: kadran db delete %s", appID, appID)
+			"the %s of %s is being deleted — finish with: %s delete %s", m.engine.name, appID, m.engine.command, appID)
 	}
-	if _, taken := app.Env[store.DatabaseURLKey]; taken {
+	if _, taken := app.Env[m.engine.urlKey]; taken {
 		return store.AppDatabase{}, false, refuse(
 			"app %s already has a %s — remove it first with: kadran app update -env-rm %s %s",
-			appID, store.DatabaseURLKey, store.DatabaseURLKey, appID)
+			appID, m.engine.urlKey, m.engine.urlKey, appID)
 	}
 	if resuming {
 		if (limits.MemoryBytes != 0 && limits.MemoryBytes != db.MemoryBytes) ||
 			(limits.CPUMillis != 0 && limits.CPUMillis != db.CPUMillis) {
 			return store.AppDatabase{}, false, refuse(
 				"an unfinished setup uses %s of memory and %d millicpu — run create without limits to finish it, "+
-					"or start over after: kadran db delete %s", megabytes(db.MemoryBytes), db.CPUMillis, appID)
+					"or start over after: %s delete %s", megabytes(db.MemoryBytes), db.CPUMillis, m.engine.command, appID)
 		}
 		return db, true, nil
 	}
@@ -182,24 +182,24 @@ func (m *Manager) planNew(ctx context.Context, app store.App, limits Limits) (st
 	for _, v := range app.Volumes {
 		if appdb.ReservedVolume(v.Name) {
 			return store.AppDatabase{}, refuse(
-				"app %s has a volume named %q — that name is reserved for its database", app.ID, v.Name)
+				"app %s has a volume named %q — that name is reserved for its %s", app.ID, v.Name, m.engine.name)
 		}
 	}
-	containers, err := m.exec.ListDatabase(ctx, app.ID)
+	containers, err := m.containers(ctx, app.ID)
 	if err != nil {
 		return store.AppDatabase{}, err
 	}
 	if len(containers) > 0 {
 		return store.AppDatabase{}, refuse(
-			"app %s has a database container Kadran has no record of — remove it first with: kadran db delete %s",
-			app.ID, app.ID)
+			"app %s has a %s container Kadran has no record of — remove it first with: %s delete %s",
+			app.ID, m.engine.name, m.engine.command, app.ID)
 	}
 	if limits, err = m.checkLimits(ctx, limits); err != nil {
 		return store.AppDatabase{}, err
 	}
 	return store.AppDatabase{
-		AppID: app.ID, SourceCommit: m.commit, DataVolume: "pgdata-" + randomHex(volumeBytes),
-		MemoryBytes: limits.MemoryBytes, CPUMillis: limits.CPUMillis, Secrets: newSecrets(),
+		AppID: app.ID, SourceCommit: m.commit, DataVolume: m.engine.volumePrefix + randomHex(volumeBytes),
+		MemoryBytes: limits.MemoryBytes, CPUMillis: limits.CPUMillis, Secrets: m.engine.secrets(),
 	}, nil
 }
 
@@ -208,7 +208,7 @@ func (m *Manager) planNew(ctx context.Context, app store.App, limits Limits) (st
 func (m *Manager) checkSource(ctx context.Context, appID string) error {
 	if !fullCommit.MatchString(m.commit) {
 		return refuse(
-			"this server does not know which commit it was built from — databases need a release build")
+			"this server does not know which commit it was built from — %ss need a release build", m.engine.name)
 	}
 	// İmaj etiketi kadran/<app_id>:<commit>. Kadran'ın kendisi ya da bir
 	// çatalı dağıtılmışsa iki imaj aynı etiketi alırdı. Sonraki dağıtımları
@@ -220,7 +220,7 @@ func (m *Manager) checkSource(ctx context.Context, appID string) error {
 	if taken {
 		return refuse(
 			"app %s has a release of commit %s, the commit this server was built from — "+
-				"its image and the database image would get the same name", appID, m.commit)
+				"its image and the %s image would get the same name", appID, m.commit, m.engine.name)
 	}
 	return nil
 }
@@ -228,24 +228,24 @@ func (m *Manager) checkSource(ctx context.Context, appID string) error {
 // checkLimits, varsayılanları doldurur ve sunucunun kaldıramayacağını reddeder.
 func (m *Manager) checkLimits(ctx context.Context, l Limits) (Limits, error) {
 	if l.MemoryBytes == 0 {
-		l.MemoryBytes = DefaultMemoryBytes
+		l.MemoryBytes = m.engine.minimum.MemoryBytes
 	}
 	if l.CPUMillis == 0 {
-		l.CPUMillis = DefaultCPUMillis
+		l.CPUMillis = m.engine.minimum.CPUMillis
 	}
-	if l.MemoryBytes < DefaultMemoryBytes {
-		return Limits{}, refuse("a database needs at least %s of memory", megabytes(DefaultMemoryBytes))
+	if least := m.engine.minimum.MemoryBytes; l.MemoryBytes < least {
+		return Limits{}, refuse("a %s needs at least %s of memory", m.engine.name, megabytes(least))
 	}
-	if l.CPUMillis < DefaultCPUMillis {
-		return Limits{}, refuse("a database needs at least %d millicpu", DefaultCPUMillis)
+	if least := m.engine.minimum.CPUMillis; l.CPUMillis < least {
+		return Limits{}, refuse("a %s needs at least %d millicpu", m.engine.name, least)
 	}
 	_, free, ok := m.memory()
 	if !ok {
 		return Limits{}, refuse("could not read the server's free memory")
 	}
 	if l.MemoryBytes > free {
-		return Limits{}, refuse("the database would get %s of memory but the server has only %s free",
-			megabytes(l.MemoryBytes), megabytes(free))
+		return Limits{}, refuse("the %s would get %s of memory but the server has only %s free",
+			m.engine.name, megabytes(l.MemoryBytes), megabytes(free))
 	}
 	host, err := m.exec.HostInfo(ctx)
 	if err != nil {
@@ -261,23 +261,23 @@ func (m *Manager) checkLimits(ctx context.Context, l Limits) (Limits, error) {
 
 func (m *Manager) buildImage(ctx context.Context, db store.AppDatabase, p Progress) error {
 	imageID, err := m.exec.ImageBuild(ctx, &kadranv1.ImageBuildRequest{
-		Release: &kadranv1.ReleaseRef{AppId: db.AppID, ReleaseId: appdb.ReleaseID},
+		Release: &kadranv1.ReleaseRef{AppId: db.AppID, ReleaseId: m.engine.releaseID},
 		Source: &kadranv1.GitSource{
 			Host: sourceHost, Owner: sourceOwner, Repo: sourceRepo, CommitSha: db.SourceCommit,
 		},
-		DockerfilePath: dockerfile,
+		DockerfilePath: m.engine.dockerfile,
 	}, p.output)
 	// İsteğin bütün alanları sabit ya da doğrulanmış; geçersiz sayılmasının
 	// kalan sebebi yürütücünün izin listeleridir.
 	if status.Code(err) == codes.InvalidArgument {
-		return refuse("the server may not build the database image (%s) — add %s/%s to the executor's "+
-			"--allow-repo list and try again", status.Convert(err).Message(), sourceOwner, sourceRepo)
+		return refuse("the server may not build the %s image (%s) — add %s/%s to the executor's "+
+			"--allow-repo list and try again", m.engine.name, status.Convert(err).Message(), sourceOwner, sourceRepo)
 	}
 	if err != nil {
-		return fmt.Errorf("could not build the database image: %w", err)
+		return fmt.Errorf("could not build the %s image: %w", m.engine.name, err)
 	}
 	if imageID == "" {
-		return errors.New("the executor did not confirm the database image")
+		return fmt.Errorf("the executor did not confirm the %s image", m.engine.name)
 	}
 	return nil
 }
@@ -290,11 +290,11 @@ func (m *Manager) startServer(ctx context.Context, db store.AppDatabase) error {
 	if _, err := m.exec.EnsureNetwork(ctx, db.AppID); err != nil {
 		return err
 	}
-	return m.start(ctx, db, appdb.ReleaseID, map[string]string{
+	return m.start(ctx, db, m.engine.releaseID, map[string]string{
 		envMode:          mode,
 		envAdminPassword: db.Secrets[envAdminPassword],
 		envAppPassword:   db.Secrets[envAppPassword],
-	}, execclient.VolumeMount{VolumeName: db.DataVolume, MountPath: dataMount})
+	}, execclient.VolumeMount{VolumeName: db.DataVolume, MountPath: m.engine.dataMount})
 }
 
 func megabytes(n uint64) string { return fmt.Sprintf("%d MB", n>>20) }

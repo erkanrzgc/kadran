@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 	"time"
 
-	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
@@ -31,10 +31,10 @@ type Alarms interface {
 	Clear(ctx context.Context, id string)
 }
 
-// BackupAlarmID, uygulamanın yedek alarmının kimliğidir.
-func BackupAlarmID(appID string) string { return alarm.KindDatabaseBackup + ":" + appID }
+// BackupAlarmID, uygulamanın Postgres yedeği alarmının kimliğidir.
+func BackupAlarmID(appID string) string { return postgres.backupAlarmID(appID) }
 
-// Nightly, veritabanlarını her gece yedekler.
+// Nightly, bir servisin veritabanlarını her gece yedekler.
 type Nightly struct {
 	m      *Manager
 	alarms Alarms
@@ -47,10 +47,20 @@ func NewNightly(m *Manager, alarms Alarms) *Nightly {
 	return &Nightly{m: m, alarms: alarms, tries: map[string]time.Time{}}
 }
 
-// Run, bağlam iptal edilene kadar çalışır. Açılışta hemen bakmaz:
+// RunNightly, bağlam iptal edilene kadar çalışır. Açılışta hemen bakmaz:
 // veritabanları o sırada kalkıyor olabilir.
-func (n *Nightly) Run(ctx context.Context, progress func()) {
-	runEvery(ctx, NightlyPoll, progress, n.tick)
+//
+// Bütün servisler tek çağrıda verilir: ayrı döngüler dökümlerini aynı anda
+// koştururdu.
+func RunNightly(ctx context.Context, progress func(), services ...*Nightly) {
+	runEvery(ctx, NightlyPoll, progress, func(ctx context.Context) { tickAll(ctx, services) })
+}
+
+// tickAll, servisleri sırayla gezer; sebebi tick'teki ile aynı.
+func tickAll(ctx context.Context, services []*Nightly) {
+	for _, n := range services {
+		n.tick(ctx)
+	}
 }
 
 // runEvery, tick'i aralıklarla koşturur. Uzun süren bir tick beklenmez, üstüne
@@ -163,14 +173,14 @@ func (n *Nightly) backup(ctx context.Context, appID string) (tried bool) {
 	var busy busyError
 	switch {
 	case err == nil:
-		slog.Info("database backup taken", "app", appID, "name", taken.Name, "bytes", taken.SizeBytes)
-		n.alarms.Clear(ctx, BackupAlarmID(appID))
+		slog.Info(n.m.engine.name+" backup taken", "app", appID, "name", taken.Name, "bytes", taken.SizeBytes)
+		n.alarms.Clear(ctx, n.m.engine.backupAlarmID(appID))
 	case ctx.Err() != nil:
 	case errors.As(err, &busy):
 		// Elle alınan bir yedek ya da silme sürüyor; sonraki bakışta yeniden denenir.
 		return false
 	default:
-		slog.Error("DATABASE BACKUP FAILED", "app", appID, "error", err)
+		slog.Error(strings.ToUpper(n.m.engine.name)+" BACKUP FAILED", "app", appID, "error", err)
 		n.raise(ctx, appID)
 	}
 	return true
@@ -184,9 +194,9 @@ func (n *Nightly) raise(ctx context.Context, appID string) {
 		return
 	}
 	n.alarms.Raise(ctx, store.Alarm{
-		ID: BackupAlarmID(appID), Kind: alarm.KindDatabaseBackup, Target: appID,
+		ID: n.m.engine.backupAlarmID(appID), Kind: n.m.engine.backupAlarm, Target: appID,
 		Severity: store.SeverityCritical, Since: n.m.now(),
-		Detail: "the nightly backup of this app's database is failing or overdue — " +
-			"see the backups there are with: kadran db backups " + appID,
+		Detail: "the nightly backup of this app's " + n.m.engine.name + " is failing or overdue — " +
+			"see the backups there are with: " + n.m.engine.command + " backups " + appID,
 	})
 }

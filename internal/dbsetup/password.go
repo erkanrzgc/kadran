@@ -10,7 +10,7 @@ import (
 
 const (
 	secretBytes = 32
-	// volumeBytes, appdb'nin ayırdığı `pgdata-<16 hane>` kalıbına uyar.
+	// volumeBytes, appdb'nin ayırdığı `<önek><16 hane>` kalıbına uyar.
 	volumeBytes = 8
 )
 
@@ -22,7 +22,7 @@ func randomHex(n int) string {
 	return hex.EncodeToString(b)
 }
 
-// newSecrets, bir kurulumun parolalarını üretir. kadrand mühürlü değeri
+// newSecrets, bir Postgres kurulumunun parolalarını üretir. kadrand mühürlü değeri
 // açamadığı için her parola, kullanılacağı bütün değişken adlarıyla burada
 // hazırlanır.
 func newSecrets() map[string]string {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
@@ -12,7 +11,7 @@ import (
 type Deleted struct {
 	// DataVolume, diskte bırakılan verinin adı; kayıt yoksa boş.
 	DataVolume string
-	// URLRemoved, DATABASE_URL'in uygulamadan kaldırıldığını söyler;
+	// URLRemoved, adresin uygulamadan kaldırıldığını söyler;
 	// kullanıcı değiştirdiyse kaldırılmaz.
 	URLRemoved bool
 }
@@ -36,7 +35,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 		return Deleted{}, err
 	}
 	if !recorded {
-		containers, listErr := m.exec.ListDatabase(ctx, appID)
+		containers, listErr := m.containers(ctx, appID)
 		if listErr != nil {
 			return Deleted{}, listErr
 		}
@@ -47,7 +46,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 	if !skipBackup && db.Status == store.DatabaseReady {
 		if _, err := m.backup(ctx, db, ""); err != nil {
 			return Deleted{}, refuse("the final backup failed, nothing was deleted (%v) — "+
-				"to delete the database without it, add -skip-backup", err)
+				"to delete the %s without it, add -skip-backup", err, m.engine.name)
 		}
 	}
 
@@ -56,7 +55,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 			return Deleted{}, err
 		}
 	}
-	for _, releaseID := range []string{appdb.JobReleaseID, appdb.ReleaseID} {
+	for _, releaseID := range []string{m.engine.jobReleaseID, m.engine.releaseID} {
 		if err := m.remove(ctx, appID, releaseID); err != nil {
 			return Deleted{}, err
 		}

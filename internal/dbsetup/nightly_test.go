@@ -197,3 +197,27 @@ func TestLongBackupDoesNotStopTheHeartbeat(t *testing.T) {
 		time.Sleep(time.Hour)
 	})
 }
+
+// İki servisin yedekleri üst üste binmez: ikincisi, birincisi bitince başlar.
+func TestNightlyServicesTakeTurns(t *testing.T) {
+	first, a, alarms, _ := nightlyFixture(t)
+	second, b, _, _ := nightlyFixture(t)
+	var running, most, jobs atomic.Int32
+	for _, h := range []*fakeHost{first.host, second.host} {
+		h.onJobLogs = func() {
+			jobs.Add(1)
+			most.Store(max(most.Load(), running.Add(1)))
+			time.Sleep(50 * time.Millisecond)
+			running.Add(-1)
+		}
+	}
+	// Birinin düşen yedeği ötekinin sırasını ve denemesini etkilemez.
+	first.host.jobOutput = func(string) []logFrame { return nil }
+	tickAll(t.Context(), []*Nightly{a, b})
+	if most.Load() != 1 || jobs.Load() != 2 || len(second.host.dumps) != 1 {
+		t.Errorf("aynı anda %d, toplam %d iş, ikincinin yedekleri %v", most.Load(), jobs.Load(), second.host.dumps)
+	}
+	if !slices.Equal(alarms.raised, []string{"database_backup:blog"}) {
+		t.Errorf("alarmlar %+v", alarms)
+	}
+}

@@ -235,7 +235,7 @@ mutate "kaybolan konteyner bos disk kurabiliyor" "$V" ./internal/dbsetup/ \
 
 mutate "is konteyneri veritabani saniliyor" "$V" ./internal/dbsetup/ \
     "TestCheckReports" \
-    "s=s.replace('if c.ReleaseID == appdb.ReleaseID {','if c.ReleaseID != '+chr(34)*2+' {',1)"
+    "s=s.replace('if c.ReleaseID == m.engine.releaseID {','if c.ReleaseID != '+chr(34)*2+' {',1)"
 
 mutate "kisa sureli yanit sayaci sifirliyor" "$H" ./internal/health/ \
     "TestCrashLooping" \
@@ -271,7 +271,7 @@ mutate "yeni kurulum eski sayaclari devraliyor" "$H" ./internal/health/ \
 
 mutate "acilista veritabani beklenmiyor" "$H" ./internal/health/ \
     "TestStartupWaits" \
-    "s=s.replace('for s.visitDatabase(ctx, db) {','if s.visitDatabase(ctx, db) {',1)"
+    "s=s.replace('for w.visitDatabase(ctx, db) {','if w.visitDatabase(ctx, db) {',1)"
 
 mutate "bozuk veritabani acilisi sinirsiz tutuyor" "$H" ./internal/health/ \
     "TestBrokenDatabase" \
@@ -354,7 +354,7 @@ mutate "eskiyen yedek sessiz" "$N" ./internal/dbsetup/ "$NT" \
     "s=s.replace('if now.Sub(covered) > backupStale {','if now.Sub(covered) > 100*backupStale {',1)"
 
 mutate "basarili yedek alarmi kapatmiyor" "$N" ./internal/dbsetup/ "$NT" \
-    "s=s.replace('		n.alarms.Clear(ctx, BackupAlarmID(appID))\n','',1)"
+    "s=s.replace('		n.alarms.Clear(ctx, n.m.engine.backupAlarmID(appID))\n','',1)"
 
 mutate "uzun yedek nabzi durduruyor" "$N" ./internal/dbsetup/ "$NT" \
     "s=s.replace('			go func() {','			func() {',1)"
@@ -413,6 +413,31 @@ mutate "girisi bozuk veritabani yukseltiliyor" "$W" ./internal/dbsetup/ "$UT" \
 
 mutate "adres onarimi kullanicinin degerini eziyor" "$D" ./internal/store/ "TestRestoreDatabaseURL" \
     "a,b=s.split('func (s *Store) RestoreDatabaseURL',1); b=_S(b).replace('if _, ok := env[DatabaseURLKey]; ok {','if _, ok := env[DatabaseURLKey]; ok && len(env) > 1000 {',1); s=a+'func (s *Store) RestoreDatabaseURL'+b"
+
+# ── İki servis aynı uygulamada (K-172) ──
+ST="TestTwoServices|TestNightlyServices|TestPostgresContract"
+WT="TestServicesOfOneApp|TestStartupDoesNot"
+
+mutate "komsu servisin konteyneri kendininki saniliyor" "$V" ./internal/dbsetup/ "$ST" \
+    "s=s.replace('return c.ReleaseID != m.engine.releaseID && c.ReleaseID != m.engine.jobReleaseID','return false',1)"
+
+mutate "servislerin yedekleri ayni anda" "$N" ./internal/dbsetup/ "$ST" \
+    "s=s.replace('\t\tn.tick(ctx)\n','\t\tgo n.tick(ctx)\n',1)"
+
+mutate "is ortak yedek diskini kullaniyor" "$J" ./internal/dbsetup/ "$ST" \
+    "s=s.replace('VolumeName: m.engine.dumpVolume','VolumeName: '+chr(34)+'pgdump'+chr(34),1)"
+
+mutate "ikinci servis Postgres kotasiyla kuruluyor" "$C" ./internal/dbsetup/ "$ST" \
+    "s=s.replace('l.MemoryBytes = m.engine.minimum.MemoryBytes','l.MemoryBytes = DefaultMemoryBytes',1)"
+
+mutate "veritabani is konteyneri suresiyle durduruluyor" "$G" ./internal/dbsetup/ "$ST" \
+    "s=s.replace('if releaseID == m.engine.jobReleaseID {','if releaseID != m.engine.jobReleaseID {',1)"
+
+mutate "servisler ayni alarm kimligini kullaniyor" "$H" ./internal/health/ "$WT" \
+    "s=s.replace('return s.alarmKind + ','return alarm.KindDatabaseDown + ',1)"
+
+mutate "takilan servis otekini bekletiyor" "$H" ./internal/health/ "$WT" \
+    "s=s.replace('services.Go(func() { run(w) })','run(w)',1)"
 
 restore
 echo

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"strconv"
 
-	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -35,7 +35,7 @@ func (m *Manager) Check(ctx context.Context, db store.AppDatabase) (State, strin
 	case c.IPAddress == "":
 		return Silent, "the container has no network address", nil
 	}
-	state, why := m.probe(ctx, net.JoinHostPort(c.IPAddress, strconv.Itoa(postgresPort)))
+	state, why := m.probe(ctx, net.JoinHostPort(c.IPAddress, strconv.FormatUint(uint64(m.engine.port), 10)))
 	return state, why, nil
 }
 
@@ -62,7 +62,7 @@ func (m *Manager) Revive(ctx context.Context, db store.AppDatabase) (recreated b
 	case c.Running():
 		return false, ErrChanged
 	}
-	return false, m.exec.StartReplica(ctx, db.AppID, appdb.ReleaseID, 0)
+	return false, m.exec.StartReplica(ctx, db.AppID, m.engine.releaseID, 0)
 }
 
 // recreate, konteyneri veri diskiyle yeniden kurar. Kurulum türü değil
@@ -75,20 +75,32 @@ func (m *Manager) recreate(ctx context.Context, db store.AppDatabase) error {
 	if _, err := m.exec.EnsureNetwork(ctx, db.AppID); err != nil {
 		return err
 	}
-	return m.start(ctx, db, appdb.ReleaseID, map[string]string{envMode: mode},
-		execclient.VolumeMount{VolumeName: db.DataVolume, MountPath: dataMount})
+	return m.start(ctx, db, m.engine.releaseID, map[string]string{envMode: mode},
+		execclient.VolumeMount{VolumeName: db.DataVolume, MountPath: m.engine.dataMount})
 }
 
 // server, veritabanı konteynerini bulur; iş konteynerini saymaz.
 func (m *Manager) server(ctx context.Context, appID string) (_ execclient.Replica, found bool, _ error) {
-	containers, err := m.exec.ListDatabase(ctx, appID)
+	containers, err := m.containers(ctx, appID)
 	if err != nil {
 		return execclient.Replica{}, false, err
 	}
 	for _, c := range containers {
-		if c.ReleaseID == appdb.ReleaseID {
+		if c.ReleaseID == m.engine.releaseID {
 			return c, true, nil
 		}
 	}
 	return execclient.Replica{}, false, nil
+}
+
+// containers, servisin kendi konteynerleridir. Yürütücünün listesinde
+// uygulamanın bütün servisleri var.
+func (m *Manager) containers(ctx context.Context, appID string) ([]execclient.Replica, error) {
+	all, err := m.exec.ListDatabase(ctx, appID)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(all, func(c execclient.Replica) bool {
+		return c.ReleaseID != m.engine.releaseID && c.ReleaseID != m.engine.jobReleaseID
+	}), nil
 }

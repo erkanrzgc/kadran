@@ -268,6 +268,25 @@ func (s *Databases) SetDatabaseCommit(ctx context.Context, appID, commitSHA stri
 	})
 }
 
+// SetDatabaseVolume, hazır bir servisin verisinin artık hangi diskte olduğunu
+// kaydeder. Kayıt from'u göstermiyorsa hiçbir şey değişmez ve hata döner.
+func (s *Databases) SetDatabaseVolume(ctx context.Context, appID, from, to string) error {
+	res, err := s.db.ExecContext(ctx, s.kind.sql(
+		`UPDATE {table} SET data_volume = ?, updated_at = ? WHERE app_id = ? AND status = ? AND data_volume = ?`),
+		to, time.Now().UnixNano(), appID, DatabaseReady, from)
+	if err != nil {
+		return fmt.Errorf("could not update the %s record: %w", s.kind.noun, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("could not update the %s record: %w", s.kind.noun, err)
+	}
+	if n != 1 {
+		return fmt.Errorf("the %s of %s is not ready or its data is not in %s", s.kind.noun, appID, from)
+	}
+	return nil
+}
+
 func (k databaseKind) setStatus(ctx context.Context, tx *sql.Tx, appID string, status DatabaseStatus) error {
 	if _, err := tx.ExecContext(ctx,
 		k.sql(`UPDATE {table} SET status = ?, updated_at = ? WHERE app_id = ?`),

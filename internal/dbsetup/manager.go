@@ -1,6 +1,5 @@
 // Package dbsetup, bir uygulamanın kendi veritabanını kurar, durumunu okur ve
-// kaldırır (K-171, K-172). Servisleri ayıran değerler engine'dedir. Redis'te
-// bugün geri yükleme ve yükseltme yok.
+// kaldırır (K-171, K-172). Servisleri ayıran değerler engine'dedir.
 //
 // Çağıran, Create, Delete, Restore, Upgrade ve Revive boyunca uygulamanın kilidini
 // (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
@@ -151,14 +150,14 @@ func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
 // kaldırılır: iki sunucu aynı diski açamaz.
 func (m *Manager) start(
 	ctx context.Context, db store.AppDatabase, releaseID string,
-	env map[string]string, volume execclient.VolumeMount,
+	env map[string]string, volumes ...execclient.VolumeMount,
 ) error {
 	if err := m.remove(ctx, db.AppID, releaseID); err != nil {
 		return err
 	}
 	if err := m.exec.CreateReplica(ctx, execclient.CreateReplicaOptions{
 		AppID: db.AppID, ReleaseID: releaseID, CommitSHA: db.SourceCommit,
-		Env: env, ContainerPort: m.engine.port, Volumes: []execclient.VolumeMount{volume},
+		Env: env, ContainerPort: m.engine.port, Volumes: volumes,
 		Limits: execclient.Limits{
 			MemoryBytes: db.MemoryBytes, CPUMillis: db.CPUMillis, BlkioWeight: blkioWeight,
 		},

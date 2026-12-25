@@ -191,11 +191,15 @@ mutate "kayitsiz konteyner silinemiyor" "$X" ./internal/dbsetup/ \
 
 mutate "kurulum uygulama kilidini almiyor" "$A" ./internal/api/ \
     "TestDatabaseChangesHold" \
-    "a,b=s.split('// RestoreDatabase, veri',1); a=_S(a).replace('	defer release()','	release()',1); s=a+'// RestoreDatabase, veri'+b"
+    "a,b=s.split('// restoreDatabase, servisi',1); a=_S(a).replace('	defer release()','	release()',1); s=a+'// restoreDatabase, servisi'+b"
 
 mutate "geri yukleme uygulama kilidini almiyor" "$A" ./internal/api/ \
     "TestRestoreAndUpgrade" \
-    "a,b=s.split('// UpgradeDatabase, veri',1); c,d=a.split('// RestoreDatabase, veri',1); d=_S(d).replace('	defer release()','	release()',1); s=c+'// RestoreDatabase, veri'+d+'// UpgradeDatabase, veri'+b"
+    "a,b=s.split('// upgradeDatabase, servisi',1); c,d=a.split('// restoreDatabase, servisi',1); d=_S(d).replace('	defer release()','	release()',1); s=c+'// restoreDatabase, servisi'+d+'// upgradeDatabase, servisi'+b"
+
+mutate "yukseltme uygulama kilidini almiyor" "$A" ./internal/api/ \
+    "TestRestoreAndUpgrade" \
+    "a,b=s.split('// upgradeDatabase, servisi',1); c,d=b.split('// UpgradeDatabase, veri',1); c=_S(c).replace('	defer release()','	release()',1); s=a+'// upgradeDatabase, servisi'+c+'// UpgradeDatabase, veri'+d"
 
 mutate "silme uygulama kilidini almiyor" "$A" ./internal/api/ \
     "TestDatabaseChangesHold" \

@@ -88,18 +88,26 @@ func (f *fakeStream[T]) Recv() (*T, error) {
 	return m, nil
 }
 
+func restoreEvents[E dbRestoreEvent](s interface{ Recv() (E, error) }) func() (dbRestoreEvent, error) {
+	return func() (dbRestoreEvent, error) { return s.Recv() }
+}
+
+func upgradeEvents[E dbUpgradeEvent](s interface{ Recv() (E, error) }) func() (dbUpgradeEvent, error) {
+	return func() (dbUpgradeEvent, error) { return s.Recv() }
+}
+
 func TestDBRestoreAndUpgradeNeedTheLastEvent(t *testing.T) {
 	restored := &kadranv1.RestoreDatabaseResponse{Event: &kadranv1.RestoreDatabaseResponse_Restored{
 		Restored: &kadranv1.DatabaseRestored{Previous: &kadranv1.DatabaseBackup{Name: "20261225T223000Z"}},
 	}}
 	step := &kadranv1.RestoreDatabaseResponse{Event: &kadranv1.RestoreDatabaseResponse_Step{Step: "Restoring"}}
 	c, out, errOut := dbCLI()
-	if code := c.consumeDBRestore("blog", "x", &fakeStream[kadranv1.RestoreDatabaseResponse]{msgs: []*kadranv1.RestoreDatabaseResponse{step, restored}}); code != ExitOK ||
+	if code := c.consumeDBRestore(postgresService, "blog", "x", restoreEvents(&fakeStream[kadranv1.RestoreDatabaseResponse]{msgs: []*kadranv1.RestoreDatabaseResponse{step, restored}})); code != ExitOK ||
 		!strings.Contains(out.String(), "kadran db restore blog 20261225T223000Z") || !strings.Contains(errOut.String(), "Restoring") {
 		t.Errorf("çıkış %d, %q, %q", code, out, errOut)
 	}
 	c, out, _ = dbCLI()
-	if code := c.consumeDBRestore("blog", "x", &fakeStream[kadranv1.RestoreDatabaseResponse]{msgs: []*kadranv1.RestoreDatabaseResponse{step}}); code != ExitError || out.Len() != 0 {
+	if code := c.consumeDBRestore(postgresService, "blog", "x", restoreEvents(&fakeStream[kadranv1.RestoreDatabaseResponse]{msgs: []*kadranv1.RestoreDatabaseResponse{step}})); code != ExitError || out.Len() != 0 {
 		t.Errorf("kanıtsız geri yükleme: çıkış %d, %q", code, out)
 	}
 
@@ -107,11 +115,11 @@ func TestDBRestoreAndUpgradeNeedTheLastEvent(t *testing.T) {
 		Upgraded: &kadranv1.Database{AppId: "blog", SourceCommit: strings.Repeat("e", 40)},
 	}}
 	c, out, _ = dbCLI()
-	if code := c.consumeDBUpgrade(&fakeStream[kadranv1.UpgradeDatabaseResponse]{msgs: []*kadranv1.UpgradeDatabaseResponse{upgraded}}); code != ExitOK || !strings.Contains(out.String(), "eeeeeee") {
+	if code := c.consumeDBUpgrade(postgresService, upgradeEvents(&fakeStream[kadranv1.UpgradeDatabaseResponse]{msgs: []*kadranv1.UpgradeDatabaseResponse{upgraded}})); code != ExitOK || !strings.Contains(out.String(), "eeeeeee") {
 		t.Errorf("çıkış %d, %q", code, out)
 	}
 	c, out, _ = dbCLI()
-	if code := c.consumeDBUpgrade(&fakeStream[kadranv1.UpgradeDatabaseResponse]{}); code != ExitError || out.Len() != 0 {
+	if code := c.consumeDBUpgrade(postgresService, upgradeEvents(&fakeStream[kadranv1.UpgradeDatabaseResponse]{})); code != ExitError || out.Len() != 0 {
 		t.Errorf("kanıtsız yükseltme: çıkış %d, %q", code, out)
 	}
 }
@@ -172,7 +180,7 @@ func TestDBUsageErrorsNeverDial(t *testing.T) {
 	for _, args := range [][]string{
 		{"db"}, {"db", "drop", "blog"}, {"db", "create"}, {"db", "status"}, {"db", "delete"}, {"db", "backup"}, {"db", "backups"},
 		{"db", "restore", "blog"}, {"db", "restore", "a", "b", "c", "d"}, {"db", "upgrade"},
-		{"redis"}, {"redis", "restore", "blog", "x"}, {"redis", "backup"}, {"redis", "backups"}, {"redis", "create"}, {"redis", "status"}, {"redis", "delete"},
+		{"redis"}, {"redis", "restore", "blog"}, {"redis", "upgrade"}, {"redis", "backup"}, {"redis", "backups"}, {"redis", "create"}, {"redis", "status"}, {"redis", "delete"},
 		{"redis", "create", "-memory", "çok", "blog"}, {"redis", "delete", "blog", "sunucu", "-skip-backup"},
 		{"db", "create", "-memory", "çok", "blog"}, {"db", "create", "-cpu-millis", "4294967796", "blog"},
 	} {

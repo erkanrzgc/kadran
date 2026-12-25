@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # deploy/redis imajını, yürütücünün konteynere verdiği kısıtlarla sınar
-# (K-172): kurulum, giriş, çökme, dolu bellek, kaybolan veri, izinler, kuyruk, yedek.
+# (K-172): kurulum, giriş, çökme, dolu bellek, kaybolan veri, izinler, kuyruk, yedek,
+# geri yükleme.
 #
 # Kullanım: bash scripts/check-redis-image.sh [bağlam-dizini]
 # Yalnız kendi etiketini taşıyan konteyner, disk ve ağları siler.
@@ -343,8 +344,105 @@ backup_checks() {
         "$(grep -cE " (20250101|20260101)T000000Z " <<<"$out")"
 }
 
-# Bölümler birbirinin sunucusuna dokunmuyor; aynı anda koşuyorlar.
-sections=(server_checks data_checks queue_checks backup_checks)
+# load_into <disk> <yedek-adı> <özet> [seçenek…]: `donus` sunucusunun yedeğini
+# <disk> adlı sunucunun diskine kurar.
+load_into() {
+    docker volume create --label "$LABEL" "$NAME-$1" >/dev/null
+    docker run --rm --label "$LABEL" "${LIMITS[@]}" --network none -v "$NAME-$1:/data" \
+        -v "$NAME-donus-yedek:/backups:ro" -e KADRAN_DB_MODE=load -e "KADRAN_DB_JOB_TOKEN=$token" \
+        -e "KADRAN_DB_BACKUP_NAME=$2" -e "KADRAN_DB_BACKUP_SHA256=$3" "${@:4}" "$NAME" 2>"$work/$1.yukle"
+}
+sum_of() { on_dumps donus "sha256sum <$1.rdb | cut -d ' ' -f 1"; }
+
+restore_checks() {
+    echo "== Geri yükleme"
+    start donus
+    ready donus || bad "yedeklenecek sunucu açılmadı"
+    docker volume create --label "$LABEL" "$NAME-donus-yedek" >/dev/null
+    local out before dumps sum after killed=0 status reason
+    finished "$(backup donus 20251231T000000Z)" || bad "boş yedek alınamadı"
+    finished "$(load_into bosyedek 20251231T000000Z "$(sum_of 20251231T000000Z)")" && ok "boş yedek yüklendi" ||
+        bad "boş yedek: $(tail -n 2 "$work/bosyedek.yukle")"
+
+    cli donus eval "for i=1,20000 do redis.call('set','k:'..i,'deger '..i) end redis.call('rpush','liste','bir','iki')" 0 >/dev/null
+    cli donus function load "#!lua name=benim
+redis.register_function('benim', function() return 7 end)" >/dev/null
+    before="$(cli donus eval "$DIGEST" 0)"
+    [[ "$before" == 20001\ * ]] || bad "tohum verisi yazılamadı: $before"
+    # Süresi 40 sn boyunca sürekli dolan anahtarlar: bir kısmı yüklemeden önce,
+    # bir kısmı yükleme sürerken dolar. İkinci veritabanı da sayılmalı.
+    cli donus -n 1 eval "for i=1,8000 do redis.call('set','e:'..i,i,'px',i*5) end redis.call('set','kalan','bir')" 0 >/dev/null
+    finished "$(backup donus 20260101T000000Z)" || bad "yedek alınamadı"
+    sum="$(sum_of 20260101T000000Z)"
+    dumps="$(on_dumps donus 'sha256sum *')"
+
+    for after in 0.7 1.5 2.5; do
+        load_into yeni 20260101T000000Z "$sum" --name "$NAME-yukle$after" >/dev/null 2>&1 &
+        sleep "$after"
+        docker kill "$NAME-yukle$after" >/dev/null 2>&1 || true
+        status=0
+        wait "$!" || status=$?
+        ((status != 137)) || killed=$((killed + 1))
+    done
+    ((killed > 0)) || bad "hiçbir yükleme öldürülemedi"
+    out="$(load_into yeni 20260101T000000Z "$sum" || true)"
+    finished "$out" && ok "$killed kez öldürüldükten sonra yüklendi" || bad "yükleme: $(tail -n 3 "$work/yeni.yukle")"
+    expect "yedekler ve çalışan sunucu değişmedi" "$dumps $before" "$(on_dumps donus 'sha256sum *') $(cli donus eval "$DIGEST" 0)"
+
+    start yeni existing
+    ready yeni || bad "geri yüklenen veri açılmadı: $(docker logs --tail 5 "$NAME-yeni" 2>&1)"
+    expect "geri yüklenen veri aynı" "$before" "$(cli yeni eval "$DIGEST" 0)"
+    expect "ikinci veritabanı ve işlevler de geldi" "bir 7" "$(cli yeni -n 1 get kalan) $(cli yeni fcall benim 0)"
+    cli yeni set sonra 1 >/dev/null
+    sleep 2
+    docker kill "$NAME-yeni" >/dev/null
+    docker start "$NAME-yeni" >/dev/null
+    ready yeni || bad "geri yüklenen sunucu çökmeden sonra açılmadı"
+    expect "geri yüklenen sunucu yazdığını koruyor" 1 "$(cli yeni get sonra)"
+
+    # Bozuk dosyaların özeti doğru verilir: reddeden özet değil, okuma olmalı.
+    on_dumps donus 'head -c 200000 20260101T000000Z.rdb >20260102T000000Z.rdb
+        cp 20260101T000000Z.rdb 20260103T000000Z.rdb
+        printf BOZUK | dd of=20260103T000000Z.rdb bs=1 seek=150000 conv=notrunc 2>/dev/null'
+    refused() { # <ad> <yedek> <özet> <beklenen sebep>
+        out="$(load_into red "$2" "$3" || true)"
+        ! finished "$out" && grep -q "$4" "$work/red.yukle" && ok "$1 reddedildi" ||
+            bad "$1: '$out' $(tail -n 2 "$work/red.yukle")"
+    }
+    refused "yanlış özet" 20260101T000000Z "$(sum_of 20260102T000000Z)" "does not match its checksum"
+    refused "yarım yedek" 20260102T000000Z "$(sum_of 20260102T000000Z)" "is damaged"
+    refused "bozuk yedek" 20260103T000000Z "$(sum_of 20260103T000000Z)" "is damaged"
+    refused "olmayan yedek" 20200101T000000Z "$sum" "is not on disk"
+    out="$(docker run --rm --label "$LABEL" "${LIMITS[@]}" --network none -v "$NAME-red:/data" \
+        -e KADRAN_DB_MODE=discard -e "KADRAN_DB_JOB_TOKEN=$token" "$NAME")"
+    expect "vazgeçilen yükleme boşaltıldı" "$token 0" \
+        "$out $(docker run --rm --label "$LABEL" --network none -v "$NAME-red:/data" --entrypoint bash "$NAME" -c 'ls -A /data | wc -l')"
+
+    out="$(fill donus)"
+    [[ "$out" == *OOM* ]] || bad "bellek dolmadı: ${out:0:120}"
+    finished "$(backup donus 20260104T000000Z)" || bad "dolu sunucu yedeklenemedi"
+    finished "$(load_into dolu 20260104T000000Z "$(sum_of 20260104T000000Z)")" && ok "sınırına kadar dolu yedek yüklendi" ||
+        bad "dolu yedek: $(tail -n 3 "$work/dolu.yukle")"
+}
+
+# Verisini 60 denemeden uzun sürede okuyan sunucu; key-load-delay mikrosaniyedir.
+loading_checks() {
+    echo "== Yavaş açılış"
+    docker network create --label "$LABEL" "$NAME-yavas" >/dev/null
+    docker run -d --name "$NAME-yavas" --label "$LABEL" --network "$NAME-yavas" --network-alias redis \
+        --entrypoint bash "$NAME" -c '
+            cd /tmp; valkey-server --port 7000 --enable-debug-command local --daemonize yes >/dev/null
+            until [[ "$(valkey-cli -p 7000 ping 2>&1)" == PONG ]]; do sleep 0.1; done
+            valkey-cli -p 7000 debug populate 20000; valkey-cli -p 7000 save; valkey-cli -p 7000 shutdown nosave
+            exec valkey-server --requirepass "$1" --key-load-delay 3500' - "$app_password" >/dev/null
+    local began=$SECONDS out
+    out="$(login yavas)"
+    ((SECONDS - began > 62)) || bad "sunucu yavaş açılmadı ($((SECONDS - began)) sn)"
+    expect "veri okunurken vazgeçilmedi" "$token" "$out"
+}
+
+# Bölümler birbirinin sunucusuna ve diskine dokunmuyor; aynı anda koşuyorlar.
+sections=(server_checks data_checks queue_checks backup_checks restore_checks loading_checks)
 declare -A pids
 for section in "${sections[@]}"; do
     "$section" >"$work/$section" 2>&1 &

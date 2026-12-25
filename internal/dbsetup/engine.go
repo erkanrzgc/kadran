@@ -48,6 +48,10 @@ type engine struct {
 	// söyler (kadran/<app_id>:<commit>).
 	sharesImageName bool
 
+	// restoresToVolume: yedek çalışan sunucunun içine değil ikinci bir diske
+	// yüklenir ve sunucu o diske geçer (restore_volume.go).
+	restoresToVolume bool
+
 	// records, servisin kontrol düzlemindeki kayıtlarını seçer.
 	records func(*store.Store) *store.Databases
 	// secrets, bir kurulumun parolalarını üretir.

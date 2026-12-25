@@ -13471,3 +13471,21 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
 - Bağımsız inceleme ciddi bulgu çıkarmadı. İmaj denetiminde boşa geçebilen dört kontrol (veri karşılaştırması, yanlış parola, dolu
   disk, dolu bellek) sebebi de doğrulayacak hale getirildi; öldürülen iş denetimi artık işin gerçekten öldüğünü sayıyor.
 - Mutasyon: `mutate-redis.sh` 28/28, `mutate-database.sh` 97/97.
+
+**PR 4, geri yükleme ve yükseltme (dal `app-redis-restore`).** `kadran redis restore|upgrade`.
+
+- Yedek ikinci bir diske yüklenir, bugünkü hal yedeklenir, sunucu o diske geçer. Postgres'teki gibi çalışan verinin içine
+  yüklemek olmuyor: Redis'te yan yana iki veri kümesi arasında tek adımda geçiş yok.
+- **Kayıt konteynerden önce değişir.** Sıra: konteyneri kaldır, kaydı çevir, konteyneri kur, giriş dene; dönüşte de aynı. Postgres
+  yükseltmesindeki sıra (önce konteyner, sonra kayıt) burada veri kaybettirirdi: arada ölen kadrand'dan sonra uygulama yeni diske
+  yazar, sonraki kurulum kayıttaki eski diske sessizce dönerdi.
+- **İki disk dönüşümlü** (adın son hanesinin son biti). Rastgele ad, yarıda kalan her denemede sahipsiz bir disk bırakırdı;
+  Kadran'ın disk silen bir çağrısı yok. Eski veri sonraki geri yüklemeye kadar durur.
+- **Sayım.** Tasarımdaki "anahtar sayısı yedektekiyle aynı" kuralı sağlam yedekleri de reddederdi: süresi dolan anahtarlar yüklenmez.
+  Yüklenen + yüklerken süresi dolan = yedekte okunan (sabit imajda: 1.001 + 50 = 1.051). AOF'a çevrildikten sonra yeniden açılıp
+  sayılır; o sırada süre dolumu kapalı.
+- Giriş denemesi "yükleniyor" yanıtını saymaz, beş dakikada kadrand keser. Ölçüldü: verisini 62 saniyeden uzun okuyan sunucuya
+  giriş başarılı.
+- Yükleme bellekte ikinci bir kopya açar: boş bellek Redis'in sınırından azsa başlamaz.
+- Gerçek Docker'da denendi: üç kez ortasında öldürülen yükleme yeniden denenince tamamlandı; yanlış özet, yarım ve bozuk dosya
+  reddedildi; bellek sınırına kadar dolu yedek aynı sınırla yüklendi; geri yüklenen sunucu `SIGKILL` sonrası yazdığını korudu.

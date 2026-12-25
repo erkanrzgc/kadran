@@ -15,7 +15,7 @@ func (f *fixture) restore(ctx context.Context, name string) (string, error) {
 		Step:   func(s string) error { f.steps = append(f.steps, s); return nil },
 		Output: func(data []byte, _ bool) error { f.out.Write(data); return nil },
 	})
-	return before.Name, err
+	return before.Previous.Name, err
 }
 
 // En eski yedek seçildiğinde, önce alınan yedek onu budamamalı.

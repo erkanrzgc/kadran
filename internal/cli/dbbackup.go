@@ -101,10 +101,7 @@ func (c *cli) printDBBackups(svc dbService, app string, backups []*kadranv1.Data
 		return c.fail(err)
 	}
 	fmt.Fprintln(c.stdout)
-	if svc.canRestore {
-		fmt.Fprintf(c.stdout, "Go back to one with: kadran %s restore %s <name>\n", svc.command, app)
-	}
-	fmt.Fprintln(c.stdout, sameDiskWarning)
+	fmt.Fprintf(c.stdout, "Go back to one with: kadran %s restore %s <name>\n%s\n", svc.command, app, sameDiskWarning)
 	return ExitOK
 }
 

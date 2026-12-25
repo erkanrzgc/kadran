@@ -333,3 +333,29 @@ func TestSetDatabaseCommit(t *testing.T) {
 		t.Errorf("commit %q (hata: %v)", db.SourceCommit, err)
 	}
 }
+
+func TestSetDatabaseVolume(t *testing.T) {
+	s := newAppStore(t)
+	seedApp(t, s, "blog")
+	mustCreateDatabase(t, s, "blog")
+	db, err := s.Postgres().GetDatabase(t.Context(), "blog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := db.DataVolume
+	if err := s.Postgres().SetDatabaseVolume(t.Context(), "blog", old, "yeni"); err == nil {
+		t.Error("kurulumu bitmemiş kaydın diski değişti")
+	}
+	if err := s.Postgres().FinishDatabaseCreate(t.Context(), "blog"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Postgres().SetDatabaseVolume(t.Context(), "blog", "baska", "yeni"); err == nil {
+		t.Error("kayıt başka bir diski gösterirken değişti")
+	}
+	if err := s.Postgres().SetDatabaseVolume(t.Context(), "blog", old, "yeni"); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := s.Postgres().GetDatabase(t.Context(), "blog"); err != nil || db.DataVolume != "yeni" {
+		t.Errorf("disk %q (hata: %v)", db.DataVolume, err)
+	}
+}

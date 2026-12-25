@@ -37,6 +37,8 @@ type sharedHost struct {
 	engine    engine
 	neighbour *fakeHost
 	created   []execclient.CreateReplicaOptions
+	// onCreate, konteyner kurulmadan hemen önce çağrılır.
+	onCreate func(releaseID, volume string)
 }
 
 func (h *sharedHost) translated(releaseID string) string {
@@ -66,6 +68,9 @@ func (h *sharedHost) ListDatabase(ctx context.Context, appID string) ([]execclie
 
 func (h *sharedHost) CreateReplica(ctx context.Context, o execclient.CreateReplicaOptions) error {
 	h.created = append(h.created, o)
+	if h.onCreate != nil {
+		h.onCreate(o.ReleaseID, o.Volumes[0].VolumeName)
+	}
 	o.ReleaseID = h.translated(o.ReleaseID)
 	return h.fakeHost.CreateReplica(ctx, o)
 }

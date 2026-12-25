@@ -62,6 +62,10 @@ type fakeHost struct {
 	// brokenMode türündeki iş, hiçbir şey yapmadan brokenOutput'u yazar.
 	brokenMode   string
 	brokenOutput func(token string) []logFrame
+	// contents, veri diskine yüklenen yedek (Redis).
+	contents map[string]string
+	// brokenVolume'daki veriyle sunucu girişi reddeder.
+	brokenVolume string
 	// jobs, sonuna kadar izlenen işlerin türleri.
 	jobs []string
 	// brokenCommit'in imajı girişi reddeder.
@@ -82,7 +86,7 @@ type logFrame struct {
 func newFakeHost(t *testing.T) *fakeHost {
 	return &fakeHost{
 		t: t, images: map[string]bool{}, containers: map[string]*fakeContainer{},
-		volumes: map[string]string{}, graces: map[string]time.Duration{}, imageID: "sha256:abc",
+		volumes: map[string]string{}, contents: map[string]string{}, graces: map[string]time.Duration{}, imageID: "sha256:abc",
 	}
 }
 
@@ -251,11 +255,16 @@ func (h *fakeHost) runCheck(c *fakeContainer) []logFrame {
 	switch mode {
 	case modeBackup:
 		return h.runBackup(c, token)
-	case modeLoad, modeSwap, modeDiscard:
+	case modeLoad, modeDiscard:
+		if c.opts.Volumes[0].VolumeName != appdb.DumpVolume {
+			return h.runVolumeJob(c, mode, token)
+		}
+		return h.runRestore(c, mode, token)
+	case modeSwap:
 		return h.runRestore(c, mode, token)
 	}
 	db := h.containers[appdb.ReleaseID]
-	if mode != modeCheck || h.brokenLogin || db == nil || !db.running ||
+	if mode != modeCheck || h.brokenLogin || db == nil || !db.running || db.opts.Volumes[0].VolumeName == h.brokenVolume ||
 		(h.open(db, envMode) != modeServer && h.open(db, envMode) != modeExisting) || db.opts.CommitSHA == h.brokenCommit ||
 		h.volumes[db.opts.Volumes[0].VolumeName] != h.open(c, envAppPassword) {
 		return []logFrame{{data: "giriş reddedildi\n", isStderr: true}}
@@ -307,6 +316,26 @@ func (h *fakeHost) runRestore(c *fakeContainer, mode, token string) []logFrame {
 	case modeDiscard:
 		h.loaded = ""
 	}
+	return []logFrame{{data: token + "\n"}}
+}
+
+// runVolumeJob, Redis imajının `load` ve `discard` türlerinin yaptığını yapar.
+// İkisi de diskini boşaltır: sunucunun diski verilirse veri gider.
+func (h *fakeHost) runVolumeJob(c *fakeContainer, mode, token string) []logFrame {
+	disk := c.opts.Volumes[0]
+	if server := h.containers[appdb.ReleaseID]; server != nil && server.opts.Volumes[0].VolumeName == disk.VolumeName {
+		h.t.Errorf("%s işi sunucunun kullandığı diski (%s) boşalttı", mode, disk.VolumeName)
+	}
+	delete(h.contents, disk.VolumeName)
+	if mode == modeDiscard {
+		return []logFrame{{data: token + "\n"}}
+	}
+	name := h.open(c, envBackupName)
+	if len(c.opts.Volumes) != 2 || !c.opts.Volumes[1].ReadOnly || disk.ReadOnly ||
+		!slices.Contains(h.dumps, name) || h.open(c, envBackupSHA256) != strings.Repeat("a", 64) {
+		return []logFrame{{data: "yüklenemedi\n", isStderr: true}}
+	}
+	h.contents[disk.VolumeName] = name
 	return []logFrame{{data: token + "\n"}}
 }
 

@@ -13,8 +13,9 @@ import (
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
-// checkTimeout, giriş betiğinin en kötü durumundan (60 deneme, her biri 3 sn
-// bağlantı sınırı + 1 sn bekleme) uzundur.
+// checkTimeout, giriş betiğinin 60 denemesinin en kötü durumundan (her biri 3 sn
+// bağlantı sınırı + 1 sn bekleme) uzundur. Verisini okuyan Redis'e yapılan
+// denemeler sayılmaz; onları sınırlayan da bu süredir.
 const checkTimeout = 5 * time.Minute
 
 // failureLogLines, başarısız girişte her konteynerden gösterilen satır sayısı.
@@ -29,6 +30,8 @@ type job struct {
 	secrets  []string
 	readOnly bool
 	timeout  time.Duration
+	// volumes boşsa yedek diski bağlanır, readOnly ona aittir.
+	volumes []execclient.VolumeMount
 }
 
 // checkLogin, uygulama rolüyle gerçek bir giriş yapar. Giriş olmazsa
@@ -66,9 +69,13 @@ func (m *Manager) runJob(ctx context.Context, db store.AppDatabase, j job, p Pro
 	}
 
 	defer m.removeJob(ctx, db.AppID)
-	if err := m.start(ctx, db, m.engine.jobReleaseID, env, execclient.VolumeMount{
-		VolumeName: m.engine.dumpVolume, MountPath: m.engine.dataMount, ReadOnly: j.readOnly,
-	}); err != nil {
+	volumes := j.volumes
+	if len(volumes) == 0 {
+		volumes = []execclient.VolumeMount{{
+			VolumeName: m.engine.dumpVolume, MountPath: m.engine.dataMount, ReadOnly: j.readOnly,
+		}}
+	}
+	if err := m.start(ctx, db, m.engine.jobReleaseID, env, volumes...); err != nil {
 		return jobOutput{}, err
 	}
 

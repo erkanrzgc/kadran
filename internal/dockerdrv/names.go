@@ -40,7 +40,18 @@ const (
 	labelCommitSHA = "kadran.commit_sha"
 )
 
-// ImageTag, imaj etiketini kurar: kadran/<app_id>:<commit_sha>
+// Uygulamanın yanında çalışan sunuculara ayrılmış sürüm adları (K-171, K-172).
+// appdb'dekilerle aynı olduklarını testler denetler; o paket yetkili koda
+// girmesin diye içe aktarılmıyor.
+const (
+	databaseReleaseID = "db"
+	redisReleaseID    = "redis"
+	redisJobReleaseID = "redisjob"
+)
+
+// ImageTag, imaj etiketini kurar: kadran/<app_id>:<commit_sha>, Redis için
+// kadran/<app_id>:redis-<commit_sha>. Uygulamanın Postgres'i de Kadran'ın aynı
+// commit'inden derlenir; ad aynı olsaydı biri ötekinin yerine geçerdi.
 //
 // Kayıtsız (registry'siz) bir addır. Docker böyle bir adı çözemezse
 // docker.io/kadran/<app_id> olarak YORUMLAR — ama bu bir risk değil,
@@ -50,7 +61,10 @@ const (
 // (busybox:1.36) yerelden silinip create çağrıldığında daemon HTTP 404
 // döndürdü ve imajı çekmedi. Yani create hiçbir koşulda çekmiyor; "ad
 // Hub'da yok" ile "create çekmiyor" ayrımı bu şekilde ölçüldü.
-func ImageTag(appID, commitSHA string) string {
+func ImageTag(appID, releaseID, commitSHA string) string {
+	if releaseID == redisReleaseID || releaseID == redisJobReleaseID {
+		commitSHA = "redis-" + commitSHA
+	}
 	return fmt.Sprintf("kadran/%s:%s", appID, commitSHA)
 }
 

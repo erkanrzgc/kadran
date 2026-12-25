@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -225,10 +227,12 @@ func TestCreateSendsExpectedBody(t *testing.T) {
 // Uygulama veritabanına "db" adıyla ulaşır (K-171). Takma ad istekten gelmez,
 // yalnız ayrılmış sürüm adından türer: bir uygulama sürümü onu alabilseydi
 // parolalı bağlantıyı kendine çekebilirdi.
-func TestOnlyTheDatabaseGetsANetworkAlias(t *testing.T) {
+func TestOnlyServersGetANetworkAlias(t *testing.T) {
 	for _, tc := range []struct{ release, want string }{
 		{appdb.ReleaseID, `{"EndpointsConfig":{"kadran-blog":{"Aliases":["db"]}}}`},
 		{appdb.JobReleaseID, ""},
+		{appdb.RedisReleaseID, `{"EndpointsConfig":{"kadran-blog":{"Aliases":["redis"]}}}`},
+		{appdb.RedisJobReleaseID, ""},
 		{"r1", ""},
 	} {
 		t.Run(tc.release, func(t *testing.T) {
@@ -829,8 +833,53 @@ func TestNetworkNameIsDerived(t *testing.T) {
 	if got := NetworkName("blog"); got != "kadran-blog" {
 		t.Errorf("NetworkName = %q", got)
 	}
-	if got := ImageTag("blog", "abc123"); got != "kadran/blog:abc123" {
-		t.Errorf("ImageTag = %q", got)
+}
+
+// Uygulamanın Postgres'i ile Redis'i aynı commit'ten derlenir: adları aynı
+// olsaydı ikinci derleme birincinin yerine geçerdi (K-172). Ad üç yerde
+// kuruluyor; biri ayrışsa konteyner yanlış imajla ya da yanlış sahiple kalkardı.
+func TestImageNameFollowsTheRelease(t *testing.T) {
+	captureChown(t)
+	const sha = "7fd1a60b01f91b314f59955a4e4d4e80d8edf11d"
+	for release, want := range map[string]string{
+		"r1":                    "kadran/blog:" + sha,
+		appdb.ReleaseID:         "kadran/blog:" + sha,
+		appdb.JobReleaseID:      "kadran/blog:" + sha,
+		appdb.RedisReleaseID:    "kadran/blog:redis-" + sha,
+		appdb.RedisJobReleaseID: "kadran/blog:redis-" + sha,
+	} {
+		f := newFakeDocker(t)
+		f.imageUser = "999"
+		c := f.client(hardenedRoot(t, "rw,nosuid,nodev,relatime"))
+
+		// Sahte daemon aux karesi üretmiyor; derleme hatayla biter.
+		_, _ = c.ImageBuild(t.Context(), BuildSpec{AppID: "blog", ReleaseID: release, CommitSHA: sha},
+			func([]byte, bool) error { return nil })
+		q, err := url.ParseQuery(f.op(t).Query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := q.Get("t"); got != want {
+			t.Errorf("%s: derlenen ad %q, %q bekleniyordu", release, got, want)
+		}
+
+		f.requests = nil
+		spec := validSpec()
+		spec.ReleaseID, spec.CommitSHA = release, sha
+		spec.Mounts = []Mount{{VolumeName: "veri", MountPath: "/data"}}
+		if err := c.ContainerCreate(t.Context(), spec); err != nil {
+			t.Fatal(err)
+		}
+		var body struct{ Image string }
+		if err := json.Unmarshal(f.op(t).Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Image != want {
+			t.Errorf("%s: konteynerin imajı %q, %q bekleniyordu", release, body.Image, want)
+		}
+		if !slices.ContainsFunc(f.requests, func(r recorded) bool { return strings.HasSuffix(r.Path, "/images/"+want+"/json") }) {
+			t.Errorf("%s: disk sahibi %q imajından okunmadı", release, want)
+		}
 	}
 }
 

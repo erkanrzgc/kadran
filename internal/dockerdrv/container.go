@@ -106,11 +106,6 @@ type endpointConfig struct {
 	Aliases []string `json:"Aliases"`
 }
 
-// databaseReleaseID, uygulamanın veritabanına ayrılmış sürüm adıdır ve ağdaki
-// takma adı da odur (K-171). appdb.ReleaseID ile aynı olduğunu test denetler;
-// o paket yetkili koda girmesin diye içe aktarılmıyor.
-const databaseReleaseID = "db"
-
 type hostConfig struct {
 	Binds       []string `json:"Binds,omitempty"`
 	NetworkMode string   `json:"NetworkMode"`
@@ -202,7 +197,7 @@ func (c *Client) ContainerCreate(ctx context.Context, spec CreateSpec) error {
 	}
 
 	body := createBody{
-		Image:  ImageTag(spec.AppID, spec.CommitSHA),
+		Image:  ImageTag(spec.AppID, spec.ReleaseID, spec.CommitSHA),
 		Labels: labelsFor(spec.AppID, spec.ReleaseID, spec.Replica, spec.CommitSHA),
 		Env:    envList(spec.Env),
 		HostConfig: hostConfig{
@@ -230,9 +225,10 @@ func (c *Client) ContainerCreate(ctx context.Context, spec CreateSpec) error {
 		}
 	}
 
-	if spec.ReleaseID == databaseReleaseID {
+	// İş konteynerleri takma ad almaz: sunucuya giden bağlantıyı kapabilirlerdi.
+	if spec.ReleaseID == databaseReleaseID || spec.ReleaseID == redisReleaseID {
 		body.NetworkingConfig = map[string]map[string]endpointConfig{
-			"EndpointsConfig": {NetworkName(spec.AppID): {Aliases: []string{databaseReleaseID}}},
+			"EndpointsConfig": {NetworkName(spec.AppID): {Aliases: []string{spec.ReleaseID}}},
 		}
 	}
 

@@ -152,7 +152,7 @@ func TestImageBuildAgainstRealDocker(t *testing.T) {
 	c := e2eClient(t)
 	const sha = "1111111111111111111111111111111111111111"
 	url := gitRepo(t, "ok", "FROM busybox:1.36\nRUN echo kadran-derleme-izi\n")
-	t.Cleanup(func() { removeImage(t, c, ImageTag(e2eApp, sha)) })
+	t.Cleanup(func() { removeImage(t, c, ImageTag(e2eApp, "r1", sha)) })
 
 	id, out, err := collectBuild(t, c, url, sha)
 	if err != nil {
@@ -167,8 +167,8 @@ func TestImageBuildAgainstRealDocker(t *testing.T) {
 		t.Errorf("derleme çıktısı akmadı:\n%s", out)
 	}
 	// Etiket sürücünün kurduğu ad olmalı.
-	if !imageExists(t, c, ImageTag(e2eApp, sha)) {
-		t.Errorf("imaj %q etiketiyle bulunamadı", ImageTag(e2eApp, sha))
+	if !imageExists(t, c, ImageTag(e2eApp, "r1", sha)) {
+		t.Errorf("imaj %q etiketiyle bulunamadı", ImageTag(e2eApp, "r1", sha))
 	}
 }
 
@@ -182,7 +182,7 @@ func TestImageBuildDetectsMidBuildFailure(t *testing.T) {
 	c := e2eClient(t)
 	const sha = "2222222222222222222222222222222222222222"
 	url := gitRepo(t, "bad", "FROM busybox:1.36\nRUN echo once-calisir\nRUN exit 3\n")
-	t.Cleanup(func() { removeImage(t, c, ImageTag(e2eApp, sha)) })
+	t.Cleanup(func() { removeImage(t, c, ImageTag(e2eApp, "r1", sha)) })
 
 	id, out, err := collectBuild(t, c, url, sha)
 	if err == nil {

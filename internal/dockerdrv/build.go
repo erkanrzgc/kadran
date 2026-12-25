@@ -27,6 +27,7 @@ type BuildSpec struct {
 	// ContextTar is a validated local archive. It is exclusive with ContextURL.
 	ContextTar io.Reader
 	AppID      string
+	ReleaseID  string
 	CommitSHA  string
 	ContextURL string
 	Dockerfile string
@@ -90,8 +91,8 @@ func (c *Client) ImageBuild(ctx context.Context, spec BuildSpec, sink Sink) (str
 		return "", errors.New("docker: local and remote build contexts are mutually exclusive")
 	}
 	q := url.Values{
-		// Etiket İSTEKTEN ALINMAZ; app_id ve sha'dan kurulur.
-		"t": {ImageTag(spec.AppID, spec.CommitSHA)},
+		// Etiket İSTEKTEN ALINMAZ; app_id, sürüm adı ve sha'dan kurulur.
+		"t": {ImageTag(spec.AppID, spec.ReleaseID, spec.CommitSHA)},
 		// Ara konteynerleri her durumda temizle: başarısız derlemeler
 		// sunucuda ölü konteyner bırakmasın.
 		"rm":      {"true"},

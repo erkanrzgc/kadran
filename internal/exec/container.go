@@ -384,6 +384,7 @@ func (s *Server) ImageBuild(req *kadranv1.ImageBuildRequest, stream grpc.ServerS
 	// olabilirdi. Kayıt her dört yolda da yazılsın diye tek çıkış var.
 	spec := dockerdrv.BuildSpec{
 		AppID:      rel.GetAppId(),
+		ReleaseID:  rel.GetReleaseId(),
 		CommitSHA:  req.GetSource().GetCommitSha(),
 		ContextURL: BuildContextURL(req.GetSource()),
 		Dockerfile: req.GetDockerfilePath(),

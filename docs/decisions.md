@@ -13468,3 +13468,6 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
   alınan yedekte birlikte artan iki sayaç eşit (3.250, sunucu sonra 6.994'e ulaştı); bellek doluyken beş yedek alındı ve sunucu
   ölmedi.
 - `redis restore` yok (PR 4); yedek listesi olmayan komutu önermiyor.
+- Bağımsız inceleme ciddi bulgu çıkarmadı. İmaj denetiminde boşa geçebilen dört kontrol (veri karşılaştırması, yanlış parola, dolu
+  disk, dolu bellek) sebebi de doğrulayacak hale getirildi; öldürülen iş denetimi artık işin gerçekten öldüğünü sayıyor.
+- Mutasyon: `mutate-redis.sh` 28/28, `mutate-database.sh` 97/97.

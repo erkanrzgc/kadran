@@ -25,4 +25,4 @@
 - [x] **2. `dbsetup`, API, gece döngüsü.** `noBackups` kalkar.
 - [x] **3. CLI, masaüstü ve README metinleri.**
 - [x] **4. Disk arşivi.** `redisdata-<16 hane>` dışarıda, `redisdump` içeride.
-- [ ] **5. Uçtan uca, mutasyon, inceleme, K-172, PR.**
+- [x] **5. Uçtan uca, mutasyon, inceleme, K-172, PR.**

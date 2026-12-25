@@ -196,7 +196,6 @@ const startupParallel = 4
 type Supervisor struct {
 	coordinator *deploy.Coordinator
 	healer      Healer
-	databases   Databases
 	store       Deployments
 	audit       Auditor
 	alarms      Alarms
@@ -209,8 +208,8 @@ type Supervisor struct {
 	// ve tur, ziyaretleri bitmeden bitmiyor.
 	stateMu sync.Mutex
 	state   map[string]*appState
-	// databaseStates, aynı kural: harita stateMu altında, değer tek ziyarette.
-	databaseStates map[string]*databaseState
+	// services, veritabanı izleyicileri; kurulduktan sonra değişmez.
+	services []*databaseWatch
 }
 
 // New, gözetmeni kurar.
@@ -233,11 +232,13 @@ func New(
 	if o.Coordinator == nil {
 		o.Coordinator = deploy.NewCoordinator()
 	}
-	return &Supervisor{
+	s := &Supervisor{
 		coordinator: o.Coordinator,
-		healer:      h, databases: dbs, store: d, audit: a, alarms: al, clock: c, opts: o,
-		state: map[string]*appState{}, databaseStates: map[string]*databaseState{},
-	}, nil
+		healer:      h, store: d, audit: a, alarms: al, clock: c, opts: o,
+		state: map[string]*appState{},
+	}
+	s.services = []*databaseWatch{newPostgresWatch(s, dbs)}
+	return s, nil
 }
 
 // Run, önce bir açılış turu koşar, sonra bağlam iptal edilene kadar
@@ -271,7 +272,9 @@ func (s *Supervisor) Run(ctx context.Context) error {
 //
 // Veritabanları her turda uygulamalardan önce (K-171).
 func (s *Supervisor) Cycle(ctx context.Context) {
-	s.databaseCycle(ctx, func(ctx context.Context, db store.AppDatabase) { s.visitDatabase(ctx, db) })
+	s.eachService(func(w *databaseWatch) {
+		w.databaseCycle(ctx, func(ctx context.Context, db store.AppDatabase) { w.visitDatabase(ctx, db) })
+	})
 	s.cycle(ctx, s.opts.FailuresBeforeHeal, 1)
 }
 

@@ -352,8 +352,8 @@ func run() error {
 		registerLoop(beats, "backup", *backupEvery))
 
 	databases.CancelJobsOn(shutdown)
-	go dbsetup.NewNightly(databases, alarms).Run(shutdown,
-		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark)
+	go dbsetup.RunNightly(shutdown,
+		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark, dbsetup.NewNightly(databases, alarms))
 
 	startWatchdog(shutdown, beats, db.DB())
 

@@ -30,7 +30,7 @@ func (m *Manager) Upgrade(ctx context.Context, appID string, p Progress) (store.
 		return store.AppDatabase{}, err
 	}
 	if db.Status != store.DatabaseReady {
-		return store.AppDatabase{}, refuse("the database of %s is not ready", appID)
+		return store.AppDatabase{}, refuse("the %s of %s is not ready", m.engine.name, appID)
 	}
 	if db.SourceCommit != m.commit {
 		if err := m.checkSource(ctx, appID); err != nil {
@@ -46,7 +46,7 @@ func (m *Manager) Upgrade(ctx context.Context, appID string, p Progress) (store.
 
 	next := db
 	next.SourceCommit = m.commit
-	if err := p.step("Building the new Postgres image"); err != nil {
+	if err := p.step("Building the new " + m.engine.product + " image"); err != nil {
 		return store.AppDatabase{}, err
 	}
 	if err := m.buildImage(ctx, next, p); err != nil {
@@ -58,7 +58,7 @@ func (m *Manager) Upgrade(ctx context.Context, appID string, p Progress) (store.
 	if _, err := m.backup(ctx, db, ""); err != nil {
 		return store.AppDatabase{}, refuse("the backup before the upgrade failed, nothing was changed (%v)", err)
 	}
-	if err := p.step("Restarting the database"); err != nil {
+	if err := p.step("Restarting the " + m.engine.name); err != nil {
 		return store.AppDatabase{}, err
 	}
 	if err := m.replace(ctx, db, next, p); err != nil {
@@ -80,10 +80,10 @@ func (m *Manager) repair(ctx context.Context, db store.AppDatabase, p Progress) 
 	}
 	if found && db.SourceCommit != m.commit {
 		if works, err := m.checkLogin(ctx, db, p); err == nil {
-			return loginResult(works)
+			return m.loginResult(works)
 		}
 	}
-	if err := p.step("Rebuilding the current Postgres image"); err != nil {
+	if err := p.step("Rebuilding the current " + m.engine.product + " image"); err != nil {
 		return err
 	}
 	if err := m.buildImage(ctx, db, p); err != nil {
@@ -91,7 +91,7 @@ func (m *Manager) repair(ctx context.Context, db store.AppDatabase, p Progress) 
 	}
 	check := m.checkLogin
 	if !found {
-		if err := p.step("Starting the missing database container"); err != nil {
+		if err := p.step("Starting the missing " + m.engine.name + " container"); err != nil {
 			return err
 		}
 		check = m.restartWith
@@ -100,15 +100,15 @@ func (m *Manager) repair(ctx context.Context, db store.AppDatabase, p Progress) 
 	if err != nil {
 		return err
 	}
-	return loginResult(works)
+	return m.loginResult(works)
 }
 
-func loginResult(works bool) error {
+func (m *Manager) loginResult(works bool) error {
 	if works {
 		return nil
 	}
-	return refuse("the database did not accept a login, nothing was upgraded — it may be stopped, or its password " +
-		"was changed; its last log lines are above")
+	return refuse("the %s did not accept a login, nothing was upgraded — it may be stopped, or its password "+
+		"was changed; its last log lines are above", m.engine.name)
 }
 
 // replace, konteyneri yeni imajla değiştirir. İstemci koparsa da sürer: yarıda
@@ -135,9 +135,9 @@ func (m *Manager) replace(ctx context.Context, old, next store.AppDatabase, p Pr
 	}
 	if !back {
 		return refuse("the new version failed (%s) and the old one no longer accepts a login — "+
-			"the data is still on disk, see: kadran db status %s", reason, old.AppID)
+			"the data is still on disk, see: %s status %s", reason, m.engine.command, old.AppID)
 	}
-	return refuse("the new version failed (%s), the database is back on the old one", reason)
+	return refuse("the new version failed (%s), the %s is back on the old one", reason, m.engine.name)
 }
 
 // restartWith, konteyneri db'nin commit'indeki imajla yeniden kurar ve giriş

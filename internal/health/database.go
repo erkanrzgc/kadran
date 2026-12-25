@@ -41,6 +41,45 @@ type Databases interface {
 	Revive(ctx context.Context, db store.AppDatabase) (recreated bool, err error)
 }
 
+// databaseWatch, bir servisin veritabanlarını gözetir (K-172). Her servisin
+// kendi izleyicisi var: aynı uygulamanın Postgres'i ile öteki servisi sayaç,
+// durum ve alarm paylaşmaz.
+type databaseWatch struct {
+	*Supervisor
+	databases Databases
+
+	// name, alarm metnindeki ve günlükteki ad.
+	name        string
+	releaseID   string
+	alarmKind   string
+	auditAction string
+
+	// databaseStates, uygulama kimliğinden duruma. Supervisor.state ile aynı
+	// kural: harita stateMu altında, değer tek ziyarette.
+	databaseStates map[string]*databaseState
+}
+
+func newPostgresWatch(s *Supervisor, dbs Databases) *databaseWatch {
+	return &databaseWatch{
+		Supervisor: s, databases: dbs,
+		name: "database", releaseID: appdb.ReleaseID,
+		alarmKind: alarm.KindDatabaseDown, auditAction: "db.start",
+		databaseStates: map[string]*databaseState{},
+	}
+}
+
+func (s *databaseWatch) alarmID(appID string) string { return s.alarmKind + ":" + appID }
+
+// eachService, servisleri aynı anda gezer: yanıt vermeyen biri ötekini
+// bekletmesin.
+func (s *Supervisor) eachService(run func(*databaseWatch)) {
+	var services sync.WaitGroup
+	for _, w := range s.services {
+		services.Go(func() { run(w) })
+	}
+	services.Wait()
+}
+
 // databaseState, bir veritabanının turlar arasında taşınan durumudur.
 type databaseState struct {
 	volume string
@@ -54,12 +93,12 @@ type databaseState struct {
 	alarmed       bool
 }
 
-// databaseCycle, veritabanlarının hepsine aynı anda bakar. Ayrıca sınır yok:
-// her biri en az 256 MB ayırıyor, sayıları az.
-func (s *Supervisor) databaseCycle(ctx context.Context, visit func(context.Context, store.AppDatabase)) {
+// databaseCycle, servisin veritabanlarının hepsine aynı anda bakar. Ayrıca sınır
+// yok: her biri kendine bellek ayırıyor, sayıları az.
+func (s *databaseWatch) databaseCycle(ctx context.Context, visit func(context.Context, store.AppDatabase)) {
 	dbs, err := s.databases.Ready(ctx)
 	if err != nil {
-		slog.Warn("supervision: databases could not be read", "error", err)
+		slog.Warn("supervision: "+s.name+" list could not be read", "error", err)
 		return
 	}
 	live := make(map[string]struct{}, len(dbs))
@@ -78,9 +117,9 @@ func (s *Supervisor) databaseCycle(ctx context.Context, visit func(context.Conte
 }
 
 // forgetDatabases, artık gözetilmeyenlerin durumunu ve alarmını kaldırır.
-// `db delete` alarmı kendisi de kapatıyor; bu, o sırada süren bir turun
+// Silme komutu alarmı kendisi de kapatıyor; bu, o sırada süren bir turun
 // sonradan açtığı alarm için.
-func (s *Supervisor) forgetDatabases(ctx context.Context, live map[string]struct{}) {
+func (s *databaseWatch) forgetDatabases(ctx context.Context, live map[string]struct{}) {
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
 	for id, st := range s.databaseStates {
@@ -88,7 +127,7 @@ func (s *Supervisor) forgetDatabases(ctx context.Context, live map[string]struct
 			continue
 		}
 		if st.alarmed {
-			s.alarms.Clear(ctx, alarm.KindDatabaseDown+":"+id)
+			s.alarms.Clear(ctx, s.alarmID(id))
 		}
 		delete(s.databaseStates, id)
 	}
@@ -99,18 +138,20 @@ func (s *Supervisor) forgetDatabases(ctx context.Context, live map[string]struct
 func (s *Supervisor) startDatabases(ctx context.Context) {
 	ctx, cancel := context.WithTimeout(ctx, databaseStartupWait)
 	defer cancel()
-	s.databaseCycle(ctx, func(ctx context.Context, db store.AppDatabase) {
-		for s.visitDatabase(ctx, db) {
-			if s.clock.Sleep(ctx, databaseStartupPoll) != nil {
-				return
+	s.eachService(func(w *databaseWatch) {
+		w.databaseCycle(ctx, func(ctx context.Context, db store.AppDatabase) {
+			for w.visitDatabase(ctx, db) {
+				if w.clock.Sleep(ctx, databaseStartupPoll) != nil {
+					return
+				}
 			}
-		}
+		})
 	})
 }
 
 // visitDatabase, tek bir veritabanına bakar ve durmuşsa başlatır. Dönen değer,
 // veritabanının kalkmakta olduğunu, yani beklemeye değdiğini söyler.
-func (s *Supervisor) visitDatabase(ctx context.Context, db store.AppDatabase) (comingUp bool) {
+func (s *databaseWatch) visitDatabase(ctx context.Context, db store.AppDatabase) (comingUp bool) {
 	st := s.databaseStateFor(db)
 	state, why, err := s.databases.Check(ctx, db)
 	if ctx.Err() != nil {
@@ -118,7 +159,7 @@ func (s *Supervisor) visitDatabase(ctx context.Context, db store.AppDatabase) (c
 	}
 	if err != nil {
 		if !st.unreadable {
-			slog.Warn("supervision: database state could not be read", "app", db.AppID, "error", err)
+			slog.Warn("supervision: "+s.name+" state could not be read", "app", db.AppID, "error", err)
 		}
 		st.unreadable = true
 		return false
@@ -146,12 +187,12 @@ func (s *Supervisor) visitDatabase(ctx context.Context, db store.AppDatabase) (c
 	case dbsetup.Stopped, dbsetup.Missing:
 		return s.startDatabase(ctx, db, st, why)
 	default:
-		slog.Error("supervision: unknown database state", "app", db.AppID, "state", state)
+		slog.Error("supervision: unknown "+s.name+" state", "app", db.AppID, "state", state)
 		return false
 	}
 }
 
-func (s *Supervisor) databaseStateFor(db store.AppDatabase) *databaseState {
+func (s *databaseWatch) databaseStateFor(db store.AppDatabase) *databaseState {
 	s.stateMu.Lock()
 	defer s.stateMu.Unlock()
 	st, ok := s.databaseStates[db.AppID]
@@ -162,21 +203,21 @@ func (s *Supervisor) databaseStateFor(db store.AppDatabase) *databaseState {
 	return st
 }
 
-func (s *Supervisor) databaseAccepting(ctx context.Context, db store.AppDatabase, st *databaseState) {
+func (s *databaseWatch) databaseAccepting(ctx context.Context, db store.AppDatabase, st *databaseState) {
 	if s.clock.Now().Sub(st.lastStart) < databaseStable {
 		return
 	}
 	if st.starts > 0 {
-		slog.Info("database recovered", "app", db.AppID, "starts", st.starts)
+		slog.Info(s.name+" recovered", "app", db.AppID, "starts", st.starts)
 	}
 	st.starts = 0
 	st.nextStartAt = time.Time{}
 	st.alarmed = false
-	s.alarms.Clear(ctx, alarm.KindDatabaseDown+":"+db.AppID)
+	s.alarms.Clear(ctx, s.alarmID(db.AppID))
 }
 
 // databaseStarting, açılışı bitmeyen veritabanını yalnız bildirir.
-func (s *Supervisor) databaseStarting(ctx context.Context, db store.AppDatabase, st *databaseState) {
+func (s *databaseWatch) databaseStarting(ctx context.Context, db store.AppDatabase, st *databaseState) {
 	now := s.clock.Now()
 	if st.startingSince.IsZero() {
 		st.startingSince = now
@@ -185,13 +226,13 @@ func (s *Supervisor) databaseStarting(ctx context.Context, db store.AppDatabase,
 		return
 	}
 	s.raiseDatabaseDown(ctx, db, st, fmt.Sprintf(
-		"the database has been starting up for over %s and accepts no connections — Kadran does not restart it, "+
-			"it may still be recovering", databaseStartingLimit))
+		"the %s has been starting up for over %s and accepts no connections — Kadran does not restart it, "+
+			"it may still be recovering", s.name, databaseStartingLimit))
 }
 
 // databaseSilent, yanıt vermeyen veritabanını yeniden BAŞLATMAZ: çökme sonrası
 // toparlanma uzun sürebilir ve kesilirse baştan başlar.
-func (s *Supervisor) databaseSilent(ctx context.Context, db store.AppDatabase, st *databaseState, why string) {
+func (s *databaseWatch) databaseSilent(ctx context.Context, db store.AppDatabase, st *databaseState, why string) {
 	now := s.clock.Now()
 	if st.silentSince.IsZero() {
 		st.silentSince = now
@@ -200,19 +241,21 @@ func (s *Supervisor) databaseSilent(ctx context.Context, db store.AppDatabase, s
 		return
 	}
 	s.raiseDatabaseDown(ctx, db, st, fmt.Sprintf(
-		"the database container is running but has not answered for over %s (%s) — Kadran does not restart it, "+
-			"it may still be recovering", databaseSilentLimit, why))
+		"the %s container is running but has not answered for over %s (%s) — Kadran does not restart it, "+
+			"it may still be recovering", s.name, databaseSilentLimit, why))
 }
 
-// startDatabase, duran veritabanını uygulamanın kilidi altında başlatır.
+// startDatabase, duran veritabanını uygulamanın kilidi altında başlatır. Kilit
+// doluysa da "beklemeye değer" der: aynı uygulamanın öteki servisi kalkıyor
+// olabilir ve açılışta vazgeçmek uygulamayı bu servis olmadan başlatırdı.
 // Başlatmanın hata vermemesi düzelme sayılmaz: konteyner hemen sonra çıkabilir.
-func (s *Supervisor) startDatabase(
+func (s *databaseWatch) startDatabase(
 	ctx context.Context, db store.AppDatabase, st *databaseState, why string,
-) (started bool) {
+) (comingUp bool) {
 	if st.starts >= s.opts.HealsBeforeAlarm {
 		s.raiseDatabaseDown(ctx, db, st, fmt.Sprintf(
-			"the database is down again after %d starts (%s) — its data was not touched, it is in volume %s",
-			st.starts, why, db.DataVolume))
+			"the %s is down again after %d starts (%s) — its data was not touched, it is in volume %s",
+			s.name, st.starts, why, db.DataVolume))
 	}
 	if s.clock.Now().Before(st.nextStartAt) {
 		return false
@@ -223,7 +266,7 @@ func (s *Supervisor) startDatabase(
 	cancel()
 	if err != nil {
 		slog.Debug("supervision: app lifecycle busy, database start postponed", "app", db.AppID, "error", err)
-		return false
+		return true
 	}
 	defer release()
 
@@ -238,28 +281,28 @@ func (s *Supervisor) startDatabase(
 		return false
 	}
 
-	target := store.Deployment{AppID: db.AppID, ReleaseID: appdb.ReleaseID}
+	target := store.Deployment{AppID: db.AppID, ReleaseID: s.releaseID}
 	if err != nil {
-		slog.Warn("database could not be started", "app", db.AppID,
+		slog.Warn(s.name+" could not be started", "app", db.AppID,
 			"attempt", st.starts, "next", st.nextStartAt, "error", err)
-		s.record(ctx, "db.start", target, audit.OutcomeFailure,
+		s.record(ctx, s.auditAction, target, audit.OutcomeFailure,
 			fmt.Sprintf(`{"attempt":%d,"error":%q}`, st.starts, err.Error()))
 		return false
 	}
-	slog.Info("database started", "app", db.AppID,
+	slog.Info(s.name+" started", "app", db.AppID,
 		"attempt", st.starts, "recreated", recreated, "reason", why)
-	s.record(ctx, "db.start", target, audit.OutcomeSuccess,
+	s.record(ctx, s.auditAction, target, audit.OutcomeSuccess,
 		fmt.Sprintf(`{"attempt":%d,"recreated":%t}`, st.starts, recreated))
 	return true
 }
 
-func (s *Supervisor) raiseDatabaseDown(
+func (s *databaseWatch) raiseDatabaseDown(
 	ctx context.Context, db store.AppDatabase, st *databaseState, detail string,
 ) {
 	st.alarmed = true
 	s.alarms.Raise(ctx, store.Alarm{
-		ID:       alarm.KindDatabaseDown + ":" + db.AppID,
-		Kind:     alarm.KindDatabaseDown,
+		ID:       s.alarmID(db.AppID),
+		Kind:     s.alarmKind,
 		Target:   db.AppID,
 		Severity: store.SeverityCritical,
 		Since:    s.clock.Now(),

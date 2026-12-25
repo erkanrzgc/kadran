@@ -35,7 +35,7 @@ func (m *Manager) Backup(ctx context.Context, appID string) (store.DatabaseBacku
 		return store.DatabaseBackup{}, err
 	}
 	if db.Status != store.DatabaseReady {
-		return store.DatabaseBackup{}, refuse("the database of %s is not ready", appID)
+		return store.DatabaseBackup{}, refuse("the %s of %s is not ready", m.engine.name, appID)
 	}
 	return m.backup(ctx, db, "")
 }
@@ -62,11 +62,11 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string)
 		mode: modeBackup, secrets: []string{envAdminPassword}, timeout: backupTimeout,
 		env: map[string]string{envBackupName: name, envKeepBackup: keep},
 	}, Progress{Output: func(data []byte, _ bool) error {
-		slog.Warn("database backup output", "app", db.AppID, "output", string(data))
+		slog.Warn(m.engine.name+" backup output", "app", db.AppID, "output", string(data))
 		return nil
 	}})
 	if err != nil {
-		return store.DatabaseBackup{}, fmt.Errorf("could not back up the database: %w", err)
+		return store.DatabaseBackup{}, fmt.Errorf("could not back up the %s: %w", m.engine.name, err)
 	}
 	if !out.done {
 		return store.DatabaseBackup{}, refuse("the backup of %s did not finish — the server log has the reason", db.AppID)
@@ -116,10 +116,10 @@ func parseBackup(line string) (store.DatabaseBackup, error) {
 }
 
 // busyError, veritabanında başka bir işin sürdüğünü bildirir.
-type busyError struct{ appID string }
+type busyError struct{ name, appID string }
 
 func (e busyError) Error() string {
-	return "another job is running on the database of " + e.appID + ", probably a backup — try again when it ends"
+	return "another job is running on the " + e.name + " of " + e.appID + ", probably a backup — try again when it ends"
 }
 
 // GRPCStatus, hatayı refuse'un döndürdükleriyle aynı koda çevirir.
@@ -130,6 +130,9 @@ func (e busyError) GRPCStatus() *status.Status {
 // jobLocks, veritabanı başına en çok bir işe izin verir: hepsi aynı adlı
 // konteyneri kullanıyor. Bekletmez, reddeder.
 type jobLocks struct {
+	// name, servisin iletilerdeki adı.
+	name string
+
 	mu   sync.Mutex
 	busy map[string]struct{}
 }
@@ -138,7 +141,7 @@ func (l *jobLocks) take(appID string) (release func(), _ error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if _, ok := l.busy[appID]; ok {
-		return nil, busyError{appID}
+		return nil, busyError{l.name, appID}
 	}
 	if l.busy == nil {
 		l.busy = map[string]struct{}{}

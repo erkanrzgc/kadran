@@ -21,7 +21,7 @@ const (
 // jobUnchanged, değiştirme işinin "veri kesinlikle değişmedi" satırıdır.
 const jobUnchanged = "unchanged"
 
-// Restore, veritabanını seçilen yedekteki haline döndürür ve bugünkü halin
+// Restore, Postgres veritabanını seçilen yedekteki haline döndürür ve bugünkü halin
 // değiştirmeden hemen önce alınan yedeğini verir.
 //
 // Üç ayrı iştir: yedek çalışan verinin YANINA yüklenir, bugünkü veri

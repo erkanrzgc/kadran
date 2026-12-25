@@ -13410,3 +13410,23 @@ uygulamanın kaydını sildi.
 - `db upgrade` veritabanını kadrand'ın commit'indeki imaja geçirir: önce yedek, sonra yeni konteyner ve giriş denemesi; giriş
   olmazsa eski imaja döner. Yedekten önce eski imajla giriş denenir; imaj silinmişse yeniden derlenir. Kayıt ancak giriş kanıtlanınca değişir. Commit aynıysa imajı yeniden derler, kaybolan konteyneri kurar.
 - `DATABASE_URL` silinmişse `db create` onu geri ekler; kullanıcının yazdığı değere dokunmaz.
+
+## K-172 — Uygulama başına Redis (2026-12-25)
+
+Tasarım: `docs/specs/2026-12-25-uygulama-redis-design.md` (kullanıcı onayı 25 Aralık; denemenin ölçümleri orada). Kalıcı veri,
+Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
+
+**PR 1, ortak çekirdek (dal `app-redis`).** Redis bu PR'da kurulamaz.
+
+- Postgres'e özgü değerler `dbsetup.engine` yapısında; yeni paket yok. Kayıt tablosu ve `Restore` hâlâ yalnız Postgres için.
+  Giriş betiğinin değişkenleri ve türleri ortak: iki imaj aynı sözleşmeyi konuşacak.
+- Kanıt: çağrıların, kullanıcı metinlerinin ve alarmların dökümü (`testdata/postgres.txt`) taşımadan ÖNCEKİ kodda üretildi,
+  yeni kod aynısını veriyor. v0.17.0 ile kurulan veritabanları eski imajlarının giriş betiğiyle çalıştığı için bu sözleşme donuk.
+- Düzeltilen varsayım: kurulum, uygulamada herhangi bir ayrılmış konteyner görünce "kaydı yok" diye reddediyordu. Her servis artık
+  yalnız kendi konteynerlerine bakıyor; yoksa Redis'li uygulamaya Postgres kurulamazdı.
+- Gece yedekleri tek döngüde sırayla. Gözetmende her servisin izleyicisi ayrı: sayaç, durum ve alarm paylaşılmıyor.
+- Açılışta uygulamanın kilidi doluysa veritabanı beklenir (toplam 20 sn sınırı içinde); eskiden 2 sn sonra vazgeçiliyordu. Aynı
+  uygulamanın iki servisi aynı kilidi beklediği için ikincisi açılışta atlanırdı (testte 1 yerine 0 başlatma). Postgres için
+  tek davranış değişikliği budur.
+- Bağımsız inceleme: ciddi bulgu yok; açılış kilidi ve test boşlukları oradan çıktı.
+- PR 2'ye kalan: `app delete` kayıtsız bir Redis konteyneri görünce `kadran db delete` öneriyor; doğru komutu göstermeli.

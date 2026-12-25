@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -40,10 +39,10 @@ func (m *Manager) checkLogin(ctx context.Context, db store.AppDatabase, p Progre
 		mode: modeCheck, secrets: []string{envAppPassword}, readOnly: true, timeout: checkTimeout,
 	}, p)
 	if err != nil {
-		return false, fmt.Errorf("could not check the database login: %w", err)
+		return false, fmt.Errorf("could not check the %s login: %w", m.engine.name, err)
 	}
 	if !out.done {
-		m.showLogs(ctx, db.AppID, appdb.ReleaseID, p)
+		m.showLogs(ctx, db.AppID, m.engine.releaseID, p)
 	}
 	return out.done, nil
 }
@@ -67,8 +66,8 @@ func (m *Manager) runJob(ctx context.Context, db store.AppDatabase, j job, p Pro
 	}
 
 	defer m.removeJob(ctx, db.AppID)
-	if err := m.start(ctx, db, appdb.JobReleaseID, env, execclient.VolumeMount{
-		VolumeName: appdb.DumpVolume, MountPath: dataMount, ReadOnly: j.readOnly,
+	if err := m.start(ctx, db, m.engine.jobReleaseID, env, execclient.VolumeMount{
+		VolumeName: m.engine.dumpVolume, MountPath: m.engine.dataMount, ReadOnly: j.readOnly,
 	}); err != nil {
 		return jobOutput{}, err
 	}
@@ -77,7 +76,7 @@ func (m *Manager) runJob(ctx context.Context, db store.AppDatabase, j job, p Pro
 	jobCtx, cancel := context.WithTimeout(ctx, j.timeout)
 	defer cancel()
 	err = m.exec.ContainerLogs(jobCtx, execclient.LogOptions{
-		AppID: db.AppID, ReleaseID: appdb.JobReleaseID, TailLines: 1000, Follow: true,
+		AppID: db.AppID, ReleaseID: m.engine.jobReleaseID, TailLines: 1000, Follow: true,
 	}, func(data []byte, isStderr bool) error {
 		if !isStderr {
 			out.write(data)
@@ -91,7 +90,7 @@ func (m *Manager) runJob(ctx context.Context, db store.AppDatabase, j job, p Pro
 	if err := errors.Join(err, jobCtx.Err()); err != nil {
 		return out, err
 	}
-	m.showLogs(ctx, db.AppID, appdb.JobReleaseID, p)
+	m.showLogs(ctx, db.AppID, m.engine.jobReleaseID, p)
 	return out, nil
 }
 
@@ -110,7 +109,7 @@ func (m *Manager) showLogs(ctx context.Context, appID, releaseID string, p Progr
 func (m *Manager) removeJob(ctx context.Context, appID string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
-	if err := m.remove(ctx, appID, appdb.JobReleaseID); err != nil {
+	if err := m.remove(ctx, appID, m.engine.jobReleaseID); err != nil {
 		slog.Warn("could not remove the database job container", "app", appID, "error", err)
 	}
 }

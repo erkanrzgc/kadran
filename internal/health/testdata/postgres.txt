@@ -1,0 +1,32 @@
+yanıtsız
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database container is running but has not answered for over 1m0s (sebep) — Kadran does not restart it, it may still be recovering
+açılıyor
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database has been starting up for over 15m0s and accepts no connections — Kadran does not restart it, it may still be recovering
+duruyor
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 3 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 4 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 5 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 6 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 7 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":1,"recreated":false} | success
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":2,"recreated":false} | success
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":3,"recreated":false} | success
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":4,"recreated":false} | success
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":5,"recreated":false} | success
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":6,"recreated":false} | success
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":7,"recreated":false} | success
+başlatılamıyor
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 3 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 4 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 5 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 6 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  alarm database_down:portfolio | database_down | portfolio | kritik | the database is down again after 7 starts (sebep) — its data was not touched, it is in volume pgdata-x
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":1,"error":"disk yok"} | failure
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":2,"error":"disk yok"} | failure
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":3,"error":"disk yok"} | failure
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":4,"error":"disk yok"} | failure
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":5,"error":"disk yok"} | failure
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":6,"error":"disk yok"} | failure
+  denetim supervisor | db.start | app/portfolio/release/db | {"attempt":7,"error":"disk yok"} | failure
+düzeldi
+  kapandı database_down:portfolio

@@ -40,6 +40,8 @@ type engine struct {
 	minimum     Limits
 	backupAlarm string
 
+	// records, servisin kontrol düzlemindeki kayıtlarını seçer.
+	records func(*store.Store) *store.Databases
 	// secrets, bir kurulumun parolalarını üretir.
 	secrets func() map[string]string
 	probe   func(ctx context.Context, addr string) (State, string)
@@ -54,6 +56,7 @@ var postgres = engine{
 	dockerfile: dockerfile, port: postgresPort, urlKey: store.DatabaseURLKey,
 	minimum:     Limits{MemoryBytes: DefaultMemoryBytes, CPUMillis: DefaultCPUMillis},
 	backupAlarm: alarm.KindDatabaseBackup,
+	records:     (*store.Store).Postgres,
 	secrets:     newSecrets, probe: probe,
 }
 

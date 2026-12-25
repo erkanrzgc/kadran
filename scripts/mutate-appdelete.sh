@@ -112,7 +112,7 @@ mutate "API yalniz konteynere bakiyor, kayda degil" "$A" ./internal/api/ \
 
 mutate "DEPO veritabani kaydini silmeye engel saymiyor" "$S" ./internal/store/ \
     "TestDeleteAppRefusesWhileDatabaseRecordExists" \
-    "s=s.replace('		return out, ErrAppHasDatabase','		_ = ErrAppHasDatabase',1)"
+    "s=s.replace('if err := refuseAppWithDatabases(ctx, tx, appID); err != nil {','if err := refuseAppWithDatabases(ctx, tx, appID); err != nil && !errors.Is(err, ErrAppHasDatabase) {',1)"
 
 mutate "veritabani dagitima ve budamaya replika gorunuyor" "$C" ./internal/execclient/ \
     "TestDatabaseContainersAreNotReplicas" \
@@ -120,7 +120,7 @@ mutate "veritabani dagitima ve budamaya replika gorunuyor" "$C" ./internal/execc
 
 mutate "tek seferlik is konteyneri ayrilmis sayilmiyor" "$N" ./internal/execclient/ \
     "TestDatabaseContainersAreNotReplicas" \
-    "s=s.replace('id == ReleaseID || id == JobReleaseID','id == ReleaseID',1)"
+    "s=s.replace('case ReleaseID, JobReleaseID, RedisReleaseID','case ReleaseID, RedisReleaseID',1)"
 
 mutate "veri dizini deseni sonda sabitlenmemis" "$N" ./internal/appdb/ \
     "TestReservedVolume" \

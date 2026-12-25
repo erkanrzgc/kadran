@@ -25,7 +25,8 @@ var other = engine{
 		s["OTHER_URL"] = s[store.DatabaseURLKey]
 		return s
 	},
-	probe: func(_ context.Context, addr string) (State, string) { return Starting, addr },
+	records: (*store.Store).Postgres,
+	probe:   func(_ context.Context, addr string) (State, string) { return Starting, addr },
 }
 
 // sharedHost, iki servisi aynı uygulamada gösterir: listede komşunun

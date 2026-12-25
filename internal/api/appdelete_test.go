@@ -120,7 +120,7 @@ func TestDeleteRefusesWhileDatabaseExists(t *testing.T) {
 			srv, db := newDeleteServer(t, exec)
 			seedDeletableApp(t, db, "blog")
 			if tc.record {
-				if _, err := db.CreateDatabase(t.Context(), store.AppDatabase{
+				if _, err := db.Postgres().CreateDatabase(t.Context(), store.AppDatabase{
 					AppID: "blog", SourceCommit: strings.Repeat("a", 40), DataVolume: "pgdata-0123456789abcdef",
 				}); err != nil {
 					t.Fatal(err)

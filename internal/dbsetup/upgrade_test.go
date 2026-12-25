@@ -22,7 +22,7 @@ func (f *fixture) upgrade(ctx context.Context) (store.AppDatabase, error) {
 // runs, kayıtla çalışan konteynerin commit'ini karşılaştırır.
 func (f *fixture) runs(t *testing.T, commit string) {
 	t.Helper()
-	db, err := f.store.GetDatabase(t.Context(), "blog")
+	db, err := f.store.Postgres().GetDatabase(t.Context(), "blog")
 	if err != nil {
 		t.Fatal(err)
 	}

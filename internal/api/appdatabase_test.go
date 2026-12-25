@@ -379,7 +379,7 @@ func TestDeployRefusesTheDatabaseCommit(t *testing.T) {
 	fe := &fakeExec{}
 	srv, db := newDeployServer(t, fe)
 	mustCreateApp(t, srv, testSpec())
-	if _, err := db.CreateDatabase(t.Context(), store.AppDatabase{
+	if _, err := db.Postgres().CreateDatabase(t.Context(), store.AppDatabase{
 		AppID: "blog", SourceCommit: apiSHA, DataVolume: "pgdata-0123456789abcdef",
 		MemoryBytes: 256 << 20, CPUMillis: 500, Secrets: map[string]string{"X": "y"},
 	}); err != nil {

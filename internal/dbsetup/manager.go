@@ -87,6 +87,8 @@ type Options struct {
 type Manager struct {
 	engine engine
 	store  *store.Store
+	// dbs, bu servisin kayıtları.
+	dbs    *store.Databases
 	exec   Executor
 	sealer *vault.Sealer
 	commit string
@@ -107,7 +109,7 @@ func newManager(o Options, e engine) (*Manager, error) {
 	}
 	return &Manager{
 		engine: e, jobs: jobLocks{name: e.name},
-		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
+		store: o.Store, dbs: e.records(o.Store), exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
 		probe: e.probe, now: time.Now,
 		stopping: context.Background(),
 	}, nil
@@ -129,7 +131,7 @@ type Status struct {
 
 // Status, veritabanının durumunu okur; yoksa store.ErrNoDatabase.
 func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	if err != nil {
 		return Status{}, err
 	}
@@ -137,7 +139,7 @@ func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	backups, err := m.store.ListDatabaseBackups(ctx, appID)
+	backups, err := m.dbs.ListDatabaseBackups(ctx, appID)
 	if err != nil {
 		return Status{}, err
 	}

@@ -18,7 +18,7 @@ var ErrChanged = errors.New("the database changed since it was checked")
 // Ready, gözetilecek veritabanlarını döndürür: kurulumu bitmiş, silinmeyen.
 // Uygulamanın dağıtılmış olması gerekmez.
 func (m *Manager) Ready(ctx context.Context) ([]store.AppDatabase, error) {
-	return m.store.ReadyDatabases(ctx)
+	return m.dbs.ReadyDatabases(ctx)
 }
 
 // Check, veritabanının durumuna bakar; hiçbir şeyi değiştirmez. Hata, durumun
@@ -43,7 +43,7 @@ func (m *Manager) Check(ctx context.Context, db store.AppDatabase) (State, strin
 // Uygulamanın kilidi alınmış olmalı; kayıt ve konteyner kilidin altında
 // yeniden okunur, yoksa `db delete`in az önce durdurduğu başlatılırdı.
 func (m *Manager) Revive(ctx context.Context, db store.AppDatabase) (recreated bool, _ error) {
-	cur, err := m.store.GetDatabase(ctx, db.AppID)
+	cur, err := m.dbs.GetDatabase(ctx, db.AppID)
 	if errors.Is(err, store.ErrNoDatabase) {
 		return false, ErrChanged
 	}

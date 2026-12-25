@@ -61,7 +61,7 @@ func TestDeleteResumesAfterEveryInterruption(t *testing.T) {
 				if _, err := f.m.Delete(t.Context(), "blog", true); err == nil {
 					t.Fatal("kesilen silme başarılı sayıldı")
 				}
-				if _, err := f.store.GetDatabase(t.Context(), "blog"); err != nil {
+				if _, err := f.store.Postgres().GetDatabase(t.Context(), "blog"); err != nil {
 					t.Fatalf("konteynerler kalkmadan kayıt gitti: %v", err)
 				}
 				f.host.failAt = 0

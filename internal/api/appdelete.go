@@ -161,7 +161,7 @@ func (s *Server) DeleteApp(
 // Yalnız biri kalmış olabilir: kayıt konteynerden önce yazılıyor, konteyner de
 // geri yüklenen eski bir kontrol veritabanında kayıtsız kalabilir.
 func (s *Server) databaseExists(ctx context.Context, appID string) (bool, error) {
-	_, err := s.store.GetDatabase(ctx, appID)
+	_, err := s.store.Postgres().GetDatabase(ctx, appID)
 	if err == nil {
 		return true, nil
 	}

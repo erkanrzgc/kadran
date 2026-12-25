@@ -93,7 +93,7 @@ func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Pro
 		return store.AppDatabase{}, err
 	}
 	if !resuming {
-		if db, err = m.store.CreateDatabase(ctx, db); err != nil {
+		if db, err = m.dbs.CreateDatabase(ctx, db); err != nil {
 			return store.AppDatabase{}, err
 		}
 	}
@@ -118,21 +118,21 @@ func (m *Manager) Create(ctx context.Context, appID string, limits Limits, p Pro
 	// Giriş kanıtlandı; bağlantı tam şu anda koparsa da kurulum bitsin.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
-	if err := m.store.FinishDatabaseCreate(ctx, appID); err != nil {
+	if err := m.dbs.FinishDatabaseCreate(ctx, appID); err != nil {
 		return store.AppDatabase{}, err
 	}
-	return m.store.GetDatabase(ctx, appID)
+	return m.dbs.GetDatabase(ctx, appID)
 }
 
 func (m *Manager) restoreURL(ctx context.Context, appID string) (_ store.AppDatabase, restored bool, _ error) {
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	if errors.Is(err, store.ErrNoDatabase) || (err == nil && db.Status != store.DatabaseReady) {
 		return store.AppDatabase{}, false, nil
 	}
 	if err != nil {
 		return store.AppDatabase{}, false, err
 	}
-	restored, err = m.store.RestoreDatabaseURL(ctx, appID)
+	restored, err = m.dbs.RestoreDatabaseURL(ctx, appID)
 	return db, restored, err
 }
 
@@ -143,7 +143,7 @@ func (m *Manager) plan(ctx context.Context, appID string, limits Limits) (_ stor
 	if err != nil {
 		return store.AppDatabase{}, false, err
 	}
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	if err != nil && !errors.Is(err, store.ErrNoDatabase) {
 		return store.AppDatabase{}, false, err
 	}

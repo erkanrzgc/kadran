@@ -102,22 +102,22 @@ DD=TestDeleteDatabaseRemovesOnlyItsOwnURL
 
 mutate "kayit acilirken var olan DATABASE_URL gorulmuyor" "$D" ./internal/store/ \
     "TestCreateDatabaseRefusals" \
-    "a,b=s.split('func (s *Store) FinishDatabaseCreate',1); a=_S(a).replace('if _, taken := env[DatabaseURLKey]; taken {','if _, taken := env[DatabaseURLKey]; taken && len(env) > 1000 {',1); s=a+'func (s *Store) FinishDatabaseCreate'+b"
+    "a,b=s.split('func (s *Databases) FinishDatabaseCreate',1); a=_S(a).replace('if _, taken := env[s.kind.urlKey]; taken {','if _, taken := env[s.kind.urlKey]; taken && len(env) > 1000 {',1); s=a+'func (s *Databases) FinishDatabaseCreate'+b"
 
 mutate "kurulum bitince kullanicinin DATABASE_URL i eziliyor" "$D" ./internal/store/ "$FC" \
-    "a,b=s.split('func (s *Store) FinishDatabaseCreate',1); b=_S(b).replace('if _, taken := env[DatabaseURLKey]; taken {','if _, taken := env[DatabaseURLKey]; taken && len(env) > 1000 {',1); s=a+'func (s *Store) FinishDatabaseCreate'+b"
+    "a,b=s.split('func (s *Databases) FinishDatabaseCreate',1); b=_S(b).replace('if _, taken := env[s.kind.urlKey]; taken {','if _, taken := env[s.kind.urlKey]; taken && len(env) > 1000 {',1); s=a+'func (s *Databases) FinishDatabaseCreate'+b"
 
 mutate "DATABASE_URL yazilmadan hazir oluyor" "$D" ./internal/store/ "$FC" \
-    "a,b=s.split('// RestoreDatabaseURL,',1); a=_S(a).replace('next := map[string]string{DatabaseURLKey: db.Secrets[DatabaseURLKey]}','next := map[string]string{}',1); s=a+'// RestoreDatabaseURL,'+b"
+    "a,b=s.split('// RestoreDatabaseURL,',1); a=_S(a).replace('next := map[string]string{s.kind.urlKey: db.Secrets[s.kind.urlKey]}','next := map[string]string{}',1); s=a+'// RestoreDatabaseURL,'+b"
 
 mutate "silinmekte olan veritabani yeniden hazir oluyor" "$D" ./internal/store/ "$FC" \
     "s=s.replace('if db.Status != DatabaseCreating {','if false {',1)"
 
 mutate "yarim kurulum gozetim listesinde" "$D" ./internal/store/ "$FC|$DD" \
-    "s=s.replace('WHERE status = ? ORDER BY app_id\`, DatabaseReady)','WHERE status != ? ORDER BY app_id\`, DatabaseDeleting)',1)"
+    "s=s.replace('WHERE status = ? ORDER BY app_id\`), DatabaseReady)','WHERE status != ? ORDER BY app_id\`), DatabaseDeleting)',1)"
 
 mutate "silme kullanicinin DATABASE_URL ini kaldiriyor" "$D" ./internal/store/ "$DD" \
-    "s=s.replace('ok && url == db.Secrets[DatabaseURLKey]','ok && url != \"\"',1)"
+    "s=s.replace('ok && url == db.Secrets[s.kind.urlKey]','ok && url != \"\"',1)"
 
 mutate "silme baslamadan kayit silinebiliyor" "$D" ./internal/store/ "$DD" \
     "s=s.replace('if db.Status != DatabaseDeleting {','if false {',1)"
@@ -143,7 +143,7 @@ mutate "durmus veritabani calisiyor gosteriliyor" "$G" ./internal/dbsetup/ \
 
 mutate "kayit imajdan sonra yeniden acilmiyor, plan parolasi kullaniliyor" "$C" ./internal/dbsetup/ \
     "TestCreate" \
-    "s=s.replace('if db, err = m.store.CreateDatabase(ctx, db); err != nil {','if _, err = m.store.CreateDatabase(ctx, db); err != nil {',1)"
+    "s=s.replace('if db, err = m.dbs.CreateDatabase(ctx, db); err != nil {','if _, err = m.dbs.CreateDatabase(ctx, db); err != nil {',1)"
 
 mutate "surdurmede kota farki yok sayiliyor" "$C" ./internal/dbsetup/ \
     "TestResume" \
@@ -363,7 +363,7 @@ mutate "yarim degistirme eski listeyi goturuyor" "$K" ./internal/store/ "TestDat
     "s=s.replace('				appID, b.Name, b.SizeBytes, b.SHA256); err != nil {\n				return err','				appID, b.Name, b.SizeBytes, b.SHA256); err != nil {\n				return nil',1)"
 
 mutate "budanan yedek listede kaliyor" "$K" ./internal/store/ "TestDatabaseBackupList" \
-    "s=s.replace('DELETE FROM app_database_backups WHERE app_id = ?','DELETE FROM app_database_backups WHERE app_id = ? AND size_bytes < 0',1)"
+    "s=s.replace('DELETE FROM {backups} WHERE app_id = ?','DELETE FROM {backups} WHERE app_id = ? AND size_bytes < 0',1)"
 
 RT="TestRestore"
 
@@ -394,7 +394,7 @@ mutate "acilmayan yeni surumde kaliniyor" "$W" ./internal/dbsetup/ "$UT" \
     "s=s.replace('back, err := m.restartWith(ctx, old, p)','back, err := m.restartWith(ctx, next, p)',1)"
 
 mutate "yeni surum kayda gecmiyor" "$W" ./internal/dbsetup/ "$UT" \
-    "s=s.replace('return m.store.SetDatabaseCommit(ctx, next.AppID, next.SourceCommit)','return m.store.SetDatabaseCommit(ctx, next.AppID, old.SourceCommit)',1)"
+    "s=s.replace('return m.dbs.SetDatabaseCommit(ctx, next.AppID, next.SourceCommit)','return m.dbs.SetDatabaseCommit(ctx, next.AppID, old.SourceCommit)',1)"
 
 mutate "kopan istemci veritabanini durmus birakiyor" "$W" ./internal/dbsetup/ "$UT" \
     "s=s.replace('context.WithTimeout(context.WithoutCancel(ctx), replaceTimeout)','context.WithTimeout(ctx, replaceTimeout)',1)"
@@ -412,7 +412,7 @@ mutate "girisi bozuk veritabani yukseltiliyor" "$W" ./internal/dbsetup/ "$UT" \
     "s=s.replace('	if works {\n		return nil','	if works || !works {\n		return nil',1)"
 
 mutate "adres onarimi kullanicinin degerini eziyor" "$D" ./internal/store/ "TestRestoreDatabaseURL" \
-    "a,b=s.split('func (s *Store) RestoreDatabaseURL',1); b=_S(b).replace('if _, ok := env[DatabaseURLKey]; ok {','if _, ok := env[DatabaseURLKey]; ok && len(env) > 1000 {',1); s=a+'func (s *Store) RestoreDatabaseURL'+b"
+    "a,b=s.split('func (s *Databases) RestoreDatabaseURL',1); b=_S(b).replace('if _, ok := env[s.kind.urlKey]; ok {','if _, ok := env[s.kind.urlKey]; ok && len(env) > 1000 {',1); s=a+'func (s *Databases) RestoreDatabaseURL'+b"
 
 # ── İki servis aynı uygulamada (K-172) ──
 ST="TestTwoServices|TestNightlyServices|TestPostgresContract"

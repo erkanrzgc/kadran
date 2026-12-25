@@ -25,7 +25,7 @@ func (m *Manager) Upgrade(ctx context.Context, appID string, p Progress) (store.
 	}
 	defer unlock()
 
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	if err != nil {
 		return store.AppDatabase{}, err
 	}
@@ -123,7 +123,7 @@ func (m *Manager) replace(ctx context.Context, old, next store.AppDatabase, p Pr
 
 	works, err := m.restartWith(ctx, next, p)
 	if works {
-		return m.store.SetDatabaseCommit(ctx, next.AppID, next.SourceCommit)
+		return m.dbs.SetDatabaseCommit(ctx, next.AppID, next.SourceCommit)
 	}
 	reason := "it did not accept a login"
 	if err != nil {

@@ -98,13 +98,13 @@ func TestOneFailedBackupDoesNotStopTheOthers(t *testing.T) {
 	f, n, alarms, _ := nightlyFixture(t)
 	f.addApp(t, "web", "someone", "web")
 	// Sahte sunucu tek uygulamanın konteynerlerini tutuyor; kayıt yeter.
-	if _, err := f.store.CreateDatabase(t.Context(), store.AppDatabase{
+	if _, err := f.store.Postgres().CreateDatabase(t.Context(), store.AppDatabase{
 		AppID: "web", SourceCommit: testCommit, DataVolume: "pgdata-fedcba9876543210",
 		MemoryBytes: DefaultMemoryBytes, CPUMillis: DefaultCPUMillis, Secrets: newSecrets(),
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.store.FinishDatabaseCreate(t.Context(), "web"); err != nil {
+	if err := f.store.Postgres().FinishDatabaseCreate(t.Context(), "web"); err != nil {
 		t.Fatal(err)
 	}
 	f.host.jobOutput = func(string) []logFrame { f.host.jobOutput = nil; return nil }
@@ -166,7 +166,7 @@ func TestFutureBackupDoesNotSilenceTheSchedule(t *testing.T) {
 // Tur başladıktan sonra silinen veritabanı için açılan alarmı kimse kapatmazdı.
 func TestDeletedDatabaseRaisesNoAlarm(t *testing.T) {
 	f, n, alarms, _ := nightlyFixture(t)
-	if err := f.store.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+	if err := f.store.Postgres().BeginDatabaseDelete(t.Context(), "blog"); err != nil {
 		t.Fatal(err)
 	}
 	n.raise(t.Context(), "blog")

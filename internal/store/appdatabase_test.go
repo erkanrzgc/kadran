@@ -21,7 +21,7 @@ func sampleDatabase(appID string) AppDatabase {
 
 func mustCreateDatabase(t *testing.T, s *Store, appID string) AppDatabase {
 	t.Helper()
-	db, err := s.CreateDatabase(t.Context(), sampleDatabase(appID))
+	db, err := s.Postgres().CreateDatabase(t.Context(), sampleDatabase(appID))
 	if err != nil {
 		t.Fatalf("veritabanı kaydı açılamadı: %v", err)
 	}
@@ -47,12 +47,12 @@ func setEnv(t *testing.T, s *Store, appID, key, value string) {
 func TestDatabaseRecordRoundTrip(t *testing.T) {
 	s := newAppStore(t)
 	seedApp(t, s, "blog")
-	if _, err := s.GetDatabase(t.Context(), "blog"); !errors.Is(err, ErrNoDatabase) {
+	if _, err := s.Postgres().GetDatabase(t.Context(), "blog"); !errors.Is(err, ErrNoDatabase) {
 		t.Fatalf("kayıt yokken hata %v, ErrNoDatabase bekleniyordu", err)
 	}
 	mustCreateDatabase(t, s, "blog")
 
-	got, err := s.GetDatabase(t.Context(), "blog")
+	got, err := s.Postgres().GetDatabase(t.Context(), "blog")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,10 +80,10 @@ func TestCreateDatabaseRefusals(t *testing.T) {
 		s := newAppStore(t)
 		seedApp(t, s, "blog")
 		first := mustCreateDatabase(t, s, "blog")
-		if _, err := s.CreateDatabase(t.Context(), sampleDatabase("blog")); !errors.Is(err, ErrDatabaseExists) {
+		if _, err := s.Postgres().CreateDatabase(t.Context(), sampleDatabase("blog")); !errors.Is(err, ErrDatabaseExists) {
 			t.Errorf("hata %v, ErrDatabaseExists bekleniyordu", err)
 		}
-		got, err := s.GetDatabase(t.Context(), "blog")
+		got, err := s.Postgres().GetDatabase(t.Context(), "blog")
 		if err != nil || got.Secrets[DatabaseURLKey] != first.Secrets[DatabaseURLKey] {
 			t.Errorf("reddedilen kurulum var olan kaydı değiştirdi (hata: %v)", err)
 		}
@@ -92,14 +92,14 @@ func TestCreateDatabaseRefusals(t *testing.T) {
 		s := newAppStore(t)
 		seedApp(t, s, "blog")
 		setEnv(t, s, "blog", DatabaseURLKey, "postgres://baska")
-		if _, err := s.CreateDatabase(t.Context(), sampleDatabase("blog")); !errors.Is(err, ErrDatabaseURLTaken) {
+		if _, err := s.Postgres().CreateDatabase(t.Context(), sampleDatabase("blog")); !errors.Is(err, ErrDatabaseURLTaken) {
 			t.Errorf("hata %v, ErrDatabaseURLTaken bekleniyordu", err)
 		}
 		assertNoRows(t, s, "app_databases", "blog")
 	})
 	t.Run("uygulama yok", func(t *testing.T) {
 		s := newAppStore(t)
-		if _, err := s.CreateDatabase(t.Context(), sampleDatabase("yok")); !errors.Is(err, ErrAppNotFound) {
+		if _, err := s.Postgres().CreateDatabase(t.Context(), sampleDatabase("yok")); !errors.Is(err, ErrAppNotFound) {
 			t.Errorf("hata %v, ErrAppNotFound bekleniyordu", err)
 		}
 	})
@@ -107,7 +107,7 @@ func TestCreateDatabaseRefusals(t *testing.T) {
 		s := newAppStore(t)
 		seedApp(t, s, "blog")
 		s.sealer = nil
-		if _, err := s.CreateDatabase(t.Context(), sampleDatabase("blog")); err == nil ||
+		if _, err := s.Postgres().CreateDatabase(t.Context(), sampleDatabase("blog")); err == nil ||
 			strings.Contains(err.Error(), "cok-gizli") {
 			t.Errorf("hata %v — parola içermeyen bir ret bekleniyordu", err)
 		}
@@ -124,7 +124,7 @@ func TestFinishDatabaseCreatePublishesTheURL(t *testing.T) {
 	db := mustCreateDatabase(t, s, "blog")
 	mustCreateDatabase(t, s, "shop")
 
-	if err := s.FinishDatabaseCreate(t.Context(), "blog"); err != nil {
+	if err := s.Postgres().FinishDatabaseCreate(t.Context(), "blog"); err != nil {
 		t.Fatal(err)
 	}
 	env := appEnv(t, s, "blog")
@@ -139,7 +139,7 @@ func TestFinishDatabaseCreatePublishesTheURL(t *testing.T) {
 	}
 
 	// Yalnız biten kurulumlar gözetilir.
-	ready, err := s.ReadyDatabases(t.Context())
+	ready, err := s.Postgres().ReadyDatabases(t.Context())
 	if err != nil || len(ready) != 1 || ready[0].AppID != "blog" || ready[0].Status != DatabaseReady {
 		t.Errorf("hazır veritabanları %+v (hata: %v), yalnız blog bekleniyordu", ready, err)
 	}
@@ -151,13 +151,13 @@ func TestFinishDatabaseCreateDoesNotReviveADelete(t *testing.T) {
 	s := newAppStore(t)
 	seedApp(t, s, "blog")
 	mustCreateDatabase(t, s, "blog")
-	if err := s.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+	if err := s.Postgres().BeginDatabaseDelete(t.Context(), "blog"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.FinishDatabaseCreate(t.Context(), "blog"); err == nil {
+	if err := s.Postgres().FinishDatabaseCreate(t.Context(), "blog"); err == nil {
 		t.Error("silinmekte olan veritabanının kurulumu bitirildi")
 	}
-	if got, err := s.GetDatabase(t.Context(), "blog"); err != nil || got.Status != DatabaseDeleting {
+	if got, err := s.Postgres().GetDatabase(t.Context(), "blog"); err != nil || got.Status != DatabaseDeleting {
 		t.Errorf("durum %q (hata: %v), deleting bekleniyordu", got.Status, err)
 	}
 	if _, ok := appEnv(t, s, "blog")[DatabaseURLKey]; ok {
@@ -174,13 +174,13 @@ func TestFinishDatabaseCreateNeverOverwritesTheUsersURL(t *testing.T) {
 	setEnv(t, s, "blog", DatabaseURLKey, "postgres://benim")
 	mine := appEnv(t, s, "blog")[DatabaseURLKey]
 
-	if err := s.FinishDatabaseCreate(t.Context(), "blog"); !errors.Is(err, ErrDatabaseURLTaken) {
+	if err := s.Postgres().FinishDatabaseCreate(t.Context(), "blog"); !errors.Is(err, ErrDatabaseURLTaken) {
 		t.Errorf("hata %v, ErrDatabaseURLTaken bekleniyordu", err)
 	}
 	if appEnv(t, s, "blog")[DatabaseURLKey] != mine {
 		t.Error("kullanıcının DATABASE_URL'i değişti")
 	}
-	if got, err := s.GetDatabase(t.Context(), "blog"); err != nil || got.Status != DatabaseCreating {
+	if got, err := s.Postgres().GetDatabase(t.Context(), "blog"); err != nil || got.Status != DatabaseCreating {
 		t.Errorf("durum %q (hata: %v), creating bekleniyordu", got.Status, err)
 	}
 }
@@ -199,28 +199,28 @@ func TestDeleteDatabaseRemovesOnlyItsOwnURL(t *testing.T) {
 			seedApp(t, s, "blog")
 			setEnv(t, s, "blog", "MODE", "prod")
 			mustCreateDatabase(t, s, "blog")
-			if err := s.FinishDatabaseCreate(t.Context(), "blog"); err != nil {
+			if err := s.Postgres().FinishDatabaseCreate(t.Context(), "blog"); err != nil {
 				t.Fatal(err)
 			}
 			if tc.userURL != "" {
 				setEnv(t, s, "blog", DatabaseURLKey, tc.userURL)
 			}
 
-			if _, err := s.FinishDatabaseDelete(t.Context(), "blog"); err == nil {
+			if _, err := s.Postgres().FinishDatabaseDelete(t.Context(), "blog"); err == nil {
 				t.Fatal("silme başlamadan kayıt silindi")
 			}
-			if err := s.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+			if err := s.Postgres().BeginDatabaseDelete(t.Context(), "blog"); err != nil {
 				t.Fatal(err)
 			}
-			if ready, err := s.ReadyDatabases(t.Context()); err != nil || len(ready) != 0 {
+			if ready, err := s.Postgres().ReadyDatabases(t.Context()); err != nil || len(ready) != 0 {
 				t.Errorf("silinen veritabanı hâlâ gözetiliyor: %v (hata: %v)", ready, err)
 			}
 			// Yarıda kalan silme yeniden başlatılabilir.
-			if err := s.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+			if err := s.Postgres().BeginDatabaseDelete(t.Context(), "blog"); err != nil {
 				t.Errorf("silme yeniden başlatılamadı: %v", err)
 			}
 
-			removed, err := s.FinishDatabaseDelete(t.Context(), "blog")
+			removed, err := s.Postgres().FinishDatabaseDelete(t.Context(), "blog")
 			if err != nil || removed != tc.removed {
 				t.Errorf("adres kalktı mı: %v (hata: %v), %v bekleniyordu", removed, err, tc.removed)
 			}
@@ -239,10 +239,10 @@ func TestDeleteDatabaseRemovesOnlyItsOwnURL(t *testing.T) {
 func TestDatabaseOperationsNeedARecord(t *testing.T) {
 	s := newAppStore(t)
 	seedApp(t, s, "blog")
-	_, deleteErr := s.FinishDatabaseDelete(t.Context(), "blog")
+	_, deleteErr := s.Postgres().FinishDatabaseDelete(t.Context(), "blog")
 	for name, err := range map[string]error{
-		"FinishDatabaseCreate": s.FinishDatabaseCreate(t.Context(), "blog"),
-		"BeginDatabaseDelete":  s.BeginDatabaseDelete(t.Context(), "blog"),
+		"FinishDatabaseCreate": s.Postgres().FinishDatabaseCreate(t.Context(), "blog"),
+		"BeginDatabaseDelete":  s.Postgres().BeginDatabaseDelete(t.Context(), "blog"),
 		"FinishDatabaseDelete": deleteErr,
 	} {
 		if !errors.Is(err, ErrNoDatabase) {
@@ -287,7 +287,7 @@ func TestDatabaseRecordSurvivesSnapshotAndRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = restored.Close() }()
-	got, err := restored.GetDatabase(t.Context(), "blog")
+	got, err := restored.Postgres().GetDatabase(t.Context(), "blog")
 	if err != nil || got.Secrets[DatabaseURLKey] != want.Secrets[DatabaseURLKey] || got.DataVolume != want.DataVolume {
 		t.Errorf("yedekten dönen kayıt farklı (hata: %v): %+v", err, got)
 	}
@@ -297,16 +297,16 @@ func TestRestoreDatabaseURLNeverOverwrites(t *testing.T) {
 	s := newAppStore(t)
 	seedApp(t, s, "blog")
 	db := mustCreateDatabase(t, s, "blog")
-	if _, err := s.RestoreDatabaseURL(t.Context(), "blog"); err == nil {
+	if _, err := s.Postgres().RestoreDatabaseURL(t.Context(), "blog"); err == nil {
 		t.Error("kurulumu bitmemiş veritabanının adresi eklendi")
 	}
-	if err := s.FinishDatabaseCreate(t.Context(), "blog"); err != nil {
+	if err := s.Postgres().FinishDatabaseCreate(t.Context(), "blog"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.UpdateApp(t.Context(), "blog", AppUpdate{EnvRemove: []string{DatabaseURLKey}}); err != nil {
 		t.Fatal(err)
 	}
-	if restored, err := s.RestoreDatabaseURL(t.Context(), "blog"); err != nil || !restored {
+	if restored, err := s.Postgres().RestoreDatabaseURL(t.Context(), "blog"); err != nil || !restored {
 		t.Errorf("eklendi=%v, hata %v", restored, err)
 	}
 	if got := appEnv(t, s, "blog")[DatabaseURLKey]; got != db.Secrets[DatabaseURLKey] {
@@ -314,7 +314,7 @@ func TestRestoreDatabaseURLNeverOverwrites(t *testing.T) {
 	}
 	setEnv(t, s, "blog", DatabaseURLKey, "postgres://benim")
 	mine := appEnv(t, s, "blog")[DatabaseURLKey]
-	if restored, err := s.RestoreDatabaseURL(t.Context(), "blog"); err != nil || restored || appEnv(t, s, "blog")[DatabaseURLKey] != mine {
+	if restored, err := s.Postgres().RestoreDatabaseURL(t.Context(), "blog"); err != nil || restored || appEnv(t, s, "blog")[DatabaseURLKey] != mine {
 		t.Errorf("kullanıcının adresi ezildi (eklendi=%v, hata %v)", restored, err)
 	}
 }
@@ -322,14 +322,14 @@ func TestRestoreDatabaseURLNeverOverwrites(t *testing.T) {
 func TestSetDatabaseCommit(t *testing.T) {
 	s := newAppStore(t)
 	seedApp(t, s, "blog")
-	if err := s.SetDatabaseCommit(t.Context(), "blog", "x"); !errors.Is(err, ErrNoDatabase) {
+	if err := s.Postgres().SetDatabaseCommit(t.Context(), "blog", "x"); !errors.Is(err, ErrNoDatabase) {
 		t.Errorf("hata %v", err)
 	}
 	mustCreateDatabase(t, s, "blog")
-	if err := s.SetDatabaseCommit(t.Context(), "blog", strings.Repeat("e", 40)); err != nil {
+	if err := s.Postgres().SetDatabaseCommit(t.Context(), "blog", strings.Repeat("e", 40)); err != nil {
 		t.Fatal(err)
 	}
-	if db, err := s.GetDatabase(t.Context(), "blog"); err != nil || db.SourceCommit != strings.Repeat("e", 40) {
+	if db, err := s.Postgres().GetDatabase(t.Context(), "blog"); err != nil || db.SourceCommit != strings.Repeat("e", 40) {
 		t.Errorf("commit %q (hata: %v)", db.SourceCommit, err)
 	}
 }

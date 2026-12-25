@@ -32,7 +32,7 @@ const (
 	DatabaseDeleting DatabaseStatus = "deleting"
 )
 
-// AppDatabase, bir uygulamanın Postgres kaydıdır (K-171).
+// AppDatabase, bir uygulamanın Postgres (K-171) ya da Redis (K-172) kaydıdır.
 type AppDatabase struct {
 	AppID        string
 	Status       DatabaseStatus
@@ -52,7 +52,7 @@ type AppDatabase struct {
 const databaseSelect = `
 	SELECT app_id, status, source_commit, data_volume, memory_bytes, cpu_millis,
 	       secrets_json, created_at, updated_at
-	FROM app_databases`
+	FROM {table}`
 
 func scanDatabase(sc scanner) (AppDatabase, error) {
 	var (
@@ -71,27 +71,27 @@ func scanDatabase(sc scanner) (AppDatabase, error) {
 	return db, nil
 }
 
-func readDatabase(ctx context.Context, q rowQuerier, appID string) (AppDatabase, error) {
-	db, err := scanDatabase(q.QueryRowContext(ctx, databaseSelect+` WHERE app_id = ?`, appID))
+func (k databaseKind) read(ctx context.Context, q rowQuerier, appID string) (AppDatabase, error) {
+	db, err := scanDatabase(q.QueryRowContext(ctx, k.sql(databaseSelect+` WHERE app_id = ?`), appID))
 	if errors.Is(err, sql.ErrNoRows) {
-		return AppDatabase{}, fmt.Errorf("%w: %s", ErrNoDatabase, appID)
+		return AppDatabase{}, fmt.Errorf("%w: %s", k.errNone, appID)
 	}
 	if err != nil {
-		return AppDatabase{}, fmt.Errorf("could not read the database record: %w", err)
+		return AppDatabase{}, fmt.Errorf("could not read the %s record: %w", k.noun, err)
 	}
 	return db, nil
 }
 
 // GetDatabase, uygulamanın veritabanı kaydını okur; yoksa ErrNoDatabase.
-func (s *Store) GetDatabase(ctx context.Context, appID string) (AppDatabase, error) {
-	return readDatabase(ctx, s.db, appID)
+func (s *Databases) GetDatabase(ctx context.Context, appID string) (AppDatabase, error) {
+	return s.kind.read(ctx, s.db, appID)
 }
 
 // ReadyDatabases, kurulumu bitmiş ve silinmeyen veritabanlarını döndürür.
-func (s *Store) ReadyDatabases(ctx context.Context) ([]AppDatabase, error) {
-	rows, err := s.db.QueryContext(ctx, databaseSelect+` WHERE status = ? ORDER BY app_id`, DatabaseReady)
+func (s *Databases) ReadyDatabases(ctx context.Context) ([]AppDatabase, error) {
+	rows, err := s.db.QueryContext(ctx, s.kind.sql(databaseSelect+` WHERE status = ? ORDER BY app_id`), DatabaseReady)
 	if err != nil {
-		return nil, fmt.Errorf("could not list databases: %w", err)
+		return nil, fmt.Errorf("could not list %ss: %w", s.kind.noun, err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -99,7 +99,7 @@ func (s *Store) ReadyDatabases(ctx context.Context) ([]AppDatabase, error) {
 	for rows.Next() {
 		db, err := scanDatabase(rows)
 		if err != nil {
-			return nil, fmt.Errorf("could not list databases: %w", err)
+			return nil, fmt.Errorf("could not list %ss: %w", s.kind.noun, err)
 		}
 		out = append(out, db)
 	}
@@ -108,14 +108,14 @@ func (s *Store) ReadyDatabases(ctx context.Context) ([]AppDatabase, error) {
 
 // CreateDatabase, kurulum kaydını açar ve Secrets'ı mühürler. Dönen kayıt
 // mühürlü değerleri taşır.
-func (s *Store) CreateDatabase(ctx context.Context, db AppDatabase) (AppDatabase, error) {
+func (s *Databases) CreateDatabase(ctx context.Context, db AppDatabase) (AppDatabase, error) {
 	sealed, err := s.sealEnv(db.AppID, db.Secrets)
 	if err != nil {
 		return AppDatabase{}, err
 	}
 	secrets, err := json.Marshal(sealed)
 	if err != nil {
-		return AppDatabase{}, fmt.Errorf("could not serialize the database secrets: %w", err)
+		return AppDatabase{}, fmt.Errorf("could not serialize the %s secrets: %w", s.kind.noun, err)
 	}
 
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
@@ -123,90 +123,90 @@ func (s *Store) CreateDatabase(ctx context.Context, db AppDatabase) (AppDatabase
 		if err != nil {
 			return err
 		}
-		if _, err := readDatabase(ctx, tx, db.AppID); err == nil {
-			return fmt.Errorf("%w: %s", ErrDatabaseExists, db.AppID)
+		if _, err := s.kind.read(ctx, tx, db.AppID); err == nil {
+			return fmt.Errorf("%w: %s", s.kind.errExists, db.AppID)
 		} else if !errors.Is(err, ErrNoDatabase) {
 			return err
 		}
-		if _, taken := env[DatabaseURLKey]; taken {
-			return ErrDatabaseURLTaken
+		if _, taken := env[s.kind.urlKey]; taken {
+			return s.kind.errURLTaken
 		}
 		now := time.Now().UnixNano()
-		_, err = tx.ExecContext(ctx, `
-			INSERT INTO app_databases (app_id, status, source_commit, data_volume,
+		_, err = tx.ExecContext(ctx, s.kind.sql(`
+			INSERT INTO {table} (app_id, status, source_commit, data_volume,
 				memory_bytes, cpu_millis, secrets_json, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 			db.AppID, DatabaseCreating, db.SourceCommit, db.DataVolume,
 			db.MemoryBytes, db.CPUMillis, string(secrets), now, now)
 		return err
 	})
 	if err != nil {
-		return AppDatabase{}, fmt.Errorf("could not record the database: %w", err)
+		return AppDatabase{}, fmt.Errorf("could not record the %s: %w", s.kind.noun, err)
 	}
 	return s.GetDatabase(ctx, db.AppID)
 }
 
-// FinishDatabaseCreate, kurulumu bitirir ve DATABASE_URL'i uygulamaya yazar.
+// FinishDatabaseCreate, kurulumu bitirir ve servisin adresini uygulamaya yazar.
 // İkisi tek işlemde: aradaki bir çökme, tekrar çalıştırılan kurulumu
-// "DATABASE_URL zaten var" diye kilitlerdi.
-func (s *Store) FinishDatabaseCreate(ctx context.Context, appID string) error {
+// "adres zaten var" diye kilitlerdi.
+func (s *Databases) FinishDatabaseCreate(ctx context.Context, appID string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		db, err := readDatabase(ctx, tx, appID)
+		db, err := s.kind.read(ctx, tx, appID)
 		if err != nil {
 			return err
 		}
 		if db.Status != DatabaseCreating {
-			return fmt.Errorf("the database of %s is %s, not %s", appID, db.Status, DatabaseCreating)
+			return fmt.Errorf("the %s of %s is %s, not %s", s.kind.noun, appID, db.Status, DatabaseCreating)
 		}
 		env, err := readAppEnv(ctx, tx, appID)
 		if err != nil {
 			return err
 		}
-		if _, taken := env[DatabaseURLKey]; taken {
-			return ErrDatabaseURLTaken
+		if _, taken := env[s.kind.urlKey]; taken {
+			return s.kind.errURLTaken
 		}
-		next := map[string]string{DatabaseURLKey: db.Secrets[DatabaseURLKey]}
+		next := map[string]string{s.kind.urlKey: db.Secrets[s.kind.urlKey]}
 		for k, v := range env {
 			next[k] = v
 		}
 		if err := writeAppEnv(ctx, tx, appID, next); err != nil {
 			return err
 		}
-		return setDatabaseStatus(ctx, tx, appID, DatabaseReady)
+		return s.kind.setStatus(ctx, tx, appID, DatabaseReady)
 	})
 }
 
 // BeginDatabaseDelete, kaydı silinmekte olarak işaretler. Her durumdan
 // çağrılabilir: yarıda kalan kurulum da silme de temizlenebilmeli.
-func (s *Store) BeginDatabaseDelete(ctx context.Context, appID string) error {
+func (s *Databases) BeginDatabaseDelete(ctx context.Context, appID string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		if _, err := readDatabase(ctx, tx, appID); err != nil {
+		if _, err := s.kind.read(ctx, tx, appID); err != nil {
 			return err
 		}
-		return setDatabaseStatus(ctx, tx, appID, DatabaseDeleting)
+		return s.kind.setStatus(ctx, tx, appID, DatabaseDeleting)
 	})
 }
 
-// FinishDatabaseDelete, kaydı siler. DATABASE_URL yalnız kayıttaki mühürlü
+// FinishDatabaseDelete, kaydı siler. Adres yalnız kayıttaki mühürlü
 // metinle birebir aynıysa kaldırılır; kullanıcı değiştirdiyse onundur.
 // Kaldırılıp kaldırılmadığını döndürür.
-func (s *Store) FinishDatabaseDelete(ctx context.Context, appID string) (urlRemoved bool, err error) {
+func (s *Databases) FinishDatabaseDelete(ctx context.Context, appID string) (urlRemoved bool, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
-		db, err := readDatabase(ctx, tx, appID)
+		db, err := s.kind.read(ctx, tx, appID)
 		if err != nil {
 			return err
 		}
 		if db.Status != DatabaseDeleting {
-			return fmt.Errorf("the database of %s is %s, not %s", appID, db.Status, DatabaseDeleting)
+			return fmt.Errorf("the %s of %s is %s, not %s", s.kind.noun, appID, db.Status, DatabaseDeleting)
 		}
 		env, err := readAppEnv(ctx, tx, appID)
 		if err != nil {
 			return err
 		}
-		if url, ok := env[DatabaseURLKey]; ok && url == db.Secrets[DatabaseURLKey] {
+		if url, ok := env[s.kind.urlKey]; ok && url == db.Secrets[s.kind.urlKey] {
 			next := make(map[string]string, len(env))
 			for k, v := range env {
-				if k != DatabaseURLKey {
+				if k != s.kind.urlKey {
 					next[k] = v
 				}
 			}
@@ -215,7 +215,7 @@ func (s *Store) FinishDatabaseDelete(ctx context.Context, appID string) (urlRemo
 			}
 			urlRemoved = true
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM app_databases WHERE app_id = ?`, appID)
+		_, err = tx.ExecContext(ctx, s.kind.sql(`DELETE FROM {table} WHERE app_id = ?`), appID)
 		return err
 	})
 	if err != nil {
@@ -224,25 +224,25 @@ func (s *Store) FinishDatabaseDelete(ctx context.Context, appID string) (urlRemo
 	return urlRemoved, nil
 }
 
-// RestoreDatabaseURL, hazır bir veritabanının kaybolan DATABASE_URL'ini geri
+// RestoreDatabaseURL, hazır bir veritabanının kaybolan adresini geri
 // ekler. Değişken varsa, değeri ne olursa olsun, dokunmaz ve false döner.
-func (s *Store) RestoreDatabaseURL(ctx context.Context, appID string) (restored bool, err error) {
+func (s *Databases) RestoreDatabaseURL(ctx context.Context, appID string) (restored bool, err error) {
 	err = s.inTx(ctx, func(tx *sql.Tx) error {
-		db, err := readDatabase(ctx, tx, appID)
+		db, err := s.kind.read(ctx, tx, appID)
 		if err != nil {
 			return err
 		}
 		if db.Status != DatabaseReady {
-			return fmt.Errorf("the database of %s is %s, not %s", appID, db.Status, DatabaseReady)
+			return fmt.Errorf("the %s of %s is %s, not %s", s.kind.noun, appID, db.Status, DatabaseReady)
 		}
 		env, err := readAppEnv(ctx, tx, appID)
 		if err != nil {
 			return err
 		}
-		if _, ok := env[DatabaseURLKey]; ok {
+		if _, ok := env[s.kind.urlKey]; ok {
 			return nil
 		}
-		next := map[string]string{DatabaseURLKey: db.Secrets[DatabaseURLKey]}
+		next := map[string]string{s.kind.urlKey: db.Secrets[s.kind.urlKey]}
 		for k, v := range env {
 			next[k] = v
 		}
@@ -254,25 +254,25 @@ func (s *Store) RestoreDatabaseURL(ctx context.Context, appID string) (restored 
 
 // SetDatabaseCommit, veritabanının artık hangi commit'in imajıyla çalıştığını
 // kaydeder.
-func (s *Store) SetDatabaseCommit(ctx context.Context, appID, commitSHA string) error {
+func (s *Databases) SetDatabaseCommit(ctx context.Context, appID, commitSHA string) error {
 	return s.inTx(ctx, func(tx *sql.Tx) error {
-		if _, err := readDatabase(ctx, tx, appID); err != nil {
+		if _, err := s.kind.read(ctx, tx, appID); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx,
-			`UPDATE app_databases SET source_commit = ?, updated_at = ? WHERE app_id = ?`,
+			s.kind.sql(`UPDATE {table} SET source_commit = ?, updated_at = ? WHERE app_id = ?`),
 			commitSHA, time.Now().UnixNano(), appID); err != nil {
-			return fmt.Errorf("could not update the database record: %w", err)
+			return fmt.Errorf("could not update the %s record: %w", s.kind.noun, err)
 		}
 		return nil
 	})
 }
 
-func setDatabaseStatus(ctx context.Context, tx *sql.Tx, appID string, status DatabaseStatus) error {
+func (k databaseKind) setStatus(ctx context.Context, tx *sql.Tx, appID string, status DatabaseStatus) error {
 	if _, err := tx.ExecContext(ctx,
-		`UPDATE app_databases SET status = ?, updated_at = ? WHERE app_id = ?`,
+		k.sql(`UPDATE {table} SET status = ?, updated_at = ? WHERE app_id = ?`),
 		status, time.Now().UnixNano(), appID); err != nil {
-		return fmt.Errorf("could not update the database record: %w", err)
+		return fmt.Errorf("could not update the %s record: %w", k.noun, err)
 	}
 	return nil
 }

@@ -30,7 +30,7 @@ func (m *Manager) Backup(ctx context.Context, appID string) (store.DatabaseBacku
 	defer unlock()
 
 	// Kayıt kilidin altında okunuyor: az önce silinmiş olabilir.
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	if err != nil {
 		return store.DatabaseBackup{}, err
 	}
@@ -46,7 +46,7 @@ func (m *Manager) Backups(ctx context.Context, appID string) ([]store.DatabaseBa
 	if _, err := m.store.GetApp(ctx, appID); err != nil {
 		return nil, err
 	}
-	return m.store.ListDatabaseBackups(ctx, appID)
+	return m.dbs.ListDatabaseBackups(ctx, appID)
 }
 
 // backup, işin kilidi alınmışken çağrılır. Başarısız işin son satırları yalnız
@@ -90,7 +90,7 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string)
 	// Yedek diskte; bağlantı tam şu anda koparsa da kayda geçsin.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
-	if err := m.store.ReplaceDatabaseBackups(ctx, db.AppID, list); err != nil {
+	if err := m.dbs.ReplaceDatabaseBackups(ctx, db.AppID, list); err != nil {
 		return store.DatabaseBackup{}, err
 	}
 	return taken, nil

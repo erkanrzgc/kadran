@@ -103,13 +103,13 @@ func TestCreateResumesAfterEveryInterruption(t *testing.T) {
 				if err != nil && f.env(t)[store.DatabaseURLKey] != "" {
 					t.Error("yarım kurulum DATABASE_URL yazdı")
 				}
-				before, recordErr := f.store.GetDatabase(t.Context(), "blog")
+				before, recordErr := f.store.Postgres().GetDatabase(t.Context(), "blog")
 
 				if err != nil {
 					f.host.failAt = 0
 					f.mustCreate(t)
 				}
-				got, err := f.store.GetDatabase(t.Context(), "blog")
+				got, err := f.store.Postgres().GetDatabase(t.Context(), "blog")
 				if err != nil || got.Status != store.DatabaseReady {
 					t.Fatalf("durum %q (hata: %v)", got.Status, err)
 				}
@@ -184,7 +184,7 @@ func TestCreateRefusals(t *testing.T) {
 			prepare: func(t *testing.T, f *fixture) {
 				f.mustCreate(t)
 				f.host.log = nil
-				if err := f.store.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+				if err := f.store.Postgres().BeginDatabaseDelete(t.Context(), "blog"); err != nil {
 					t.Fatal(err)
 				}
 			}},
@@ -201,7 +201,7 @@ func TestCreateRefusals(t *testing.T) {
 			if tc.prepare != nil {
 				tc.prepare(t, f)
 			}
-			before, beforeErr := f.store.GetDatabase(t.Context(), "blog")
+			before, beforeErr := f.store.Postgres().GetDatabase(t.Context(), "blog")
 			_, err := f.create(t.Context(), tc.limits)
 			wantRefusal(t, err, tc.mentions)
 			for _, call := range f.host.log {
@@ -209,7 +209,7 @@ func TestCreateRefusals(t *testing.T) {
 					t.Errorf("ret sırasında sunucuya dokunuldu: %s", call)
 				}
 			}
-			after, afterErr := f.store.GetDatabase(t.Context(), "blog")
+			after, afterErr := f.store.Postgres().GetDatabase(t.Context(), "blog")
 			if errors.Is(beforeErr, store.ErrNoDatabase) != errors.Is(afterErr, store.ErrNoDatabase) || before.Status != after.Status {
 				t.Error("ret kaydı değiştirdi")
 			}
@@ -255,7 +255,7 @@ func TestBuildFailureLeavesNothingBehind(t *testing.T) {
 			if err == nil || strings.Contains(err.Error(), "--allow-repo") != tc.hint {
 				t.Errorf("hata %v; --allow-repo ipucu beklentisi: %v", err, tc.hint)
 			}
-			if _, err := f.store.GetDatabase(t.Context(), "blog"); !errors.Is(err, store.ErrNoDatabase) {
+			if _, err := f.store.Postgres().GetDatabase(t.Context(), "blog"); !errors.Is(err, store.ErrNoDatabase) {
 				t.Errorf("kayıt kaldı: %v", err)
 			}
 			if len(f.host.containers) != 0 {

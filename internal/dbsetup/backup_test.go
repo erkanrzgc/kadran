@@ -150,7 +150,7 @@ func TestDeleteTakesAFinalBackup(t *testing.T) {
 // yeniden yedek istememeli.
 func TestInterruptedDeleteDoesNotAskForAnotherBackup(t *testing.T) {
 	f, _ := backupFixture(t)
-	if err := f.store.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+	if err := f.store.Postgres().BeginDatabaseDelete(t.Context(), "blog"); err != nil {
 		t.Fatal(err)
 	}
 	f.host.containers[appdb.ReleaseID].running = false

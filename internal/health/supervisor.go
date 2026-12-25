@@ -214,11 +214,11 @@ type Supervisor struct {
 
 // New, gözetmeni kurar.
 func New(
-	h Healer, dbs Databases, d Deployments, a Auditor, al Alarms, c Clock, o Options,
+	h Healer, dbs, redis Databases, d Deployments, a Auditor, al Alarms, c Clock, o Options,
 ) (*Supervisor, error) {
-	if h == nil || dbs == nil || d == nil || a == nil || al == nil || c == nil {
+	if h == nil || dbs == nil || redis == nil || d == nil || a == nil || al == nil || c == nil {
 		return nil, errors.New(
-			"health: healer, databases, store, auditor, alarm and clock are required")
+			"health: healer, databases, Redis servers, store, auditor, alarm and clock are required")
 	}
 	if o.Interval <= 0 || o.FailuresBeforeHeal <= 0 {
 		return nil, errors.New("health: interval and failure threshold must not be zero")
@@ -237,7 +237,7 @@ func New(
 		healer:      h, store: d, audit: a, alarms: al, clock: c, opts: o,
 		state: map[string]*appState{},
 	}
-	s.services = []*databaseWatch{newPostgresWatch(s, dbs)}
+	s.services = []*databaseWatch{newPostgresWatch(s, dbs), newRedisWatch(s, redis)}
 	return s, nil
 }
 

@@ -161,7 +161,7 @@ func newHarnessWith(t *testing.T, healer *fakeHealer, opts Options) *harness {
 	au := &fakeAuditor{}
 	al := &fakeAlarms{}
 	cl := &fakeClock{now: time.Unix(1_700_000_000, 0)}
-	sup, err := New(healer, noDatabases{}, st, au, al, cl, opts)
+	sup, err := New(healer, noDatabases{}, noDatabases{}, st, au, al, cl, opts)
 	if err != nil {
 		t.Fatalf("gözetmen kurulamadı: %v", err)
 	}
@@ -417,33 +417,44 @@ func TestConstructorRejectsIncompleteWiring(t *testing.T) {
 	cl := &fakeClock{}
 
 	cases := map[string]func() (*Supervisor, error){
-		"saat yok":          func() (*Supervisor, error) { return New(ok, noDatabases{}, st, au, al, nil, DefaultOptions) },
-		"veritabanları yok": func() (*Supervisor, error) { return New(ok, nil, st, au, al, cl, DefaultOptions) },
-		"iyileştirici yok":  func() (*Supervisor, error) { return New(nil, noDatabases{}, st, au, al, cl, DefaultOptions) },
-		"depo yok":          func() (*Supervisor, error) { return New(ok, noDatabases{}, nil, au, al, cl, DefaultOptions) },
-		"denetçi yok":       func() (*Supervisor, error) { return New(ok, noDatabases{}, st, nil, al, cl, DefaultOptions) },
+		"saat yok": func() (*Supervisor, error) {
+			return New(ok, noDatabases{}, noDatabases{}, st, au, al, nil, DefaultOptions)
+		},
+		"veritabanları yok": func() (*Supervisor, error) { return New(ok, nil, noDatabases{}, st, au, al, cl, DefaultOptions) },
+		"Redis'ler yok":     func() (*Supervisor, error) { return New(ok, noDatabases{}, nil, st, au, al, cl, DefaultOptions) },
+		"iyileştirici yok": func() (*Supervisor, error) {
+			return New(nil, noDatabases{}, noDatabases{}, st, au, al, cl, DefaultOptions)
+		},
+		"depo yok": func() (*Supervisor, error) {
+			return New(ok, noDatabases{}, noDatabases{}, nil, au, al, cl, DefaultOptions)
+		},
+		"denetçi yok": func() (*Supervisor, error) {
+			return New(ok, noDatabases{}, noDatabases{}, st, nil, al, cl, DefaultOptions)
+		},
 		// Alarm hedefi de ZORUNLU: nil geçilebilseydi, sessiz arızaya
 		// karşı yazılmış mekanizma sessizce kapatılabilirdi.
-		"alarm yok": func() (*Supervisor, error) { return New(ok, noDatabases{}, st, au, nil, cl, DefaultOptions) },
+		"alarm yok": func() (*Supervisor, error) {
+			return New(ok, noDatabases{}, noDatabases{}, st, au, nil, cl, DefaultOptions)
+		},
 		"aralık sıfır": func() (*Supervisor, error) {
 			o := DefaultOptions
 			o.Interval = 0
-			return New(ok, noDatabases{}, st, au, al, cl, o)
+			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
 		},
 		"eşik sıfır": func() (*Supervisor, error) {
 			o := DefaultOptions
 			o.FailuresBeforeHeal = 0
-			return New(ok, noDatabases{}, st, au, al, cl, o)
+			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
 		},
 		"alarm eşiği sıfır": func() (*Supervisor, error) {
 			o := DefaultOptions
 			o.HealsBeforeAlarm = 0
-			return New(ok, noDatabases{}, st, au, al, cl, o)
+			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
 		},
 		"tavan tabandan küçük": func() (*Supervisor, error) {
 			o := DefaultOptions
 			o.BackoffMax = time.Second
-			return New(ok, noDatabases{}, st, au, al, cl, o)
+			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
 		},
 	}
 	for name, build := range cases {
@@ -715,7 +726,7 @@ func TestRunStartsWithTheStartupCycle(t *testing.T) {
 		AppID: testApp, ReleaseID: testRel, Domain: "example.test", ContainerPort: 8080,
 	}}}
 	cl := &stopClock{fakeClock{now: time.Unix(1_700_000_000, 0)}}
-	sup, err := New(healer, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, cl, DefaultOptions)
+	sup, err := New(healer, noDatabases{}, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, cl, DefaultOptions)
 	if err != nil {
 		t.Fatalf("gözetmen kurulamadı: %v", err)
 	}

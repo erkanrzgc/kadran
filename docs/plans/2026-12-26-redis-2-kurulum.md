@@ -25,12 +25,12 @@ yayınlanmaz.
 ## Adımlar
 
 - [x] **1. Yürütücü ve ayrılmış adlar.** `appdb`, `dockerdrv.ImageTag`, takma ad. Ölçüm: 2991 → 3000 satır; sınır kullanıcı onayıyla yükselir.
-- [ ] **2. Kayıt.** Göç 0014; `store` yöntemleri hizmete göre (tablo, adres değişkeni); `DeleteApp` Redis varken reddeder.
-- [ ] **3. İmaj.** `deploy/redis/{Dockerfile,entrypoint.sh}` (`server`, `existing`, `check`) ve `scripts/check-redis-image.sh`:
+- [x] **2. Kayıt.** Göç 0014; `store` yöntemleri hizmete göre (tablo, adres değişkeni); `DeleteApp` Redis varken reddeder.
+- [x] **3. İmaj.** `deploy/redis/{Dockerfile,entrypoint.sh}` (`server`, `existing`, `check`) ve `scripts/check-redis-image.sh`:
   parola ya da sınır eksikse açılmaz; veri kaybolmuşsa boş açılmaz; `SIGKILL`; bellek dolu; yönetim komutları; yabancı ağ; BullMQ;
   yükleme sırasındaki yanıt; `vm.overcommit_memory=0` (CI'da).
-- [ ] **4. `dbsetup` redis motoru ve yoklama.** `TestEnginesShareNoNames` gerçek motorla; kendi disk adları.
-- [ ] **5. API ve CLI.** Üç RPC, denetim kayıtları, `app delete` doğru komutu gösterir; masaüstünün onay metinleri.
-- [ ] **6. Gözetim.** İkinci izleyici, `redis_down` alarmı, `redis.start` kaydı; `main.go`.
-- [ ] **7. Uçtan uca ve mutasyon.** Postgres ile yan yana, konteyner kaybı, `mutate-redis.sh`.
+- [x] **4. `dbsetup` redis motoru ve yoklama.** `TestEnginesShareNoNames` gerçek motorla; kendi disk adları.
+- [x] **5. API ve CLI.** Üç RPC, denetim kayıtları, `app delete` doğru komutu gösterir; masaüstünün onay metinleri.
+- [x] **6. Gözetim.** İkinci izleyici, `redis_down` alarmı, `redis.start` kaydı; `main.go`.
+- [x] **7. Uçtan uca ve mutasyon.** Postgres ile yan yana, konteyner kaybı, `mutate-redis.sh`.
 - [ ] **8. İnceleme, K-172, PR.**

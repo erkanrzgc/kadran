@@ -2,6 +2,7 @@ package dbsetup
 
 import (
 	"context"
+	"strings"
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/appdb"
@@ -40,6 +41,15 @@ type engine struct {
 	minimum     Limits
 	backupAlarm string
 
+	// serverSecrets, konteyner yeniden kurulurken de verilen parolalar.
+	// Postgres kendininkileri veri dizininde saklar, Redis saklamaz.
+	serverSecrets []string
+	// sharesImageName, imajın uygulamanın imajlarıyla aynı kalıpta ad aldığını
+	// söyler (kadran/<app_id>:<commit>).
+	sharesImageName bool
+	// noBackups, servisin henüz yedeklenemediğini söyler.
+	noBackups bool
+
 	// records, servisin kontrol düzlemindeki kayıtlarını seçer.
 	records func(*store.Store) *store.Databases
 	// secrets, bir kurulumun parolalarını üretir.
@@ -55,9 +65,14 @@ var postgres = engine{
 	dumpVolume: appdb.DumpVolume, volumePrefix: "pgdata-", dataMount: dataMount,
 	dockerfile: dockerfile, port: postgresPort, urlKey: store.DatabaseURLKey,
 	minimum:     Limits{MemoryBytes: DefaultMemoryBytes, CPUMillis: DefaultCPUMillis},
-	backupAlarm: alarm.KindDatabaseBackup,
-	records:     (*store.Store).Postgres,
-	secrets:     newSecrets, probe: probe,
+	backupAlarm: alarm.KindDatabaseBackup, sharesImageName: true,
+	records: (*store.Store).Postgres,
+	secrets: newSecrets, probe: probe,
+}
+
+// ownsVolume, disk adının bu servise ayrıldığını söyler.
+func (e engine) ownsVolume(name string) bool {
+	return appdb.ReservedVolume(name) && (name == e.dumpVolume || strings.HasPrefix(name, e.volumePrefix))
 }
 
 func (e engine) backupAlarmID(appID string) string { return e.backupAlarm + ":" + appID }

@@ -75,7 +75,11 @@ func (m *Manager) recreate(ctx context.Context, db store.AppDatabase) error {
 	if _, err := m.exec.EnsureNetwork(ctx, db.AppID); err != nil {
 		return err
 	}
-	return m.start(ctx, db, m.engine.releaseID, map[string]string{envMode: mode},
+	env := map[string]string{envMode: mode}
+	for _, key := range m.engine.serverSecrets {
+		env[key] = db.Secrets[key]
+	}
+	return m.start(ctx, db, m.engine.releaseID, env,
 		execclient.VolumeMount{VolumeName: db.DataVolume, MountPath: m.engine.dataMount})
 }
 

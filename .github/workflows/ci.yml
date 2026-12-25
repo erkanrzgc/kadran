@@ -431,9 +431,14 @@ jobs:
       - name: Postgres imajı
         run: bash scripts/check-postgres-image.sh
 
-      # Gerçek kadrand ve yürütücüyle bir uygulama veritabanı (K-171). Hacim
+      # Redis imajı (K-172): aynı kısıtlar, artı dolu bellek, izinler ve gerçek
+      # bir kuyruk kitaplığı.
+      - name: Redis imajı
+        run: bash scripts/check-redis-image.sh
+
+      # Gerçek kadrand ve yürütücüyle bir uygulamanın Postgres'i ve Redis'i. Hacim
       # kökü hâlâ sertleştirilmiş olmalı: aşağıdaki adım onu söküyor.
-      - name: Uygulama veritabanı (gerçek kadrand ve Docker)
+      - name: Uygulama veritabanı ve Redis (gerçek kadrand ve Docker)
         run: sudo bash scripts/e2e-database.sh "$PWD/bin/linux" "$GITHUB_SHA"
 
       # Testin KENDİSİ sınanıyor: sertleştirme kaldırılınca hacim testi

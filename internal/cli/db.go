@@ -17,7 +17,6 @@ import (
 )
 
 const (
-	msgDBUpgrade = "this server does not support app databases: upgrade the server"
 	// dbDeleteTimeout, sunucunun Postgres'e kapanması için verdiği süreden
 	// (50 sn) uzundur.
 	dbDeleteTimeout = 3 * time.Minute
@@ -32,9 +31,9 @@ func (c *cli) runDB(ctx context.Context, args []string) int {
 	}
 	switch args[0] {
 	case "create":
-		return c.runDBCreate(ctx, args[1:])
+		return c.dbCreate(ctx, postgresService, args[1:])
 	case "status":
-		return c.runDBStatus(ctx, args[1:])
+		return c.dbStatus(ctx, postgresService, args[1:])
 	case "backup":
 		return c.runDBBackup(ctx, args[1:])
 	case "backups":
@@ -44,7 +43,7 @@ func (c *cli) runDB(ctx context.Context, args []string) int {
 	case "upgrade":
 		return c.runDBUpgrade(ctx, args[1:])
 	case "delete":
-		return c.runDBDelete(ctx, args[1:])
+		return c.dbDelete(ctx, postgresService, args[1:])
 	default:
 		return c.usageError("unknown db subcommand %q — create, status, backup, backups, restore, upgrade or delete", args[0])
 	}
@@ -56,34 +55,34 @@ type dbCreateOpts struct {
 	timeout *time.Duration
 }
 
-func (c *cli) dbCreateFlags() (*flag.FlagSet, *dbCreateOpts) {
-	fs := c.newFlagSet("db create")
+func (c *cli) dbCreateFlags(svc dbService) (*flag.FlagSet, *dbCreateOpts) {
+	fs := c.newFlagSet(svc.command + " create")
 	return fs, &dbCreateOpts{
-		memory:  fs.String("memory", "", "memory limit, e.g. 512Mi (server default: 256Mi, also the minimum)"),
+		memory:  fs.String("memory", "", "memory limit, e.g. 512Mi (server default: "+svc.minMemory+", also the minimum)"),
 		cpu:     fs.Uint("cpu-millis", 0, "CPU limit in millicores (server default: 500, also the minimum)"),
 		timeout: fs.Duration("timeout", 0, "overall time limit (0 = none; the first build can take long)"),
 	}
 }
 
-func (c *cli) runDBCreate(ctx context.Context, args []string) int {
-	fs, o := c.dbCreateFlags()
+func (c *cli) dbCreate(ctx context.Context, svc dbService, args []string) int {
+	fs, o := c.dbCreateFlags(svc)
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran db create [-memory 512Mi] [-cpu-millis 500] <app> [target] — " +
-			"options go BEFORE the app name")
+		return c.argCountError("usage: kadran %s create [-memory 512Mi] [-cpu-millis 500] <app> [target] — "+
+			"options go BEFORE the app name", svc.command)
 	}
 	if *o.cpu > math.MaxUint32 {
 		return c.usageError("-cpu-millis: %d is too large", *o.cpu)
 	}
-	req := &kadranv1.CreateDatabaseRequest{AppId: fs.Arg(0), CpuMillis: uint32(*o.cpu)}
+	var memory uint64
 	if *o.memory != "" {
 		n, err := parseSize(*o.memory)
 		if err != nil {
 			return c.usageError("-memory: %v", err)
 		}
-		req.MemoryBytes = n
+		memory = n
 	}
 	if *o.timeout > 0 {
 		var cancel context.CancelFunc
@@ -96,15 +95,17 @@ func (c *cli) runDBCreate(ctx context.Context, args []string) int {
 		return c.fail(err)
 	}
 	defer func() { _ = conn.Close() }()
-	stream, err := conn.RPC().CreateDatabase(ctx, req)
+	recv, err := svc.create(ctx, conn.RPC(), fs.Arg(0), memory, uint32(*o.cpu))
 	if err != nil {
-		return c.fail(dbErr("db create", err))
+		return c.fail(svc.fail("create", err))
 	}
-	return c.consumeDBCreate(stream)
+	return c.consumeDBCreate(svc, recv)
 }
 
-// errDBUnproven, başarı olayı olmadan biten akışın hatasıdır.
-var errDBUnproven = errors.New("the server ended without reporting success — check it with: kadran db status")
+// unproven, başarı olayı olmadan biten akışın hatasıdır.
+func (svc dbService) unproven() error {
+	return errors.New("the server ended without reporting success — check it with: kadran " + svc.command + " status")
+}
 
 // dbEvent, veritabanı akışlarının ortak yanıdır.
 type dbEvent interface {
@@ -134,37 +135,37 @@ func followDB[E dbEvent](c *cli, recv func() (E, error)) (last E, _ error) {
 
 // consumeDBCreate, akışı gösterir. Başarı yalnız `created` olayıdır: akışın
 // hatasız bitmesi kanıt değildir.
-func (c *cli) consumeDBCreate(stream kadranv1.KadranService_CreateDatabaseClient) int {
-	last, err := followDB(c, stream.Recv)
+func (c *cli) consumeDBCreate(svc dbService, recv func() (dbCreateEvent, error)) int {
+	last, err := followDB(c, recv)
 	if err != nil {
-		return c.fail(dbErr("db create", err))
+		return c.fail(svc.fail("create", err))
+	}
+	// last, hiç olay gelmediyse nil.
+	if last == nil || last.GetCreated() == nil {
+		return c.fail(svc.unproven())
 	}
 	created := last.GetCreated()
-	if created == nil {
-		return c.fail(errDBUnproven)
-	}
-	fmt.Fprintf(c.stdout, "\nThe database of %s is ready · %s memory · %d millicpu\n"+
-		"DATABASE_URL was added to the app and takes effect on its next deploy: kadran deploy %s\n"+
-		"It is backed up every night at 22:30 UTC. Backups stay on the server's own disk: set up the volume backup "+
-		"to copy them elsewhere.\n",
-		created.GetAppId(), formatSize(created.GetMemoryBytes()), created.GetCpuMillis(), created.GetAppId())
+	fmt.Fprintf(c.stdout, "\nThe %s of %s is ready · %s memory · %d millicpu\n"+
+		"%s was added to the app and takes effect on its next deploy: kadran deploy %s\n%s",
+		svc.noun, created.GetAppId(), formatSize(created.GetMemoryBytes()), created.GetCpuMillis(),
+		svc.urlKey, created.GetAppId(), svc.backupNote)
 	return ExitOK
 }
 
 type dbStatusOpts struct{ asJSON *bool }
 
-func (c *cli) dbStatusFlags() (*flag.FlagSet, *dbStatusOpts) {
-	fs := c.newFlagSet("db status")
+func (c *cli) dbStatusFlags(svc dbService) (*flag.FlagSet, *dbStatusOpts) {
+	fs := c.newFlagSet(svc.command + " status")
 	return fs, &dbStatusOpts{asJSON: fs.Bool("json", false, "machine-readable JSON output")}
 }
 
-func (c *cli) runDBStatus(ctx context.Context, args []string) int {
-	fs, o := c.dbStatusFlags()
+func (c *cli) dbStatus(ctx context.Context, svc dbService, args []string) int {
+	fs, o := c.dbStatusFlags(svc)
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran db status [-json] <app> [target] — options go BEFORE the app name")
+		return c.argCountError("usage: kadran %s status [-json] <app> [target] — options go BEFORE the app name", svc.command)
 	}
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
@@ -174,9 +175,9 @@ func (c *cli) runDBStatus(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().GetDatabase(ctx, &kadranv1.GetDatabaseRequest{AppId: fs.Arg(0)})
+	resp, db, err := svc.status(ctx, conn.RPC(), fs.Arg(0))
 	if err != nil {
-		return c.fail(dbErr("db status", err))
+		return c.fail(svc.fail("status", err))
 	}
 	if *o.asJSON {
 		body, err := protoToJSON(resp)
@@ -185,34 +186,34 @@ func (c *cli) runDBStatus(ctx context.Context, args []string) int {
 		}
 		return c.writeJSON(json.RawMessage(body))
 	}
-	c.printDatabase(resp.GetDatabase())
+	c.printDatabase(svc, db)
 	return ExitOK
 }
 
-func (c *cli) printDatabase(db *kadranv1.Database) {
+func (c *cli) printDatabase(svc dbService, db *kadranv1.Database) {
 	container := "stopped"
 	if db.GetRunning() {
 		container = "running"
 	}
-	fmt.Fprintf(c.stdout, "Database of %s\n", db.GetAppId())
-	fmt.Fprintf(c.stdout, "  Status    : %s\n", databaseStatusText(db))
+	fmt.Fprintf(c.stdout, "%s of %s\n", svc.title, db.GetAppId())
+	fmt.Fprintf(c.stdout, "  Status    : %s\n", svc.statusText(db))
 	fmt.Fprintf(c.stdout, "  Container : %s\n", container)
 	fmt.Fprintf(c.stdout, "  Limits    : %s memory · %d millicpu\n", formatSize(db.GetMemoryBytes()), db.GetCpuMillis())
 	fmt.Fprintf(c.stdout, "  Volume    : %s\n", db.GetDataVolume())
 	fmt.Fprintf(c.stdout, "  Image     : built from Kadran commit %s\n", shortSHA(db.GetSourceCommit()))
 	fmt.Fprintf(c.stdout, "  Created   : %s\n", localTime(db.GetCreatedAt().AsTime()))
-	fmt.Fprintf(c.stdout, "  Backup    : %s\n", lastBackupText(db.GetLastBackup()))
+	fmt.Fprintf(c.stdout, "  Backup    : %s\n", svc.lastBackupText(db.GetLastBackup()))
 }
 
-// databaseStatusText, yarım kalmış bir işlemde ne yapılacağını da söyler.
-func databaseStatusText(db *kadranv1.Database) string {
+// statusText, yarım kalmış bir işlemde ne yapılacağını da söyler.
+func (svc dbService) statusText(db *kadranv1.Database) string {
 	switch db.GetStatus() {
 	case kadranv1.DatabaseStatus_DATABASE_STATUS_READY:
 		return "ready"
 	case kadranv1.DatabaseStatus_DATABASE_STATUS_CREATING:
-		return "setup not finished — if it is not running now, continue with: kadran db create " + db.GetAppId()
+		return "setup not finished — if it is not running now, continue with: kadran " + svc.command + " create " + db.GetAppId()
 	case kadranv1.DatabaseStatus_DATABASE_STATUS_DELETING:
-		return "removal not finished — if it is not running now, continue with: kadran db delete " + db.GetAppId()
+		return "removal not finished — if it is not running now, continue with: kadran " + svc.command + " delete " + db.GetAppId()
 	default:
 		return "unknown"
 	}
@@ -220,22 +221,22 @@ func databaseStatusText(db *kadranv1.Database) string {
 
 type dbDeleteOpts struct{ skipBackup, asJSON *bool }
 
-func (c *cli) dbDeleteFlags() (*flag.FlagSet, *dbDeleteOpts) {
-	fs := c.newFlagSet("db delete")
+func (c *cli) dbDeleteFlags(svc dbService) (*flag.FlagSet, *dbDeleteOpts) {
+	fs := c.newFlagSet(svc.command + " delete")
 	return fs, &dbDeleteOpts{
 		skipBackup: fs.Bool("skip-backup", false, "delete without taking a final backup first"),
 		asJSON:     fs.Bool("json", false, "machine-readable JSON output"),
 	}
 }
 
-func (c *cli) runDBDelete(ctx context.Context, args []string) int {
-	fs, o := c.dbDeleteFlags()
+func (c *cli) dbDelete(ctx context.Context, svc dbService, args []string) int {
+	fs, o := c.dbDeleteFlags(svc)
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran db delete [-skip-backup] <app> [target] — " +
-			"options go BEFORE the app name")
+		return c.argCountError("usage: kadran %s delete [-skip-backup] <app> [target] — "+
+			"options go BEFORE the app name", svc.command)
 	}
 	limit := dbDeleteTimeout
 	if !*o.skipBackup {
@@ -249,11 +250,9 @@ func (c *cli) runDBDelete(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().DeleteDatabase(ctx, &kadranv1.DeleteDatabaseRequest{
-		AppId: fs.Arg(0), SkipBackup: *o.skipBackup,
-	})
+	resp, err := svc.remove(ctx, conn.RPC(), fs.Arg(0), *o.skipBackup)
 	if err != nil {
-		return c.fail(dbErr("db delete", err))
+		return c.fail(svc.fail("delete", err))
 	}
 	if *o.asJSON {
 		body, err := protoToJSON(resp)
@@ -262,29 +261,29 @@ func (c *cli) runDBDelete(ctx context.Context, args []string) int {
 		}
 		return c.writeJSON(json.RawMessage(body))
 	}
-	c.printDatabaseDeleted(resp)
+	c.printDatabaseDeleted(svc, resp)
 	return ExitOK
 }
 
-func (c *cli) printDatabaseDeleted(resp *kadranv1.DeleteDatabaseResponse) {
-	fmt.Fprintf(c.stdout, "The database of %s was removed.\n", resp.GetAppId())
+func (c *cli) printDatabaseDeleted(svc dbService, resp dbDeleted) {
+	fmt.Fprintf(c.stdout, "The %s of %s was removed.\n", svc.noun, resp.GetAppId())
 	if v := resp.GetDataVolume(); v != "" {
 		fmt.Fprintf(c.stdout, "⚠ Its data IS STILL ON DISK, in volume %s. To free the space, "+
 			"remove the volume directory on the server by hand.\n", v)
 	}
 	if resp.GetUrlRemoved() {
-		fmt.Fprintf(c.stdout, "DATABASE_URL was removed from the app; a running release keeps the "+
-			"old value until the next deploy.\n")
+		fmt.Fprintf(c.stdout, "%s was removed from the app; a running release keeps the "+
+			"old value until the next deploy.\n", svc.urlKey)
 	} else {
-		fmt.Fprintln(c.stdout, "Any DATABASE_URL the app still has is not Kadran's and was left alone.")
+		fmt.Fprintf(c.stdout, "Any %s the app still has is not Kadran's and was left alone.\n", svc.urlKey)
 	}
 }
 
-// dbErr, veritabanı çağrılarını bilmeyen eski bir sunucunun cevabını
+// fail, servisin çağrılarını bilmeyen eski bir sunucunun cevabını
 // anlaşılır yapar.
-func dbErr(what string, err error) error {
+func (svc dbService) fail(what string, err error) error {
 	if status.Code(err) == codes.Unimplemented {
-		return errors.New(msgDBUpgrade)
+		return fmt.Errorf("this server does not support app %ss: upgrade the server", svc.noun)
 	}
-	return fmt.Errorf("%s: %w", what, err)
+	return fmt.Errorf("%s %s: %w", svc.command, what, err)
 }

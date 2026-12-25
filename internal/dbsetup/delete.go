@@ -44,6 +44,10 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 		}
 	}
 	if !skipBackup && db.Status == store.DatabaseReady {
+		if m.engine.noBackups {
+			return Deleted{}, refuse("a %s cannot be backed up yet, nothing was deleted — "+
+				"to delete it without a backup, add -skip-backup", m.engine.name)
+		}
 		if _, err := m.backup(ctx, db, ""); err != nil {
 			return Deleted{}, refuse("the final backup failed, nothing was deleted (%v) — "+
 				"to delete the %s without it, add -skip-backup", err, m.engine.name)

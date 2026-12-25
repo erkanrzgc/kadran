@@ -34,7 +34,7 @@ func newTestServer(t *testing.T) (*Server, *store.Store) {
 
 	srv, err := NewServer(ServerOptions{
 		Store: db, Executor: exec,
-		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{},
+		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{}, Redis: &fakeDatabases{},
 	})
 	if err != nil {
 		t.Fatalf("sunucu oluşturulamadı: %v", err)

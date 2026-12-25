@@ -35,6 +35,9 @@ func ReservedRelease(id string) bool {
 	return false
 }
 
+// IsRedis, ayrılmış adın Redis'e ait olduğunu söyler.
+func IsRedis(id string) bool { return id == RedisReleaseID || id == RedisJobReleaseID }
+
 // ReservedVolume, adın veritabanının ya da Redis'in disklerine ayrıldığını söyler.
 func ReservedVolume(name string) bool {
 	return name == DumpVolume || name == RedisDumpVolume || dataVolumePat.MatchString(name)

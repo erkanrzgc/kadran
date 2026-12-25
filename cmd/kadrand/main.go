@@ -243,10 +243,15 @@ func run() error {
 	// Tespit o kararı beklemek zorunda değil.
 	alarms := alarm.New(db, alarm.LogSink{})
 
-	databases, err := dbsetup.New(dbsetup.Options{
+	dbOptions := dbsetup.Options{
 		Store: db, Executor: exec, Sealer: sealer, SourceCommit: sourceCommit,
 		Memory: hostmetrics.Default().Memory,
-	})
+	}
+	databases, err := dbsetup.New(dbOptions)
+	if err != nil {
+		return err
+	}
+	redis, err := dbsetup.NewRedis(dbOptions)
 	if err != nil {
 		return err
 	}
@@ -256,7 +261,7 @@ func run() error {
 	// kullanımı alarm üretir (K-155).
 	service, err := api.NewServer(api.ServerOptions{
 		Store: db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
-		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases,
+		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
 	})
 	if err != nil {
 		return err
@@ -322,7 +327,7 @@ func run() error {
 	supOpts.Coordinator = coordinator
 	supOpts.Progress = registerLoop(beats, "supervisor", supOpts.Interval).Mark
 	supervisor, err := health.New(
-		rollout, databases, db, db, alarms, health.SystemClock(), supOpts)
+		rollout, databases, redis, db, db, alarms, health.SystemClock(), supOpts)
 	if err != nil {
 		return err
 	}
@@ -352,6 +357,7 @@ func run() error {
 		registerLoop(beats, "backup", *backupEvery))
 
 	databases.CancelJobsOn(shutdown)
+	redis.CancelJobsOn(shutdown)
 	go dbsetup.RunNightly(shutdown,
 		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark, dbsetup.NewNightly(databases, alarms))
 

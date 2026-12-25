@@ -186,6 +186,20 @@ service KadranService {
   // onarır.
   rpc UpgradeDatabase(UpgradeDatabaseRequest) returns (stream UpgradeDatabaseResponse);
 
+  // Redis'in çağrıları ayrı (K-172), *Database isteklerine "hangi servis"
+  // alanı eklenmedi: onu bilmeyen eski bir sunucu alanı yok sayar ve Redis
+  // silme isteği uygulamanın Postgres'ini silerdi.
+  //
+  // CreateRedis, uygulamaya kendi Redis'ini kurar ve REDIS_URL'i ekler. Yarıda
+  // kalmış kurulumu sürdürür.
+  rpc CreateRedis(CreateRedisRequest) returns (stream CreateRedisResponse);
+
+  // GetRedis, uygulamanın Redis'inin durumunu okur; yoksa NOT_FOUND.
+  rpc GetRedis(GetRedisRequest) returns (GetRedisResponse);
+
+  // DeleteRedis, Redis'in konteynerini ve kaydını kaldırır; veri diskte kalır.
+  rpc DeleteRedis(DeleteRedisRequest) returns (DeleteRedisResponse);
+
   // CreateBackup, kontrol düzlemi veritabanının anlık bir yedeğini alır.
   //
   // Zamanlı yedekleme zaten arka planda koşuyor (--backup-interval);
@@ -1200,7 +1214,7 @@ enum DatabaseStatus {
   DATABASE_STATUS_DELETING = 3;
 }
 
-// Database, parola TAŞIMAZ: kadrand da onları yalnız mühürlü biliyor.
+// Database, bir uygulamanın Postgres'i ya da Redis'idir. Parola TAŞIMAZ: kadrand da onları yalnız mühürlü biliyor.
 message Database {
   string app_id = 1;
   DatabaseStatus status = 2;
@@ -1298,5 +1312,46 @@ message DeleteDatabaseResponse {
   // Diskte BIRAKILAN verinin adı; kaydı olmayan konteyner silindiyse boş.
   string data_volume = 2;
   // DATABASE_URL uygulamadan kaldırıldı mı; kullanıcı değiştirdiyse kalır.
+  bool url_removed = 3;
+}
+
+// ── Uygulama Redis'i (K-172) ──────────────────────────────────────────
+
+message CreateRedisRequest {
+  string app_id = 1;
+  // 0: sunucunun varsayılanı (128 MB, 500).
+  uint64 memory_bytes = 2;
+  uint32 cpu_millis = 3;
+}
+
+// CreateRedisResponse, CreateDatabaseResponse ile aynı kurala uyar: `created`
+// görmeden biten akış BAŞARISIZDIR.
+message CreateRedisResponse {
+  oneof event {
+    string step = 1;
+    BuildOutput output = 2;
+    Database created = 3;
+  }
+}
+
+message GetRedisRequest {
+  string app_id = 1;
+}
+
+message GetRedisResponse {
+  Database redis = 1;
+}
+
+message DeleteRedisRequest {
+  string app_id = 1;
+  // Bu sürüm Redis yedekleyemiyor: hazır bir Redis yalnız bu alanla silinir.
+  bool skip_backup = 2;
+}
+
+message DeleteRedisResponse {
+  string app_id = 1;
+  // Diskte BIRAKILAN verinin adı; kaydı olmayan konteyner silindiyse boş.
+  string data_volume = 2;
+  // REDIS_URL uygulamadan kaldırıldı mı; kullanıcı değiştirdiyse kalır.
   bool url_removed = 3;
 }

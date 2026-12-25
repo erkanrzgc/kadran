@@ -239,7 +239,7 @@ func newDeployServer(t *testing.T, fe *fakeExec) (*Server, *store.Store) {
 
 	srv, err := NewServer(ServerOptions{
 		Store: db, Executor: fe,
-		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{},
+		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{}, Redis: &fakeDatabases{},
 	})
 	if err != nil {
 		t.Fatalf("sunucu oluşturulamadı: %v", err)
@@ -649,7 +649,7 @@ func newDeployServerWith(t *testing.T, fe *fakeExec, ro *fakeRollout) (*Server, 
 	t.Cleanup(func() { _ = db.Close() })
 
 	srv, err := NewServer(ServerOptions{
-		Store: db, Executor: fe, Rollout: ro, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{},
+		Store: db, Executor: fe, Rollout: ro, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{}, Redis: &fakeDatabases{},
 	})
 	if err != nil {
 		t.Fatalf("sunucu oluşturulamadı: %v", err)

@@ -86,7 +86,7 @@ func manyApps(n int) *fakeStore {
 func parallelSupervisor(t *testing.T, h Healer, st Deployments, opts Options) *Supervisor {
 	t.Helper()
 	opts.FailuresBeforeHeal = 1
-	sup, err := New(h, noDatabases{}, st, &lockedAuditor{}, NopAlarms{}, SystemClock(), opts)
+	sup, err := New(h, noDatabases{}, noDatabases{}, st, &lockedAuditor{}, NopAlarms{}, SystemClock(), opts)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,6 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -180,7 +179,7 @@ func (m *Manager) planNew(ctx context.Context, app store.App, limits Limits) (st
 		return store.AppDatabase{}, err
 	}
 	for _, v := range app.Volumes {
-		if appdb.ReservedVolume(v.Name) {
+		if m.engine.ownsVolume(v.Name) {
 			return store.AppDatabase{}, refuse(
 				"app %s has a volume named %q — that name is reserved for its %s", app.ID, v.Name, m.engine.name)
 		}
@@ -209,6 +208,9 @@ func (m *Manager) checkSource(ctx context.Context, appID string) error {
 	if !fullCommit.MatchString(m.commit) {
 		return refuse(
 			"this server does not know which commit it was built from — %ss need a release build", m.engine.name)
+	}
+	if !m.engine.sharesImageName {
+		return nil
 	}
 	// İmaj etiketi kadran/<app_id>:<commit>. Kadran'ın kendisi ya da bir
 	// çatalı dağıtılmışsa iki imaj aynı etiketi alırdı. Sonraki dağıtımları

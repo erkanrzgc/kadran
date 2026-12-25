@@ -68,6 +68,15 @@ func newPostgresWatch(s *Supervisor, dbs Databases) *databaseWatch {
 	}
 }
 
+func newRedisWatch(s *Supervisor, dbs Databases) *databaseWatch {
+	return &databaseWatch{
+		Supervisor: s, databases: dbs,
+		name: "Redis server", releaseID: appdb.RedisReleaseID,
+		alarmKind: alarm.KindRedisDown, auditAction: "redis.start",
+		databaseStates: map[string]*databaseState{},
+	}
+}
+
 func (s *databaseWatch) alarmID(appID string) string { return s.alarmKind + ":" + appID }
 
 // eachService, servisleri aynı anda gezer: yanıt vermeyen biri ötekini

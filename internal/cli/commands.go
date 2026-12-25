@@ -120,13 +120,19 @@ func tree() []Command {
 			}},
 		{Name: "db", Args: "<create|status|backup|backups|restore|upgrade|delete> <app> …", Summary: "gives an app its own Postgres database",
 			run: (*cli).runDB, Subs: []Command{
-				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).dbCreateFlags)},
-				{Name: "status", Class: ClassRead, flags: fsOnly((*cli).dbStatusFlags)},
+				{Name: "create", Class: ClassChange, flags: fsOnly(func(c *cli) (*flag.FlagSet, *dbCreateOpts) { return c.dbCreateFlags(postgresService) })},
+				{Name: "status", Class: ClassRead, flags: fsOnly(func(c *cli) (*flag.FlagSet, *dbStatusOpts) { return c.dbStatusFlags(postgresService) })},
 				{Name: "backup", Class: ClassChange, flags: fsOnly((*cli).dbBackupFlags)},
 				{Name: "backups", Class: ClassRead, flags: fsOnly((*cli).dbBackupsFlags)},
 				{Name: "restore", Class: ClassDanger, flags: fsOnly((*cli).dbRestoreFlags)},
 				{Name: "upgrade", Class: ClassChange, flags: fsOnly((*cli).dbUpgradeFlags)},
-				{Name: "delete", Class: ClassDanger, flags: fsOnly((*cli).dbDeleteFlags)},
+				{Name: "delete", Class: ClassDanger, flags: fsOnly(func(c *cli) (*flag.FlagSet, *dbDeleteOpts) { return c.dbDeleteFlags(postgresService) })},
+			}},
+		{Name: "redis", Args: "<create|status|delete> <app> …", Summary: "gives an app its own Redis server",
+			run: (*cli).runRedis, Subs: []Command{
+				{Name: "create", Class: ClassChange, flags: fsOnly(func(c *cli) (*flag.FlagSet, *dbCreateOpts) { return c.dbCreateFlags(redisService) })},
+				{Name: "status", Class: ClassRead, flags: fsOnly(func(c *cli) (*flag.FlagSet, *dbStatusOpts) { return c.dbStatusFlags(redisService) })},
+				{Name: "delete", Class: ClassDanger, flags: fsOnly(func(c *cli) (*flag.FlagSet, *dbDeleteOpts) { return c.dbDeleteFlags(redisService) })},
 			}},
 		{Name: "domain", Args: "check <domain> [target]", Summary: "checks a domain's DNS, ports and certificate",
 			run: (*cli).runDomain, Subs: []Command{

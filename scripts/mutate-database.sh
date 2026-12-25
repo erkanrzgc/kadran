@@ -151,7 +151,7 @@ mutate "surdurmede kota farki yok sayiliyor" "$C" ./internal/dbsetup/ \
 
 mutate "ayrilmis disk adi reddedilmiyor" "$C" ./internal/dbsetup/ \
     "TestCreateRefusesUnsafe" \
-    "s=s.replace('if appdb.ReservedVolume(v.Name) {','if appdb.ReservedVolume(app.ID) {',1)"
+    "s=s.replace('if m.engine.ownsVolume(v.Name) {','if m.engine.ownsVolume(app.ID) {',1)"
 
 mutate "kayitsiz konteynerin ustune kuruluyor" "$C" ./internal/dbsetup/ \
     "TestCreateRefusals" \
@@ -199,11 +199,11 @@ mutate "geri yukleme uygulama kilidini almiyor" "$A" ./internal/api/ \
 
 mutate "silme uygulama kilidini almiyor" "$A" ./internal/api/ \
     "TestDatabaseChangesHold" \
-    "a,b=s.split('// GetDatabase, veri',1); b=_S(b).replace('	defer release()','	release()',1); s=a+'// GetDatabase, veri'+b"
+    "a,b=s.split('// deleteDatabase, servisi',1); b=_S(b).replace('	defer release()','	release()',1); s=a+'// deleteDatabase, servisi'+b"
 
 mutate "CLI kanitsiz bitisi basarili sayiyor" "$I" ./internal/cli/ \
     "TestDBCreateNeeds" \
-    "s=s.replace('	if created == nil {','	if created == nil && c == nil {',1)"
+    "s=s.replace('if last == nil || last.GetCreated() == nil {','if last == nil {',1)"
 
 mutate "acilan postgres kabul ediyor sayiliyor" "$P" ./internal/dbsetup/ \
     "TestProbe$" \
@@ -283,7 +283,7 @@ mutate "uygulamalar veritabanlarindan once basliyor" "$U" ./internal/health/ \
 
 mutate "silme alarmi kapatmiyor" "$A" ./internal/api/ \
     "TestDeleteDatabaseCloses" \
-    "s=s.replace('s.alarms.Clear(ctx, alarm.KindDatabaseDown+','_ = (alarm.KindDatabaseDown+',1)"
+    "s=s.replace('s.alarms.Clear(ctx, kind+','_ = (kind+',1)"
 
 mutate "bitmeyen acilis bildirilmiyor" "$H" ./internal/health/ \
     "TestRecoveringDatabase" \

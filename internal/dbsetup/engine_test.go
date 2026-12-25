@@ -34,11 +34,21 @@ var other = engine{
 // için ötekininkiler ona çevrilir.
 type sharedHost struct {
 	*fakeHost
+	engine    engine
 	neighbour *fakeHost
 	created   []execclient.CreateReplicaOptions
 }
 
-var translated = map[string]string{"other": appdb.ReleaseID, "otherjob": appdb.JobReleaseID}
+func (h *sharedHost) translated(releaseID string) string {
+	switch releaseID {
+	case h.engine.releaseID:
+		return appdb.ReleaseID
+	case h.engine.jobReleaseID:
+		return appdb.JobReleaseID
+	}
+	h.t.Errorf("komşunun konteynerine dokunuldu: %s", releaseID)
+	return releaseID
+}
 
 func (h *sharedHost) ListDatabase(ctx context.Context, appID string) ([]execclient.Replica, error) {
 	own, err := h.fakeHost.ListDatabase(ctx, appID)
@@ -46,7 +56,7 @@ func (h *sharedHost) ListDatabase(ctx context.Context, appID string) ([]execclie
 		return nil, err
 	}
 	for i := range own {
-		own[i].ReleaseID = map[string]string{appdb.ReleaseID: "other", appdb.JobReleaseID: "otherjob"}[own[i].ReleaseID]
+		own[i].ReleaseID = map[string]string{appdb.ReleaseID: h.engine.releaseID, appdb.JobReleaseID: h.engine.jobReleaseID}[own[i].ReleaseID]
 	}
 	for name := range h.neighbour.containers {
 		own = append(own, execclient.Replica{AppID: appID, ReleaseID: name})
@@ -56,24 +66,24 @@ func (h *sharedHost) ListDatabase(ctx context.Context, appID string) ([]execclie
 
 func (h *sharedHost) CreateReplica(ctx context.Context, o execclient.CreateReplicaOptions) error {
 	h.created = append(h.created, o)
-	o.ReleaseID = translated[o.ReleaseID]
+	o.ReleaseID = h.translated(o.ReleaseID)
 	return h.fakeHost.CreateReplica(ctx, o)
 }
 
 func (h *sharedHost) StartReplica(ctx context.Context, appID, releaseID string, index uint32) error {
-	return h.fakeHost.StartReplica(ctx, appID, translated[releaseID], index)
+	return h.fakeHost.StartReplica(ctx, appID, h.translated(releaseID), index)
 }
 
 func (h *sharedHost) StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error) {
-	return h.fakeHost.StopRelease(ctx, appID, translated[releaseID], grace)
+	return h.fakeHost.StopRelease(ctx, appID, h.translated(releaseID), grace)
 }
 
 func (h *sharedHost) RemoveRelease(ctx context.Context, appID, releaseID string) (uint32, error) {
-	return h.fakeHost.RemoveRelease(ctx, appID, translated[releaseID])
+	return h.fakeHost.RemoveRelease(ctx, appID, h.translated(releaseID))
 }
 
 func (h *sharedHost) ContainerLogs(ctx context.Context, o execclient.LogOptions, sink execclient.LogSink) error {
-	o.ReleaseID = translated[o.ReleaseID]
+	o.ReleaseID = h.translated(o.ReleaseID)
 	return h.fakeHost.ContainerLogs(ctx, o, sink)
 }
 
@@ -82,7 +92,7 @@ func (h *sharedHost) ContainerLogs(ctx context.Context, o execclient.LogOptions,
 func TestTwoServicesInOneApp(t *testing.T) {
 	first, second := newFixture(t), newFixture(t)
 	first.mustCreate(t)
-	host := &sharedHost{fakeHost: second.host, neighbour: first.host}
+	host := &sharedHost{engine: other, fakeHost: second.host, neighbour: first.host}
 	var err error
 	second.m, err = newManager(Options{
 		Store: second.store, Executor: host, Sealer: second.m.sealer, SourceCommit: testCommit, Memory: second.m.memory,
@@ -197,13 +207,13 @@ func TestEnginesShareNoNames(t *testing.T) {
 			e.volumePrefix, e.dockerfile, e.urlKey, e.backupAlarm}
 	}
 	seen := map[string]bool{}
-	for _, n := range append(names(postgres), names(other)...) {
+	for _, n := range slices.Concat(names(postgres), names(redis), names(other)) {
 		if n == "" || seen[n] {
 			t.Errorf("ad boş ya da ortak: %q", n)
 		}
 		seen[n] = true
 	}
-	if len(seen) != 20 {
+	if len(seen) != 30 {
 		t.Error(slices.Sorted(maps.Keys(seen)))
 	}
 }

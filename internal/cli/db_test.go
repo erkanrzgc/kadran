@@ -60,7 +60,8 @@ func TestDBCreateNeedsTheCreatedEvent(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, out, errOut := dbCLI()
-			if got := c.consumeDBCreate(&fakeDBStream{msgs: tc.msgs, err: tc.err}); got != tc.want {
+			stream := &fakeDBStream{msgs: tc.msgs, err: tc.err}
+			if got := c.consumeDBCreate(postgresService, func() (dbCreateEvent, error) { return stream.Recv() }); got != tc.want {
 				t.Errorf("çıkış %d, %d bekleniyordu", got, tc.want)
 			}
 			if !strings.Contains(out.String(), tc.stdout) || !strings.Contains(errOut.String(), tc.stder) {
@@ -122,7 +123,7 @@ func TestDBStatusSaysWhatToDoNext(t *testing.T) {
 		kadranv1.DatabaseStatus_DATABASE_STATUS_DELETING: "kadran db delete blog",
 	} {
 		c, out, _ := dbCLI()
-		c.printDatabase(&kadranv1.Database{AppId: "blog", Status: st, MemoryBytes: 256 << 20, DataVolume: "pgdata-x"})
+		c.printDatabase(postgresService, &kadranv1.Database{AppId: "blog", Status: st, MemoryBytes: 256 << 20, DataVolume: "pgdata-x"})
 		for _, w := range []string{want, "stopped", "256Mi", "pgdata-x", "NONE yet"} {
 			if !strings.Contains(out.String(), w) {
 				t.Errorf("%v: çıktıda %q yok:\n%s", st, w, out)
@@ -133,12 +134,12 @@ func TestDBStatusSaysWhatToDoNext(t *testing.T) {
 
 func TestDBDeleteTellsWhatIsLeft(t *testing.T) {
 	c, out, _ := dbCLI()
-	c.printDatabaseDeleted(&kadranv1.DeleteDatabaseResponse{AppId: "blog", DataVolume: "pgdata-x", UrlRemoved: true})
+	c.printDatabaseDeleted(postgresService, &kadranv1.DeleteDatabaseResponse{AppId: "blog", DataVolume: "pgdata-x", UrlRemoved: true})
 	if s := out.String(); !strings.Contains(s, "STILL ON DISK, in volume pgdata-x") || !strings.Contains(s, "DATABASE_URL was removed") {
 		t.Errorf("çıktı %q", s)
 	}
 	c, out, _ = dbCLI()
-	c.printDatabaseDeleted(&kadranv1.DeleteDatabaseResponse{AppId: "blog"})
+	c.printDatabaseDeleted(postgresService, &kadranv1.DeleteDatabaseResponse{AppId: "blog"})
 	if s := out.String(); strings.Contains(s, "ON DISK") || !strings.Contains(s, "left alone") {
 		t.Errorf("çıktı %q", s)
 	}
@@ -161,7 +162,7 @@ func TestDBBackupsList(t *testing.T) {
 		}
 	}
 	c, out, _ = dbCLI()
-	c.printDatabase(&kadranv1.Database{AppId: "blog", LastBackup: b})
+	c.printDatabase(postgresService, &kadranv1.Database{AppId: "blog", LastBackup: b})
 	if s := out.String(); strings.Contains(s, "NONE") || !strings.Contains(s, humanBytes(2<<20)) || !strings.Contains(s, "own disk") {
 		t.Errorf("durum çıktısı %q", s)
 	}
@@ -171,6 +172,8 @@ func TestDBUsageErrorsNeverDial(t *testing.T) {
 	for _, args := range [][]string{
 		{"db"}, {"db", "drop", "blog"}, {"db", "create"}, {"db", "status"}, {"db", "delete"}, {"db", "backup"}, {"db", "backups"},
 		{"db", "restore", "blog"}, {"db", "restore", "a", "b", "c", "d"}, {"db", "upgrade"},
+		{"redis"}, {"redis", "backup", "blog"}, {"redis", "create"}, {"redis", "status"}, {"redis", "delete"},
+		{"redis", "create", "-memory", "çok", "blog"}, {"redis", "delete", "blog", "sunucu", "-skip-backup"},
 		{"db", "create", "-memory", "çok", "blog"}, {"db", "create", "-cpu-millis", "4294967796", "blog"},
 	} {
 		c, dialed, _ := flagCLI(t)

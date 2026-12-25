@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uygulama veritabanını (K-171) GERÇEK kadrand, kadran-exec ve Docker ile
 # uçtan uca sınar: kurulum, durum, düşünce kalkma, açılış, yedek, geri yükleme,
-# sürüm geçişi, onarım, silme.
+# sürüm geçişi, onarım, silme. Aynı uygulamanın yanına Redis de kurulur (K-172).
 #
 # Root ister: yürütücü root çalışır, kadrand ise root çalışmayı reddeder.
 # Hacim kökü (/var/lib/kadran/volumes) nodev,nosuid bağlı olmalı. İmaj
@@ -18,6 +18,7 @@ readonly REPO_URL=https://github.com/erkanrzgc/kadran
 readonly RUN_USER=kadran-e2e-db
 readonly APP=e2edb
 readonly SERVER="kadran_${APP}_db_0"
+readonly REDIS="kadran_${APP}_redis_0"
 readonly VOLUMES="/var/lib/kadran/volumes/$APP"
 readonly WAIT=60
 # Var olmayan bir commit: sürüm geçişinde "eski sürüm" yerine geçer.
@@ -69,10 +70,11 @@ cleanup() {
         echo "── kadrand günlüğü" && tail -n 40 "$WORK/kadrand.log"
         echo "── yürütücü günlüğü" && tail -n 20 "$WORK/exec.log"
         echo "── Postgres günlüğü" && docker logs --tail 20 "$SERVER"
+        echo "── Redis günlüğü" && docker logs --tail 20 "$REDIS"
     fi >&2 2>&1
     docker ps -aq --filter "name=^kadran_${APP}_" | xargs -r docker rm -f >/dev/null 2>&1
     docker network rm "kadran-$APP" >/dev/null 2>&1
-    docker image rm "kadran/$APP:$SHA" "kadran/$APP:$OLD_SHA" >/dev/null 2>&1
+    docker image rm "kadran/$APP:$SHA" "kadran/$APP:$OLD_SHA" "kadran/$APP:redis-$SHA" >/dev/null 2>&1
     rm -rf "$VOLUMES" "$WORK"
     userdel "$RUN_USER"
 }
@@ -248,6 +250,55 @@ kadran db upgrade "$APP" "$TARGET" >"$WORK/repair" 2>&1
 check "onarım çıkış kodu" 0 "$?"
 wait_for data_intact && ok "imaj yeniden derlendi, veri yerinde" || bad "onarım: $(tail -n 5 "$WORK/repair")"
 
+echo "== Aynı uygulamaya Redis"
+before="$(started_at)"
+kadran redis create "$APP" "$TARGET" >"$WORK/redis-create" 2>&1
+check "redis create çıkış kodu" 0 "$?"
+contains "hazır dedi" "The Redis server of $APP is ready" "$(<"$WORK/redis-create")"
+contains "durum: çalışıyor" "Container : running" "$(kadran redis status "$APP" "$TARGET" 2>&1)"
+shown="$(kadran app show "$APP" "$TARGET" 2>&1)"
+contains "REDIS_URL eklendi" "REDIS_URL" "$shown"
+contains "DATABASE_URL duruyor" "DATABASE_URL" "$shown"
+redis_env() { docker inspect "$REDIS" --format '{{range .Config.Env}}{{println .}}{{end}}' | sed -n "s/^$1=//p"; }
+redis_password="$(redis_env KADRAN_DB_APP_PASSWORD)"
+redis_admin="$(redis_env KADRAN_DB_ADMIN_PASSWORD)"
+[[ ${#redis_password} -ge 32 && ${#redis_admin} -ge 32 ]] || {
+    fail=1
+    die "Redis parolaları okunamadı"
+}
+redis_cli() { docker exec -e "REDISCLI_AUTH=$redis_password" "$REDIS" valkey-cli "$@" 2>&1; }
+redis_intact() { [[ "$(redis_cli get kalici)" == 42 ]]; }
+redis_id() { docker inspect "$REDIS" --format '{{.Id}} {{.State.StartedAt}}' 2>/dev/null; }
+redis_back() { [[ -n "$(redis_id)" && "$(redis_id)" != "$1" ]] && redis_intact; }
+check "yazıldı" OK "$(redis_cli set kalici 42)"
+docker exec "$SERVER" getent hosts redis >/dev/null && ok "uygulama ağında redis adıyla bulunuyor" ||
+    bad "redis adı çözülmüyor"
+sleep 2 # günlük saniyede bir diske işleniyor
+was="$(redis_id)"
+docker kill "$REDIS" >/dev/null
+wait_for redis_back "$was" && ok "öldürülen Redis veriyle kalktı" || bad "öldürülen Redis kalkmadı"
+was="$(redis_id)"
+docker rm -f "$REDIS" >/dev/null
+wait_for redis_back "$was" && ok "silinen Redis veriyle kalktı" || bad "silinen Redis kalkmadı"
+contains "yeniden kurulan Redis de parola istiyor" NOAUTH "$(docker exec "$REDIS" valkey-cli ping 2>&1)"
+contains "app delete doğru komutu söylüyor" "kadran db delete" \
+    "$(kadran app delete "$APP" "$TARGET" 2>&1)"
+was="$(redis_id)"
+out="$(kadran redis delete "$APP" "$TARGET" 2>&1)"
+check "yedeksiz silme reddedildi" 1 "$?"
+contains "sebebi söylendi" "-skip-backup" "$out"
+check "reddedilen silme Redis'e dokunmadı" "$was" "$(redis_id)"
+kadran redis delete -skip-backup "$APP" "$TARGET" >"$WORK/redis-delete" 2>&1
+check "redis delete çıkış kodu" 0 "$?"
+sleep 6 # gözetmen silineni geri getirmemeli
+check "yalnız Postgres kaldı" "$SERVER" "$(docker ps -a --filter "name=^kadran_${APP}_" --format '{{.Names}}')"
+check "Redis verisi diskte" 1 "$(find "$VOLUMES" -path '*/redisdata-*' -name '*.manifest' 2>/dev/null | wc -l)"
+shown="$(kadran app show "$APP" "$TARGET" 2>&1)"
+lacks "REDIS_URL kaldırıldı" "REDIS_URL" "$shown"
+contains "DATABASE_URL yine duruyor" "DATABASE_URL" "$shown"
+[[ "$(started_at)" == "$before" ]] && data_intact && ok "Redis işleri Postgres'e dokunmadı" ||
+    bad "Postgres yeniden başladı ya da verisi değişti"
+
 echo "== Silme"
 kept="$(backup_files | wc -l)"
 before="$(started_at)"
@@ -275,7 +326,8 @@ check "durum artık veritabanı bulmuyor" 1 "$?"
 echo "== Kayıtlar"
 kadran audit verify "$TARGET" >"$WORK/verify" 2>&1
 check "iki denetim zinciri de sağlam" 0 "$?"
-if grep -aqF -e "$password" -e "$admin_password" "$WORK"/{create,restore,upgrade,repair,kadrand.log,exec.log,exec-audit.log}; then
+if grep -aqF -e "$password" -e "$admin_password" -e "$redis_password" -e "$redis_admin" \
+    "$WORK"/{create,redis-create,redis-delete,restore,upgrade,repair,kadrand.log,exec.log,exec-audit.log}; then
     bad "parola günlükte ya da çıktıda"
 else
     ok "parola günlüklerde ve kurulum çıktısında yok"

@@ -1,6 +1,7 @@
 package dbsetup
 
 import (
+	"bufio"
 	"encoding/binary"
 	"io"
 	"net"
@@ -18,6 +19,19 @@ func message(kind byte, body string) string {
 
 // answering, bağlanana başlangıç iletisini okuyup answer'ı yollayan sunucu.
 func answering(t *testing.T, answer string) string {
+	return serving(t, answer, func(conn net.Conn) {
+		var size [4]byte
+		_, _ = io.ReadFull(conn, size[:])
+		_, _ = io.CopyN(io.Discard, conn, int64(binary.BigEndian.Uint32(size[:]))-4)
+	})
+}
+
+// answeringLine, tek satırlık bir isteği okuyup answer'ı yollayan sunucu.
+func answeringLine(t *testing.T, answer string) string {
+	return serving(t, answer, func(conn net.Conn) { _, _ = bufio.NewReader(conn).ReadString('\n') })
+}
+
+func serving(t *testing.T, answer string, readRequest func(net.Conn)) string {
 	t.Helper()
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -30,9 +44,7 @@ func answering(t *testing.T, answer string) string {
 			if err != nil {
 				return
 			}
-			var size [4]byte
-			_, _ = io.ReadFull(conn, size[:])
-			_, _ = io.CopyN(io.Discard, conn, int64(binary.BigEndian.Uint32(size[:]))-4)
+			readRequest(conn)
 			_, _ = io.WriteString(conn, answer)
 			_ = conn.Close()
 		}

@@ -7,7 +7,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/dbsetup"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -26,22 +25,47 @@ type Databases interface {
 	Upgrade(ctx context.Context, appID string, p dbsetup.Progress) (store.AppDatabase, error)
 }
 
+// databaseService, bir uygulama servisinin yöneticisi ve API'de ona özgü adlar.
+type databaseService struct {
+	Databases
+	// action, denetim kayıtlarının başı: "<action>.create".
+	action string
+	// alarms, silinince kapanacak alarmların türleri.
+	alarms []string
+}
+
+// createDatabase, kurulumu yürütür ve sonucunu denetim zincirine yazar. Kayıt
+// çağıranın göndereceği yanıttan ÖNCE: istemci kopmuş olsa da servis kuruldu.
+func (s *Server) createDatabase(
+	ctx context.Context, svc databaseService, appID string, limits dbsetup.Limits, p dbsetup.Progress,
+) (*kadranv1.Database, error) {
+	action, tgt, params := svc.action+".create", appTarget(appID), map[string]string{}
+	release, err := s.acquireApp(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
+	defer release()
+
+	db, err := svc.Create(ctx, appID, limits, p)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, appError(err))
+	}
+	params["source_commit"] = db.SourceCommit
+	params["data_volume"] = db.DataVolume
+	params["memory_bytes"] = strconv.FormatUint(db.MemoryBytes, 10)
+	params["cpu_millis"] = strconv.FormatUint(uint64(db.CPUMillis), 10)
+	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
+		return nil, err
+	}
+	return databaseToProto(db, true), nil
+}
+
 // CreateDatabase, uygulamaya bir Postgres kurar ve ilerleyişini akıtır.
 func (s *Server) CreateDatabase(
 	req *kadranv1.CreateDatabaseRequest,
 	stream grpc.ServerStreamingServer[kadranv1.CreateDatabaseResponse],
 ) error {
-	const action = "db.create"
-	ctx, appID := stream.Context(), req.GetAppId()
-	tgt, params := appTarget(appID), map[string]string{}
-
-	release, err := s.acquireApp(ctx, appID)
-	if err != nil {
-		return s.completed(ctx, action, tgt, params, err)
-	}
-	defer release()
-
-	db, err := s.databases.Create(ctx, appID, dbsetup.Limits{
+	created, err := s.createDatabase(stream.Context(), s.databases, req.GetAppId(), dbsetup.Limits{
 		MemoryBytes: req.GetMemoryBytes(), CPUMillis: req.GetCpuMillis(),
 	}, dbsetup.Progress{
 		Step: func(text string) error {
@@ -58,19 +82,10 @@ func (s *Server) CreateDatabase(
 		},
 	})
 	if err != nil {
-		return s.completed(ctx, action, tgt, params, appError(err))
-	}
-	params["source_commit"] = db.SourceCommit
-	params["data_volume"] = db.DataVolume
-	params["memory_bytes"] = strconv.FormatUint(db.MemoryBytes, 10)
-	params["cpu_millis"] = strconv.FormatUint(uint64(db.CPUMillis), 10)
-
-	// Kayıt gönderimden ÖNCE: istemci kopmuş olsa da veritabanı kuruldu.
-	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
 		return err
 	}
 	return stream.Send(&kadranv1.CreateDatabaseResponse{
-		Event: &kadranv1.CreateDatabaseResponse_Created{Created: databaseToProto(db, true)},
+		Event: &kadranv1.CreateDatabaseResponse_Created{Created: created},
 	})
 }
 
@@ -161,12 +176,10 @@ func (s *Server) UpgradeDatabase(
 	})
 }
 
-// GetDatabase, veritabanının durumunu okur. Kilit almaz: süren bir kurulumun
+// databaseStatus, servisin durumunu okur. Kilit almaz: süren bir kurulumun
 // durumu da okunabilmeli.
-func (s *Server) GetDatabase(
-	ctx context.Context, req *kadranv1.GetDatabaseRequest,
-) (*kadranv1.GetDatabaseResponse, error) {
-	st, err := s.databases.Status(ctx, req.GetAppId())
+func (s *Server) databaseStatus(ctx context.Context, svc databaseService, appID string) (*kadranv1.Database, error) {
+	st, err := svc.Status(ctx, appID)
 	if err != nil {
 		return nil, appError(err)
 	}
@@ -175,6 +188,17 @@ func (s *Server) GetDatabase(
 		if db.LastBackup, err = databaseBackupToProto(st.Backups[0]); err != nil {
 			return nil, appError(err)
 		}
+	}
+	return db, nil
+}
+
+// GetDatabase, uygulamanın Postgres'inin durumunu okur.
+func (s *Server) GetDatabase(
+	ctx context.Context, req *kadranv1.GetDatabaseRequest,
+) (*kadranv1.GetDatabaseResponse, error) {
+	db, err := s.databaseStatus(ctx, s.databases, req.GetAppId())
+	if err != nil {
+		return nil, err
 	}
 	return &kadranv1.GetDatabaseResponse{Database: db}, nil
 }
@@ -226,37 +250,44 @@ func (s *Server) ListDatabaseBackups(
 	return resp, nil
 }
 
-// DeleteDatabase, veritabanını kaldırır; veri diskte kalır.
-func (s *Server) DeleteDatabase(
-	ctx context.Context, req *kadranv1.DeleteDatabaseRequest,
-) (*kadranv1.DeleteDatabaseResponse, error) {
-	const action = "db.delete"
-	appID := req.GetAppId()
-	tgt := appTarget(appID)
-	params := map[string]string{"skip_backup": strconv.FormatBool(req.GetSkipBackup())}
+// deleteDatabase, servisi kaldırır; veri diskte kalır.
+func (s *Server) deleteDatabase(
+	ctx context.Context, svc databaseService, appID string, skipBackup bool,
+) (dbsetup.Deleted, error) {
+	action, tgt := svc.action+".delete", appTarget(appID)
+	params := map[string]string{"skip_backup": strconv.FormatBool(skipBackup)}
 
 	release, err := s.acquireApp(ctx, appID)
 	if err != nil {
-		return nil, s.completed(ctx, action, tgt, params, err)
+		return dbsetup.Deleted{}, s.completed(ctx, action, tgt, params, err)
 	}
 	defer release()
 
-	deleted, err := s.databases.Delete(ctx, appID, req.GetSkipBackup())
+	deleted, err := svc.Delete(ctx, appID, skipBackup)
 	if err != nil {
-		return nil, s.completed(ctx, action, tgt, params, appError(err))
+		return dbsetup.Deleted{}, s.completed(ctx, action, tgt, params, appError(err))
 	}
-	// Gözetmen artık bu veritabanına bakmıyor; açık alarmlarını başka kapatan yok.
+	// Gözetmen artık bu servise bakmıyor; açık alarmlarını başka kapatan yok.
 	if s.alarms != nil {
-		s.alarms.Clear(ctx, alarm.KindDatabaseDown+":"+appID)
-		s.alarms.Clear(ctx, dbsetup.BackupAlarmID(appID))
+		for _, kind := range svc.alarms {
+			s.alarms.Clear(ctx, kind+":"+appID)
+		}
 	}
 	params["data_volume_kept"] = deleted.DataVolume
 	params["url_removed"] = strconv.FormatBool(deleted.URLRemoved)
-	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
+	return deleted, s.completed(ctx, action, tgt, params, nil)
+}
+
+// DeleteDatabase, uygulamanın Postgres'ini kaldırır.
+func (s *Server) DeleteDatabase(
+	ctx context.Context, req *kadranv1.DeleteDatabaseRequest,
+) (*kadranv1.DeleteDatabaseResponse, error) {
+	deleted, err := s.deleteDatabase(ctx, s.databases, req.GetAppId(), req.GetSkipBackup())
+	if err != nil {
 		return nil, err
 	}
 	return &kadranv1.DeleteDatabaseResponse{
-		AppId: appID, DataVolume: deleted.DataVolume, UrlRemoved: deleted.URLRemoved,
+		AppId: req.GetAppId(), DataVolume: deleted.DataVolume, UrlRemoved: deleted.URLRemoved,
 	}, nil
 }
 

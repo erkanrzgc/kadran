@@ -13429,4 +13429,23 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
   uygulamanın iki servisi aynı kilidi beklediği için ikincisi açılışta atlanırdı (testte 1 yerine 0 başlatma). Postgres için
   tek davranış değişikliği budur.
 - Bağımsız inceleme: ciddi bulgu yok; açılış kilidi ve test boşlukları oradan çıktı.
-- PR 2'ye kalan: `app delete` kayıtsız bir Redis konteyneri görünce `kadran db delete` öneriyor; doğru komutu göstermeli.
+- PR 2'ye kalan: `app delete` kayıtsız bir Redis konteyneri görünce `kadran db delete` öneriyor; doğru komutu göstermeli
+  (PR 2'de düzeldi).
+
+**PR 2, kurulum ve gözetim (dal `app-redis-setup`).** `kadran redis create|status|delete`; yedek PR 3'te.
+
+- Ayrı üç RPC var, `*Database` isteklerine "hangi servis" alanı eklenmedi: v0.17.0 sunucusu bilmediği alanı yok sayar ve
+  `redis delete` uygulamanın Postgres'ini silerdi. Eski sunucu yeni RPC'ye `Unimplemented` der, CLI yükseltmeyi söyler.
+- Redis parolalarını diskinde tutmuyor. Gözetmenin yeniden kurduğu konteynere de verilirler; Postgres'inki değişmedi (döküm
+  aynı).
+- İmajın adı `kadran/<uygulama>:redis-<commit>`: aynı commit'li uygulama sürümüyle ve Postgres imajıyla çakışmaz.
+- Hazır bir Redis yalnız `-skip-backup` ile silinir. Bu sürüm onu yedekleyemiyor; sessizce yedeksiz silmek yerine reddeder.
+- Yoklama parolasız `PING` yollar, sağlıklı yanıt `NOAUTH`tur. Parola sormayan sunucu bozuk sayılır.
+- İmaj denetiminde ölçülenler (Docker Desktop, 128 MB, 0,5 çekirdek; `scripts/check-redis-image.sh`):
+  - Veri yüklenirken parolasız istek yine `NOAUTH`, parolalı istek `LOADING` alıyor. Yoklama yüklemeyi göremez; o sırada
+    uygulama kısa süre `LOADING` hatası görebilir.
+  - Sınır dolunca ayrı ayrı yazmalar `OOM` hatası alıyor, sunucu ayakta kalıyor ve günlüğünü küçültebiliyor. Bellek sınırına
+    komut başlarken bakıldığı için tek bir büyük Lua betiği onu aştı ve çekirdek sunucuyu öldürdü; gözetmen yeniden başlatır.
+  - Docker, dışarı port açılmış bir konteynere başka ağlardan da izin veriyor. Kadran port açmadığı için etkilenmez.
+  - BullMQ 5.34.0 uygulamanın kısıtlı kullanıcısıyla kuyruk, işçi ve olay dinleyicisi olarak çalıştı.
+- Ölçülmedi: `vm.overcommit_memory=0` (yerelde 1; betik CI'da değeri yazar), gerçek sunucu.

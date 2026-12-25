@@ -1,6 +1,6 @@
 // Package dbsetup, bir uygulamanın kendi veritabanını kurar, durumunu okur ve
-// kaldırır (K-171). Servisleri ayıran değerler engine'dedir (K-172); kayıt
-// tablosu ve Restore bugün yalnız Postgres içindir.
+// kaldırır (K-171, K-172). Servisleri ayıran değerler engine'dedir. Redis'te
+// bugün yalnız kurulum, durum, silme ve onarım var.
 //
 // Çağıran, Create, Delete, Restore, Upgrade ve Revive boyunca uygulamanın kilidini
 // (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
@@ -24,7 +24,8 @@ import (
 	"github.com/erkanrzgc/kadran/internal/vault"
 )
 
-// İmajların giriş betiğinin okuduğu değişkenler (deploy/postgres/entrypoint.sh).
+// İmajların giriş betiğinin okuduğu değişkenler (deploy/postgres ve
+// deploy/redis altındaki entrypoint.sh).
 // Tür de değişkenle veriliyor: yürütücü komut kabul etmiyor.
 const (
 	envMode          = "KADRAN_DB_MODE"

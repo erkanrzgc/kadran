@@ -13312,6 +13312,11 @@ Dört yeni mutant (`mutate-env.sh`), hepsi yakalandı. Canlı sunucuda denenmedi
 Tasarım: `docs/specs/2026-12-23-uygulama-postgres-design.md` (kullanıcı onayı 24 Aralık). Dört PR; yedek ve
 geri yükleme olmadan yayınlanmaz.
 
+**Durum:** dördü de main'de: koruma PR #53 → `09636c0`, kurulum PR #54 → `931ba2d`, yedek PR #55 → `af9cbcb`, geri
+yükleme ve sürüm geçişi PR #56 → `a343556` (24-25 Aralık, her birinde CI yeşil). v0.17.0'a giriyor. Geri yükleme ve sürüm
+geçişi CI'da gerçek Docker'da ilk koşuda geçti; yeni imaj açılmayınca eskiye dönme yalnız sahte sunucuyla denendi. Canlı
+sunucuda denenmedi.
+
 **PR 1, koruma (dal `app-postgres`).** Veritabanı, uygulamanın kendi `app_id`'si altında ayrılmış `db`
 sürüm adıyla çalışacak (tek seferlik işler `dbjob`). Dağıtım, budama ve silme "etkin sürüm değil" dedikleri
 her konteyneri durduruyor ya da kaldırıyor; testte düzeltmeden önce `app delete` veritabanı varken

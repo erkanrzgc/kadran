@@ -3,7 +3,15 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
-## Unreleased
+## v0.17.0 — 2026-12-25
+
+An app can now have its own Postgres database, with nightly backups, restore and upgrades (K-171).
+It is tested against real Docker, including killing the work halfway, but it has not run on a live
+server yet: try it with data you can afford to lose first. The protocol stays 3, so this client
+works with a v0.16.0 server and a v0.16.0 client works with a v0.17.0 server; the `db` commands need
+v0.17.0 on both sides. The upgrade does not restart the reverse proxy. The
+desktop app is still not among the release files: build it from source in `desktop/` (see the
+[desktop guide](docs/guides/desktop.md)).
 
 ### Added
 
@@ -12,8 +20,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   it. `db status` and `db delete` show and remove it; the data files stay on disk.
 - Nightly database backups at 22:30 UTC, seven kept, with a `database_backup` alarm when one fails or is
   overdue. `db backup` takes one now, `db backups` lists them (K-171).
-- `db restore <app> <backup>` goes back to a backup. The current data is backed up and stays in use until the last step. `db upgrade <app>`
-  moves a database to the Postgres image of the server's version and goes back if it does not start (K-171).
+- `db restore <app> <backup>` goes back to a backup. The current data is backed up and stays in use until the
+  last step. Some databases that work fine cannot be restored this way: read
+  [App databases](README.md#app-databases) before you rely on it (K-171).
+- `db upgrade <app>` moves a database to the Postgres image of the server's version and goes back if it does
+  not start (K-171).
 - A `database_down` alarm when a database does not stay up. After a server restart databases start before
   apps (K-171).
 

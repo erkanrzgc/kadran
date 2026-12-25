@@ -299,7 +299,7 @@ variables, visible through `docker inspect` on the host.
 | `prune [-dry-run] <app>\|-all` | Remove old releases' containers |
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
-| `db create\|status\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
+| `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
@@ -705,7 +705,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      KADRAN_VERSION: v0.16.0  # the release your server runs
+      KADRAN_VERSION: v0.17.0  # the release your server runs
     steps:
       - name: Download and verify kadran
         working-directory: ${{ runner.temp }}

@@ -2,7 +2,8 @@
 
 Karar kaydı: K-172 (uygulama başlayınca açılır). Tasarım konuşması 25 Aralık 2026.
 **(kullanıcı)** onun kararını, **(benim kararım)** bu belgede verdiğim kararı gösterir.
-**Durum: ONAY BEKLİYOR.** Deneme yapılmadı; "ölçülecek" yazan her şey varsayımdır.
+**Durum: ONAYLANDI (kullanıcı, 25 Aralık 2026).** Deneme aynı gün yapıldı
+(aşağıda); "ölçülecek" yazan her şey hâlâ varsayımdır.
 
 ## Neden
 
@@ -56,6 +57,28 @@ kullanılan Redis biraz disk harcar; önbellek kurulup kuyruk olarak kullanılan
 
 Taşıma davranış değiştirmez; kanıtı, Postgres'in bugünkü testleri, mutantları ve gerçek Docker denetimidir.
 
+## Denemede ölçülenler
+
+25 Aralık 2026, geliştirme makinesinde Docker 29.9.3, `valkey/valkey:9-trixie` (9.2.2). Kısıtlar `dockerdrv`'dekiyle aynı:
+`CapDrop ALL`, `no-new-privileges`, 512 süreç; 128 MB, 0,5 çekirdek. Sunucularda hiçbiri denenmedi.
+
+| Soru | Sonuç |
+|---|---|
+| Resmi imaj olduğu gibi kalkıyor mu? | Hayır: root başlıyor, kullanıcı değiştiremiyor, çıkış 127. `USER 999` ile kalkıyor, etkin yetenek 0 |
+| `SIGKILL` sonrası? | 50.000 anahtar yerinde, özet aynı, 1,5 sn'de hazır (son yazmadan 1,2 sn sonra öldürüldü). Düzgün durma 0,6 sn |
+| Bellek dolunca? | Yeni yazma reddediliyor, okuma çalışıyor, anahtar sayısı düşmüyor |
+| Günlük küçültülürken konteyner ölüyor mu? | Hayır. Sınır 64, 80 ve 96 MB iken, neredeyse doluyken bütün anahtarların üzerine yazıldı; ek bellek en çok 18 MB. En kötü durum değil: küçültme yazmadan önce bitti |
+| Doluyken ve yazılırken yedek? | Alındı, konteyner ölmedi |
+| Yazılırken alınan yedek tutarlı mı? | Evet: hep birlikte artan iki sayaç, 206.638 artışın ortasında alınan yedekte eşit |
+| Yarım yedek yakalanıyor mu? | `valkey-check-rdb` yarısı, son baytı eksik ve tek baytı bozuk dosyayı yakalıyor (çıkış 1; sağlamda 0) |
+| **AOF açıkken yalnız RDB konursa?** | **Boş açılıyor (0 anahtar) ve hazır görünüyor.** AOF kapalı açılınca 100.004 anahtar, özet aynı; sonra AOF açılıp yeniden başlatılınca da aynı |
+| Uygulama kullanıcısı yönetebiliyor mu? | Hayır: ayar değiştirme, kapatma, çoğaltma, `sync`, `acl`, `monitor` reddedildi; `INFO`, `CONFIG GET`, `KEYS`, `EVAL` çalışıyor |
+| Başka ağdan erişim? | Adla da IP ile de yok; aynı ağdan var (kontrol) |
+| Parolasız `PING`? | `NOAUTH` yanıtı geliyor; sağlık denetimi bunu kullanabilir |
+
+Ölçülmedi: `vm.overcommit_memory` 0 iken arka plan kaydı (deneme makinesinde ve GCP'de 1, Hetzner'de 0), gerçek kuyruk
+kitaplığı, yükleme sürerken gelen yanıt, Oracle.
+
 ## Tasarım
 
 ### 1. İmaj
@@ -85,15 +108,16 @@ Sınır bugün dolu (2991 satırda 2991); ölçülen yeni sayıyla **kullanıcı
   Her yazmada diske işlemek seçilmedi: küçük sunucularda çok yavaş olurdu.
 - Bellek dolunca `noeviction`: yeni yazma hata alır, var olan veri silinmez.
 - Redis'in sınırı konteynerinkinden düşük tutulur. Günlük küçültülürken bellek geçici olarak artar; pay bırakılmazsa çekirdek
-  Redis'i öldürür. Oran ve varsayılan sınır ölçülecek (başlangıç tahmini: 128 MB konteyner).
-- Sunucunun çekirdek ayarı (`vm.overcommit_memory`) **değiştirilmez**; varsayılan ayarda arka plan kaydının çalıştığı
-  ölçülecek.
+  Redis'i öldürür. Varsayılan: konteyner 128 MB, Redis'in sınırı bunun
+  %62,5'i, yani 80 MB.
+- Sunucunun çekirdek ayarı (`vm.overcommit_memory`) **değiştirilmez**; varsayılan ayarda (0) arka plan kaydının çalıştığı
+  ölçülecek: Hetzner'de değer 0.
 
 ### 5. Parolalar
 
 `default` kullanıcısı uygulamanındır, çünkü bazı eski istemciler adresteki kullanıcı adını desteklemez. Yönetim komutlarını
-(kapatma, ayar değiştirme, çoğaltma, modül) çalıştıramaz. Kuyruk araçlarının okuduğu bilgi komutları açık kalır; tam liste
-gerçek istemcilerle ölçülecek. Yedek için ayrı bir yönetici vardır. Parolalar `kadrand`'da üretilir, mühürlenir, ekrana ve günlüğe
+(kapatma, ayar değiştirme, çoğaltma, modül) çalıştıramaz. Kuyruk araçlarının okuduğu bilgi komutları açık kalır; denenen
+izinler çalıştı, tam liste gerçek istemcilerle ölçülecek. Yedek için ayrı bir yönetici vardır. Parolalar `kadrand`'da üretilir, mühürlenir, ekrana ve günlüğe
 yazılmaz. `REDIS_URL` uygulamada zaten varsa kurulum reddeder.
 
 ### 6. Yedek
@@ -107,12 +131,12 @@ yazılmaz. `REDIS_URL` uygulamada zaten varsa kurulum reddeder.
 
 Postgres'teki sıra: hazırla, yedekle, değiştir.
 
-1. Yedek **yeni bir diske** yüklenir ve orada açılıp okunur; çalışan Redis'e dokunulmaz.
+1. Yedek **yeni bir diske** konur, orada önce AOF kapalı açılır, sonra AOF'a çevrilir ve okunur; çalışan Redis'e dokunulmaz.
 2. Bugünkü halin yedeği alınır; alınamazsa durulur.
 3. Redis yeni diskle yeniden kurulur ve gerçek bir giriş denenir. Açılmazsa eski diske dönülür. Eski disk silinmez.
 
-**Bilinen tuzak:** AOF açıkken yalnız RDB dosyası konan bir sunucu boş açılabilir ve sağlıklı görünür. Bu yüzden 1. adım
-anahtar sayısını yedektekiyle karşılaştırır. Davranış ölçülecek.
+**Ölçülen tuzak:** AOF açıkken yalnız RDB dosyası konan sunucu boş açılıyor ve sağlıklı görünüyor. Bu yüzden 1. adım anahtar
+sayısını yedektekiyle karşılaştırır; tutmazsa geri yükleme durur.
 
 2 ile 3 arasında yazılanlar yeni veriye geçmez, eski diskte kalır. Komut bunu söyler.
 
@@ -143,7 +167,7 @@ başlatılır; çalışan ama yanıt vermeyen yeniden başlatılmaz, alarm veril
 
 ## İş sırası
 
-Önce atılacak bir denemeyle "ölçülecek" satırlar kapanır ve belge düzeltilir. Sonra dört PR **(benim kararım)**:
+Atılacak deneme yapıldı ve belge düzeltildi. Sırada dört PR var **(benim kararım)**:
 
 1. Ortak çekirdek: davranış değişmeden taşıma.
 2. Yürütücü eki, imaj, `redis create/status/delete`, sağlık.

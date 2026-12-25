@@ -1,0 +1,319 @@
+kurulum
+  > Building the Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  > Starting the database
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_APP_PASSWORD KADRAN_DB_MODE=server
+  start blog/db/0
+  > Checking the login
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = <nil>
+ikinci kurulum
+
+  = rpc error: code = FailedPrecondition desc = app blog already has a database
+yedek
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261225T233000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = <nil>
+geri yükleme
+  > Loading 20261225T233000Z next to the current data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_APP_PASSWORD KADRAN_DB_BACKUP_NAME=20261225T233000Z KADRAN_DB_BACKUP_SHA256 KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=load
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Backing up the current data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T003000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP=20261225T233000Z KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Switching to the restored data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=swap
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = <nil>
+olmayan yedek
+
+  = rpc error: code = FailedPrecondition desc = there is no backup named "20200101T000000Z" — list them with: kadran db backups blog
+aynı sürüme yükseltme
+  > Rebuilding the current Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = <nil>
+açılmayan sürüme yükseltme
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Building the new Postgres image
+  build blog/db github.com/erkanrzgc/kadran@dddd deploy/postgres/Dockerfile
+  > Backing up the current data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T013000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Restarting the database
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  logs blog/db tail 20 follow false
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = rpc error: code = FailedPrecondition desc = the new version failed (it did not accept a login), the database is back on the old one
+yükseltme
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Building the new Postgres image
+  build blog/db github.com/erkanrzgc/kadran@dddd deploy/postgres/Dockerfile
+  > Backing up the current data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T023000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Restarting the database
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = <nil>
+durmuşu başlatma
+  start blog/db/0
+  = <nil>
+çalışanı başlatma
+
+  = the database changed since it was checked
+kaybolanı kurma
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  = <nil>
+düşen yedek
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T033000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = rpc error: code = FailedPrecondition desc = the backup of blog did not finish — the server log has the reason
+yedeksiz silinemez
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T043000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = rpc error: code = FailedPrecondition desc = the final backup failed, nothing was deleted (rpc error: code = FailedPrecondition desc = the backup of blog did not finish — the server log has the reason) — to delete the database without it, add -skip-backup
+düşen yüklemede geri yükleme
+  > Loading 20261225T233000Z next to the current data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_APP_PASSWORD KADRAN_DB_BACKUP_NAME=20261225T233000Z KADRAN_DB_BACKUP_SHA256 KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=load
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=discard
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = rpc error: code = FailedPrecondition desc = the backup could not be loaded, the data was not changed — the reason is above
+girişi bozuk yükseltme
+  > Rebuilding the current Postgres image
+  build blog/db github.com/erkanrzgc/kadran@dddd deploy/postgres/Dockerfile
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  logs blog/db tail 20 follow false
+  = rpc error: code = FailedPrecondition desc = the database did not accept a login, nothing was upgraded — it may be stopped, or its password was changed; its last log lines are above
+meşgul
+
+  = another job is running on the database of blog, probably a backup — try again when it ends
+silme
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@dddd port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T053000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  stop blog/db 50s
+  remove blog/db
+  = <nil>
+olmayanı silme
+
+  = the app has no database: blog
+olmayanı yedekleme
+
+  = the app has no database: blog
+girişsiz kurulum
+  > Building the Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  > Starting the database
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_APP_PASSWORD KADRAN_DB_MODE=server
+  start blog/db/0
+  > Checking the login
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  logs blog/db tail 20 follow false
+  = rpc error: code = FailedPrecondition desc = the database started but did not accept a login — its last log lines are above. Run create again to continue, or start over after: kadran db delete blog
+kotayla sürdürme
+
+  = rpc error: code = FailedPrecondition desc = an unfinished setup uses 256 MB of memory and 500 millicpu — run create without limits to finish it, or start over after: kadran db delete blog
+hazır olmayanı yedekleme
+
+  = rpc error: code = FailedPrecondition desc = the database of blog is not ready
+hazır olmayanı yükseltme
+
+  = rpc error: code = FailedPrecondition desc = the database of blog is not ready
+hazır olmayanı geri yükleme
+
+  = rpc error: code = FailedPrecondition desc = the database of blog is not ready
+silinirken kurulum
+
+  = rpc error: code = FailedPrecondition desc = the database of blog is being deleted — finish with: kadran db delete blog
+az bellek
+
+  = rpc error: code = FailedPrecondition desc = a database needs at least 256 MB of memory
+az işlemci
+
+  = rpc error: code = FailedPrecondition desc = a database needs at least 500 millicpu
+çok işlemci
+
+  = rpc error: code = FailedPrecondition desc = the server has 2000 millicpu, 9000 requested
+boş bellek yok
+
+  = rpc error: code = FailedPrecondition desc = the database would get 256 MB of memory but the server has only 1 MB free
+bellek okunamadı
+
+  = rpc error: code = FailedPrecondition desc = could not read the server's free memory
+commit bilinmiyor
+
+  = rpc error: code = FailedPrecondition desc = this server does not know which commit it was built from — databases need a release build
+derlenemedi
+  > Building the Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  = could not build the database image: bağlantı koptu
+imaj kimliği yok
+  > Building the Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  = the executor did not confirm the database image
+kayıtsız konteyner
+
+  = rpc error: code = FailedPrecondition desc = app blog has a database container Kadran has no record of — remove it first with: kadran db delete blog

@@ -151,7 +151,7 @@ mutate "surdurmede kota farki yok sayiliyor" "$C" ./internal/dbsetup/ \
 
 mutate "ayrilmis disk adi reddedilmiyor" "$C" ./internal/dbsetup/ \
     "TestCreateRefusesUnsafe" \
-    "s=s.replace('if appdb.ReservedVolume(v.Name) {','if v.Name == app.ID {',1)"
+    "s=s.replace('if appdb.ReservedVolume(v.Name) {','if appdb.ReservedVolume(app.ID) {',1)"
 
 mutate "kayitsiz konteynerin ustune kuruluyor" "$C" ./internal/dbsetup/ \
     "TestCreateRefusals" \
@@ -255,7 +255,7 @@ mutate "okunamayan durum durmus sayiliyor" "$H" ./internal/health/ \
 
 mutate "kilit alinmadan baslatiliyor" "$H" ./internal/health/ \
     "TestBusyApp" \
-    "s=s.replace('postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		return false\n	}\n	defer release()','postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		release = func() {}\n	}\n	defer release()',1)"
+    "s=s.replace('postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		return true\n	}\n	defer release()','postponed\x22, \x22app\x22, db.AppID, \x22error\x22, err)\n		release = func() {}\n	}\n	defer release()',1)"
 
 mutate "degisen veritabani deneme sayiliyor" "$H" ./internal/health/ \
     "TestChangedDatabase" \
@@ -438,6 +438,18 @@ mutate "servisler ayni alarm kimligini kullaniyor" "$H" ./internal/health/ "$WT"
 
 mutate "takilan servis otekini bekletiyor" "$H" ./internal/health/ "$WT" \
     "s=s.replace('services.Go(func() { run(w) })','run(w)',1)"
+
+mutate "kilidi bekleyen servis acilista atlaniyor" "$H" ./internal/health/ "TestStartupStartsBoth" \
+    "a,b=s.split('database start postponed',1); b=_S(b); s=a+'database start postponed'+str.replace(b,'return true','return false',1)"
+
+mutate "izleyiciler durumu paylasiyor" "$H" ./internal/health/ "$WT" \
+    "s=s.replace('st, ok := s.databaseStates[db.AppID]','s.databaseStates = s.services[0].databaseStates; st, ok := s.databaseStates[db.AppID]',1)"
+
+mutate "ikinci servisin yoklamasi Postgres kapisina" "$V" ./internal/dbsetup/ "$ST" \
+    "s=s.replace('uint64(m.engine.port)','uint64(postgresPort)',1)"
+
+mutate "ikinci servisin yedegi Postgres alarmini kapatiyor" "$N" ./internal/dbsetup/ "$ST" \
+    "s=s.replace('n.alarms.Clear(ctx, n.m.engine.backupAlarmID(appID))','n.alarms.Clear(ctx, BackupAlarmID(appID))',1)"
 
 restore
 echo

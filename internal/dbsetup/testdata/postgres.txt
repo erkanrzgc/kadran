@@ -317,3 +317,142 @@ imaj kimliği yok
 kayıtsız konteyner
 
   = rpc error: code = FailedPrecondition desc = app blog has a database container Kadran has no record of — remove it first with: kadran db delete blog
+gece yedeği için kurulum
+  > Building the Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  > Starting the database
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_APP_PASSWORD KADRAN_DB_MODE=server
+  start blog/db/0
+  > Checking the login
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = <nil>
+gece alarmı
+  alarm database_backup:blog | database_backup | blog | kritik | the nightly backup of this app's database is failing or overdue — see the backups there are with: kadran db backups blog
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T003000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  kapandı database_backup:blog
+  = <nil>
+konteyneri kaybolanı yükseltme
+  > Rebuilding the current Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  > Starting the missing database container
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Building the new Postgres image
+  build blog/db github.com/erkanrzgc/kadran@eeee deploy/postgres/Dockerfile
+  > Backing up the current data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@cccc port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T013000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Restarting the database
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@eeee port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@eeee port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  = <nil>
+geri de dönülemeyen yükseltme
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@eeee port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Building the new Postgres image
+  build blog/db github.com/erkanrzgc/kadran@9999 deploy/postgres/Dockerfile
+  > Backing up the current data
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@eeee port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only false
+    env KADRAN_DB_ADMIN_PASSWORD KADRAN_DB_BACKUP_NAME=20261226T023000Z KADRAN_DB_JOB_TOKEN KADRAN_DB_KEEP_BACKUP= KADRAN_DB_MODE=backup
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  > Restarting the database
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@9999 port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@9999 port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  logs blog/db tail 20 follow false
+  stop blog/db 50s
+  remove blog/db
+  create blog/db@eeee port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdata-RASTGELE at /var/lib/postgresql read-only false
+    env KADRAN_DB_MODE=existing
+  start blog/db/0
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  create blog/dbjob@eeee port 5432, {MemoryBytes:268435456 CPUMillis:500 BlkioWeight:500}, 1 disk: pgdump at /var/lib/postgresql read-only true
+    env KADRAN_DB_APP_PASSWORD KADRAN_DB_JOB_TOKEN KADRAN_DB_MODE=check
+  start blog/dbjob/0
+  logs blog/dbjob tail 1000 follow true
+  logs blog/dbjob tail 20 follow false
+  stop blog/dbjob 5s
+  remove blog/dbjob
+  logs blog/db tail 20 follow false
+  = rpc error: code = FailedPrecondition desc = the new version failed (it did not accept a login) and the old one no longer accepts a login — the data is still on disk, see: kadran db status blog
+DATABASE_URL var
+
+  = rpc error: code = FailedPrecondition desc = app blog already has a DATABASE_URL — remove it first with: kadran app update -env-rm DATABASE_URL blog
+commit uygulamanın
+
+  = rpc error: code = FailedPrecondition desc = app blog has a release of commit cccccccccccccccccccccccccccccccccccccccc, the commit this server was built from — its image and the database image would get the same name
+derleme izni yok
+  > Building the Postgres image
+  build blog/db github.com/erkanrzgc/kadran@cccc deploy/postgres/Dockerfile
+  = rpc error: code = FailedPrecondition desc = the server may not build the database image (izin yok) — add erkanrzgc/kadran to the executor's --allow-repo list and try again
+ayrılmış disk
+
+  = rpc error: code = FailedPrecondition desc = app eski has a volume named "pgdump" — that name is reserved for its database

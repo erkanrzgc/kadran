@@ -25,7 +25,7 @@ var other = engine{
 		s["OTHER_URL"] = s[store.DatabaseURLKey]
 		return s
 	},
-	probe: func(context.Context, string) (State, string) { return Starting, "other" },
+	probe: func(_ context.Context, addr string) (State, string) { return Starting, addr },
 }
 
 // sharedHost, iki servisi aynı uygulamada gösterir: listede komşunun
@@ -82,7 +82,21 @@ func TestTwoServicesInOneApp(t *testing.T) {
 	first, second := newFixture(t), newFixture(t)
 	first.mustCreate(t)
 	host := &sharedHost{fakeHost: second.host, neighbour: first.host}
-	second.m.exec, second.m.engine, second.m.probe = host, other, other.probe
+	var err error
+	second.m, err = newManager(Options{
+		Store: second.store, Executor: host, Sealer: second.m.sealer, SourceCommit: testCommit, Memory: second.m.memory,
+	}, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := second.store.UpdateApp(t.Context(), "blog", store.AppUpdate{Env: map[string]string{"OTHER_URL": "x"}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err = second.create(t.Context(), Limits{})
+	wantRefusal(t, err, "-env-rm OTHER_URL")
+	if _, err := second.store.UpdateApp(t.Context(), "blog", store.AppUpdate{EnvRemove: []string{"OTHER_URL"}}); err != nil {
+		t.Fatal(err)
+	}
 
 	db, err := second.create(t.Context(), Limits{})
 	if err != nil {
@@ -97,18 +111,14 @@ func TestTwoServicesInOneApp(t *testing.T) {
 	if second.steps[0] != "Building the Other image" {
 		t.Errorf("adımlar %v", second.steps)
 	}
-	for i, want := range []struct{ release, volume string }{{"other", db.DataVolume}, {"otherjob", "otherdump"}} {
-		o := host.created[i]
-		if o.ReleaseID != want.release || o.ContainerPort != 7000 ||
-			o.Volumes[0].VolumeName != want.volume || o.Volumes[0].MountPath != "/other" {
-			t.Errorf("konteyner %d: %+v", i, o)
-		}
+	if len(host.created) != 2 || host.created[0].ReleaseID != "other" || host.created[1].ReleaseID != "otherjob" {
+		t.Errorf("konteynerler %+v", host.created)
 	}
 	if second.host.graces["db"] != stopGrace || second.host.graces["dbjob"] != jobStopGrace {
 		t.Errorf("durdurma süreleri %v", second.host.graces)
 	}
-	if state, _, err := second.m.Check(t.Context(), db); err != nil || state != Starting {
-		t.Errorf("yoklama ötekinin değil: %v %v", state, err)
+	if state, addr, err := second.m.Check(t.Context(), db); err != nil || state != Starting || addr != "172.18.0.2:7000" {
+		t.Errorf("yoklama ötekinin değil: %v %v %v", state, addr, err)
 	}
 
 	// Birinin işi sürerken öteki yedeklenir.
@@ -120,8 +130,50 @@ func TestTwoServicesInOneApp(t *testing.T) {
 		t.Errorf("komşunun işi yedeği engelledi: %v", err)
 	}
 	unlock()
+	if unlock, err = second.m.jobs.take("blog"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = second.m.Backup(t.Context(), "blog")
+	wantRefusal(t, err, "on the second database of blog")
+	unlock()
 	if len(first.host.dumps) != 0 {
 		t.Errorf("yedek komşudan alındı: %v", first.host.dumps)
+	}
+
+	// Durmuş, kaybolmuş ve eski sürümdeki servis de kendi adlarıyla onarılır.
+	second.host.containers["db"].running = false
+	if recreated, err := second.m.Revive(t.Context(), db); err != nil || recreated || !second.host.containers["db"].running {
+		t.Errorf("durmuş servis: %v %v", recreated, err)
+	}
+	delete(second.host.containers, "db")
+	if recreated, err := second.m.Revive(t.Context(), db); err != nil || !recreated {
+		t.Errorf("kaybolan servis: %v %v", recreated, err)
+	}
+	second.m.commit = newCommit
+	second.m.now = func() time.Time { return time.Now().Add(time.Minute) }
+	second.steps = nil
+	if _, err := second.upgrade(t.Context()); err != nil {
+		t.Errorf("yükseltme: %v", err)
+	}
+	if got := strings.Join(second.steps, "; "); strings.Contains(got, "Postgres") || !strings.Contains(got, "Restarting the second database") {
+		t.Errorf("yükseltme adımları %s", got)
+	}
+	for i, o := range host.created {
+		want := map[string]string{"other": db.DataVolume, "otherjob": "otherdump"}[o.ReleaseID]
+		if want == "" || o.ContainerPort != 7000 || o.Volumes[0].VolumeName != want || o.Volumes[0].MountPath != "/other" {
+			t.Errorf("konteyner %d: %+v", i, o)
+		}
+	}
+
+	h := &contractHost{}
+	n := NewNightly(second.m, alarmLines{h})
+	n.raise(t.Context(), "blog")
+	second.m.now = func() time.Time { return time.Now().Add(30 * time.Minute) }
+	n.backup(t.Context(), "blog")
+	if len(h.lines) != 2 || !strings.HasPrefix(h.lines[0], "  alarm other_backup:blog | other_backup | ") ||
+		!strings.HasSuffix(h.lines[0], "this app's second database is failing or overdue — see the backups there are with: kadran other backups blog") ||
+		h.lines[1] != "  kapandı other_backup:blog" {
+		t.Errorf("alarmlar %q", h.lines)
 	}
 
 	second.m.now = func() time.Time { return time.Now().Add(time.Hour) }

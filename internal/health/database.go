@@ -245,11 +245,13 @@ func (s *databaseWatch) databaseSilent(ctx context.Context, db store.AppDatabase
 			"it may still be recovering", s.name, databaseSilentLimit, why))
 }
 
-// startDatabase, duran veritabanını uygulamanın kilidi altında başlatır.
+// startDatabase, duran veritabanını uygulamanın kilidi altında başlatır. Kilit
+// doluysa da "beklemeye değer" der: aynı uygulamanın öteki servisi kalkıyor
+// olabilir ve açılışta vazgeçmek uygulamayı bu servis olmadan başlatırdı.
 // Başlatmanın hata vermemesi düzelme sayılmaz: konteyner hemen sonra çıkabilir.
 func (s *databaseWatch) startDatabase(
 	ctx context.Context, db store.AppDatabase, st *databaseState, why string,
-) (started bool) {
+) (comingUp bool) {
 	if st.starts >= s.opts.HealsBeforeAlarm {
 		s.raiseDatabaseDown(ctx, db, st, fmt.Sprintf(
 			"the %s is down again after %d starts (%s) — its data was not touched, it is in volume %s",
@@ -264,7 +266,7 @@ func (s *databaseWatch) startDatabase(
 	cancel()
 	if err != nil {
 		slog.Debug("supervision: app lifecycle busy, database start postponed", "app", db.AppID, "error", err)
-		return false
+		return true
 	}
 	defer release()
 

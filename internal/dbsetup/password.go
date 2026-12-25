@@ -10,7 +10,7 @@ import (
 
 const (
 	secretBytes = 32
-	// volumeBytes, appdb'nin ayırdığı `<önek><16 hane>` kalıbına uyar.
+	// volumeBytes, appdb'nin ayırdığı `pgdata-<16 hane>` kalıbına uyar.
 	volumeBytes = 8
 )
 

@@ -98,12 +98,13 @@ type Manager struct {
 	stopping context.Context //nolint:containedctx // sürecin ömrü, isteğin değil
 }
 
-// New, Manager'ı kurar.
-func New(o Options) (*Manager, error) {
+// New, Postgres'i yöneten Manager'ı kurar.
+func New(o Options) (*Manager, error) { return newManager(o, postgres) }
+
+func newManager(o Options, e engine) (*Manager, error) {
 	if o.Store == nil || o.Executor == nil || o.Sealer == nil || o.Memory == nil {
 		return nil, errors.New("dbsetup: store, executor, sealer and memory are required")
 	}
-	e := postgres
 	return &Manager{
 		engine: e, jobs: jobLocks{name: e.name},
 		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,

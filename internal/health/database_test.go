@@ -427,3 +427,29 @@ func TestStartupDoesNotQueueServices(t *testing.T) {
 		}
 	})
 }
+
+// Aynı uygulamanın iki servisi aynı kilidi bekliyor: biri uzun sürse de öteki
+// açılışta başlatılır, uygulama onsuz kalkmaz.
+func TestStartupStartsBothServicesOfAnApp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		slow := func() *fakeDatabases {
+			return &fakeDatabases{
+				revive: func() error { time.Sleep(3 * DefaultOptions.Interval); return nil },
+				next: func(revives int) dbsetup.State {
+					if revives == 0 {
+						return dbsetup.Stopped
+					}
+					return dbsetup.Accepting
+				},
+			}
+		}
+		first, second := slow(), slow()
+		h := databaseHarness(t, first)
+		h.sup.clock = SystemClock()
+		h.sup.services = append(h.sup.services, newPostgresWatch(h.sup, second))
+		h.sup.startDatabases(t.Context())
+		if first.revives != 1 || second.revives != 1 {
+			t.Errorf("başlatmalar %d ve %d, 1 ve 1 bekleniyordu", first.revives, second.revives)
+		}
+	})
+}

@@ -93,8 +93,8 @@ func (m *Manager) server(ctx context.Context, appID string) (_ execclient.Replic
 	return execclient.Replica{}, false, nil
 }
 
-// containers, servisin kendi konteynerleridir. Yürütücünün listesinde
-// uygulamanın bütün servisleri var.
+// containers, servisin kendi konteynerleridir. ListDatabase, uygulamanın
+// ayrılmış adlı bütün konteynerlerini döndürür; komşu servisinkiler elenir.
 func (m *Manager) containers(ctx context.Context, appID string) ([]execclient.Replica, error) {
 	all, err := m.exec.ListDatabase(ctx, appID)
 	if err != nil {

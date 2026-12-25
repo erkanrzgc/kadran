@@ -12,8 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/store"
 )
 
 var updateContract = flag.Bool("update-contract", false, "testdata altındaki sözleşme dökümünü yeniden yaz")
@@ -75,7 +79,16 @@ func (h *contractHost) ContainerLogs(ctx context.Context, o execclient.LogOption
 
 var randomVolume = regexp.MustCompile(`pgdata-[0-9a-f]{16}`)
 
-// TestPostgresContract, kurulu veritabanlarının dayandığı her şeyi ve
+// alarmLines, açılan alarmı metniyle yazar.
+type alarmLines struct{ h *contractHost }
+
+func (a alarmLines) Raise(_ context.Context, al store.Alarm) {
+	a.h.add("  alarm %s | %s | %s | %v | %s", al.ID, al.Kind, al.Target, al.Severity, al.Detail)
+}
+
+func (a alarmLines) Clear(_ context.Context, id string) { a.h.add("  kapandı %s", id) }
+
+// TestPostgresContract, kurulu veritabanlarının dayandığı çağrıları ve
 // kullanıcının gördüğü metinleri sabitler (K-172). Ortak kod değişirken döküm
 // değişmemeli: v0.17.0 ile kurulan veritabanı eski imajının giriş betiğiyle
 // çalışıyor. Döküm ancak bilerek değiştirilir: -update-contract.
@@ -177,6 +190,44 @@ func TestPostgresContract(t *testing.T) {
 	refused("derlenemedi", Limits{}, func(f *fixture) { f.host.buildErr = errBroken })
 	refused("imaj kimliği yok", Limits{}, func(f *fixture) { f.host.imageID = "" })
 	refused("kayıtsız konteyner", Limits{}, func(f *fixture) { f.host.containers["db"] = &fakeContainer{} })
+
+	f, h = fresh(t)
+	run(f, h, "gece yedeği için kurulum", create(f, Limits{}))
+	run(f, h, "gece alarmı", func(Progress) error {
+		n := NewNightly(f.m, alarmLines{h})
+		n.raise(ctx, "blog")
+		n.backup(ctx, "blog")
+		return nil
+	})
+	f.m.commit = newCommit
+	delete(f.host.containers, "db")
+	run(f, h, "konteyneri kaybolanı yükseltme", upgrade(f))
+	f.m.commit = strings.Repeat("9", 40)
+	checks := 0
+	f.host.brokenMode, f.host.brokenOutput = modeCheck, func(token string) []logFrame {
+		if checks++; checks > 1 {
+			return nil
+		}
+		return []logFrame{{data: token + "\n"}}
+	}
+	run(f, h, "geri de dönülemeyen yükseltme", upgrade(f))
+
+	refused("DATABASE_URL var", Limits{}, func(f *fixture) {
+		if _, err := f.store.UpdateApp(ctx, "blog", store.AppUpdate{Env: map[string]string{"DATABASE_URL": "x"}}); err != nil {
+			t.Fatal(err)
+		}
+	})
+	refused("commit uygulamanın", Limits{}, func(f *fixture) {
+		if _, err := f.store.StartRelease(ctx, "blog", testCommit); err != nil {
+			t.Fatal(err)
+		}
+	})
+	refused("derleme izni yok", Limits{}, func(f *fixture) {
+		f.host.buildErr = status.Error(codes.InvalidArgument, "izin yok")
+	})
+	f, h = fresh(t)
+	f.addApp(t, "eski", "someone", "eski", store.VolumeMount{Name: "pgdump", MountPath: "/d"})
+	run(f, h, "ayrılmış disk", func(p Progress) error { _, err := f.m.Create(ctx, "eski", Limits{}, p); return err })
 
 	got := randomVolume.ReplaceAllString(out.String(), "pgdata-RASTGELE")
 	const golden = "testdata/postgres.txt"

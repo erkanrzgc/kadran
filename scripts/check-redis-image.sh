@@ -282,19 +282,20 @@ backup_checks() {
     real="$(on_dumps yedek 'echo "$(stat -c %s 20260101T000000Z.rdb) $(sha256sum <20260101T000000Z.rdb | cut -d " " -f 1)"')"
     finished "$out" && [[ "$line" == "$token 20260101T000000Z $real" ]] && ok "alındı, boyutu ve özeti doğru" ||
         bad "yedek: '$line' / '$real' $(tail -n 3 "$work/yedek.yedek")"
-    [[ "$before" == 20001\ * ]] && expect "yeni sunucuya yüklenen veri aynı" "$before" "$(loaded yedek 20260101T000000Z eval "$DIGEST" 0)"
+    [[ "$before" == 20001\ * ]] || bad "tohum verisi yazılamadı: $before"
+    expect "yeni sunucuya yüklenen veri aynı" "$before" "$(loaded yedek 20260101T000000Z eval "$DIGEST" 0)"
 
     out="$(backup yedek 20260101T000000Z || true)"
     ! finished "$out" && grep -q "already exists" "$work/yedek.yedek" && ok "aynı adın üstüne yazılmıyor" || bad "aynı ad: '$out'"
     out="$(backup yedek ../kotu || true)"
     ! finished "$out" && ok "kötü ad reddedildi" || bad "kötü ad kabul edildi"
     out="$(backup yedek 20260102T000000Z -e KADRAN_DB_ADMIN_PASSWORD=yanlis || true)"
-    ! finished "$out" && ok "yanlış parolayla başarısız" || bad "yanlış parola: '$out'"
+    ! finished "$out" && grep -q WRONGPASS "$work/yedek.yedek" && ok "yanlış parolayla başarısız" || bad "yanlış parola: '$out'"
     out="$(docker run --rm --label "$LABEL" "${LIMITS[@]}" --network "$NAME-yedek" \
         --tmpfs /data:size=100k,uid=999,gid=999 -e KADRAN_DB_MODE=backup \
         -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" -e "KADRAN_DB_JOB_TOKEN=$token" \
         -e KADRAN_DB_BACKUP_NAME=20260102T000000Z "$NAME" 2>&1 || true)"
-    ! finished "$out" && ok "dolu diskte başarısız" || bad "dolu disk: '$out'"
+    ! finished "$out" && grep -q "short write" <<<"$out" && ok "dolu diskte başarısız" || bad "dolu disk: '$out'"
 
     # Birlikte artan iki sayaç: yedek tek bir ana aitse eşittirler.
     docker exec -d -e "REDISCLI_AUTH=$app_password" "$NAME-yedek" bash -c '
@@ -311,18 +312,24 @@ backup_checks() {
     ready yedek || bad "yeniden başlamadı"
 
     before="$(on_dumps yedek 'sha256sum *.rdb')"
+    local killed=0 status
     for after in 0.3 0.6 0.9; do
         backup yedek 20260103T000000Z --name "$NAME-is$after" >/dev/null 2>&1 &
         sleep "$after"
         docker kill "$NAME-is$after" >/dev/null 2>&1 || true
-        wait "$!" || true
+        status=0
+        wait "$!" || status=$?
+        ((status != 137)) || killed=$((killed + 1))
         [[ "$(on_dumps yedek 'sha256sum $(ls *.rdb | grep -v 20260103)')" == "$before" ]] ||
             bad "$after sn'de öldürülen iş eski yedekleri bozdu"
         on_dumps yedek 'rm -f 20260103*.rdb 20260103*.sha256'
     done
-    ok "ortasında öldürülen iş eski yedeklere dokunmadı"
+    ((killed > 0)) && ok "öldürülen $killed iş eski yedeklere dokunmadı" || bad "hiçbir iş öldürülemedi"
+    # Öldürülen işten kalan yarım dosya; aşağıdaki sayım silindiğini gösterir.
+    on_dumps yedek 'echo yarim >20260103T000000Z.rdb.tmp'
 
-    fill yedek >/dev/null
+    out="$(fill yedek)"
+    [[ "$out" == *OOM* ]] || bad "bellek dolmadı: ${out:0:120}"
     for i in 3 4 5 6 7; do
         finished "$(backup yedek "2026010${i}T000000Z")" || bad "dolu bellekte $i. yedek: $(tail -n 3 "$work/yedek.yedek")"
     done

@@ -300,6 +300,7 @@ variables, visible through `docker inspect` on the host.
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
+| `redis create\|status\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
@@ -348,6 +349,27 @@ command is interrupted, run it again to finish.
   `database_down` alarm if it does not stay up. One that runs but does not answer only raises the alarm.
 - The defaults, 256 MB of memory and half a core, are also the minimum.
 - If the executor has an `--allow-repo` list, `erkanrzgc/kadran` must be on it.
+
+#### App Redis
+
+```bash
+kadran redis create -memory 256Mi site your-server
+kadran deploy site your-server
+```
+
+`redis create` builds a [Valkey](https://valkey.io) 9 image on the server (the open-source fork of Redis, same
+protocol), starts it on the app's own network and adds `REDIS_URL` to the app. The app reaches it as
+`redis:6379`; no port is opened on the server and other apps cannot reach it. An app can have both a database
+and a Redis server.
+
+- Data is kept on disk and survives restarts. A crash of the server can lose about the last second of writes.
+- **This version does not back Redis up.** `redis delete` therefore needs `-skip-backup`; the data files stay on
+  disk.
+- 62.5% of the memory limit is for data. When that is full, writes fail with an `OOM` error and nothing is
+  removed: queue libraries such as BullMQ need it that way. Keys with an expiry time still expire.
+- The app's user cannot run admin commands such as `CONFIG SET`, `SHUTDOWN` or `MONITOR`.
+- Kadran restarts a stopped Redis server and raises a `redis_down` alarm if it does not stay up.
+- The defaults, 128 MB of memory and half a core, are also the minimum.
 
 #### Saved servers
 
@@ -475,7 +497,7 @@ removed:
   CVE-2026-33748 are unrepresentable, independently of BuildKit's own validation.
 - **Every container is confined:** empty capability bounding set, `no-new-privileges`, a PID
   limit and memory/CPU/IO limits from the app definition.
-- **Privileged code is size-capped** at 2991 lines, measured from the *actual import graph*
+- **Privileged code is size-capped** at 3000 lines, measured from the *actual import graph*
   of `cmd/kadran-exec` (not a hand-kept path list a new package could walk around), comments
   excluded. CI fails the build otherwise: a least-privilege boundary that keeps growing
   stops being one.

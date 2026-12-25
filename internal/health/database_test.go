@@ -288,7 +288,7 @@ func startupOrder(t *testing.T, dbs *fakeDatabases) (order string, took time.Dur
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
 		st := &fakeStore{deps: []store.Deployment{{AppID: testApp, ReleaseID: testRel}}}
-		sup, err := New(orderHealer{dbs}, dbs, st, &lockedAuditor{}, NopAlarms{}, SystemClock(), DefaultOptions)
+		sup, err := New(orderHealer{dbs}, dbs, noDatabases{}, st, &lockedAuditor{}, NopAlarms{}, SystemClock(), DefaultOptions)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -374,17 +374,14 @@ func TestServicesOfOneAppAreWatchedSeparately(t *testing.T) {
 	alarms := &lockedAlarms{}
 	h.sup.alarms = alarms
 	second := &fakeDatabases{next: always(dbsetup.Silent), volume: "ikinci"}
-	h.sup.services = append(h.sup.services, &databaseWatch{
-		Supervisor: h.sup, databases: second, name: "second database", releaseID: "ikinci",
-		alarmKind: "second_down", auditAction: "ikinci.start", databaseStates: map[string]*databaseState{},
-	})
+	h.sup.services[1].databases = second
 	h.run(t, 2*time.Minute)
 	kinds := map[string]string{}
 	for _, a := range alarms.raised {
 		kinds[a.ID] = a.Kind + " " + a.Detail
 	}
 	if len(kinds) != 2 || !strings.HasPrefix(kinds["database_down:"+testApp], "database_down the database container") ||
-		!strings.HasPrefix(kinds["second_down:"+testApp], "second_down the second database container") {
+		!strings.HasPrefix(kinds["redis_down:"+testApp], "redis_down the Redis server container") {
 		t.Fatalf("alarmlar %v", kinds)
 	}
 
@@ -400,7 +397,7 @@ func TestServicesOfOneAppAreWatchedSeparately(t *testing.T) {
 
 	second.next = always(dbsetup.Stopped)
 	h.cycles(1)
-	if r := h.audit.records; len(r) != 1 || r[0].Action != "ikinci.start" || !strings.HasSuffix(r[0].Target, "/release/ikinci") {
+	if r := h.audit.records; len(r) != 1 || r[0].Action != "redis.start" || !strings.HasSuffix(r[0].Target, "/release/redis") {
 		t.Errorf("denetim %+v", r)
 	}
 }
@@ -411,7 +408,7 @@ func TestStartupDoesNotQueueServices(t *testing.T) {
 	h := databaseHarness(t, stuck)
 	h.sup.clock = SystemClock()
 	second := &fakeDatabases{next: always(dbsetup.Stopped), volume: "ikinci"}
-	h.sup.services = append(h.sup.services, newPostgresWatch(h.sup, second))
+	h.sup.services[1].databases = second
 	synctest.Test(t, func(t *testing.T) {
 		start := time.Now()
 		done := make(chan struct{})
@@ -446,10 +443,28 @@ func TestStartupStartsBothServicesOfAnApp(t *testing.T) {
 		first, second := slow(), slow()
 		h := databaseHarness(t, first)
 		h.sup.clock = SystemClock()
-		h.sup.services = append(h.sup.services, newPostgresWatch(h.sup, second))
+		h.sup.services[1].databases = second
 		h.sup.startDatabases(t.Context())
 		if first.revives != 1 || second.revives != 1 {
 			t.Errorf("başlatmalar %d ve %d, 1 ve 1 bekleniyordu", first.revives, second.revives)
 		}
 	})
+}
+
+// Yöneticiler yer değiştirseydi Redis arızası Postgres alarmı açardı.
+func TestNewWatchesEachServiceWithItsOwnManager(t *testing.T) {
+	postgres, redis := &fakeDatabases{}, &fakeDatabases{}
+	sup, err := New(&fakeHealer{}, postgres, redis, &fakeStore{}, &fakeAuditor{}, &fakeAlarms{}, &fakeClock{}, DefaultOptions)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]Databases{"db": postgres, "redis": redis}
+	if len(sup.services) != len(want) {
+		t.Fatalf("%d izleyici", len(sup.services))
+	}
+	for _, w := range sup.services {
+		if w.databases != want[w.releaseID] {
+			t.Errorf("%s izleyicisi başka yöneticiye bağlı", w.releaseID)
+		}
+	}
 }

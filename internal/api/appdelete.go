@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -110,13 +111,12 @@ func (s *Server) DeleteApp(
 	// dokunmaz. Ama kayıtlar silinince ona ulaşan app_id de giderdi: çalışan,
 	// sahipsiz bir veritabanı kalırdı (K-171). Okunamıyorsa var olup olmadığı
 	// bilinmiyor; o da silmeye izin değildir.
-	exists, err := s.databaseExists(ctx, appID)
+	service, command, err := s.attachedDatabase(ctx, appID)
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, appError(err))
 	}
-	if exists {
-		cause := fmt.Errorf(
-			"the app has a database — remove it first with: kadran db delete %s", appID)
+	if service != "" {
+		cause := fmt.Errorf("the app has a %s — remove it first with: %s %s", service, command, appID)
 		_ = s.recordAction(ctx, action, tgt, params, audit.OutcomeDenied, cause.Error())
 		return nil, status.Error(codes.FailedPrecondition, cause.Error())
 	}
@@ -157,19 +157,33 @@ func (s *Server) DeleteApp(
 	}, nil
 }
 
-// databaseExists, uygulamanın veritabanı kaydına VE konteynerlerine bakar.
-// Yalnız biri kalmış olabilir: kayıt konteynerden önce yazılıyor, konteyner de
-// geri yüklenen eski bir kontrol veritabanında kayıtsız kalabilir.
-func (s *Server) databaseExists(ctx context.Context, appID string) (bool, error) {
-	_, err := s.store.GetDatabase(ctx, appID)
-	if err == nil {
-		return true, nil
+// attachedDatabase, uygulamanın Postgres'ini ya da Redis'ini ve onu kaldıran
+// komutu bulur; yoksa boş döner. Kayda VE konteynerlere bakar: yalnız biri
+// kalmış olabilir. Kayıt konteynerden önce yazılıyor, konteyner de geri yüklenen
+// eski bir kontrol veritabanında kayıtsız kalabilir.
+func (s *Server) attachedDatabase(ctx context.Context, appID string) (service, command string, _ error) {
+	const (
+		postgres, removePostgres = "database", "kadran db delete"
+		redis, removeRedis       = "Redis server", "kadran redis delete"
+	)
+	if _, err := s.store.Postgres().GetDatabase(ctx, appID); err == nil {
+		return postgres, removePostgres, nil
+	} else if !errors.Is(err, store.ErrNoDatabase) {
+		return "", "", err
 	}
-	if !errors.Is(err, store.ErrNoDatabase) {
-		return false, err
+	if _, err := s.store.Redis().GetDatabase(ctx, appID); err == nil {
+		return redis, removeRedis, nil
+	} else if !errors.Is(err, store.ErrNoDatabase) {
+		return "", "", err
 	}
 	containers, err := s.exec.ListDatabase(ctx, appID)
-	return len(containers) > 0, err
+	if err != nil || len(containers) == 0 {
+		return "", "", err
+	}
+	if appdb.IsRedis(containers[0].ReleaseID) {
+		return redis, removeRedis, nil
+	}
+	return postgres, removePostgres, nil
 }
 
 // removeContainers, uygulamanın bütün SÜRÜM konteynerlerini durdurup siler.

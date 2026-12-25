@@ -29,7 +29,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 		return Deleted{}, err
 	}
 	defer unlock()
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	recorded := err == nil
 	if err != nil && !errors.Is(err, store.ErrNoDatabase) {
 		return Deleted{}, err
@@ -44,6 +44,10 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 		}
 	}
 	if !skipBackup && db.Status == store.DatabaseReady {
+		if m.engine.noBackups {
+			return Deleted{}, refuse("a %s cannot be backed up yet, nothing was deleted — "+
+				"to delete it without a backup, add -skip-backup", m.engine.name)
+		}
 		if _, err := m.backup(ctx, db, ""); err != nil {
 			return Deleted{}, refuse("the final backup failed, nothing was deleted (%v) — "+
 				"to delete the %s without it, add -skip-backup", err, m.engine.name)
@@ -51,7 +55,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 	}
 
 	if recorded {
-		if err := m.store.BeginDatabaseDelete(ctx, appID); err != nil {
+		if err := m.dbs.BeginDatabaseDelete(ctx, appID); err != nil {
 			return Deleted{}, err
 		}
 	}
@@ -63,7 +67,7 @@ func (m *Manager) Delete(ctx context.Context, appID string, skipBackup bool) (De
 	if !recorded {
 		return Deleted{}, nil
 	}
-	urlRemoved, err := m.store.FinishDatabaseDelete(ctx, appID)
+	urlRemoved, err := m.dbs.FinishDatabaseDelete(ctx, appID)
 	if err != nil {
 		return Deleted{}, err
 	}

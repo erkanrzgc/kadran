@@ -172,6 +172,8 @@ type dockerMock struct {
 	remote  bool
 	tarType bool
 	body    []byte
+	// tag, derlenen imajın adı.
+	tag string
 }
 
 func (m *dockerMock) snapshot() (int, bool, bool, []byte) {
@@ -199,6 +201,7 @@ func startDockerMock(t *testing.T, srv *Server) *dockerMock {
 		m.remote = r.URL.Query().Has("remote")
 		m.tarType = r.Header.Get("Content-Type") == "application/x-tar"
 		m.body = data
+		m.tag = r.URL.Query().Get("t")
 		m.mu.Unlock()
 		_, _ = w.Write([]byte(`{"aux":{"ID":"sha256:fixture"}}`))
 	}))
@@ -311,6 +314,21 @@ func TestPublicBuildSurvivesUnresponsiveGitService(t *testing.T) {
 				t.Fatalf("public path not reached: builds=%d remote=%v", builds, remote)
 			}
 		})
+	}
+}
+
+// Sürüm adı sürücüye ulaşmazsa Redis'in imajı Postgres'inkinin adını alır.
+func TestBuildNamesTheRedisImage(t *testing.T) {
+	srv := newTestServer(t)
+	m := startDockerMock(t, srv)
+	srv.gitFetch = okFetcher(shortSocket(t, "yok.sock"))
+	req := validBuildRequest()
+	req.Release.ReleaseId = "redis"
+	if err := srv.ImageBuild(req, newBuildStream()); err != nil {
+		t.Fatal(err)
+	}
+	if want := "kadran/blog:redis-" + req.GetSource().GetCommitSha(); m.tag != want {
+		t.Errorf("imaj adı %q, %q bekleniyordu", m.tag, want)
 	}
 }
 

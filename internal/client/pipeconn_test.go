@@ -455,3 +455,17 @@ func TestErrNoDeadlineIsDistinguishable(t *testing.T) {
 		t.Error("errNoDeadline os.ErrNoDeadline ile aynı sayılıyor")
 	}
 }
+
+func (s *stubService) CreateRedis(
+	*kadranv1.CreateRedisRequest, grpc.ServerStreamingServer[kadranv1.CreateRedisResponse],
+) error {
+	return errors.New("stubService: CreateRedis beklenmiyordu")
+}
+
+func (s *stubService) GetRedis(context.Context, *kadranv1.GetRedisRequest) (*kadranv1.GetRedisResponse, error) {
+	return nil, errors.New("stubService: GetRedis beklenmiyordu")
+}
+
+func (s *stubService) DeleteRedis(context.Context, *kadranv1.DeleteRedisRequest) (*kadranv1.DeleteRedisResponse, error) {
+	return nil, errors.New("stubService: DeleteRedis beklenmiyordu")
+}

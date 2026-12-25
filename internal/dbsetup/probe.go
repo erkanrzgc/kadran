@@ -20,12 +20,12 @@ const (
 	Missing
 	// Stopped: konteyner var ama çalışmıyor.
 	Stopped
-	// Silent: konteyner çalışıyor, Postgres beklenen yanıtı vermiyor.
+	// Silent: konteyner çalışıyor, sunucu beklenen yanıtı vermiyor.
 	Silent
-	// Starting: Postgres yanıt veriyor ama henüz bağlantı kabul etmiyor
+	// Starting: sunucu yanıt veriyor ama henüz bağlantı kabul etmiyor
 	// (açılış, çökme sonrası toparlanma, kapanış).
 	Starting
-	// Accepting: Postgres parola soruyor ya da bağlantı sınırı dolu.
+	// Accepting: sunucu parola soruyor ya da bağlantı sınırı dolu.
 	Accepting
 )
 
@@ -46,6 +46,22 @@ const (
 // probe, Postgres'e bağlantı isteği yollar ve ilk yanıtına bakar. Parola
 // göndermez, oturum açmaz. İkinci değer Accepting dışında sebeptir.
 func probe(ctx context.Context, addr string) (State, string) {
+	// İletinin tamamı okunuyor: okunmamış baytla kapatmak bağlantıyı RST ile
+	// keser.
+	return exchange(ctx, addr, startupMessage(), func(r io.Reader) (State, string) {
+		kind, body, err := readMessage(r)
+		if err != nil {
+			return Silent, err.Error()
+		}
+		return classify(kind, body)
+	})
+}
+
+// exchange, sunucuya tek bir ileti yollar ve yanıtı read'e okutur; hepsi
+// probeTimeout içinde.
+func exchange(
+	ctx context.Context, addr string, message []byte, read func(io.Reader) (State, string),
+) (State, string) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp4", addr)
@@ -58,16 +74,10 @@ func probe(ctx context.Context, addr string) (State, string) {
 			return Silent, err.Error()
 		}
 	}
-	if _, err := conn.Write(startupMessage()); err != nil {
+	if _, err := conn.Write(message); err != nil {
 		return Silent, err.Error()
 	}
-	// İletinin tamamı okunuyor: okunmamış baytla kapatmak bağlantıyı RST ile
-	// keser.
-	kind, body, err := readMessage(conn)
-	if err != nil {
-		return Silent, err.Error()
-	}
-	return classify(kind, body)
+	return read(conn)
 }
 
 func startupMessage() []byte {

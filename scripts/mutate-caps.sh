@@ -28,7 +28,7 @@ restore() { cp "$BAK" "$SRC"; }
 trap restore EXIT
 
 fail=0
-WANT='TestCreateDropsAllCapabilities|TestPidsLimitIsBounded|TestCreatePinsSecurityOpt|TestOnlyTheDatabaseGetsANetworkAlias'
+WANT='TestCreateDropsAllCapabilities|TestPidsLimitIsBounded|TestCreatePinsSecurityOpt|TestOnlyServersGetANetworkAlias'
 
 # ── Taban YEŞİL olmalı ───────────────────────────────────────────────
 #
@@ -129,12 +129,18 @@ mutate "PidsLimit fork bombasını durduramayacak kadar yüksek" \
 mutate "CapAdd geri açıldı" \
     "s=s.replace('\tCapDrop []string \`json:\"CapDrop\"\`','\tCapDrop []string \`json:\"CapDrop\"\`\n\tCapAdd  []string \`json:\"CapAdd\"\`',1); s=s.replace('CapDrop:     []string{\"ALL\"},','CapDrop:     []string{\"ALL\"},\n\t\t\tCapAdd:      []string{\"NET_RAW\"},',1)"
 
-# Veritabanının ağdaki adı (K-171)
+# Veritabanının ve Redis'in ağdaki adı (K-171, K-172)
 mutate "her sürüm db takma adını alıyor" \
-    "s=s.replace('if spec.ReleaseID == databaseReleaseID {','if spec.ReleaseID != \"\" {',1)"
+    "s=s.replace('if spec.ReleaseID == databaseReleaseID || spec.ReleaseID == redisReleaseID {','if spec.ReleaseID != \"\" {',1)"
 
 mutate "veritabanı takma adsız kalıyor" \
-    "s=s.replace('if spec.ReleaseID == databaseReleaseID {','if spec.ReleaseID == \"\" {',1)"
+    "s=s.replace('if spec.ReleaseID == databaseReleaseID || spec.ReleaseID == redisReleaseID {','if spec.ReleaseID == \"\" {',1)"
+
+mutate "redis takma adsız kalıyor" \
+    "s=s.replace(' || spec.ReleaseID == redisReleaseID {',' {',1)"
+
+mutate "redis işi de takma ad alıyor" \
+    "s=s.replace('spec.ReleaseID == redisReleaseID {','spec.ReleaseID == redisReleaseID || spec.ReleaseID == redisJobReleaseID {',1)"
 
 restore
 echo

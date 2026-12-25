@@ -38,7 +38,7 @@ func TestHealHonorsSharedQueueAndCancellation(t *testing.T) {
 	opts.FailuresBeforeHeal = 1
 	st := &fakeStore{deps: []store.Deployment{{AppID: testApp, ReleaseID: testRel}}}
 	h := &observedHealer{checked: make(chan struct{})}
-	sup, err := New(h, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, &fakeClock{}, opts)
+	sup, err := New(h, noDatabases{}, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, &fakeClock{}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestHealRefreshesAppDefinitionAfterAcquiringQueue(t *testing.T) {
 	opts.FailuresBeforeHeal = 1
 	st := &changingDefinitionStore{fakeStore: &fakeStore{deps: []store.Deployment{{AppID: testApp, ReleaseID: testRel}}}}
 	h := &observedHealer{}
-	sup, err := New(h, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, &fakeClock{}, opts)
+	sup, err := New(h, noDatabases{}, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, &fakeClock{}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +97,7 @@ func TestBusyAppDoesNotStarveAnotherAppsHealing(t *testing.T) {
 	opts.Interval = 15 * time.Millisecond
 	st := &fakeStore{deps: []store.Deployment{{AppID: testApp, ReleaseID: testRel}, {AppID: "shop", ReleaseID: "r1"}}}
 	h := &observedHealer{}
-	sup, err := New(h, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, &fakeClock{}, opts)
+	sup, err := New(h, noDatabases{}, noDatabases{}, st, &fakeAuditor{}, &fakeAlarms{}, &fakeClock{}, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

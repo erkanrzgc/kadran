@@ -44,6 +44,9 @@ const (
 	// KindDatabaseBackup, bir uygulama veritabanının gece yedeğinin
 	// alınamadığını ya da geciktiğini bildirir (K-171).
 	KindDatabaseBackup = "database_backup"
+	// KindRedisDown ve KindRedisBackup, aynı ikisinin Redis için olanıdır (K-172).
+	KindRedisDown   = "redis_down"
+	KindRedisBackup = "redis_backup"
 	// KindLoginLockout, çok fazla yanlış TOTP kodu yüzünden kilitlenen bir
 	// anahtardır (K-155); hedef anahtarın parmak izi.
 	KindLoginLockout = "login_lockout"

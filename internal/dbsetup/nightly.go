@@ -91,7 +91,7 @@ func runEvery(ctx context.Context, every time.Duration, progress func(), tick fu
 // tick, vakti gelenleri sırayla yedekler: aynı anda koşan dökümler küçük bir
 // sunucunun diskini ve belleğini doldururdu.
 func (n *Nightly) tick(ctx context.Context) {
-	dbs, err := n.m.store.ReadyDatabases(ctx)
+	dbs, err := n.m.dbs.ReadyDatabases(ctx)
 	if err != nil {
 		slog.Warn("nightly backup: databases could not be read", "error", err)
 		return
@@ -136,7 +136,7 @@ func (n *Nightly) visit(ctx context.Context, db store.AppDatabase) {
 // Gelecekte görünen anlar sayılmaz: saati bir süre ileri gitmiş sunucuda
 // yoksa o güne kadar ne yedek alınır ne alarm verilirdi.
 func (n *Nightly) coveredUntil(ctx context.Context, db store.AppDatabase, now time.Time) (time.Time, error) {
-	list, err := n.m.store.ListDatabaseBackups(ctx, db.AppID)
+	list, err := n.m.dbs.ListDatabaseBackups(ctx, db.AppID)
 	if err != nil {
 		return time.Time{}, err
 	}
@@ -190,7 +190,7 @@ func (n *Nightly) backup(ctx context.Context, appID string) (tried bool) {
 // zincirine de düşüyor.
 func (n *Nightly) raise(ctx context.Context, appID string) {
 	// Bu sırada silinmiş olabilir; alarmını kapatacak kimse kalmazdı.
-	if db, err := n.m.store.GetDatabase(ctx, appID); err != nil || db.Status != store.DatabaseReady {
+	if db, err := n.m.dbs.GetDatabase(ctx, appID); err != nil || db.Status != store.DatabaseReady {
 		return
 	}
 	n.alarms.Raise(ctx, store.Alarm{

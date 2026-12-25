@@ -37,7 +37,7 @@ func (c *cli) runDBBackup(ctx context.Context, args []string) int {
 
 	resp, err := conn.RPC().BackupDatabase(ctx, &kadranv1.BackupDatabaseRequest{AppId: fs.Arg(0)})
 	if err != nil {
-		return c.fail(dbErr("db backup", err))
+		return c.fail(postgresService.fail("backup", err))
 	}
 	if *asJSON {
 		body, err := protoToJSON(resp)
@@ -76,7 +76,7 @@ func (c *cli) runDBBackups(ctx context.Context, args []string) int {
 
 	resp, err := conn.RPC().ListDatabaseBackups(ctx, &kadranv1.ListDatabaseBackupsRequest{AppId: fs.Arg(0)})
 	if err != nil {
-		return c.fail(dbErr("db backups", err))
+		return c.fail(postgresService.fail("backups", err))
 	}
 	if *asJSON {
 		body, err := protoToJSON(resp)
@@ -106,9 +106,9 @@ func (c *cli) printDBBackups(app string, backups []*kadranv1.DatabaseBackup) int
 }
 
 // lastBackupText, `db status`taki yedek satırıdır.
-func lastBackupText(b *kadranv1.DatabaseBackup) string {
+func (svc dbService) lastBackupText(b *kadranv1.DatabaseBackup) string {
 	if b == nil {
-		return "NONE yet — taken every night at 22:30 UTC, or now with: kadran db backup"
+		return svc.noBackupYet
 	}
 	return fmt.Sprintf("%s · %s · on the server's own disk", localTime(b.GetTakenAt().AsTime()), humanBytes(b.GetSizeBytes()))
 }

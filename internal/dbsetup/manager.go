@@ -1,6 +1,6 @@
 // Package dbsetup, bir uygulamanın kendi veritabanını kurar, durumunu okur ve
-// kaldırır (K-171). Servisleri ayıran değerler engine'dedir (K-172); kayıt
-// tablosu ve Restore bugün yalnız Postgres içindir.
+// kaldırır (K-171, K-172). Servisleri ayıran değerler engine'dedir. Redis'te
+// bugün yalnız kurulum, durum, silme ve gözetmenin yeniden başlatması var.
 //
 // Çağıran, Create, Delete, Restore, Upgrade ve Revive boyunca uygulamanın kilidini
 // (deploy.Coordinator) tutmalı: aynı uygulamada iki işlem birbirinin
@@ -24,7 +24,8 @@ import (
 	"github.com/erkanrzgc/kadran/internal/vault"
 )
 
-// İmajların giriş betiğinin okuduğu değişkenler (deploy/postgres/entrypoint.sh).
+// İmajların giriş betiğinin okuduğu değişkenler (deploy/postgres ve
+// deploy/redis altındaki entrypoint.sh).
 // Tür de değişkenle veriliyor: yürütücü komut kabul etmiyor.
 const (
 	envMode          = "KADRAN_DB_MODE"
@@ -87,6 +88,8 @@ type Options struct {
 type Manager struct {
 	engine engine
 	store  *store.Store
+	// dbs, bu servisin kayıtları.
+	dbs    *store.Databases
 	exec   Executor
 	sealer *vault.Sealer
 	commit string
@@ -107,7 +110,7 @@ func newManager(o Options, e engine) (*Manager, error) {
 	}
 	return &Manager{
 		engine: e, jobs: jobLocks{name: e.name},
-		store: o.Store, exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
+		store: o.Store, dbs: e.records(o.Store), exec: o.Executor, sealer: o.Sealer, commit: o.SourceCommit, memory: o.Memory,
 		probe: e.probe, now: time.Now,
 		stopping: context.Background(),
 	}, nil
@@ -129,7 +132,7 @@ type Status struct {
 
 // Status, veritabanının durumunu okur; yoksa store.ErrNoDatabase.
 func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	if err != nil {
 		return Status{}, err
 	}
@@ -137,7 +140,7 @@ func (m *Manager) Status(ctx context.Context, appID string) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	backups, err := m.store.ListDatabaseBackups(ctx, appID)
+	backups, err := m.dbs.ListDatabaseBackups(ctx, appID)
 	if err != nil {
 		return Status{}, err
 	}

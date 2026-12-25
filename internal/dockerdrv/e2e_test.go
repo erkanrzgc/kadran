@@ -115,7 +115,7 @@ func buildTaggedImage(t *testing.T, c *Client, app, sha, cmd string) {
 		t.Fatalf("API sürümü uzlaşılamadı: %v", err)
 	}
 
-	q := url.Values{"t": {ImageTag(app, sha)}}
+	q := url.Values{"t": {ImageTag(app, "r1", sha)}}
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodPost,
 		c.base+"/"+ver+"/build?"+q.Encode(), &ctxTar)
 	if err != nil {
@@ -270,7 +270,7 @@ func TestCreateNeverPullsImages(t *testing.T) {
 	}
 
 	// İmaj gerçekten ÇEKİLMEMİŞ olmalı.
-	if imageExists(t, c, ImageTag(e2eApp, "ffffffffffffffffffffffffffffffffffffffff")) {
+	if imageExists(t, c, ImageTag(e2eApp, "r1", "ffffffffffffffffffffffffffffffffffffffff")) {
 		t.Error("create imajı ÇEKMİŞ — sürücüde pull yolu olmamalı")
 	}
 }

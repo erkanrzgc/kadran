@@ -75,9 +75,7 @@ func (s *Store) DeleteApp(ctx context.Context, appID string) (DeletedCounts, err
 	}
 
 	// Kayıt silinseydi parolaların tek mühürlü kopyası da giderdi (K-171).
-	if _, err := readDatabase(ctx, tx, appID); err == nil {
-		return out, ErrAppHasDatabase
-	} else if !errors.Is(err, ErrNoDatabase) {
+	if err := refuseAppWithDatabases(ctx, tx, appID); err != nil {
 		return out, err
 	}
 
@@ -87,8 +85,8 @@ func (s *Store) DeleteApp(ctx context.Context, appID string) (DeletedCounts, err
 		return out, fmt.Errorf("could not delete the deployment history: %w", err)
 	}
 	// Yalnız liste: dökümler, uygulamanın öbür diskleri gibi yerinde kalır.
-	if _, err := deleteRows(ctx, tx, `DELETE FROM app_database_backups WHERE app_id = ?`, appID); err != nil {
-		return out, fmt.Errorf("could not delete the database backup list: %w", err)
+	if err := deleteBackupLists(ctx, tx, appID); err != nil {
+		return out, err
 	}
 	releases, err := deleteRows(ctx, tx, `DELETE FROM releases WHERE app_id = ?`, appID)
 	if err != nil {

@@ -35,7 +35,7 @@ func (c *cli) runDBRestore(ctx context.Context, args []string) int {
 		AppId: fs.Arg(0), BackupName: fs.Arg(1),
 	})
 	if err != nil {
-		return c.fail(dbErr("db restore", err))
+		return c.fail(postgresService.fail("restore", err))
 	}
 	return c.consumeDBRestore(fs.Arg(0), fs.Arg(1), stream)
 }
@@ -44,10 +44,10 @@ func (c *cli) runDBRestore(ctx context.Context, args []string) int {
 func (c *cli) consumeDBRestore(app, name string, stream kadranv1.KadranService_RestoreDatabaseClient) int {
 	last, err := followDB(c, stream.Recv)
 	if err != nil {
-		return c.fail(dbErr("db restore", err))
+		return c.fail(postgresService.fail("restore", err))
 	}
 	if last.GetRestored() == nil {
-		return c.fail(errDBUnproven)
+		return c.fail(postgresService.unproven())
 	}
 	previous := last.GetRestored().GetPrevious().GetName()
 	fmt.Fprintf(c.stdout, "\nThe database of %s now has the data of %s.\n"+
@@ -82,7 +82,7 @@ func (c *cli) runDBUpgrade(ctx context.Context, args []string) int {
 
 	stream, err := conn.RPC().UpgradeDatabase(ctx, &kadranv1.UpgradeDatabaseRequest{AppId: fs.Arg(0)})
 	if err != nil {
-		return c.fail(dbErr("db upgrade", err))
+		return c.fail(postgresService.fail("upgrade", err))
 	}
 	return c.consumeDBUpgrade(stream)
 }
@@ -91,11 +91,11 @@ func (c *cli) runDBUpgrade(ctx context.Context, args []string) int {
 func (c *cli) consumeDBUpgrade(stream kadranv1.KadranService_UpgradeDatabaseClient) int {
 	last, err := followDB(c, stream.Recv)
 	if err != nil {
-		return c.fail(dbErr("db upgrade", err))
+		return c.fail(postgresService.fail("upgrade", err))
 	}
 	db := last.GetUpgraded()
 	if db == nil {
-		return c.fail(errDBUnproven)
+		return c.fail(postgresService.unproven())
 	}
 	fmt.Fprintf(c.stdout, "\nThe database of %s runs the Postgres image of Kadran commit %s.\n",
 		db.GetAppId(), shortSHA(db.GetSourceCommit()))

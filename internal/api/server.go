@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -43,7 +44,8 @@ type Server struct {
 	coordinator *deploy.Coordinator
 	alarms      Alarms
 	host        HostMetrics
-	databases   Databases
+	databases   databaseService
+	redis       databaseService
 	// git, kadran-git yonetim istemcisi; nil olabilir (hizmet yok).
 	git GitAdmin
 	// githubMu, github.connected karsilastir-denetle-sakla adimini siralar.
@@ -125,6 +127,8 @@ type ServerOptions struct {
 	// Databases, uygulama veritabanlarını yönetir (K-171). Zorunlu: nil
 	// kalsaydı eksik bağlama ancak ilk `db create`'te görünürdü.
 	Databases Databases
+	// Redis, uygulama Redis'lerini yönetir (K-172). O da zorunlu.
+	Redis Databases
 
 	// Reconciler, kontrol düzlemindeki gerçeği ters vekile yansıtır.
 	// Zorunlu — Rollout ile TAM OLARAK aynı gerekçeyle.
@@ -191,6 +195,9 @@ func NewServer(opts ServerOptions) (*Server, error) {
 	if err := checkNotTypedNil(opts.Databases, "database manager"); err != nil {
 		return nil, err
 	}
+	if err := checkNotTypedNil(opts.Redis, "Redis manager"); err != nil {
+		return nil, err
+	}
 	if opts.Coordinator == nil {
 		opts.Coordinator = deploy.NewCoordinator()
 	}
@@ -213,12 +220,19 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		rollout:     opts.Rollout,
 		reconciler:  opts.Reconciler,
 		coordinator: opts.Coordinator,
-		databases:   opts.Databases,
-		alarms:      opts.Alarms,
-		git:         opts.Git,
-		now:         time.Now,
-		startedAt:   time.Now(),
-		runAsUser:   runAs,
+		databases: databaseService{
+			Databases: opts.Databases, action: "db",
+			alarms: []string{alarm.KindDatabaseDown, alarm.KindDatabaseBackup},
+		},
+		redis: databaseService{
+			Databases: opts.Redis, action: "redis",
+			alarms: []string{alarm.KindRedisDown, alarm.KindRedisBackup},
+		},
+		alarms:    opts.Alarms,
+		git:       opts.Git,
+		now:       time.Now,
+		startedAt: time.Now(),
+		runAsUser: runAs,
 	}, nil
 }
 

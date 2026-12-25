@@ -14,13 +14,13 @@ func TestDatabaseBackupListMirrorsTheDisk(t *testing.T) {
 	old := DatabaseBackup{Name: "20261224T223000Z", SizeBytes: 10, SHA256: strings.Repeat("a", 64)}
 	recent := DatabaseBackup{Name: "20261225T223000Z", SizeBytes: 5 << 32, SHA256: strings.Repeat("b", 64)}
 	for app, list := range map[string][]DatabaseBackup{"blog": {old, recent}, "web": {old}} {
-		if err := s.ReplaceDatabaseBackups(t.Context(), app, list); err != nil {
+		if err := s.Postgres().ReplaceDatabaseBackups(t.Context(), app, list); err != nil {
 			t.Fatal(err)
 		}
 	}
 	list := func(app string) []DatabaseBackup {
 		t.Helper()
-		got, err := s.ListDatabaseBackups(t.Context(), app)
+		got, err := s.Postgres().ListDatabaseBackups(t.Context(), app)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -32,14 +32,14 @@ func TestDatabaseBackupListMirrorsTheDisk(t *testing.T) {
 
 	// Yarıda kalan değiştirme eski listeyi götürmemeli.
 	bad := DatabaseBackup{Name: "20261226T223000Z", SHA256: "kısa"}
-	if err := s.ReplaceDatabaseBackups(t.Context(), "blog", []DatabaseBackup{recent, bad}); err == nil {
+	if err := s.Postgres().ReplaceDatabaseBackups(t.Context(), "blog", []DatabaseBackup{recent, bad}); err == nil {
 		t.Fatal("bozuk özet kabul edildi")
 	}
 	if got := list("blog"); len(got) != 2 {
 		t.Errorf("başarısız değiştirmeden sonra %d yedek", len(got))
 	}
 
-	if err := s.ReplaceDatabaseBackups(t.Context(), "blog", []DatabaseBackup{recent}); err != nil {
+	if err := s.Postgres().ReplaceDatabaseBackups(t.Context(), "blog", []DatabaseBackup{recent}); err != nil {
 		t.Fatal(err)
 	}
 	if got := list("blog"); !slices.Equal(got, []DatabaseBackup{recent}) || len(list("web")) != 1 {

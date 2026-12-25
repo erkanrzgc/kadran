@@ -1,0 +1,106 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+)
+
+// redisOnly, yalnız Redis çağrılarını bilen istemci: `redis` komutu bir
+// *Database çağrısı yapsaydı uygulamanın Postgres'ine dokunurdu ve gömülü boş
+// arayüz test sürecini düşürürdü.
+type redisOnly struct {
+	kadranv1.KadranServiceClient
+	created *kadranv1.CreateRedisRequest
+	deleted *kadranv1.DeleteRedisRequest
+}
+
+type redisStream struct {
+	grpc.ClientStream
+	sent bool
+}
+
+func (s *redisStream) Recv() (*kadranv1.CreateRedisResponse, error) {
+	if s.sent {
+		return nil, io.EOF
+	}
+	s.sent = true
+	return &kadranv1.CreateRedisResponse{Event: &kadranv1.CreateRedisResponse_Created{
+		Created: &kadranv1.Database{AppId: "blog", MemoryBytes: 128 << 20, CpuMillis: 500},
+	}}, nil
+}
+
+func (r *redisOnly) CreateRedis(
+	_ context.Context, req *kadranv1.CreateRedisRequest, _ ...grpc.CallOption,
+) (grpc.ServerStreamingClient[kadranv1.CreateRedisResponse], error) {
+	r.created = req
+	return &redisStream{}, nil
+}
+
+func (r *redisOnly) GetRedis(context.Context, *kadranv1.GetRedisRequest, ...grpc.CallOption) (*kadranv1.GetRedisResponse, error) {
+	return &kadranv1.GetRedisResponse{Redis: &kadranv1.Database{AppId: "blog", DataVolume: "redisdata-x"}}, nil
+}
+
+func (r *redisOnly) DeleteRedis(_ context.Context, req *kadranv1.DeleteRedisRequest, _ ...grpc.CallOption) (*kadranv1.DeleteRedisResponse, error) {
+	r.deleted = req
+	return &kadranv1.DeleteRedisResponse{AppId: "blog", DataVolume: "redisdata-x", UrlRemoved: true}, nil
+}
+
+func TestRedisCommandsCallOnlyRedis(t *testing.T) {
+	rpc := &redisOnly{}
+	recv, err := redisService.create(t.Context(), rpc, "blog", 256<<20, 700)
+	if err != nil || rpc.created.GetAppId() != "blog" || rpc.created.GetMemoryBytes() != 256<<20 || rpc.created.GetCpuMillis() != 700 {
+		t.Fatalf("istek %v, hata %v", rpc.created, err)
+	}
+	c, out, _ := dbCLI()
+	if code := c.consumeDBCreate(redisService, recv); code != ExitOK {
+		t.Errorf("çıkış %d", code)
+	}
+	for _, want := range []string{"The Redis server of blog is ready", "REDIS_URL was added", "does not back it up"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("kurulum çıktısında %q yok:\n%s", want, out)
+		}
+	}
+
+	_, redis, err := redisService.status(t.Context(), rpc, "blog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, out, _ = dbCLI()
+	c.printDatabase(redisService, redis)
+	deleted, err := redisService.remove(t.Context(), rpc, "blog", true)
+	if err != nil || rpc.deleted.GetAppId() != "blog" || !rpc.deleted.GetSkipBackup() {
+		t.Fatalf("silme isteği %v, hata %v", rpc.deleted, err)
+	}
+	c.printDatabaseDeleted(redisService, deleted)
+	for _, want := range []string{"Redis server of blog", "redisdata-x", "not supported by this version", "REDIS_URL was removed"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("çıktıda %q yok:\n%s", want, out)
+		}
+	}
+	if strings.Contains(strings.ToLower(out.String()), "database") {
+		t.Errorf("Redis çıktısı veritabanından söz ediyor:\n%s", out)
+	}
+}
+
+func TestRedisErrorsNameTheCommand(t *testing.T) {
+	if got := redisService.fail("create", status.Error(codes.Unimplemented, "x")).Error(); got != "this server does not support app Redis servers: upgrade the server" {
+		t.Error(got)
+	}
+	if got := redisService.fail("create", errors.New("x")).Error(); got != "redis create: x" {
+		t.Error(got)
+	}
+	c, _, errOut := dbCLI()
+	if code := c.consumeDBCreate(redisService, func() (dbCreateEvent, error) { return nil, io.EOF }); code != ExitError ||
+		!strings.Contains(errOut.String(), "kadran redis status") {
+		t.Errorf("boş akış: çıkış %d, %q", code, errOut)
+	}
+}

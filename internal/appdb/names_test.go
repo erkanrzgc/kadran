@@ -11,6 +11,11 @@ func TestReservedVolume(t *testing.T) {
 	cases := map[string]bool{
 		"pgdump":                              true,
 		"pgdata-0123456789abcdef":             true,
+		"redisdump":                           true,
+		"redisdata-0123456789abcdef":          true,
+		"redisdata":                           false,
+		"redisdata-0123456789abcde":           false,
+		"redis-data":                          false,
 		"db-data":                             false,
 		"pgdata":                              false,
 		"pgdata-yedek":                        false,
@@ -30,12 +35,12 @@ func TestReservedVolume(t *testing.T) {
 }
 
 func TestReservedRelease(t *testing.T) {
-	for _, id := range []string{ReleaseID, JobReleaseID} {
+	for _, id := range []string{ReleaseID, JobReleaseID, RedisReleaseID, RedisJobReleaseID} {
 		if !ReservedRelease(id) {
 			t.Errorf("%q ayrılmış değil", id)
 		}
 	}
-	for _, id := range []string{"", "r1", "d", "db1", "dbjob2", "DB"} {
+	for _, id := range []string{"", "r1", "d", "db1", "dbjob2", "DB", "redis1", "r"} {
 		if ReservedRelease(id) {
 			t.Errorf("%q ayrılmış sayıldı", id)
 		}

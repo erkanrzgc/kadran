@@ -100,19 +100,19 @@ mutate "API canlilik kontrolu silindi" "$A" ./internal/api/ \
 # Veritabanı korunuyor (K-171)
 mutate "veritabani varken silme reddedilmiyor" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('	if exists {','	if exists && false {',1)"
+    "s=s.replace('	if service != \"\" {','	if service != \"\" && false {',1)"
 
 mutate "veritabani listesi hatasi yutuluyor" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('return len(containers) > 0, err','return len(containers) > 0, nil',1)"
+    "s=s.replace('len(containers) == 0 {\n\t\treturn \"\", \"\", err','len(containers) == 0 {\n\t\treturn \"\", \"\", nil',1)"
 
 mutate "API yalniz konteynere bakiyor, kayda degil" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('return true, nil','return false, nil',1)"
+    "s=s.replace('return postgres, removePostgres, nil\n\t} else','return \"\", \"\", nil\n\t} else',1)"
 
 mutate "DEPO veritabani kaydini silmeye engel saymiyor" "$S" ./internal/store/ \
     "TestDeleteAppRefusesWhileDatabaseRecordExists" \
-    "s=s.replace('		return out, ErrAppHasDatabase','		_ = ErrAppHasDatabase',1)"
+    "s=s.replace('if err := refuseAppWithDatabases(ctx, tx, appID); err != nil {','if err := refuseAppWithDatabases(ctx, tx, appID); err != nil && !errors.Is(err, ErrAppHasDatabase) {',1)"
 
 mutate "veritabani dagitima ve budamaya replika gorunuyor" "$C" ./internal/execclient/ \
     "TestDatabaseContainersAreNotReplicas" \
@@ -120,7 +120,7 @@ mutate "veritabani dagitima ve budamaya replika gorunuyor" "$C" ./internal/execc
 
 mutate "tek seferlik is konteyneri ayrilmis sayilmiyor" "$N" ./internal/execclient/ \
     "TestDatabaseContainersAreNotReplicas" \
-    "s=s.replace('id == ReleaseID || id == JobReleaseID','id == ReleaseID',1)"
+    "s=s.replace('case ReleaseID, JobReleaseID, RedisReleaseID','case ReleaseID, RedisReleaseID',1)"
 
 mutate "veri dizini deseni sonda sabitlenmemis" "$N" ./internal/appdb/ \
     "TestReservedVolume" \

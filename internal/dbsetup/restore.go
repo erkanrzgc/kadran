@@ -58,14 +58,14 @@ func (m *Manager) Restore(ctx context.Context, appID, name string, p Progress) (
 }
 
 func (m *Manager) findBackup(ctx context.Context, appID, name string) (store.AppDatabase, store.DatabaseBackup, error) {
-	db, err := m.store.GetDatabase(ctx, appID)
+	db, err := m.dbs.GetDatabase(ctx, appID)
 	if err != nil {
 		return store.AppDatabase{}, store.DatabaseBackup{}, err
 	}
 	if db.Status != store.DatabaseReady {
 		return store.AppDatabase{}, store.DatabaseBackup{}, refuse("the database of %s is not ready", appID)
 	}
-	list, err := m.store.ListDatabaseBackups(ctx, appID)
+	list, err := m.dbs.ListDatabaseBackups(ctx, appID)
 	if err != nil {
 		return store.AppDatabase{}, store.DatabaseBackup{}, err
 	}

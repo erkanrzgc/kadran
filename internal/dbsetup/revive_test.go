@@ -78,7 +78,7 @@ func TestReviveRecreatesAMissingContainer(t *testing.T) {
 func TestReviveLeavesAChangedDatabaseAlone(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, f *fixture, db *store.AppDatabase){
 		"siliniyor": func(t *testing.T, f *fixture, _ *store.AppDatabase) {
-			if err := f.store.BeginDatabaseDelete(t.Context(), "blog"); err != nil {
+			if err := f.store.Postgres().BeginDatabaseDelete(t.Context(), "blog"); err != nil {
 				t.Fatal(err)
 			}
 		},

@@ -31,7 +31,7 @@ func newDeleteServer(t *testing.T, exec *fakeExec) (*Server, *store.Store) {
 
 	srv, err := NewServer(ServerOptions{
 		Store: db, Executor: exec,
-		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{},
+		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{}, Redis: &fakeDatabases{},
 	})
 	if err != nil {
 		t.Fatalf("sunucu kurulamadı: %v", err)
@@ -100,10 +100,15 @@ func TestDeleteRefusesWhileDatabaseExists(t *testing.T) {
 		name    string
 		dbRel   string
 		record  bool
+		redis   bool
+		says    string
 		listErr error
 		want    codes.Code
 	}{
-		{name: "veritabanı var", dbRel: appdb.ReleaseID, want: codes.FailedPrecondition},
+		{name: "veritabanı var", dbRel: appdb.ReleaseID, says: "kadran db delete blog", want: codes.FailedPrecondition},
+		{name: "Redis var", dbRel: appdb.RedisReleaseID, says: "kadran redis delete blog", want: codes.FailedPrecondition},
+		{name: "yarım kalmış Redis işi var", dbRel: appdb.RedisJobReleaseID, says: "kadran redis delete blog", want: codes.FailedPrecondition},
+		{name: "yalnız Redis kaydı var", redis: true, says: "kadran redis delete blog", want: codes.FailedPrecondition},
 		{name: "yarım kalmış iş var", dbRel: appdb.JobReleaseID, want: codes.FailedPrecondition},
 		{name: "yalnız kayıt var", record: true, want: codes.FailedPrecondition},
 		{name: "liste okunamadı", listErr: status.Error(codes.Unavailable, "executor yok"), want: codes.Unavailable},
@@ -119,8 +124,12 @@ func TestDeleteRefusesWhileDatabaseExists(t *testing.T) {
 			}
 			srv, db := newDeleteServer(t, exec)
 			seedDeletableApp(t, db, "blog")
-			if tc.record {
-				if _, err := db.CreateDatabase(t.Context(), store.AppDatabase{
+			if tc.record || tc.redis {
+				records := db.Postgres()
+				if tc.redis {
+					records = db.Redis()
+				}
+				if _, err := records.CreateDatabase(t.Context(), store.AppDatabase{
 					AppID: "blog", SourceCommit: strings.Repeat("a", 40), DataVolume: "pgdata-0123456789abcdef",
 				}); err != nil {
 					t.Fatal(err)
@@ -130,6 +139,9 @@ func TestDeleteRefusesWhileDatabaseExists(t *testing.T) {
 			_, err := srv.DeleteApp(t.Context(), &kadranv1.DeleteAppRequest{AppId: "blog"})
 			if got := status.Code(err); got != tc.want {
 				t.Errorf("gRPC kodu %s, %s bekleniyordu (hata: %v)", got, tc.want, err)
+			}
+			if !strings.Contains(err.Error(), tc.says) {
+				t.Errorf("hata %q, %q komutunu göstermiyor", err, tc.says)
 			}
 			if len(exec.stopCalls) != 0 || len(exec.rmCalls) != 0 {
 				t.Errorf("reddedilen silme konteynerlere dokundu: durdur=%v kaldır=%v",

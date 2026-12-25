@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# deploy/redis imajını, yürütücünün konteynere verdiği kısıtlarla sınar
+# (K-172): kurulum, giriş, çökme, dolu bellek, kaybolan veri, izinler, kuyruk.
+#
+# Kullanım: bash scripts/check-redis-image.sh [bağlam-dizini]
+# Yalnız kendi etiketini taşıyan konteyner, disk ve ağları siler.
+set -Eeuo pipefail
+export MSYS_NO_PATHCONV=1 # Git Bash konteyner yollarını çevirmesin
+
+repo="$(cd "$(dirname "$0")/.." && pwd)"
+context="${1:-$repo}"
+if command -v cygpath >/dev/null; then
+    context="$(cygpath -m "$context")"
+    repo="$(cygpath -m "$repo")"
+fi
+
+readonly NAME="kadran-redischeck-$$"
+readonly LABEL="kadran.redischeck=$NAME"
+# internal/dockerdrv/container.go ile aynı kısıtlar; bellek ve CPU, `redis
+# create` varsayılanları.
+readonly LIMITS=(--cap-drop ALL --security-opt no-new-privileges:true
+    --pids-limit 512 --memory 128m --cpus 0.5 --restart no)
+readonly KILL_AFTER=(0.1 0.3 0.6 1 1.5)
+readonly NODE_IMAGE=node:22-slim BULLMQ=5.34.0
+
+secret() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
+admin_password="$(secret)"
+app_password="$(secret)"
+token="$(secret)"
+work="$(mktemp -d)"
+
+ok() { echo "  ✓ $*"; }
+bad() {
+    echo "  ✗ $*"
+    touch "$work/basarisiz" # bölümler ayrı süreçlerde koşuyor
+}
+# expect <ad> <beklenen> <gelen>
+expect() { if [[ "$3" == "$2" ]]; then ok "$1"; else bad "$1: '$2' bekleniyordu, '$3' geldi"; fi; }
+
+cleanup() {
+    docker ps -aq --filter "label=$LABEL" | xargs -r docker rm -f >/dev/null 2>&1 || true
+    docker volume ls -q --filter "label=$LABEL" | xargs -r docker volume rm >/dev/null 2>&1 || true
+    docker network ls -q --filter "label=$LABEL" | xargs -r docker network rm >/dev/null 2>&1 || true
+    docker image rm "$NAME" "$NAME-kuyruk" >/dev/null 2>&1 || true
+    rm -rf "${work:?}"
+}
+trap cleanup EXIT
+
+# start <ad> [tür] [ek docker seçeneği…]: sunucuyu kendi diski ve ağıyla
+# başlatır (varsa aynılarını kullanır). Yalnız `ana` bu makinenin yerel
+# adresinde port açar: yoklama testi dışarıdan bağlanıyor.
+start() {
+    local name="$1" mode="${2:-server}" publish=()
+    shift $(($# < 2 ? $# : 2))
+    [[ "$name" != ana ]] || publish=(-p 127.0.0.1::6379)
+    docker volume create --label "$LABEL" "$NAME-$name" >/dev/null
+    docker network inspect "$NAME-$name" >/dev/null 2>&1 ||
+        docker network create --label "$LABEL" "$NAME-$name" >/dev/null
+    docker run -d --name "$NAME-$name" --label "$LABEL" "${LIMITS[@]}" \
+        --network "$NAME-$name" --network-alias redis -v "$NAME-$name:/data" \
+        ${publish[@]+"${publish[@]}"} -e "KADRAN_DB_MODE=$mode" -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" \
+        -e "KADRAN_DB_APP_PASSWORD=$app_password" "$@" "$NAME" >/dev/null
+}
+
+# login <ad> [parola]: iş konteyneri; gerçek giriş başarılıysa iş değerini yazar.
+login() {
+    docker run --rm --label "$LABEL" "${LIMITS[@]}" --network "$NAME-$1" \
+        -e KADRAN_DB_MODE=check -e "KADRAN_DB_APP_PASSWORD=$app_password" \
+        -e "KADRAN_DB_JOB_TOKEN=$token" "$NAME" 2>"$work/$1.err" | tail -n 1
+}
+
+# cli <ad> <komut…>: uygulama kullanıcısıyla koşar. admin aynısı, yöneticiyle.
+# Reddedilen komutta valkey-cli'nin çıkış kodu komuta göre değişiyor; yanıta bakılır.
+cli() { docker exec -e "REDISCLI_AUTH=$app_password" "$NAME-$1" timeout 30 valkey-cli "${@:2}" 2>&1 || true; }
+admin() { docker exec -e "REDISCLI_AUTH=$admin_password" "$NAME-$1" timeout 30 valkey-cli --user kadran_admin "${@:2}" 2>&1 || true; }
+
+# ready <ad>: uygulama yazıp okuyabilene kadar bekler, 60 sn'de vazgeçer.
+ready() {
+    for _ in {1..300}; do
+        [[ "$(cli "$1" ping)" != PONG ]] || return 0
+        sleep 0.2
+    done
+    return 1
+}
+# gone <ad>: konteyner kendisi kapandıysa çıkış kodunu yazar.
+gone() { timeout 60 docker wait "$NAME-$1" 2>/dev/null || echo "kapanmadı"; }
+
+echo "== İmaj"
+docker build -q -t "$NAME" -f "$context/deploy/redis/Dockerfile" "$context" >/dev/null
+ok "derlendi"
+
+# Sunucunun kendisi: adımlar aynı veriyi sırayla kullanıyor.
+server_checks() {
+    echo "== Kurulum ve giriş"
+    start ana
+    expect "iş konteyneri giriş yaptı" "$token" "$(login ana)"
+    expect "etkin yetenek yok" 0000000000000000 \
+        "$(docker exec "$NAME-ana" sed -n 's/^CapEff:\t//p' /proc/1/status)"
+    expect "bellek sınırı konteynerinkinin %62,5'i" 83886080 \
+        "$(admin ana config get maxmemory | tail -n 1)"
+    expect "dolunca silme yok" noeviction "$(admin ana config get maxmemory-policy | tail -n 1)"
+    expect "günlük açık" yes "$(admin ana config get appendonly | tail -n 1)"
+    expect "parolasız giriş yok" "NOAUTH Authentication required." "$(docker exec "$NAME-ana" valkey-cli ping 2>&1)"
+    if { docker logs "$NAME-ana"; docker exec "$NAME-ana" bash -c 'cat /proc/1/environ /proc/1/cmdline /tmp/kadran-*'; } 2>&1 |
+        grep -aqe "$admin_password" -e "$app_password"; then
+        bad "parola günlükte, ortamda ya da yapılandırmada"
+    else
+        ok "parola günlükte, ortamda ve yapılandırmada yok"
+    fi
+
+    echo "== İzinler"
+    for command in "config set maxmemory 0" "shutdown nosave" "replicaof 10.0.0.1 6379" "sync" "acl list" \
+        "monitor" "module list" "debug sleep 0" "save" "migrate 10.0.0.1 6379 k 0 100" "failover" \
+        "restore k 0 x" "restore-asking k 0 x"; do
+        # shellcheck disable=SC2086 # komut sözcüklerine ayrılmalı
+        out="$(cli ana $command)"
+        # debug yapılandırmayla kapalı; yanıtı yetkiden önce geliyor.
+        if [[ "$out" == *"NOPERM "* || "$out" == *"DEBUG command not allowed"* ]]; then ok "reddedildi: $command"; else bad "$command: $out"; fi
+    done
+    expect "Lua ve bilgi komutları açık" "1 noeviction" \
+        "$(cli ana eval 'return 1' 0) $(cli ana config get maxmemory-policy | tail -n 1)"
+
+    echo "== Sağlık yoklaması"
+    # Testin koştuğu çıktıdan aranıyor: atlanan test de "ok" yazar.
+    if KADRAN_REDIS_ADDR="$(docker port "$NAME-ana" 6379/tcp | head -n 1)" \
+        go test -C "$repo" -count=1 -v -run '^TestProbeRealRedis$' ./internal/dbsetup/ >"$work/probe" 2>&1 &&
+        grep -q '^--- PASS: TestProbeRealRedis' "$work/probe"; then
+        ok "yoklama parola sorusunu tanıdı"
+    else
+        bad "yoklama: $(tail -n 5 "$work/probe")"
+    fi
+
+    echo "== Çökme"
+    cli ana eval "for i=1,50000 do redis.call('set','k:'..i,i) end return 'tamam'" 0 >/dev/null
+    sleep 1.5 # günlük saniyede bir diske işleniyor
+    docker kill "$NAME-ana" >/dev/null
+    docker start "$NAME-ana" >/dev/null
+    ready ana || bad "çökmeden sonra açılmadı"
+    expect "SIGKILL sonrası anahtarlar yerinde" 50000 "$(cli ana dbsize)"
+    docker stop -t 50 "$NAME-ana" >/dev/null
+    expect "durdurma sinyaliyle düzgün kapandı" 0 "$(docker inspect "$NAME-ana" --format '{{.State.ExitCode}}')"
+    docker rm "$NAME-ana" >/dev/null
+    start ana existing
+    ready ana || bad "yeni konteyner açılmadı"
+    expect "yeni konteyner aynı veriyle açıldı" 50000 "$(cli ana dbsize)"
+    expect "yeni konteyner de parola istiyor" "NOAUTH Authentication required." \
+        "$(docker exec "$NAME-ana" valkey-cli ping 2>&1)"
+
+    echo "== Dolu bellek"
+    # Her yazma ayrı komut: sınıra komut başlarken bakılıyor, tek bir Lua betiği
+    # onu aşabilir ve çekirdek sunucuyu öldürür (ölçüldü).
+    out="$(docker exec -e "REDISCLI_AUTH=$app_password" "$NAME-ana" bash -c '
+        value="$(printf "%010000d" 0)"
+        for ((i = 0; i < 10000; i++)); do printf "SET d:%d %s\n" "$i" "$value"; done | valkey-cli' 2>&1 | grep . | tail -n 1)"
+    [[ "$out" == *OOM* ]] && ok "dolunca yazma reddedildi" || bad "dolu bellekte yanıt: ${out:0:120}"
+    full="$(cli ana dbsize)"
+    admin ana bgrewriteaof >/dev/null
+    for _ in {1..100}; do
+        [[ "$(admin ana info persistence)" == *aof_rewrite_in_progress:1* ]] || break
+        sleep 0.2
+    done
+    [[ "$(admin ana info persistence)" == *aof_last_bgrewrite_status:ok* ]] && ok "doluyken günlük küçültüldü" ||
+        bad "doluyken günlük küçültülemedi"
+    expect "anahtar kaybı yok" "$full" "$(cli ana dbsize)"
+    expect "çekirdek konteyneri öldürmedi" "false true" \
+        "$(docker inspect "$NAME-ana" --format '{{.State.OOMKilled}} {{.State.Running}}')"
+    echo "  · vm.overcommit_memory=$(docker exec "$NAME-ana" cat /proc/sys/vm/overcommit_memory)"
+
+}
+
+data_checks() {
+    echo "== Ağ"
+    # Hedef `ana` değil: Docker, dışarı port açılan bir konteynere başka ağlardan
+    # da izin veriyor (ölçüldü). Kadran hiç port açmıyor.
+    start komsu
+    start yabanci
+    ready komsu && ready yabanci || bad "ağ denetiminin sunucuları açılmadı"
+    address="$(docker inspect "$NAME-komsu" --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')"
+    reach() { docker exec "$NAME-$1" timeout 3 valkey-cli -h "$address" ping 2>&1 || true; }
+    expect "aynı ağdan ulaşılıyor (kontrol)" "NOAUTH Authentication required." "$(reach komsu)"
+    expect "başka ağdan ulaşılmıyor" "" "$(reach yabanci)"
+
+    echo "== Kaybolan veri"
+    start bos existing
+    expect "boş diskte existing açılmıyor" 1 "$(gone bos)"
+    start kayip
+    ready kayip || bad "kurulum bitmedi"
+    docker exec "$NAME-kayip" rm -r /data/appendonlydir
+    docker kill "$NAME-kayip" >/dev/null
+    docker start "$NAME-kayip" >/dev/null
+    expect "verisi kaybolan sunucu boş açılmıyor" 1 "$(gone kayip)"
+    start parolasiz server -e KADRAN_DB_APP_PASSWORD=
+    expect "parola verilmezse açılmıyor" 1 "$(gone parolasiz)"
+
+    echo "== Yarıda kesilen kurulum"
+    for after in "${KILL_AFTER[@]}"; do
+        start "kes$after"
+        sleep "$after"
+        docker kill "$NAME-kes$after" >/dev/null 2>&1 || true
+        docker rm "$NAME-kes$after" >/dev/null
+        start "kes$after"
+        if ready "kes$after"; then ok "$after sn'de kesildi, yeniden kalktı"; else bad "$after sn'de kesilince kalkmadı"; fi
+    done
+
+}
+
+queue_checks() {
+    echo "== Gerçek kuyruk kitaplığı (BullMQ $BULLMQ)"
+    start kuyruk
+    ready kuyruk || bad "kuyruk sunucusu açılmadı"
+    docker build -q -t "$NAME-kuyruk" - >/dev/null <<DOCKER
+FROM $NODE_IMAGE
+WORKDIR /app
+RUN npm init -y >/dev/null && npm install --no-audit --no-fund --ignore-scripts bullmq@$BULLMQ >/dev/null
+DOCKER
+    cat >"$work/kuyruk.js" <<'JS'
+const { Queue, Worker, QueueEvents } = require('bullmq');
+const connection = { host: 'redis', port: 6379, password: process.env.PAROLA, maxRetriesPerRequest: null };
+(async () => {
+  const queue = new Queue('is', { connection });
+  const events = new QueueEvents('is', { connection });
+  const worker = new Worker('is', async (job) => job.data.n * 2, { connection });
+  await Promise.all([events.waitUntilReady(), worker.waitUntilReady()]);
+  const job = await queue.add('kat', { n: 21 }, { delay: 200, attempts: 2 });
+  const result = await job.waitUntilFinished(events, 20000);
+  const workers = await queue.getWorkers();
+  const counts = await queue.getJobCounts('completed', 'failed');
+  console.log(`sonuc=${result} isci=${workers.length} biten=${counts.completed} hatali=${counts.failed}`);
+  await Promise.all([worker.close(), events.close(), queue.close()]);
+  process.exit(0);
+})().catch((err) => { console.log('HATA ' + err.message); process.exit(1); });
+JS
+    expect "iş kuyruğa girdi, işlendi, işçi görüldü" "sonuc=42 isci=1 biten=1 hatali=0" \
+        "$(docker run --rm -i --label "$LABEL" --network "$NAME-kuyruk" -e "PAROLA=$app_password" \
+            "$NAME-kuyruk" timeout 60 node - <"$work/kuyruk.js" 2>&1 | tail -n 1)"
+}
+
+# Bölümler birbirinin sunucusuna dokunmuyor; aynı anda koşuyorlar.
+sections=(server_checks data_checks queue_checks)
+declare -A pids
+for section in "${sections[@]}"; do
+    "$section" >"$work/$section" 2>&1 &
+    pids[$section]=$!
+done
+for section in "${sections[@]}"; do
+    status=0
+    wait "${pids[$section]}" || status=$?
+    cat "$work/$section"
+    ((status == 0)) || bad "$section yarıda kaldı (çıkış $status)"
+done
+
+echo
+[[ ! -e "$work/basarisiz" ]] || { echo "BAŞARISIZ"; exit 1; }
+echo "Redis imajı denetimi geçti."

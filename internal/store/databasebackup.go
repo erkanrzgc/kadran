@@ -31,14 +31,14 @@ func (b DatabaseBackup) TakenAt() (time.Time, error) {
 
 // ReplaceDatabaseBackups, uygulamanın yedek listesini diskte görülenle
 // değiştirir.
-func (s *Store) ReplaceDatabaseBackups(ctx context.Context, appID string, backups []DatabaseBackup) error {
+func (s *Databases) ReplaceDatabaseBackups(ctx context.Context, appID string, backups []DatabaseBackup) error {
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `DELETE FROM app_database_backups WHERE app_id = ?`, appID); err != nil {
+		if _, err := tx.ExecContext(ctx, s.kind.sql(`DELETE FROM {backups} WHERE app_id = ?`), appID); err != nil {
 			return err
 		}
 		for _, b := range backups {
 			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO app_database_backups (app_id, name, size_bytes, sha256) VALUES (?, ?, ?, ?)`,
+				s.kind.sql(`INSERT INTO {backups} (app_id, name, size_bytes, sha256) VALUES (?, ?, ?, ?)`),
 				appID, b.Name, b.SizeBytes, b.SHA256); err != nil {
 				return err
 			}
@@ -52,9 +52,9 @@ func (s *Store) ReplaceDatabaseBackups(ctx context.Context, appID string, backup
 }
 
 // ListDatabaseBackups, uygulamanın yedeklerini yeniden eskiye döndürür.
-func (s *Store) ListDatabaseBackups(ctx context.Context, appID string) ([]DatabaseBackup, error) {
+func (s *Databases) ListDatabaseBackups(ctx context.Context, appID string) ([]DatabaseBackup, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT name, size_bytes, sha256 FROM app_database_backups WHERE app_id = ? ORDER BY name DESC`, appID)
+		s.kind.sql(`SELECT name, size_bytes, sha256 FROM {backups} WHERE app_id = ? ORDER BY name DESC`), appID)
 	if err != nil {
 		return nil, fmt.Errorf("could not list the backups of %s: %w", appID, err)
 	}

@@ -133,7 +133,7 @@ func TestPostgresContract(t *testing.T) {
 	run(f, h, "geri yükleme", restore(f, f.host.dumps[0]))
 	run(f, h, "olmayan yedek", restore(f, "20200101T000000Z"))
 	run(f, h, "aynı sürüme yükseltme", upgrade(f))
-	db, err := f.store.GetDatabase(ctx, "blog")
+	db, err := f.store.Postgres().GetDatabase(ctx, "blog")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestPostgresContract(t *testing.T) {
 	run(f, h, "hazır olmayanı yedekleme", backup(f))
 	run(f, h, "hazır olmayanı yükseltme", upgrade(f))
 	run(f, h, "hazır olmayanı geri yükleme", restore(f, "20261225T223000Z"))
-	if err := f.store.BeginDatabaseDelete(ctx, "blog"); err != nil {
+	if err := f.store.Postgres().BeginDatabaseDelete(ctx, "blog"); err != nil {
 		t.Fatal(err)
 	}
 	run(f, h, "silinirken kurulum", create(f, Limits{}))

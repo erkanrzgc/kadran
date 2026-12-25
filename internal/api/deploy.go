@@ -174,7 +174,7 @@ func (s *Server) Deploy(
 // (K-171). Etiket kadran/<app_id>:<commit>: Kadran'ın kendisi ya da bir çatalı
 // dağıtılırsa uygulamanın imajı veritabanınınkinin yerine geçerdi.
 func (s *Server) refuseDatabaseCommit(ctx context.Context, appID, sha string) error {
-	db, err := s.store.GetDatabase(ctx, appID)
+	db, err := s.store.Postgres().GetDatabase(ctx, appID)
 	if errors.Is(err, store.ErrNoDatabase) {
 		return nil
 	}

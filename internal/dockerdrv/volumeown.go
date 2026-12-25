@@ -104,7 +104,7 @@ func (c *Client) prepareVolumes(ctx context.Context, spec CreateSpec) error {
 	if len(spec.Mounts) == 0 {
 		return nil
 	}
-	uid, err := c.imageUID(ctx, ImageTag(spec.AppID, spec.CommitSHA))
+	uid, err := c.imageUID(ctx, ImageTag(spec.AppID, spec.ReleaseID, spec.CommitSHA))
 	if err != nil {
 		return err
 	}

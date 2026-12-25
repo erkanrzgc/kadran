@@ -108,7 +108,7 @@ mutate "kurulum bitince kullanicinin DATABASE_URL i eziliyor" "$D" ./internal/st
     "a,b=s.split('func (s *Store) FinishDatabaseCreate',1); b=_S(b).replace('if _, taken := env[DatabaseURLKey]; taken {','if _, taken := env[DatabaseURLKey]; taken && len(env) > 1000 {',1); s=a+'func (s *Store) FinishDatabaseCreate'+b"
 
 mutate "DATABASE_URL yazilmadan hazir oluyor" "$D" ./internal/store/ "$FC" \
-    "s=s.replace('next := map[string]string{DatabaseURLKey: db.Secrets[DatabaseURLKey]}','next := map[string]string{}',1)"
+    "a,b=s.split('// RestoreDatabaseURL,',1); a=_S(a).replace('next := map[string]string{DatabaseURLKey: db.Secrets[DatabaseURLKey]}','next := map[string]string{}',1); s=a+'// RestoreDatabaseURL,'+b"
 
 mutate "silinmekte olan veritabani yeniden hazir oluyor" "$D" ./internal/store/ "$FC" \
     "s=s.replace('if db.Status != DatabaseCreating {','if false {',1)"
@@ -295,7 +295,7 @@ mutate "acilis suresi araya giren yanitla sifirlanmiyor" "$H" ./internal/health/
 
 mutate "kadran catali dagitilmis uygulamaya kuruluyor" "$C" ./internal/dbsetup/ \
     "TestCreateRefusesUnsafe" \
-    "s=s.replace('	if taken {','	if taken && app.ID == \"\" {',1)"
+    "s=s.replace('	if taken {','	if taken && appID == \"\" {',1)"
 
 mutate "veritabaninin commiti dagitilabiliyor" "$Y" ./internal/api/ \
     "TestDeployRefusesTheDatabase" \

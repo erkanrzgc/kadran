@@ -335,11 +335,11 @@ command is interrupted, run it again to finish.
   data files stay on disk.
 - `db restore site <backup>` loads a backup next to the current data, backs the current data up, then switches
   the two. Until that short switch the app keeps using its data, and a failure leaves it as it was. What the app
-  writes after the second backup is left behind in the replaced database. That one stays on the server as
-  `app_old` until the next restore. Settings made with `ALTER DATABASE` are not in a backup.
+  writes once the second backup has started is left behind in the replaced database. That one stays on the
+  server as `app_old` until you run a restore again. Settings made with `ALTER DATABASE` are not in a backup.
 - A backup loads with the app's own role and stops at the first error. A few databases that work fine cannot be
   loaded this way, for example when a `CHECK` calls a function that names tables without their schema. Try a
-  restore once before you rely on it.
+  restore once while the data does not matter yet: there is no dry run, it really replaces the data.
 - If the database is too broken to back up: `db delete -skip-backup`, `db create`, then `db restore`.
 - A server upgrade leaves databases on the Postgres image they have. `db upgrade site` moves one to the new
   image after a backup, and goes back if it does not start. It also rebuilds an image removed by hand.

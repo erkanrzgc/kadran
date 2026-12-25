@@ -176,8 +176,9 @@ service KadranService {
   // silinmiş olsa da.
   rpc ListDatabaseBackups(ListDatabaseBackupsRequest) returns (ListDatabaseBackupsResponse);
 
-  // RestoreDatabase, veritabanını seçilen yedekteki haline döndürür. Önce
-  // bugünkü halin yedeğini alır; alamazsa hiçbir şey değişmez.
+  // RestoreDatabase, veritabanını seçilen yedekteki haline döndürür. Seçilen
+  // yedek yüklendikten sonra bugünkü hal yedeklenir; alınamazsa hiçbir şey
+  // değişmez.
   rpc RestoreDatabase(RestoreDatabaseRequest) returns (stream RestoreDatabaseResponse);
 
   // UpgradeDatabase, veritabanını bu sunucunun sürümündeki Postgres imajına

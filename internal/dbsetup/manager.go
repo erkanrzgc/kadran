@@ -113,7 +113,8 @@ func New(o Options) (*Manager, error) {
 
 // CancelJobsOn, ctx bitince süren yedeği ya da geri yüklemeyi keser; ilk işlemden önce çağrılır.
 // kadrand kapanırken açık istekleri bekliyor, uzun bir iş onu systemd
-// öldürene kadar tutardı. İkisi de her adımda kesilebilir.
+// öldürene kadar tutardı. Geri yüklemenin kısa son
+// adımı kesilmez, en çok swapTimeout sürer.
 func (m *Manager) CancelJobsOn(ctx context.Context) { m.stopping = ctx }
 
 // Status, veritabanının kaydı ve konteynerinin durumudur.

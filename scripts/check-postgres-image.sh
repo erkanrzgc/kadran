@@ -355,7 +355,8 @@ for delay in 0.2 0.4 0.6 0.9; do
     new="$(digest)"
     finished "$(job load "$name" "$sum")" || bad "ölüm denemesi yüklenemedi: $(job_error)"
     # Sahibi eski veritabanını şablon yapmış olsa da değiştirme yürümeli.
-    query geri 'ALTER DATABASE app_old IS_TEMPLATE true' >/dev/null
+    # Önceki ölüm onu silip adları değiştirememiş olabilir.
+    query geri 'ALTER DATABASE app_old IS_TEMPLATE true' >/dev/null || true
     job_opts swap
     docker run -d --name "$NAME-oldur" "${JOB[@]}" >/dev/null
     sleep "$delay"
@@ -367,7 +368,7 @@ for delay in 0.2 0.4 0.6 0.9; do
     *) bad "ad değişirken ölünce veri bozuk: $(databases)" ;;
     esac
 done
-ok "ad değiştirme öldürüldü, kalan veri:$seen"
+[[ -z "$seen" ]] || ok "ad değiştirme dört ayrı anda öldürüldü, kalan veri:$seen"
 finished "$(job load "$name" "$sum")" && finished "$(job swap)" && [[ "$(digest)" == "$old" ]] &&
     ok "ölen işlerden sonra yeniden geri yüklendi" || bad "sonraki geri yükleme: $(databases) $(job_error)"
 docker rm -f "$NAME-geri" >/dev/null

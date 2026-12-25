@@ -13391,14 +13391,16 @@ uygulamanın kaydını sildi.
   alınır (seçilen yedek o sırada budanmaz), sonra `app → app_old` ve `app_new → app` tek işlemde yapılır. İlk sürüm yüklemeyi
   ve ad değiştirmeyi tek işte yapıyordu; bağımsız inceleme, istemci koptuktan sonra yaşayan işin "veri değişmedi" dendikten
   sonra adları değiştirebileceğini buldu. Artık uzun iş çalışan veriye hiç yazmıyor, kısa iş de başladıktan sonra kesilmiyor.
-  Yedek yükleme başardıktan sonra alındığı için başarısız denemeler eski yedekleri tüketmez.
+  Yedek yükleme başardıktan sonra alınır: yüklenemeyen bir yedeği yeniden denemek eski yedekleri tüketmez.
 - Yükleme uygulama rolüyle yapılır; yedekteki kod süper kullanıcı olarak çalışmaz. Bedeli: şemasız ad kullanan `CHECK`
-  işlevleri ya da `FORCE ROW LEVEL SECURITY` altındaki tablodan okuyan görünümler gibi bazı geçerli veritabanları geri
+  işlevleri ya da `FORCE ROW LEVEL SECURITY` altındaki tablodan okuyan maddeleşmiş görünümler (materialized view) gibi bazı geçerli veritabanları geri
   yüklenemeyebilir (kaynak okunarak çıkarıldı, ölçülmedi). README bunu ve bir kez denemeyi söylüyor.
 - "Önce yeni bağlantı kabul etme" yolu seçilmedi: tam orada ölen bir iş uygulamayı kendi verisinden kilitlerdi. Değişip
   değişmediğine yeni veritabanının OID'sinden bakılır; yanıt hiç gelmezse kullanıcıya sonucun belirsiz olduğu söylenir.
-- Yükleme sürerken diskte 512 MB'tan az yer kalırsa iş durur: dolan disk çalışan veritabanını da düşürürdü.
-- İkinci yedekten sonra uygulamanın yazdıkları yalnız `app_old`'da kalır. `ALTER DATABASE … SET` ayarları yedekte yok.
+- Yükleme sürerken diskte 512 MB'tan az yer kalırsa ya da sonunda bugünkü verinin yedeğine yer kalmazsa iş durur: dolan disk
+  çalışan veritabanını da düşürürdü. Kabul edilen: uygulama `app_new` içinde bir kilit tutarsa kendi geri yüklemesini en çok
+  dört saat bekletir; `app_old` bir sonraki denemede, deneme başarısız olsa da silinebilir.
+- İkinci yedek başladıktan sonra uygulamanın yazdıkları yalnız `app_old`'da kalır. `ALTER DATABASE … SET` ayarları yedekte yok.
 - `db upgrade` veritabanını kadrand'ın commit'indeki imaja geçirir: önce yedek, sonra yeni konteyner ve giriş denemesi; giriş
   olmazsa eski imaja döner. Yedekten önce eski imajla giriş denenir; imaj silinmişse yeniden derlenir. Kayıt ancak giriş kanıtlanınca değişir. Commit aynıysa imajı yeniden derler, kaybolan konteyneri kurar.
 - `DATABASE_URL` silinmişse `db create` onu geri ekler; kullanıcının yazdığı değere dokunmaz.

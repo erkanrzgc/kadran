@@ -107,8 +107,8 @@ func loginResult(works bool) error {
 	if works {
 		return nil
 	}
-	return refuse("the database does not accept a login with its recorded password, nothing was upgraded — " +
-		"its last log lines are above")
+	return refuse("the database did not accept a login, nothing was upgraded — it may be stopped, or its password " +
+		"was changed; its last log lines are above")
 }
 
 // replace, konteyneri yeni imajla değiştirir. İstemci koparsa da sürer: yarıda

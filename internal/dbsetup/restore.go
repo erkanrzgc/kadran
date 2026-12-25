@@ -13,8 +13,8 @@ import (
 const (
 	// loadTimeout, bir yedeğin yüklenmesinin sınırıdır.
 	loadTimeout = 4 * time.Hour
-	// swapTimeout, giriş betiğinin yirmi denemesinden uzundur. kadrand
-	// kapanırken de bu kadar beklenebilir.
+	// swapTimeout, giriş betiğinin deneme süresinden (SWAP_SECONDS) uzundur.
+	// kadrand kapanırken de bu kadar beklenebilir.
 	swapTimeout = time.Minute
 )
 
@@ -27,8 +27,8 @@ const jobUnchanged = "unchanged"
 // Üç ayrı iştir: yedek çalışan verinin YANINA yüklenir, bugünkü veri
 // yedeklenir, adlar değiştirilir. Uzun sürebilen ilk ikisi çalışan veriye
 // yazmaz: istemci koptuktan sonra yaşamayı sürdüren bir iş bile onu
-// değiştiremez. Yedek, yükleme başardıktan sonra alınır; başarısız denemeler
-// eski yedekleri tüketmez. Eski veri sunucuda app_old adıyla kalır.
+// değiştiremez. Yedek, yükleme başardıktan sonra alınır; yüklenemeyen bir
+// yedeği yeniden denemek eskileri tüketmez. Eski veri sunucuda app_old adıyla kalır.
 func (m *Manager) Restore(ctx context.Context, appID, name string, p Progress) (before store.DatabaseBackup, _ error) {
 	unlock, err := m.jobs.take(appID)
 	if err != nil {

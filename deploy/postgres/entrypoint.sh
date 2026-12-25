@@ -23,6 +23,7 @@ readonly ADMIN=kadran_admin
 readonly KEEP_BACKUPS=7
 # Yükleme sürerken boş kalması gereken yer: çalışan veritabanı da aynı diskte.
 readonly RESERVE=$((512 << 20))
+readonly SWAP_SECONDS=30
 
 fail() {
     echo "kadran-postgres: $*" >&2
@@ -207,7 +208,19 @@ load() {
         sleep 1
     done
     wait "$loader" || fail "the backup could not be loaded"
+    # Sırada bugünkü verinin yedeği var; o da aynı diske yazılacak.
+    local size
+    size="$(app_size)"
+    (($(free_bytes) > size + RESERVE)) || fail "not enough free disk space left to back up the current data"
     printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
+}
+
+app_size() {
+    local size
+    size="$(admin -c "SELECT pg_database_size('app')")"
+    # Boş yanıt aritmetikte sıfır sayılırdı.
+    [[ "$size" =~ ^[0-9]+$ ]] || fail "could not read the size of the database"
+    printf '%s' "$size"
 }
 
 free_bytes() { df --output=avail -B1 "$ROOT" | tail -n 1; }
@@ -217,13 +230,14 @@ free_bytes() { df --output=avail -B1 "$ROOT" | tail -n 1; }
 # üç katı sayılır. Aşarsa yükleme sürerken RESERVE durdurur.
 enough_space() {
     local size
-    size="$(admin -c "SELECT pg_database_size('app')")"
+    size="$(app_size)" || exit 1
     (($(free_bytes) > size + 3 * $(stat -c %s "$1") + RESERVE))
 }
 
 # swap, iki adı TEK işlemde değiştirir: nerede kesilirse kesilsin "app" ya eski
 # ya yeni veridir. Bağlı istemci varken ad değişmez; kesilenler hemen geri
-# bağlanabildiği için birkaç kez denenir.
+# bağlanabildiği için SWAP_SECONDS boyunca denenir. Tek deneme, Postgres meşgul
+# veritabanını beklediğinde 5 saniye sürebiliyor.
 #
 # Sonuca psql'in dediğiyle değil yeni veritabanının adıyla karar verilir:
 # yanıtı kaybolan COMMIT işlemi yapmış olabilir. "unchanged" satırı, verinin
@@ -237,7 +251,8 @@ swap() {
         printf '%s unchanged\n' "$KADRAN_DB_JOB_TOKEN"
         fail "the loaded data could not be put in place"
     fi
-    for _ in {1..20}; do
+    local end=$((SECONDS + SWAP_SECONDS))
+    while ((SECONDS < end)); do
         admin >/dev/null <<'SQL' || true
 SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('app', 'app_new');
 BEGIN;

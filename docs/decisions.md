@@ -13313,7 +13313,8 @@ Tasarım: `docs/specs/2026-12-23-uygulama-postgres-design.md` (kullanıcı onay�
 geri yükleme olmadan yayınlanmaz.
 
 **Durum:** dördü de main'de: koruma PR #53 → `09636c0`, kurulum PR #54 → `931ba2d`, yedek PR #55 → `af9cbcb`, geri
-yükleme ve sürüm geçişi PR #56 → `a343556` (24-25 Aralık, her birinde CI yeşil). v0.17.0'a giriyor. Geri yükleme ve sürüm
+yükleme ve sürüm geçişi PR #56 → `a343556` (24-25 Aralık, her birinde CI yeşil). v0.17.0'da yayımlandı
+(25 Aralık 14:59 TR; etiket `3786624`, tam CI 18/18 yeşil, iki temiz derlemede `SHA256SUMS` aynı). Geri yükleme ve sürüm
 geçişi CI'da gerçek Docker'da ilk koşuda geçti; yeni imaj açılmayınca eskiye dönme yalnız sahte sunucuyla denendi. Canlı
 sunucuda denenmedi.
 

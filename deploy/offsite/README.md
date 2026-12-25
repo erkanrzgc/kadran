@@ -278,9 +278,9 @@ pg_dump -U app app > /data/dump.sql              # PostgreSQL
 sqlite3 /data/app.db ".backup /data/backup.db"   # SQLite
 ```
 
-Databases made with `kadran db create` need nothing: their nightly dumps (volume `pgdump`) are archived, and
-their data directories (`pgdata-…`) are
-left out, including the one `db delete` leaves behind. The dumps are taken at 22:30 **UTC** and this unit runs
+Databases made with `kadran db create` and Redis servers made with `kadran redis create` need nothing: their
+nightly backups (volumes `pgdump` and `redisdump`) are archived, and their data directories (`pgdata-…`,
+`redisdata-…`) are left out, including the ones `db delete` and `redis delete` leave behind. The backups are taken at 22:30 **UTC** and this unit runs
 at 23:30 **server time**: on a server that is not on UTC the archive may carry the previous night's dump.
 
 ### Setup

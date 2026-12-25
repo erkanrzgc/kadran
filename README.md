@@ -300,7 +300,7 @@ variables, visible through `docker inspect` on the host.
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
-| `redis create\|status\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
+| `redis create\|status\|backup\|backups\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
@@ -363,8 +363,11 @@ protocol), starts it on the app's own network and adds `REDIS_URL` to the app. T
 and a Redis server.
 
 - Data is kept on disk and survives restarts. A crash of the server can lose about the last second of writes.
-- **This version does not back Redis up.** `redis delete` therefore needs `-skip-backup`; the data files stay on
-  disk.
+- It is backed up every night like the databases, the last seven backups are kept, and a failing or overdue backup
+  raises a `redis_backup` alarm. `redis backup` takes one now, `redis backups` lists them. They are on the same
+  disk; the [volume backup](deploy/offsite/README.md#volume-backup--app-data-k-111) copies them off the server.
+- `redis delete` takes a final backup first and removes nothing if that fails; `-skip-backup` skips it. The data
+  files stay on disk.
 - 62.5% of the memory limit is for data. When that is full, writes fail with an `OOM` error and nothing is
   removed: queue libraries such as BullMQ need it that way. Keys with an expiry time still expire.
 - The app's user cannot run admin commands such as `CONFIG SET`, `SHUTDOWN` or `MONITOR`.

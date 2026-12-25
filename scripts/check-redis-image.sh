@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # deploy/redis imajını, yürütücünün konteynere verdiği kısıtlarla sınar
-# (K-172): kurulum, giriş, çökme, dolu bellek, kaybolan veri, izinler, kuyruk.
+# (K-172): kurulum, giriş, çökme, dolu bellek, kaybolan veri, izinler, kuyruk, yedek.
 #
 # Kullanım: bash scripts/check-redis-image.sh [bağlam-dizini]
 # Yalnız kendi etiketini taşıyan konteyner, disk ve ağları siler.
@@ -73,6 +73,16 @@ login() {
 # Reddedilen komutta valkey-cli'nin çıkış kodu komuta göre değişiyor; yanıta bakılır.
 cli() { docker exec -e "REDISCLI_AUTH=$app_password" "$NAME-$1" timeout 30 valkey-cli "${@:2}" 2>&1 || true; }
 admin() { docker exec -e "REDISCLI_AUTH=$admin_password" "$NAME-$1" timeout 30 valkey-cli --user kadran_admin "${@:2}" 2>&1 || true; }
+
+# fill <ad>: belleği doldurur, son yanıtı yazar. Her yazma ayrı komut: sınıra
+# komut başlarken bakılıyor, tek bir Lua betiği onu aşabilir ve çekirdek
+# sunucuyu öldürür (ölçüldü).
+fill() {
+    docker exec -e "REDISCLI_AUTH=$app_password" "$NAME-$1" bash -c '
+        value="$(printf "%010000d" 0)"
+        for ((i = 0; i < 10000; i++)); do printf "SET d:%d %s\n" "$i" "$value"; done | valkey-cli' 2>&1 |
+        grep . | tail -n 1
+}
 
 # ready <ad>: uygulama yazıp okuyabilene kadar bekler, 60 sn'de vazgeçer.
 ready() {
@@ -147,11 +157,7 @@ server_checks() {
         "$(docker exec "$NAME-ana" valkey-cli ping 2>&1)"
 
     echo "== Dolu bellek"
-    # Her yazma ayrı komut: sınıra komut başlarken bakılıyor, tek bir Lua betiği
-    # onu aşabilir ve çekirdek sunucuyu öldürür (ölçüldü).
-    out="$(docker exec -e "REDISCLI_AUTH=$app_password" "$NAME-ana" bash -c '
-        value="$(printf "%010000d" 0)"
-        for ((i = 0; i < 10000; i++)); do printf "SET d:%d %s\n" "$i" "$value"; done | valkey-cli' 2>&1 | grep . | tail -n 1)"
+    out="$(fill ana)"
     [[ "$out" == *OOM* ]] && ok "dolunca yazma reddedildi" || bad "dolu bellekte yanıt: ${out:0:120}"
     full="$(cli ana dbsize)"
     admin ana bgrewriteaof >/dev/null
@@ -235,8 +241,103 @@ JS
             "$NAME-kuyruk" timeout 60 node - <"$work/kuyruk.js" 2>&1 | tail -n 1)"
 }
 
+# backup <ad> <yedek-adı> [docker seçeneği…]: yedek işi, kendi diskiyle.
+backup() {
+    docker run --rm --label "$LABEL" "${LIMITS[@]}" --network "$NAME-$1" -v "$NAME-$1-yedek:/data" \
+        -e KADRAN_DB_MODE=backup -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" \
+        -e "KADRAN_DB_JOB_TOKEN=$token" -e "KADRAN_DB_BACKUP_NAME=$2" "${@:3}" "$NAME" 2>"$work/$1.yedek"
+}
+finished() { [[ "$(tail -n 1 <<<"$1")" == "$token" ]]; }
+# on_dumps <ad> <komut>: yedek diskinde kabuk komutu.
+on_dumps() { docker run --rm --label "$LABEL" --network none -v "$NAME-$1-yedek:/data" --entrypoint bash "$NAME" -c "cd /data; $2"; }
+
+# Bütün anahtarların adından ve değerinden tek özet.
+readonly DIGEST='local keys = redis.call("keys", "*") table.sort(keys) local sum = ""
+for _, k in ipairs(keys) do
+  local t, v = redis.call("type", k).ok, nil
+  if t == "string" then v = redis.call("get", k) else v = table.concat(redis.call("lrange", k, 0, -1), ",") end
+  sum = redis.sha1hex(sum .. k .. "=" .. v)
+end return #keys .. " " .. sum'
+# loaded <ad> <yedek-adı> <komut…>: yedeği boş bir sunucuya yükler ve orada sorar.
+loaded() {
+    docker run --rm --label "$LABEL" --network none -v "$NAME-$1-yedek:/data:ro" --entrypoint bash "$NAME" -c '
+        cp "/data/$1.rdb" /tmp/dump.rdb
+        valkey-server --port 7000 --dir /tmp --save "" --appendonly no --daemonize yes >/dev/null
+        for _ in {1..100}; do [[ "$(valkey-cli -p 7000 ping 2>&1)" == PONG ]] && break; sleep 0.1; done
+        valkey-cli -p 7000 "${@:2}"' - "${@:2}"
+}
+
+backup_checks() {
+    echo "== Yedek"
+    start yedek
+    ready yedek || bad "yedeklenecek sunucu açılmadı"
+    docker volume create --label "$LABEL" "$NAME-yedek-yedek" >/dev/null
+    local out before line real i
+    out="$(backup yedek 20251231T000000Z || true)"
+    finished "$out" && ok "boş Redis yedeklendi" || bad "boş yedek: $(tail -n 3 "$work/yedek.yedek")"
+    cli yedek eval "for i=1,20000 do redis.call('set','k:'..i,'deger '..i) end redis.call('rpush','liste','bir','iki')" 0 >/dev/null
+    before="$(cli yedek eval "$DIGEST" 0)"
+    out="$(backup yedek 20260101T000000Z || true)"
+    line="$(grep " 20260101T000000Z " <<<"$out" || true)"
+    real="$(on_dumps yedek 'echo "$(stat -c %s 20260101T000000Z.rdb) $(sha256sum <20260101T000000Z.rdb | cut -d " " -f 1)"')"
+    finished "$out" && [[ "$line" == "$token 20260101T000000Z $real" ]] && ok "alındı, boyutu ve özeti doğru" ||
+        bad "yedek: '$line' / '$real' $(tail -n 3 "$work/yedek.yedek")"
+    [[ "$before" == 20001\ * ]] && expect "yeni sunucuya yüklenen veri aynı" "$before" "$(loaded yedek 20260101T000000Z eval "$DIGEST" 0)"
+
+    out="$(backup yedek 20260101T000000Z || true)"
+    ! finished "$out" && grep -q "already exists" "$work/yedek.yedek" && ok "aynı adın üstüne yazılmıyor" || bad "aynı ad: '$out'"
+    out="$(backup yedek ../kotu || true)"
+    ! finished "$out" && ok "kötü ad reddedildi" || bad "kötü ad kabul edildi"
+    out="$(backup yedek 20260102T000000Z -e KADRAN_DB_ADMIN_PASSWORD=yanlis || true)"
+    ! finished "$out" && ok "yanlış parolayla başarısız" || bad "yanlış parola: '$out'"
+    out="$(docker run --rm --label "$LABEL" "${LIMITS[@]}" --network "$NAME-yedek" \
+        --tmpfs /data:size=100k,uid=999,gid=999 -e KADRAN_DB_MODE=backup \
+        -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" -e "KADRAN_DB_JOB_TOKEN=$token" \
+        -e KADRAN_DB_BACKUP_NAME=20260102T000000Z "$NAME" 2>&1 || true)"
+    ! finished "$out" && ok "dolu diskte başarısız" || bad "dolu disk: '$out'"
+
+    # Birlikte artan iki sayaç: yedek tek bir ana aitse eşittirler.
+    docker exec -d -e "REDISCLI_AUTH=$app_password" "$NAME-yedek" bash -c '
+        while :; do echo "EVAL \"redis.call(\\\"incr\\\",\\\"a\\\") return redis.call(\\\"incr\\\",\\\"b\\\")\" 0"; done | valkey-cli >/dev/null'
+    sleep 1
+    out="$(backup yedek 20260102T000000Z || true)"
+    finished "$out" || bad "yazılırken yedek: $(tail -n 3 "$work/yedek.yedek")"
+    read -r -d '' a b < <(loaded yedek 20260102T000000Z mget a b; printf '\0') || true
+    now="$(cli yedek get a)"
+    [[ "$a" =~ ^[0-9]+$ && "$a" == "$b" && "$now" -gt "$a" ]] && ok "yazılırken alınan yedek tutarlı ($a, sonra $now)" ||
+        bad "sayaçlar: '$a' '$b', şimdi '$now'"
+    docker exec "$NAME-yedek" pkill -f 'while :' >/dev/null 2>&1 || true
+    docker restart -t 50 "$NAME-yedek" >/dev/null
+    ready yedek || bad "yeniden başlamadı"
+
+    before="$(on_dumps yedek 'sha256sum *.rdb')"
+    for after in 0.3 0.6 0.9; do
+        backup yedek 20260103T000000Z --name "$NAME-is$after" >/dev/null 2>&1 &
+        sleep "$after"
+        docker kill "$NAME-is$after" >/dev/null 2>&1 || true
+        wait "$!" || true
+        [[ "$(on_dumps yedek 'sha256sum $(ls *.rdb | grep -v 20260103)')" == "$before" ]] ||
+            bad "$after sn'de öldürülen iş eski yedekleri bozdu"
+        on_dumps yedek 'rm -f 20260103*.rdb 20260103*.sha256'
+    done
+    ok "ortasında öldürülen iş eski yedeklere dokunmadı"
+
+    fill yedek >/dev/null
+    for i in 3 4 5 6 7; do
+        finished "$(backup yedek "2026010${i}T000000Z")" || bad "dolu bellekte $i. yedek: $(tail -n 3 "$work/yedek.yedek")"
+    done
+    expect "bellek doluyken yedeklendi, çekirdek öldürmedi" "false true" \
+        "$(docker inspect "$NAME-yedek" --format '{{.State.OOMKilled}} {{.State.Running}}')"
+    expect "en yeni yedi yedek kaldı, artık yok" \
+        "20260101T000000Z 20260102T000000Z 20260103T000000Z 20260104T000000Z 20260105T000000Z 20260106T000000Z 20260107T000000Z 14" \
+        "$(on_dumps yedek 'ls *.rdb | sed s/.rdb// | tr "\n" " "; ls -A | wc -l')"
+    out="$(backup yedek 20250101T000000Z -e KADRAN_DB_KEEP_BACKUP=20260101T000000Z || true)"
+    expect "saati geri kalmış yeni yedek ve korunan yedek silinmedi" "2" \
+        "$(grep -cE " (20250101|20260101)T000000Z " <<<"$out")"
+}
+
 # Bölümler birbirinin sunucusuna dokunmuyor; aynı anda koşuyorlar.
-sections=(server_checks data_checks queue_checks)
+sections=(server_checks data_checks queue_checks backup_checks)
 declare -A pids
 for section in "${sections[@]}"; do
     "$section" >"$work/$section" 2>&1 &

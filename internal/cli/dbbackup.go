@@ -13,19 +13,19 @@ import (
 // sameDiskWarning: aynı diskteki yedek, diskin kendisi giderse işe yaramaz.
 const sameDiskWarning = "Backups are on the server's own disk. They leave it only if the volume backup is set up."
 
-func (c *cli) dbBackupFlags() (*flag.FlagSet, *bool) {
-	fs := c.newFlagSet("db backup")
+func (c *cli) dbBackupFlags(svc dbService) (*flag.FlagSet, *bool) {
+	fs := c.newFlagSet(svc.command + " backup")
 	return fs, fs.Bool("json", false, "machine-readable JSON output")
 }
 
-// runDBBackup, veritabanını hemen yedekler.
-func (c *cli) runDBBackup(ctx context.Context, args []string) int {
-	fs, asJSON := c.dbBackupFlags()
+// dbBackup, servisi hemen yedekler.
+func (c *cli) dbBackup(ctx context.Context, svc dbService, args []string) int {
+	fs, asJSON := c.dbBackupFlags(svc)
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran db backup [-json] <app> [target] — options go BEFORE the app name")
+		return c.argCountError("usage: kadran %s backup [-json] <app> [target] — options go BEFORE the app name", svc.command)
 	}
 	ctx, cancel := context.WithTimeout(ctx, dbBackupTimeout)
 	defer cancel()
@@ -35,9 +35,9 @@ func (c *cli) runDBBackup(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().BackupDatabase(ctx, &kadranv1.BackupDatabaseRequest{AppId: fs.Arg(0)})
+	resp, b, err := svc.backup(ctx, conn.RPC(), fs.Arg(0))
 	if err != nil {
-		return c.fail(postgresService.fail("backup", err))
+		return c.fail(svc.fail("backup", err))
 	}
 	if *asJSON {
 		body, err := protoToJSON(resp)
@@ -46,25 +46,24 @@ func (c *cli) runDBBackup(ctx context.Context, args []string) int {
 		}
 		return c.writeJSON(json.RawMessage(body))
 	}
-	b := resp.GetBackup()
-	fmt.Fprintf(c.stdout, "The database of %s was backed up: %s (%s)\n%s\n",
-		fs.Arg(0), b.GetName(), humanBytes(b.GetSizeBytes()), sameDiskWarning)
+	fmt.Fprintf(c.stdout, "The %s of %s was backed up: %s (%s)\n%s\n",
+		svc.noun, fs.Arg(0), b.GetName(), humanBytes(b.GetSizeBytes()), sameDiskWarning)
 	return ExitOK
 }
 
-func (c *cli) dbBackupsFlags() (*flag.FlagSet, *bool) {
-	fs := c.newFlagSet("db backups")
+func (c *cli) dbBackupsFlags(svc dbService) (*flag.FlagSet, *bool) {
+	fs := c.newFlagSet(svc.command + " backups")
 	return fs, fs.Bool("json", false, "machine-readable JSON output")
 }
 
-// runDBBackups, veritabanının yedeklerini listeler.
-func (c *cli) runDBBackups(ctx context.Context, args []string) int {
-	fs, asJSON := c.dbBackupsFlags()
+// dbBackups, servisin yedeklerini listeler.
+func (c *cli) dbBackups(ctx context.Context, svc dbService, args []string) int {
+	fs, asJSON := c.dbBackupsFlags(svc)
 	if err := fs.Parse(args); err != nil {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran db backups [-json] <app> [target] — options go BEFORE the app name")
+		return c.argCountError("usage: kadran %s backups [-json] <app> [target] — options go BEFORE the app name", svc.command)
 	}
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
@@ -74,9 +73,9 @@ func (c *cli) runDBBackups(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().ListDatabaseBackups(ctx, &kadranv1.ListDatabaseBackupsRequest{AppId: fs.Arg(0)})
+	resp, backups, err := svc.backups(ctx, conn.RPC(), fs.Arg(0))
 	if err != nil {
-		return c.fail(postgresService.fail("backups", err))
+		return c.fail(svc.fail("backups", err))
 	}
 	if *asJSON {
 		body, err := protoToJSON(resp)
@@ -85,12 +84,12 @@ func (c *cli) runDBBackups(ctx context.Context, args []string) int {
 		}
 		return c.writeJSON(json.RawMessage(body))
 	}
-	return c.printDBBackups(fs.Arg(0), resp.GetBackups())
+	return c.printDBBackups(svc, fs.Arg(0), backups)
 }
 
-func (c *cli) printDBBackups(app string, backups []*kadranv1.DatabaseBackup) int {
+func (c *cli) printDBBackups(svc dbService, app string, backups []*kadranv1.DatabaseBackup) int {
 	if len(backups) == 0 {
-		fmt.Fprintf(c.stdout, "NO BACKUPS of the database of %s — take one with: kadran db backup %s\n", app, app)
+		fmt.Fprintf(c.stdout, "NO BACKUPS of the %s of %s — take one with: kadran %s backup %s\n", svc.noun, app, svc.command, app)
 		return ExitOK
 	}
 	w := tabwriter.NewWriter(c.stdout, 0, 0, 2, ' ', 0)
@@ -101,14 +100,18 @@ func (c *cli) printDBBackups(app string, backups []*kadranv1.DatabaseBackup) int
 	if err := w.Flush(); err != nil {
 		return c.fail(err)
 	}
-	fmt.Fprintf(c.stdout, "\nGo back to one with: kadran db restore %s <name>\n%s\n", app, sameDiskWarning)
+	fmt.Fprintln(c.stdout)
+	if svc.canRestore {
+		fmt.Fprintf(c.stdout, "Go back to one with: kadran %s restore %s <name>\n", svc.command, app)
+	}
+	fmt.Fprintln(c.stdout, sameDiskWarning)
 	return ExitOK
 }
 
 // lastBackupText, `db status`taki yedek satırıdır.
 func (svc dbService) lastBackupText(b *kadranv1.DatabaseBackup) string {
 	if b == nil {
-		return svc.noBackupYet
+		return "NONE yet — taken every night at 22:30 UTC, or now with: kadran " + svc.command + " backup"
 	}
 	return fmt.Sprintf("%s · %s · on the server's own disk", localTime(b.GetTakenAt().AsTime()), humanBytes(b.GetSizeBytes()))
 }

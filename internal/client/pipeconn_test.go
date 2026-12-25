@@ -469,3 +469,11 @@ func (s *stubService) GetRedis(context.Context, *kadranv1.GetRedisRequest) (*kad
 func (s *stubService) DeleteRedis(context.Context, *kadranv1.DeleteRedisRequest) (*kadranv1.DeleteRedisResponse, error) {
 	return nil, errors.New("stubService: DeleteRedis beklenmiyordu")
 }
+
+func (s *stubService) BackupRedis(context.Context, *kadranv1.BackupRedisRequest) (*kadranv1.BackupRedisResponse, error) {
+	return nil, errors.New("stubService: BackupRedis beklenmiyordu")
+}
+
+func (s *stubService) ListRedisBackups(context.Context, *kadranv1.ListRedisBackupsRequest) (*kadranv1.ListRedisBackupsResponse, error) {
+	return nil, errors.New("stubService: ListRedisBackups beklenmiyordu")
+}

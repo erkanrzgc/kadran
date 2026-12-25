@@ -222,11 +222,11 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		coordinator: opts.Coordinator,
 		databases: databaseService{
 			Databases: opts.Databases, action: "db",
-			alarms: []string{alarm.KindDatabaseDown, alarm.KindDatabaseBackup},
+			downAlarm: alarm.KindDatabaseDown, backupAlarm: alarm.KindDatabaseBackup,
 		},
 		redis: databaseService{
 			Databases: opts.Redis, action: "redis",
-			alarms: []string{alarm.KindRedisDown, alarm.KindRedisBackup},
+			downAlarm: alarm.KindRedisDown, backupAlarm: alarm.KindRedisBackup,
 		},
 		alarms:    opts.Alarms,
 		git:       opts.Git,

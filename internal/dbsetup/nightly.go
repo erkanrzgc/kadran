@@ -31,9 +31,6 @@ type Alarms interface {
 	Clear(ctx context.Context, id string)
 }
 
-// BackupAlarmID, uygulamanın Postgres yedeği alarmının kimliğidir.
-func BackupAlarmID(appID string) string { return postgres.backupAlarmID(appID) }
-
 // Nightly, bir servisin veritabanlarını her gece yedekler.
 type Nightly struct {
 	m      *Manager

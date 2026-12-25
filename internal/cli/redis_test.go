@@ -54,6 +54,18 @@ func (r *redisOnly) DeleteRedis(_ context.Context, req *kadranv1.DeleteRedisRequ
 	return &kadranv1.DeleteRedisResponse{AppId: "blog", DataVolume: "redisdata-x", UrlRemoved: true}, nil
 }
 
+var testRedisBackup = &kadranv1.DatabaseBackup{Name: "20261225T223000Z", SizeBytes: 77}
+
+func (r *redisOnly) BackupRedis(context.Context, *kadranv1.BackupRedisRequest, ...grpc.CallOption) (*kadranv1.BackupRedisResponse, error) {
+	return &kadranv1.BackupRedisResponse{Backup: testRedisBackup}, nil
+}
+
+func (r *redisOnly) ListRedisBackups(
+	context.Context, *kadranv1.ListRedisBackupsRequest, ...grpc.CallOption,
+) (*kadranv1.ListRedisBackupsResponse, error) {
+	return &kadranv1.ListRedisBackupsResponse{Backups: []*kadranv1.DatabaseBackup{testRedisBackup}}, nil
+}
+
 func TestRedisCommandsCallOnlyRedis(t *testing.T) {
 	rpc := &redisOnly{}
 	recv, err := redisService.create(t.Context(), rpc, "blog", 256<<20, 700)
@@ -64,7 +76,7 @@ func TestRedisCommandsCallOnlyRedis(t *testing.T) {
 	if code := c.consumeDBCreate(redisService, recv); code != ExitOK {
 		t.Errorf("çıkış %d", code)
 	}
-	for _, want := range []string{"The Redis server of blog is ready", "REDIS_URL was added", "does not back it up"} {
+	for _, want := range []string{"The Redis server of blog is ready", "REDIS_URL was added", "backed up every night"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("kurulum çıktısında %q yok:\n%s", want, out)
 		}
@@ -81,13 +93,37 @@ func TestRedisCommandsCallOnlyRedis(t *testing.T) {
 		t.Fatalf("silme isteği %v, hata %v", rpc.deleted, err)
 	}
 	c.printDatabaseDeleted(redisService, deleted)
-	for _, want := range []string{"Redis server of blog", "redisdata-x", "not supported by this version", "REDIS_URL was removed"} {
+	for _, want := range []string{"Redis server of blog", "redisdata-x", "with: kadran redis backup\n", "REDIS_URL was removed"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("çıktıda %q yok:\n%s", want, out)
 		}
 	}
 	if strings.Contains(strings.ToLower(out.String()), "database") {
 		t.Errorf("Redis çıktısı veritabanından söz ediyor:\n%s", out)
+	}
+}
+
+func TestRedisBackupCommands(t *testing.T) {
+	rpc := &redisOnly{}
+	_, b, err := redisService.backup(t.Context(), rpc, "blog")
+	if err != nil || b.GetName() != "20261225T223000Z" {
+		t.Fatalf("yedek %v, hata %v", b, err)
+	}
+	_, backups, err := redisService.backups(t.Context(), rpc, "blog")
+	if err != nil || len(backups) != 1 {
+		t.Fatalf("liste %v, hata %v", backups, err)
+	}
+	c, out, _ := dbCLI()
+	c.printDBBackups(redisService, "blog", backups)
+	c.printDBBackups(redisService, "shop", nil)
+	for _, want := range []string{"20261225T223000Z", "NO BACKUPS of the Redis server of shop", "kadran redis backup shop"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("çıktıda %q yok:\n%s", want, out)
+		}
+	}
+	// Redis geri yüklemesi henüz yok: olmayan komut önerilmesin.
+	if strings.Contains(out.String(), "restore") {
+		t.Errorf("olmayan komut önerildi:\n%s", out)
 	}
 }
 

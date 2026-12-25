@@ -449,7 +449,7 @@ mutate "ikinci servisin yoklamasi Postgres kapisina" "$V" ./internal/dbsetup/ "$
     "s=s.replace('uint64(m.engine.port)','uint64(postgresPort)',1)"
 
 mutate "ikinci servisin yedegi Postgres alarmini kapatiyor" "$N" ./internal/dbsetup/ "$ST" \
-    "s=s.replace('n.alarms.Clear(ctx, n.m.engine.backupAlarmID(appID))','n.alarms.Clear(ctx, BackupAlarmID(appID))',1)"
+    "s=s.replace('n.alarms.Clear(ctx, n.m.engine.backupAlarmID(appID))','n.alarms.Clear(ctx, postgres.backupAlarmID(appID))',1)"
 
 restore
 echo

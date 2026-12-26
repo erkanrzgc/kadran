@@ -10,6 +10,7 @@ from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "assets"
+DOCS = ROOT.parent / "docs/assets"
 INK, BG = "#F3F3F5", "#101012"
 FINE, COARSE = (6, 3.6), (12, 9.6)
 GAPS = (3, 4, 4, 3, 4)
@@ -55,7 +56,7 @@ export function BrandWordmark({{ label }}: {{ label: string }}) {{
   );
 }}""")
     # Harici SVG'nin medya sorguları kendi görüntü alanının genişliğini izler.
-    save(ASSETS / "taksimat.svg", f"""<svg xmlns="http://www.w3.org/2000/svg" {view}>
+    standalone = f"""<svg xmlns="http://www.w3.org/2000/svg" {view}>
   <title>KΛDRΛN</title>
   <style>
     @media (min-width: 200px) {{ #letters {{ fill: url(#coarse) }} }}
@@ -68,7 +69,11 @@ export function BrandWordmark({{ label }}: {{ label: string }}) {{
   <g id="letters" fill="currentColor" fill-rule="evenodd">
       {shapes}
   </g>
-</svg>""")
+</svg>"""
+    save(ASSETS / "taksimat.svg", standalone)
+    # README bunları <img> ile açar: currentColor orada hep siyah olurdu.
+    for name, color in {"kadran-wordmark": INK, "kadran-wordmark-dark": BG}.items():
+        save(DOCS / f"{name}.svg", standalone.replace("currentColor", color))
 
 
 def pattern(name, ticks):

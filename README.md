@@ -3,7 +3,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/kadran-wordmark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/kadran-wordmark-dark.svg" />
-  <img src="docs/assets/kadran-wordmark-dark.svg" alt="KΛDRΛN" width="360" />
+  <img src="docs/assets/kadran-wordmark-dark.svg" alt="KΛDRΛN" width="480" />
 </picture>
 
 ### Self-hosted Git deployments, with a control panel that never runs as root.

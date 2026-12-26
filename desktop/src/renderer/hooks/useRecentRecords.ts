@@ -1,14 +1,14 @@
 /**
  * Bütün sunucuların en yeni denetim kayıtları. Sayfalama useAudit ile aynı
  * kural: önce latest_seq, sonra en yeni pencere. Okunamayan sunucu "kayıt yok"
- * sayılmaz, adı `failed` listesinde döner.
+ * sayılmaz, hedefi ve hata metni `failed` listesinde döner.
  */
 
 import { useEffect, useState } from "react";
 
 import { bridge, type Profile } from "../bridge.ts";
 import { newestPageIntact, newestWindow, parseLatestSeq } from "../lib/audit-window.ts";
-import type { ServerRecords } from "../lib/fleet.ts";
+import { recordResults, type ServerRecords } from "../lib/fleet.ts";
 
 const POLL_MS = 60_000;
 
@@ -25,7 +25,7 @@ async function newest(target: string, size: number): Promise<ServerRecords> {
 
 export interface RecentRecords {
   servers: ServerRecords[];
-  failed: string[];
+  failed: { target: string; message: string }[];
   loaded: boolean;
 }
 
@@ -40,15 +40,14 @@ export function useRecentRecords(profiles: readonly Profile[], active: boolean, 
     let lastRound = 0;
     const list = targets ? targets.split("\n") : [];
     // Sunucu listesi değişti: cevap gelmeden "işlem yok" denmesin.
-    setState((prev) => ({ ...prev, loaded: false }));
+    setState({ servers: [], failed: [], loaded: false });
     const round = async () => {
       if (document.hidden) return;
       const id = ++lastRound;
       const results = await Promise.allSettled(list.map((t) => newest(t, size)));
       if (cancelled || id !== lastRound) return;
       setState({
-        servers: results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
-        failed: list.filter((_, i) => results[i]!.status === "rejected"),
+        ...recordResults(list, results),
         loaded: true,
       });
     };

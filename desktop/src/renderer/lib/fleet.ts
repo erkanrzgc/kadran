@@ -8,6 +8,7 @@
  */
 
 import type { Profile } from "../bridge.ts";
+import { errorText } from "./errors.ts";
 import type { Tone } from "./chain.ts";
 import type { AlarmsPayload, AppsListPayload, AuditRecord, HostInfo, StatusPayload } from "./types.ts";
 
@@ -19,6 +20,8 @@ export interface CardData {
   alarms?: AlarmsPayload;
   /** status çağrısının hata metni. */
   failure?: string;
+  appsFailure?: string;
+  alarmsFailure?: string;
 }
 
 export interface FleetCard {
@@ -31,6 +34,8 @@ export interface FleetCard {
   appCount: number | null;
   alarmCount: number | null;
   failure: string | null;
+  appsFailure: string | null;
+  alarmsFailure: string | null;
 }
 
 export interface FleetSummary {
@@ -41,7 +46,8 @@ export interface FleetSummary {
   signIn: number;
   /** Ulaşılamayan ya da bozuk kurulum. */
   failed: number;
-  apps: number;
+  apps: number | null;
+  appsPartial: boolean;
 }
 
 export interface ServerRecords {
@@ -57,8 +63,13 @@ export interface FleetOperation {
 export interface Coverage {
   /** Henüz cevap vermemiş sunucu var: "yok" denemez. */
   loading: boolean;
-  /** Bu listesi okunamayan sunucuların adları. */
-  unread: string[];
+  unread: UnreadServer[];
+}
+
+export interface UnreadServer {
+  target: string;
+  name: string;
+  reason: "totp" | "unreachable";
 }
 
 /** Giriş isteyen sunucu mesajları "kadran login" der; "totp" sözcüğü sunucu adında da geçebilir. */
@@ -89,6 +100,8 @@ export function cardOf(profile: Profile, data: CardData): FleetCard {
     alarms: data.alarms ?? null,
     appCount: data.apps ? data.apps.apps.length : null,
     alarmCount: data.alarms ? data.alarms.alarms.length : null,
+    appsFailure: data.appsFailure ?? null,
+    alarmsFailure: data.alarmsFailure ?? null,
     failure: data.failure ?? null,
   };
 }
@@ -117,13 +130,15 @@ export function orderByProvider(cards: readonly FleetCard[]): FleetCard[] {
 }
 
 export function summarize(cards: readonly FleetCard[]): FleetSummary {
+  const counts = cards.flatMap((c) => c.appCount === null ? [] : [c.appCount]);
   return {
     servers: cards.length,
     ready: cards.filter((c) => c.tone === "ok").length,
     warning: cards.filter((c) => c.tone === "warn").length,
     signIn: cards.filter((c) => c.state === "totp").length,
     failed: cards.filter((c) => c.tone === "bad").length,
-    apps: cards.reduce((sum, c) => sum + (c.appCount ?? 0), 0),
+    apps: counts.length === 0 ? null : counts.reduce((sum, count) => sum + count, 0),
+    appsPartial: counts.length > 0 && counts.length < cards.length,
   };
 }
 
@@ -131,7 +146,11 @@ export function summarize(cards: readonly FleetCard[]): FleetSummary {
 export function coverage(cards: readonly FleetCard[], list: "apps" | "alarms"): Coverage {
   return {
     loading: cards.some((c) => c.state === "loading"),
-    unread: cards.filter((c) => c.state !== "loading" && c[list] === null).map((c) => c.profile.name),
+    unread: cards.filter((c) => c.state !== "loading" && c[list] === null).map((c) => ({
+      target: c.profile.target,
+      name: c.profile.name,
+      reason: classifyFailure((list === "apps" ? c.appsFailure : c.alarmsFailure) ?? c.failure ?? ""),
+    })),
   };
 }
 
@@ -168,4 +187,18 @@ export function mergeOperations(servers: readonly ServerRecords[], limit: number
 export function appOfTarget(target: string): string {
   const match = /^app\/([^/]+)/.exec(target);
   return match ? match[1]! : target;
+}
+
+export function listState(rows: number, loading: boolean, unread: readonly UnreadServer[]) {
+  if (rows > 0) return "table";
+  if (loading) return "loading";
+  if (!unread.length) return "empty";
+  return unread.some((s) => s.reason === "totp") ? "totp" : "unreachable";
+}
+
+export function recordResults(targets: readonly string[], results: readonly PromiseSettledResult<ServerRecords>[]) {
+  return {
+    servers: results.flatMap((r) => r.status === "fulfilled" ? [r.value] : []),
+    failed: results.flatMap((r, i) => r.status === "rejected" ? [{ target: targets[i]!, message: errorText(r.reason) }] : []),
+  };
 }

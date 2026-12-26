@@ -1,6 +1,6 @@
 /*
- * Konsol paneli (Kadran Konsolu). Yalnız var olan belirteçler: üç temada (koyu,
- * açık, çerçevedeki cam) aynı kurallar. Panel opak (--sheet); cam yalnız çerçevede.
+ * Konsol paneli (Kadran Konsolu). Yalnız var olan belirteçler: koyu ve açık
+ * temada aynı kurallar. Panel opak (--sheet); cam yalnız çerçevede.
  * Yazı: kod yazı tipi (--font-mono, Geist Mono gömülü; JetBrains Mono gömülü
  * değil, Ayarlar'dan kurulu yazı tipi seçilirse o gelir). Vurgu buz mavisi:
  * --series-1 (iki temada da doğrulanmış mavi).
@@ -12,8 +12,7 @@
   background: var(--sheet); border: 1px solid var(--sheet-edge); border-radius: var(--sheet-radius);
 }
 .console-bar:hover { color: var(--fg); }
-.console-bar:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.console kbd, .console-bar kbd { font-family: var(--font-mono); font-size: 11px; font-weight: var(--w-mono); color: var(--fg-faint); }
+.console kbd, .console-bar kbd { font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); color: var(--fg-faint); }
 
 .console {
   position: relative; flex: none; display: flex; flex-direction: column; min-height: 0; margin: 0 var(--frame-gap) var(--frame-gap) 0;
@@ -22,7 +21,7 @@
 
 /* Sürükleme tutamacı: üst kenarda, görünmez ama 8 px tutulur. */
 .console-grip { position: absolute; top: -4px; left: 0; right: 0; height: 8px; z-index: 2; cursor: ns-resize; touch-action: none; }
-.console-grip:hover, .console-grip:focus-visible { background: var(--flat-on); outline: 0; }
+.console-grip:hover, .console-grip:focus-visible { background: var(--flat-on); }
 
 .console-head { display: flex; align-items: center; justify-content: space-between; height: 28px; flex: none; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line-soft); color: var(--fg-dim); }
 .console-close { height: 20px; padding: 0 6px; }
@@ -43,9 +42,12 @@
 .console-line .console-exit { user-select: none; }
 
 .console-prompt { display: flex; align-items: center; gap: 8px; height: 32px; flex: none; padding: 0 12px; border-top: 1px solid var(--line-soft); font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); }
-.console-ps { color: var(--series-1); white-space: nowrap; }
+.console-ps { max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--series-1); white-space: nowrap; }
 .console-prompt.is-root .console-ps { color: var(--bad); }
-.console-input { flex: 1; min-width: 0; height: 100%; padding: 0; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; text-shadow: inherit; caret-color: var(--fg); }
+.console-input { flex: 1; min-width: 0; height: 100%; padding: 0 8px; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; text-shadow: inherit; caret-color: var(--fg); }
+/* Satıra ikinci bir çerçeve çizilmez; odağı üst çizgi gösterir, komut sürerken (imleç yokken) de. */
+.console-prompt:focus-within { border-top-color: var(--focus); }
+:root .console-input:focus-visible { outline: 0; box-shadow: none; }
 .console-input::placeholder { color: var(--fg-faint); }
 .console-input[readonly] { cursor: default; }
 
@@ -55,7 +57,7 @@
   background: var(--menu); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-modal); text-shadow: none;
 }
 .console-card-head { display: flex; flex-direction: column; gap: 2px; }
-.console-card-head span { font-size: 11px; color: var(--fg-faint); }
+.console-card-head span { font-size: 12px; color: var(--fg-faint); }
 .console-card-body {
   margin: 0; overflow: auto; padding: 10px; font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); line-height: 1; letter-spacing: 0; white-space: pre; color: var(--fg);
   background: var(--code-bg); border-radius: var(--radius); user-select: none; -webkit-user-select: none; cursor: default;

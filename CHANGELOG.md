@@ -3,6 +3,14 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
+## Unreleased
+
+The desktop app has a new look: cards, buttons and the selected menu row are gently raised instead of outlined,
+in both themes, and the sidebar lists only pages that work. Settings are grouped in cards, and server cards show
+their provider first. Fleet totals now flag partial application counts and omit unknown ones.
+Fleet lists explain missing data. Sign-in buttons prepare `login` in the built-in console for the selected server
+and wait for Enter, preserving any command or input already in progress (K-174).
+
 ## v0.19.0 — 2026-12-26
 
 The desktop app can now be downloaded: `Kadran-Setup.exe` installs it on 64-bit Windows 10 or newer (K-173).

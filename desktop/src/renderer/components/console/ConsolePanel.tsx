@@ -18,6 +18,7 @@ const CARD_MIN_PX = 160;
 
 interface Props {
   api: ConsoleApi;
+  promptFocus: number;
   open: boolean;
   /** Kayıtlı yükseklik; sürüklerken yerel tutulur, bırakınca onHeight ile kaydedilir. */
   height: number;
@@ -36,7 +37,7 @@ function useWindowHeight(): number {
 }
 
 /** Sunucu ekranının altındaki konsol paneli: kapalıyken ince bir çubuk. */
-export function ConsolePanel({ api, open, height, onToggle, onHeight }: Props) {
+export function ConsolePanel({ promptFocus, api, open, height, onToggle, onHeight }: Props) {
   const t = useT();
   const windowHeight = useWindowHeight();
   const [drag, setDrag] = useState<{ startY: number; startHeight: number; height: number } | null>(null);
@@ -46,7 +47,7 @@ export function ConsolePanel({ api, open, height, onToggle, onHeight }: Props) {
   // Açılınca, komut bitince ve gizli kart kapanınca girdi satırına odaklan.
   useEffect(() => {
     if (shouldFocusPrompt(open)) input.current?.focus();
-  }, [open, api.busy, api.awaitingInput, api.held]);
+  }, [open, promptFocus, api.busy, api.awaitingInput, api.held]);
 
   if (!open) {
     return (

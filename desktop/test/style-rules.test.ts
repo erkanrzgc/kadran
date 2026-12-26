@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PROVIDERS } from "../src/renderer/lib/providers.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererDir = join(here, "..", "src", "renderer");
@@ -20,11 +21,11 @@ async function styles(): Promise<Map<string, string>> {
 }
 const read = async (name: string): Promise<string> => (await styles()).get(name) ?? "";
 
-test("Coolify ölçüleri: kart 12, denetim 8, küçük 6 px; kenar çubuğu 200 px", async () => {
+test("K-174: kart 12, denetim 10, küçük 8 px; kenar çubuğu 200 px", async () => {
   const tokens = await read("tokens.css");
   assert.match(tokens, /--radius-card:\s*12px/);
-  assert.match(tokens, /--radius:\s*8px/);
-  assert.match(tokens, /--radius-sm:\s*6px/);
+  assert.match(tokens, /--radius:\s*10px/);
+  assert.match(tokens, /--radius-sm:\s*8px/);
   const layout = await read("layout.css");
   // Coolify'da 224; kısa menü yazılarına geniş geldi (kullanıcı, 6 Kasım).
   assert.match(layout, /\.rail \{[^}]*width: 200px/);
@@ -57,7 +58,7 @@ test("kenar çubuğunda dolgu ve mor yok; seçili satırın camı kayar, fareyi 
     assert.ok(at >= 0, sel);
     return layout.slice(at, layout.indexOf("}", at));
   };
-  assert.match(rule(".nav-pill"), /background: var\(--pill\); box-shadow: var\(--pill-shadow\);/);
+  assert.match(rule(".nav-pill"), /background: var\(--pill\);/);
   assert.match(rule(".nav-hover"), /background: var\(--flat\);/);
   // İlk yerleşim kaymaz: kayma yalnız gösterge yerine oturduktan sonra (data-ready).
   assert.doesNotMatch(rule(".nav-pill"), /transition/);
@@ -89,7 +90,7 @@ test("iki tema da aynı renk adlarını tanımlıyor; bileşende sabit beyaz ya 
   const named = (css: string): string[] => [...css.matchAll(/(--[a-z-]+):/g)].map((m) => m[1]!);
   for (const selector of THEME_BLOCKS) {
     const own = named(block(tokens, selector));
-    for (const name of ["--frame", "--frame-solid", "--sheet", "--sheet-edge", "--sheet-shadow", "--ov", "--fg", "--fg-dim", "--fg-faint", "--line", "--edge", "--flat", "--menu", "--card-bg", "--well-bg", "--pill", "--text-shadow", "--kart-bg", "--kart-shadow"]) {
+    for (const name of ["--frame", "--frame-solid", "--sheet", "--sheet-edge", "--sheet-shadow", "--ov", "--fg", "--fg-dim", "--fg-faint", "--line", "--flat", "--menu", "--card-bg", "--pill", "--text-shadow"]) {
       assert.ok(own.includes(name), `${selector}: ${name}`);
     }
   }
@@ -143,7 +144,7 @@ test("cam yalnız çerçevede: kenar çubuğu çizgisiz, içerik opak panelde (K
   assert.ok(narrowSubnav.length > 0);
   assert.doesNotMatch(narrowSubnav, /border/);
   const tokens = await read("tokens.css");
-  assert.match(tokens, /--sheet-radius:\s*10px/);
+  assert.match(tokens, /--sheet-radius:\s*16px/);
   assert.match(tokens, /--frame-gap:\s*8px/);
   for (const selector of THEME_BLOCKS) {
     const css = block(tokens, selector);
@@ -237,9 +238,9 @@ test("Taksimat logosunda altı harf, iki çizgisiz Λ ve onaylı aralıklar koru
 
 test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm altta", async () => {
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
-  assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName/);
+  assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName|nav-section|soon|search/);
   assert.match(rail, /className="rail-foot"[\s\S]*Kadran[\s\S]*data-testid="rail-version"/);
-  assert.doesNotMatch(rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf('className="search"')), /rail-version/);
+  assert.doesNotMatch(rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf('<nav ')), /rail-version/);
 });
 
 test("pano yok: uygulama Sunucular ekranında açılır", async () => {
@@ -253,4 +254,89 @@ test("pano yok: uygulama Sunucular ekranında açılır", async () => {
 test("metin karakteri simge yok", async () => {
   const apps = await readFile(join(rendererDir, "screens", "AppsScreen.tsx"), "utf8");
   assert.doesNotMatch(apps, /◇/);
+});
+
+test("K-174: renkler, çizgisiz seçim ve içe çizilen anlık halka", async () => {
+  const tokens = await read("tokens.css");
+  for (const color of ["202124","292B2F","303237","F2F3F5","B4BAC4","99CEFF","EFF1F4","E6EAF0","20242B","525D6B","145CA8"])
+    assert.ok(tokens.includes("#" + color), color);
+  assert.doesNotMatch(tokens, /--depth/);
+  const focus = await read("focus.css");
+  assert.match(focus, /outline-offset: -3px/);
+  assert.match(focus, /box-shadow 140ms/);
+  assert.doesNotMatch(focus, /transition: (all|outline)/);
+  assert.match(await read("layout.css"), /transform 190ms/);
+});
+
+test("derinlik: kart, düğme ve seçili satır gölgeyle kabarır, çizgiyle çevrilmez (K-174)", async () => {
+  const tokens = await read("tokens.css");
+  for (const selector of THEME_BLOCKS) {
+    for (const name of ["--card-shadow", "--raise", "--raise-shadow", "--groove", "--pill-shadow"]) assert.ok(block(tokens, selector).includes(`${name}:`), `${selector}: ${name}`);
+  }
+  const screens = await read("screens.css");
+  for (const sel of [".kart", ".well", ".set-card", ".empty-card"]) {
+    assert.match(block(screens, sel), /box-shadow: var\(--card-shadow\)/, sel);
+    assert.doesNotMatch(block(screens, sel), /border: 1px/, sel);
+  }
+  assert.match(block(await read("controls.css"), ".btn-ghost"), /background: var\(--raise\); box-shadow: var\(--raise-shadow\)/);
+});
+
+test("odak: birincil düğmede beyaz halka, kabarık düğme gölgesini korur, konsol satırı kilitliyken de belli", async () => {
+  const focus = await read("focus.css");
+  assert.match(focus, /\.btn-primary:focus-visible \{ outline-color: #ffffff; \}/);
+  assert.match(focus, /box-shadow: inset 0 0 0 5px [^;]+, var\(--lift, 0 0 transparent\);/);
+  assert.match(block(await read("controls.css"), ".btn-ghost"), /--lift: var\(--raise-shadow\)/);
+  assert.match(await read("console.css"), /\.console-prompt:focus-within \{ border-top-color: var\(--focus\); \}/);
+});
+
+test("sağlayıcı harfi rozetinde en az 4,5:1 okunur", async () => {
+  const lum = (hex: string): number => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const contrast = (a: string, b: string): number => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  for (const [id, { color, ink }] of PROVIDERS) assert.ok(contrast(color, ink ?? "#ffffff") >= 4.5, `${id}: ${contrast(color, ink ?? "#ffffff")}`);
+  const neutral = /\.rozet \{[^}]*background: (#[0-9a-f]{6})/.exec(await read("screens.css"))?.[1];
+  assert.ok(neutral && contrast(neutral, "#ffffff") >= 4.5, `nötr: ${neutral}`);
+});
+
+test("ayarlar tek formda, beş grupta", async () => {
+  const s = await readFile(join(rendererDir, "screens/SettingsScreen.tsx"), "utf8");
+  assert.match(s, /<form /);
+  assert.equal(s.match(/<section/g)?.length, 5);
+  assert.doesNotMatch(s, /className="(panel|well)"/);
+  assert.match(await read("screens.css"), /\.settings \{[^}]*max-width: 760px/);
+});
+
+test("sunucular sayfasında tek kat kart ve kart içinde sağlayıcı", async () => {
+  const page = await readFile(join(rendererDir, "screens/ServersScreen.tsx"), "utf8");
+  assert.doesNotMatch(page, /className="(panel|well)"/);
+  assert.match(page, /<header[\s\S]*server-add[\s\S]*<\/header>/);
+  const cards = await readFile(join(rendererDir, "components/ServerCards.tsx"), "utf8");
+  assert.match(cards, /<article [^>]*data-provider=[\s\S]*className="sag-ad"/);
+  assert.match(await read("screens.css"), /repeat\(auto-fill, minmax\(min\(100%, 280px\), 1fr\)\)/);
+});
+
+test("yazı en az 12 px, panelin kendi kutusu yok", async () => {
+  for (const [name, css] of await styles()) {
+    for (const m of css.matchAll(/font-size:\s*([\d.]+)px/g)) assert.ok(Number(m[1]) >= 12, name);
+  }
+  assert.doesNotMatch(block(await read("screens.css"), ".panel"), /background|box-shadow|border:/);
+});
+
+test("duman testi karttan konsola geçişi ve kısmi sayımı sınar", async () => {
+  const journey = await readFile(join(here, "smoke/journey.ts"), "utf8");
+  assert.match(journey, /login-fake@totp/);
+  assert.match(journey, /partial count/);
+  assert.doesNotMatch(journey, /server-groups"\] > div|data-provider="aws"\] \[/);
+});
+
+test("sunucu menüsü durum ve denetim adlarını kullanır", async () => {
+  const en = JSON.parse(await readFile(join(rendererDir, "i18n/en.json"), "utf8"));
+  assert.equal(en["sub.status"], "Status");
+  assert.equal(en["sub.audit"], "Audit");
+});
+
+test("kart eylemlerine klavyeyle geçince halka beklemez", async () => {
+  assert.match(await read("screens.css"), /\.kart:focus-within \.eylem \{[^}]*transition: none/);
 });

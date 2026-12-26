@@ -4,22 +4,19 @@ interface NavButtonProps {
   icon: LineIconName;
   label: string;
   active?: boolean;
-  onClick?: () => void;
-  testId?: string;
+  onClick: () => void;
+  testId: string;
   count?: number;
-  /** Henüz işlevi yok: görünür ama basılamaz, ipucu nedenini söyler. */
-  soon?: string;
 }
 
-export function NavButton({ icon, label, active = false, onClick, testId, count, soon }: NavButtonProps) {
+export function NavButton({ icon, label, active = false, onClick, testId, count }: NavButtonProps) {
   return (
     <button
       type="button"
       className={active ? "nav-item is-active" : "nav-item"}
       aria-current={active ? "page" : undefined}
       data-testid={testId}
-      disabled={soon !== undefined}
-      title={soon ?? label}
+      title={label}
       onClick={onClick}
     >
       <LineIcon name={icon} />

@@ -42,6 +42,8 @@ export interface ConsoleApi {
   /** Girdi satırı komutun istemi için açık. */
   awaitingInput: boolean;
   line: string;
+  /** Geçmişte gezinirken görünmeyen taslak. */
+  draft: string;
   edit: (text: string) => void;
   historyMove: (direction: "up" | "down") => void;
   run: () => void;
@@ -141,7 +143,7 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
       }
       const done = applyCompletion(text, cursor, candidates);
       if (done.candidates.length > 0) update((s) => addNote(s, done.candidates.join("  ")));
-      setHistory((h) => edit(h, done.line));
+      setHistory((h) => h === history ? edit(h, done.line) : h);
       return { line: done.line, cursor: done.cursor };
     },
     [history],
@@ -160,6 +162,7 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
     held: !busy && !canRun(session),
     awaitingInput: session.input,
     line: current(history),
+    draft: history.draft,
     edit: editLine,
     historyMove,
     run,

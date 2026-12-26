@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { nextTarget, setRunning, type ConsoleTarget } from "../src/renderer/lib/consoleTarget.ts";
+import { loginDraft, nextTarget, setRunning, type ConsoleTarget } from "../src/renderer/lib/consoleTarget.ts";
 
 const idle = (server: string): ConsoleTarget => ({ server, pending: null, running: false });
 
@@ -40,4 +40,13 @@ test("use while running waits for done", () => {
 test("done without pending keeps server", () => {
   const t = nextTarget({ server: "gcp", pending: null, running: true }, { kind: "done" });
   assert.deepEqual(t, idle("gcp"));
+});
+
+test("giriş yalnız boş konsola hazırlanır", () => {
+  const free = { busy: false, awaitingInput: false, held: false, line: "", draft: "" };
+  assert.deepEqual(loginDraft("a", free), { server: "a", line: "login" });
+  for (const patch of [{ busy: true }, { awaitingInput: true }, { held: true }, { line: "status" }, { line: "login -h" }, { line: "login", draft: "status" }])
+    assert.equal(loginDraft("b", { ...free, ...patch }), null);
+  // Dokunulmamış hazır satır taslak sayılmaz: ikinci sunucunun düğmesi de çalışır.
+  for (const line of ["login", " "]) assert.deepEqual(loginDraft("b", { ...free, line }), { server: "b", line: "login" });
 });

@@ -171,7 +171,7 @@ async function themeJourney(win: Page): Promise<void> {
   const shell = `getComputedStyle(${q(".shell")}).backgroundColor`;
   const sheet = `getComputedStyle(${q(".stage")}).backgroundColor`;
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="theme-glass"]')})`)), "the removed glass theme is still offered");
-  await waitFor(win, `${root}.dataset.theme === "light" && ${shell} === "rgb(237, 237, 240)" && ${sheet} === "rgb(255, 255, 255)"`, "light is the default: solid frame, white panel");
+  await waitFor(win, `${root}.dataset.theme === "light" && ${shell} === "rgb(237, 237, 240)" && ${sheet} === "rgb(247, 248, 250)"`, "light is the default: solid frame, light panel");
   await waitFor(win, `getComputedStyle(document.documentElement).colorScheme === "light"`, "native light controls");
   const ink = await evaluate<number>(win, `(() => {
     const ctx = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
@@ -207,6 +207,25 @@ export async function openServer(win: Page, target: string): Promise<void> {
   await click(win, card);
 }
 
+/** Önce listeye dön: önceki sekmenin rozeti sayılmasın. */
+export async function openHealthy(win: Page, target: string): Promise<void> {
+  if (!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="screen-servers"]')})`))) await click(win, '[data-testid="rail-servers"]');
+  const card = `[data-testid="server-${target}"]`;
+  await waitFor(win, q(card), `card ${target}`);
+  await evaluate(win, `(() => {
+    const watch = window.healthWatch = new MutationObserver(() => {
+      if (${q('[data-testid="health"]')}?.textContent === "Healthy") watch.seen = true;
+    });
+    watch.observe(document, { childList: true, subtree: true, characterData: true });
+  })()`);
+  try {
+    await click(win, card);
+    await waitFor(win, "window.healthWatch.seen === true", `healthy pill for ${target}`);
+  } finally {
+    await evaluate(win, "(() => { window.healthWatch.disconnect(); delete window.healthWatch; })()");
+  }
+}
+
 /**
  * Düz üst çubuk: içerik altından başlar; filo ekranında yol ve tek sekme yok
  * (sayfa adı başlıkta), pencere düğmeleri sağ köşede.
@@ -229,12 +248,13 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `${card("fake@test")}?.dataset.state === "ready"`, "ready card");
   await waitFor(win, `${card("fake@down")}?.dataset.state === "unreachable"`, "unreachable card");
   await waitFor(win, `${card("fake@totp")}?.dataset.state === "totp"`, "TOTP card");
-  expect((await text(win, '[data-testid="card-fake@totp"]')).includes("kadran login"), "TOTP card does not tell the real next step");
+  expect((await text(win, '[data-testid="login-fake@totp"]')).includes("Sign in"), "TOTP card lacks sign-in action");
+  expect((await text(win, '[data-testid="fleet-summary"]')).includes("partial count"), "application total not marked partial");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="toast"]')})`)), "fleet polling raised a toast for an unreachable server");
   await waitFor(win, `${card("fake@root")}?.dataset.tone === "bad"`, "broken install is not green");
   await waitFor(win, `${card("fake@noalarms")}?.dataset.tone === "warn"`, "unreadable alarms are not healthy");
   expect((await text(win, '[data-testid="card-fake@noalarms"]')).includes("alarms unknown"), "card with unreadable alarms does not say so");
-  const providers = await evaluate<string[]>(win, `[...document.querySelectorAll('[data-testid="server-groups"] > div')].map((s) => s.dataset.provider)`);
+  const providers = await evaluate<string[]>(win, `[...document.querySelectorAll('[data-testid="server-groups"] > [data-provider]')].map((s) => s.dataset.provider)`);
   expect(providers[0] === "hetzner" && providers[1] === "hetzner" && providers.at(-1) === "", `provider order: ${providers.join(",")}`);
   expect((await text(win, '[data-testid="card-fake@test"]')).includes("2 applications"), "card does not show the real application count");
   // Canlı ölçerler (K-166): bağlı kartta üçü, değerler sahte sayaçların farkından
@@ -289,7 +309,7 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="server-dialog"]'), "server settings");
   await evaluate(win, `(() => { const el = ${q('[data-testid="server-provider"]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "aws"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await click(win, '[data-testid="connect"]');
-  await waitFor(win, `${q('[data-provider="aws"] [data-testid="card-fake@verifyfail"]')}`, "provider after edit");
+  await waitFor(win, `${q('[data-provider="aws"][data-testid="card-fake@verifyfail"]')}`, "provider after edit");
 
   // Ulaşılamayan sunucu kaydedilmez; sebep kutunun içinde, bildirimde değil.
   await click(win, '[data-testid="server-add"]');
@@ -306,9 +326,40 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `${card("fake@totp-new")}`, "TOTP server added");
   await waitFor(win, `${card("fake@totp-new")}?.dataset.state === "totp"`, "added TOTP server asks for sign-in");
 
+  // İki kilitli hedef: bilinmeyen toplam, boş tablo ve taslağın korunması.
+  let saved: unknown[] = [];
+  writeSharedServers((servers) => {
+    saved = servers;
+    return servers.filter((s) => (s as { target: string }).target.startsWith("fake@totp"));
+  });
+  const input = '[data-testid="console-input"]';
+  try {
+    await evaluate(win, 'window.dispatchEvent(new Event("focus"))');
+    await waitFor(win, `!${card("fake@test")} && ${card("fake@totp-new")}`, "only locked profiles");
+    expect(!(await text(win, '[data-testid="fleet-summary"]')).includes("application"), "unknown count shown");
+    await click(win, '[data-testid="login-fake@totp"]');
+    await waitFor(win, `${q(input)}?.value === "login" && !${q(input)}.readOnly && ${q('[data-testid="console-prompt"]')}.textContent.includes("totp ›")`, "login prepared for totp");
+    await fill(win, input, "status");
+    await click(win, '[data-testid="rail-apps"]');
+    await waitFor(win, q('[data-testid="fleet-apps-empty"] [data-testid="login-fake@totp-new"]'), "second login action");
+    expect(await evaluate<boolean>(win, `document.querySelectorAll('.stage [data-testid^="login-"]').length === 2 && !document.querySelector(".stage table")`), "expected two sign-in buttons and no table");
+    await click(win, '[data-testid="login-fake@totp-new"]');
+    await waitFor(win, q('[data-testid="toast"]'), "draft protected");
+    expect(await evaluate<boolean>(win, `${q(input)}.value === "status" && ${q('[data-testid="console-prompt"]')}.textContent.includes("totp ›")`), "draft or target changed");
+    await dismissToasts(win);
+    await fill(win, input, "");
+    await click(win, '[data-testid="console-close"]');
+    await click(win, '[data-testid="rail-audit"]');
+    await waitFor(win, q('[data-testid="ops-failed"] [data-testid="login-fake@totp"]'), "audit retains login reason");
+    await click(win, '[data-testid="rail-servers"]');
+  } finally {
+    writeSharedServers(() => saved);
+    await evaluate(win, 'window.dispatchEvent(new Event("focus"))');
+  }
+  await waitFor(win, card("fake@flaky2"), "profiles restored");
+
   // Açık sunucuya dönüş eski değeri "Sağlıklı" bırakmaz: sunucu düştüyse sekme kapanır.
-  await openServer(win, "fake@flaky2");
-  await waitFor(win, `${q('[data-testid="health"]')}?.textContent === "Healthy"`, "flaky connected");
+  await openHealthy(win, "fake@flaky2");
   expect(!(await evaluate<boolean>(win, `Boolean(${q(".topbar .tabs")})`)), "one open server shows a tab strip");
   await click(win, '[data-testid="rail-servers"]');
   await openServer(win, "fake@flaky2");
@@ -386,7 +437,7 @@ async function managementJourney(win: Page): Promise<void> {
   await pillOnActive(win, ".subnav");
   await checkWordmark(win);
   const sheetFill = await evaluate<string>(win, `getComputedStyle(${q(".page-host > .stage")}).backgroundColor`);
-  expect(sheetFill === "rgb(255, 255, 255)", `application cards are not on the opaque panel: ${sheetFill}`);
+  expect(sheetFill === "rgb(247, 248, 250)", `application cards are not on the opaque panel: ${sheetFill}`);
   await screenshot(win, "apps-1280x820");
   await click(win, '[data-testid="app-card-hello"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "r2"`, "active release");
@@ -647,10 +698,8 @@ export async function journey(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-status"]');
 
   // Bağlantı koptuktan sonra yenileme: ekran bayat işaretlenmeli.
-  await openServer(win, "fake@flaky");
+  await openHealthy(win, "fake@flaky");
   await waitFor(win, q('[data-testid="screen-status"]'), "status screen for fake@flaky");
-  // fake@flaky sağlıklı başlar; bayatlık "Healthy"i düşürmeli (yalnız "Healthy değil" boş bir iddia olurdu).
-  await waitFor(win, `${q('[data-testid="health"]')}?.textContent === "Healthy"`, "healthy pill for fake@flaky");
   await click(win, '[data-testid="refresh"]');
   await waitFor(win, `${q(".stage-head .eyebrow")}?.textContent === "Connection lost"`, "stale eyebrow");
   expect((await text(win, ".stage-head")).includes("out of date"), "stale header does not say the values may be out of date");
@@ -660,8 +709,7 @@ export async function journey(win: Page): Promise<void> {
 
   // R6: Durum ekranı yenilenmese de filo yoklaması etkin sunucunun düştüğünü
   // görür ve rozet "Healthy" kalmaz (çıkış ya da kopma; canlı yenileme kapalı).
-  await openServer(win, "fake@flaky3");
-  await waitFor(win, `${q('[data-testid="health"]')}?.textContent === "Healthy"`, "healthy pill for fake@flaky3");
+  await openHealthy(win, "fake@flaky3");
   await click(win, '[data-testid="nav-apps"]');
   await evaluate(win, `document.dispatchEvent(new Event("visibilitychange"))`);
   await waitFor(win, `${q('[data-testid="health"]')}?.textContent === "Attention required"`, "fleet failure left the pill Healthy");

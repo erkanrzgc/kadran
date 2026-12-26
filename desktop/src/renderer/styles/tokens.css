@@ -1,6 +1,5 @@
 /*
- * Tasarım belirteçleri. Ölçüler ve koyu/açık renkler Coolify'ın tasarım dili
- * (coollabsio/coolify, DESIGN.md, Apache-2.0); kenar çubuğu morsuz.
+ * Tasarım belirteçleri (K-174). Kenar çubuğu morsuz.
  * İki tema: açık (varsayılan) ve koyu. Cam her temada yalnız çerçevede: kenar
  * çubuğu, üst çubuk ve paneller arası; içerik opak panelde. Kararlar:
  * docs/decisions.md K-161, K-163.
@@ -11,7 +10,7 @@
   /* Çerçeve: arkada Windows camı (Akrilik, ton temaya göre), üstünde temanın örtüsü. */
   --shell: var(--frame);
   --frame-gap: 8px;
-  --sheet-radius: 10px;
+  --sheet-radius: 16px;
 
   --shadow-menu: 0 4px 12px rgba(0, 0, 0, 0.4), 0 2px 4px rgba(0, 0, 0, 0.3);
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.4);
@@ -20,13 +19,11 @@
   /* Ana düğme: Coolify moru. Mor yalnız burada. */
   --accent-top: #7317ff;
   --accent-bottom: #5a12c7;
-  --accent-edge: #4a0fa3;
   --accent-fg: #ffffff;
-  --focus: rgba(255, 255, 255, 0.85);
 
   --radius-card: 12px;
-  --radius: 8px;
-  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-sm: 8px;
   --radius-xs: 4px;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -49,28 +46,32 @@
   --sheet-edge: rgb(255 255 255 / 8%);
   --sheet-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
 
-  --fg: oklch(96.12% 0 0);
+  --fg: #F2F3F5;
+  --fg-dim: #B4BAC4;
+  --focus: #99CEFF;
+  --control: #292B2F;
+  --hover: #303237;
   --brand-ink: oklch(96.12% 0 0);
-  --fg-dim: oklch(76.99% 0 0);
-  --fg-faint: oklch(65% 0 0);
+  --fg-faint: var(--fg-dim);
   --line: rgb(255 255 255 / 8%);
   --line-soft: rgb(255 255 255 / 7%);
-  --edge: rgb(255 255 255 / 8%);
   --flat: rgb(255 255 255 / 5%);
   --flat-on: rgb(255 255 255 / 10%);
   --menu: oklch(25.2% 0 0);
-  --depth: rgb(255 255 255 / 8%);
 
-  --card-bg: rgb(255 255 255 / 6%);
-  --card-shadow: none;
-  --well-bg: rgb(0 0 0 / 34%);
-  --well-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  --card-bg: #202124;
+  /* Derinlik: üstten ışık (iç çizgi) ve yumuşak gölge; kart, düğme ve seçili satır aynı dili konuşur. */
+  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px rgb(255 255 255 / 4%), 0 2px 4px rgb(0 0 0 / 22%), 0 10px 24px rgb(0 0 0 / 22%);
+  --raise: linear-gradient(180deg, #34363B, #2A2C30);
+  --raise-hover: linear-gradient(180deg, #3C3F45, #313338);
+  --raise-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 0 0 1px rgb(0 0 0 / 28%), 0 1px 3px rgb(0 0 0 / 32%);
+  --groove: #17181A;
+  --groove-shadow: inset 0 1px 3px rgb(0 0 0 / 40%), inset 0 0 0 1px rgb(255 255 255 / 4%);
+  --pill-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 2px 8px rgb(0 0 0 / 22%);
+  --tile-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 2px 6px rgb(0 0 0 / 30%);
   --thead: rgb(0 0 0 / 20%);
   --code-bg: rgb(0 0 0 / 45%);
   --pill: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 9%));
-  --pill-shadow: inset 0 0 0 1px rgb(255 255 255 / 18%);
-  --kart-bg: rgb(255 255 255 / 6%);
-  --kart-shadow: none;
   /* Grafik serileri (K-166): doğrulayıcıdan geçti, #141414 zeminde. */
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -89,32 +90,36 @@
   /* Açık: buzlu beyazı Windows camının tonu veriyor, örtü yok (kullanıcı seçti, K-163). */
   --frame: rgb(244 244 247 / 0%);
   --frame-solid: #ededf0;
-  --sheet: #ffffff;
+  --sheet: #f7f8fa;
   --sheet-edge: rgb(0 0 0 / 8%);
   --sheet-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);
 
-  --fg: oklch(14.5% 0 0);
+  --fg: #20242B;
+  --fg-dim: #525D6B;
+  --focus: #145CA8;
+  --control: #EFF1F4;
+  --hover: #E6EAF0;
   --brand-ink: oklch(14.5% 0 0);
-  --fg-dim: oklch(40% 0 0);
-  --fg-faint: oklch(50% 0 0);
+  --fg-faint: var(--fg-dim);
   --line: rgb(0 0 0 / 9%);
   --line-soft: rgb(0 0 0 / 6%);
-  --edge: rgb(0 0 0 / 9%);
   --flat: rgb(0 0 0 / 4%);
   --flat-on: rgb(0 0 0 / 8%);
   --menu: oklch(96% 0 0);
-  --depth: rgb(0 0 0 / 22%);
 
-  --card-bg: rgb(0 0 0 / 0.75%);
-  --card-shadow: 0 1px 2px rgb(0 0 0 / 5%);
-  --well-bg: #ffffff;
-  --well-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  --card-bg: #FFFFFF;
+  /* Derinlik: üstten ışık (iç çizgi) ve yumuşak gölge; kart, düğme ve seçili satır aynı dili konuşur. */
+  --card-shadow: 0 0 0 1px rgb(20 30 50 / 6%), 0 1px 2px rgb(20 30 50 / 5%), 0 8px 20px rgb(20 30 50 / 6%);
+  --raise: linear-gradient(180deg, #FFFFFF, #F3F5F8);
+  --raise-hover: linear-gradient(180deg, #F7F9FB, #E8ECF1);
+  --raise-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgb(20 30 50 / 10%), 0 1px 3px rgb(20 30 50 / 10%);
+  --groove: #ECEFF3;
+  --groove-shadow: inset 0 1px 3px rgb(20 30 50 / 9%);
+  --pill-shadow: inset 0 1px 0 rgb(255 255 255 / 60%), 0 0 0 1px rgb(20 30 50 / 4%), 0 2px 8px rgb(20 30 50 / 9%);
+  --tile-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 2px 6px rgb(20 30 50 / 16%);
   --thead: rgb(0 0 0 / 2%);
   --code-bg: oklch(96% 0 0);
-  --pill: linear-gradient(180deg, #ffffff, oklch(97% 0 0));
-  --pill-shadow: inset 0 0 0 1px rgb(0 0 0 / 9%), 0 1px 3px rgb(0 0 0 / 10%);
-  --kart-bg: rgb(0 0 0 / 6%);
-  --kart-shadow: none;
+  --pill: linear-gradient(180deg, rgb(0 0 0 / 5%), rgb(0 0 0 / 10%));
   /* Grafik serileri (K-166): doğrulayıcıdan geçti, #ffffff zeminde. */
   --series-1: #2a78d6;
   --series-2: #eb6834;
@@ -124,8 +129,10 @@
   --warn: oklch(50% 0.105 80);
   --bad: oklch(52% 0.2 27.33);
   --muted: oklch(50% 0 0);
-  --focus: rgb(0 0 0 / 70%);
 }
+
+/* Açık temada camın üstündeki seçim beyaz cam; beyaz paneldeki ikinci menüde gri kalır. */
+:root[data-theme="light"] .rail { --pill: linear-gradient(180deg, rgb(255 255 255 / 90%), rgb(255 255 255 / 72%)); }
 
 /*
  * Cam yoksa çerçeve opak: yerel malzemesi olmayan sistem (Linux, eski Windows)

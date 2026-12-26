@@ -13532,3 +13532,21 @@ seçti; çıplak `.exe` + tek satır kurulum önerilmişti.
 - Mutasyon: `desktop/scripts/mutate-installer.ts` 10/10. Eski ikilinin ad değişikliği hatası tek başına ölçülemiyor: sonraki adım da
   aynı durumda düşüyor.
 - Ölçülmedi: SmartScreen uyarısı, Windows 10, WebView2'si olmayan makine.
+- **Canlı (26 Aralık):** v0.19.0 yayında; kurulum dosyası iki ayrı temiz derlemede bayt bayt aynı çıktı. Hetzner 63 saniyede,
+  GCP 76 saniyede yükseldi. Yükseltme sırasında dışarıdan atılan 253 ve 281 isteğin hiçbiri düşmedi.
+
+## K-174 — Masaüstünün yumuşak görünümü (2026-12-26)
+
+Tasarım: [2026-12-26-masaustu-yumusak-gorunum-design.md](specs/2026-12-26-masaustu-yumusak-gorunum-design.md). Kodu Codex yazdı,
+Claude inceledi; ikinci turu Claude yazdı, Codex inceledi.
+
+- **Cam kaldı** (kullanıcı kararı): kenar çubuğu ve sağdaki paneli saran çerçeve. Düğmeler yer değiştirmez.
+- **İlk tur çizgileri kaldırdı, sonuç düz kaldı.** Kullanıcı "çok düz" dedi. İkinci tur derinlik ekledi: üstten ince ışık ve
+  yumuşak gölge. Açık temada beyaz kart beyaz panelde ayrılmıyordu; panel `#f7f8fa` oldu.
+- **Çalışmayan menü öğeleri kaldırıldı** (Ara, Anahtarlar, Bildirimler; sunucuda TOTP, yükseltme, budama).
+- **Giriş düğmesi `login` yazar, çalıştırmaz.** Konsoldaki yarım satır korunur. İnceleme buldu: geçmişte gezinirken görünen satır
+  `login` ise alttaki taslak siliniyordu; artık taslak da denetlenir.
+- **Odak halkası her zeminde aynı renk olamıyor.** Mavi halkanın mor düğmedeki karşıtlığı en çok 1,33:1 (Codex ölçtü); orada beyaz.
+  Sağlayıcı harfleri rozette en az 4,5:1, test ölçer.
+- **Pencere testinin arada düşme nedeni:** "Healthy" iki yoklama arasında (100 ms) görünüp kaybolabiliyordu. v0.19.0'ın CI'ı bu
+  yüzden bir kez düştü. Test artık sayfadaki değişikliği izler, yoklamaz.

@@ -8,9 +8,6 @@ import { providerView } from "../lib/providers.ts";
 interface Props {
   operations: readonly FleetOperation[];
   profiles: readonly Profile[];
-  loaded: boolean;
-  /** Hiçbir sunucu okunamadı: "işlem yok" denemez. */
-  allFailed: boolean;
   testId: string;
   onOpen: (target: string) => void;
 }
@@ -28,11 +25,10 @@ const OUTCOME_KEY: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Bütün sunucuların işlemleri. Satırdaki sunucuya basınca o sunucunun sekmesi açılır. */
-export function OperationsTable({ operations, profiles, loaded, allFailed, testId, onOpen }: Props) {
+export function OperationsTable({ operations, profiles, testId, onOpen }: Props) {
   const t = useT();
   const language = useLanguage();
   const now = Date.now();
-  const emptyText = !loaded ? t("resource.loading") : allFailed ? t("fleet.records_unread") : t("fleet.no_operations");
   return (
     <div className="table-wrap">
       <table className="data-table" data-testid={testId}>
@@ -46,7 +42,6 @@ export function OperationsTable({ operations, profiles, loaded, allFailed, testI
           </tr>
         </thead>
         <tbody>
-          {operations.length === 0 ? <tr><td colSpan={5} className="table-empty" data-testid={`${testId}-empty`}>{emptyText}</td></tr> : null}
           {operations.map(({ server, record }) => {
             const profile = profiles.find((p) => p.target === server);
             const provider = profile?.provider ? providerView(profile.provider).name : "";

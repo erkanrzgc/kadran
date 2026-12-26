@@ -13,27 +13,17 @@ interface Props {
   meters: ReadonlyMap<string, FleetMeter>;
   onOpen: (target: string) => void;
   onNewApp: (target: string) => void;
+  onLogin: (name: string) => void;
   onEdit: (target: string) => void;
 }
 
-/** Sunucu kartları: aynı sağlayıcı yan yana, her kartın üstünde sağlayıcısı. */
-export function ServerCards({ cards, clientVersion, meters, onOpen, onNewApp, onEdit }: Props) {
-  const t = useT();
+/** Sunucu kartları: aynı sağlayıcı yan yana, kartın içinde sağlayıcısı. */
+export function ServerCards({ cards, clientVersion, meters, onOpen, onNewApp, onLogin, onEdit }: Props) {
   return (
     <div className="izgara" data-testid="server-groups">
-      {orderByProvider(cards).map((card) => {
-        const provider = providerView(card.profile.provider ?? "");
-        return (
-          <div key={card.profile.target} data-provider={card.profile.provider ?? ""}>
-            <div className="sag-ad">
-              <span className="rozet" style={provider.color ? { background: provider.color } : undefined}>{provider.letter}</span>
-              {/* Marka adı Türkçe büyük harfe çevrilmesin (HOSTİNGER). */}
-              <span lang="en">{provider.name || t("fleet.no_provider")}</span>
-            </div>
-            <Card card={card} clientVersion={clientVersion} meter={card.state === "ready" ? meters.get(card.profile.target) : undefined} onOpen={onOpen} onNewApp={onNewApp} onEdit={onEdit} />
-          </div>
-        );
-      })}
+      {orderByProvider(cards).map((card) => (
+        <Card key={card.profile.target} card={card} clientVersion={clientVersion} meter={card.state === "ready" ? meters.get(card.profile.target) : undefined} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} />
+      ))}
     </div>
   );
 }
@@ -58,18 +48,26 @@ interface CardProps {
   meter: FleetMeter | undefined;
   onOpen: (target: string) => void;
   onNewApp: (target: string) => void;
+  onLogin: (name: string) => void;
   onEdit: (target: string) => void;
 }
 
-function Card({ card, clientVersion, meter, onOpen, onNewApp, onEdit }: CardProps) {
+function Card({ card, clientVersion, meter, onOpen, onNewApp, onLogin, onEdit }: CardProps) {
   const t = useT();
   const { target, name } = card.profile;
+  const provider = providerView(card.profile.provider ?? "");
   const version = card.status?.daemon_version ?? "";
   const stale = clientVersion !== null && updateAvailable(version, clientVersion);
   return (
-    <article className="kart" data-testid={`card-${target}`} data-state={card.state} data-tone={card.tone}>
+    <article className="kart" data-provider={card.profile.provider ?? ""} data-testid={`card-${target}`} data-state={card.state} data-tone={card.tone}>
       <button type="button" className="kart-main" title={card.failure ?? target} onClick={() => onOpen(target)} data-testid={`server-${target}`}>
-        <span className="kart-ad"><span>{name}</span><span className={`dot is-${card.tone}`} aria-hidden="true" /></span>
+        <span className="kart-bas">
+          <span className="rozet" style={provider.color ? { background: provider.color, color: provider.ink } : undefined} aria-hidden="true">{provider.letter}</span>
+          <span className="kart-kim">
+            <span className="kart-ad"><span>{name}</span><span className={`dot is-${card.tone}`} aria-hidden="true" /></span>
+            <span className="sag-ad" lang="en">{provider.name || t("fleet.no_provider")}</span>
+          </span>
+        </span>
         <span className="kart-acik">{subtitle(card, meter, t)}</span>
       </button>
       <span className="eylem">
@@ -79,7 +77,7 @@ function Card({ card, clientVersion, meter, onOpen, onNewApp, onEdit }: CardProp
       {meter ? <ResourceMeters meter={meter} /> : null}
       <div className="kart-alt">
         {card.state === "totp" ? (
-          <span className="mono">{t("fleet.totp_hint")}</span>
+          <button type="button" className="btn btn-ghost" onClick={() => onLogin(name)} data-testid={`login-${target}`}>{t("fleet.sign_in", { name })}</button>
         ) : (
           <>
             <span>{card.appCount !== null ? t("fleet.app_count", { count: card.appCount }) : "—"}</span>

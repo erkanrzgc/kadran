@@ -6,23 +6,17 @@
  */
 .rail-brand { height: 76px; flex: none; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px 0; min-width: 0; }
 .marka { width: auto; height: 13.5px; color: var(--brand-ink); }
-.rail-version { font-size: 10.5px; font-weight: 500; font-family: inherit; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.search {
-  display: flex; align-items: center; gap: 8px; height: 32px; margin: 4px 10px 8px; padding: 0 10px; font: inherit; text-align: left; flex: none; width: calc(100% - 20px);
-  color: var(--fg-faint); background: var(--flat); border: 1px solid var(--line); border-radius: var(--radius); cursor: default; text-shadow: inherit;
-}
-.search > span:first-of-type { flex: 1; }
-.nav-group { padding: 6px 6px 8px; border-top: 1px solid var(--line-soft); flex: none; }
-.nav-section { margin: 0; padding: 4px 10px; font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-faint); }
-.nav { display: flex; flex-direction: column; }
+.rail-version { font-size: 12px; font-weight: 500; font-family: inherit; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nav { display: flex; flex-direction: column; padding: 8px; gap: 4px; }
+.rail .nav { flex: 1 0 auto; }
+.rail .nav-item:last-child { margin-top: auto; }
 /* Satır zemin almaz: seçili satırın camını ve üstüne gelme vurgusunu göstergeler verir. */
 .nav-item {
   position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; font: inherit; font-weight: 500; text-align: left; cursor: pointer;
-  color: var(--fg-dim); background: transparent; border: 0; border-radius: var(--radius); text-shadow: inherit; transition: color 120ms var(--ease-out);
+  color: var(--fg-dim); background: transparent; border: 0; border-radius: var(--radius); text-shadow: inherit; transition: color 110ms var(--ease-out);
 }
 .nav-item:not(:disabled):hover { color: var(--fg); }
 .nav-item.is-active { color: var(--fg); }
-.nav-item:disabled { opacity: 0.5; cursor: default; }
 /*
  * Seçili satırın camı ve üstüne gelme vurgusu (K-163, kullanıcının seçtiği 7):
  * satırların arkasında birer gösterge, NavSlider yerlerini ölçer. Cam seçilen
@@ -30,13 +24,17 @@
  * kayma yok (data-ready yokken geçiş yok); K-161'deki büyüyerek solma kalktı.
  */
 .nav-pill { position: absolute; top: 0; left: 0; z-index: 1; border-radius: var(--radius); pointer-events: none; opacity: 0; background: var(--pill); box-shadow: var(--pill-shadow); }
-.nav-hover { position: absolute; top: 0; left: 0; z-index: 0; border-radius: var(--radius); pointer-events: none; opacity: 0; background: var(--flat); transition: opacity 120ms var(--ease-out); }
+.nav-hover { position: absolute; top: 0; left: 0; z-index: 0; border-radius: var(--radius); pointer-events: none; opacity: 0; background: var(--flat); transition: opacity 110ms var(--ease-out); }
 .nav-pill.is-on, .nav-hover.is-on { opacity: 1; }
-.nav-pill[data-ready] { transition: transform 220ms var(--ease-out), width 220ms var(--ease-out), height 220ms var(--ease-out); }
-.nav-hover[data-ready] { transition: transform 160ms var(--ease-out), width 160ms var(--ease-out), height 160ms var(--ease-out), opacity 120ms var(--ease-out); }
+.nav-pill[data-ready] { transition: transform 190ms var(--ease-out), width 190ms var(--ease-out), height 190ms var(--ease-out); }
+.nav-hover[data-ready] { transition: transform 130ms var(--ease-out), width 130ms var(--ease-out), height 130ms var(--ease-out), opacity 110ms var(--ease-out); }
+.nav-previous { animation: fade-out 190ms var(--ease-out); }
+.nav-enter { animation: fade-in 190ms var(--ease-out); }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-count { margin-left: auto; height: 18px; padding: 0 6px; line-height: 18px; font-size: 10.5px; font-weight: 600; color: var(--warn); background: rgba(251, 210, 78, 0.16); border-radius: 999px; }
-.rail-foot { margin-top: auto; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 12px; border-top: 1px solid var(--line-soft); color: var(--fg-dim); font-weight: 500; min-width: 0; flex: none; }
+.nav-count { margin-left: auto; height: 18px; padding: 0 6px; line-height: 18px; font-size: 12px; font-weight: 600; color: var(--warn); background: rgba(251, 210, 78, 0.16); border-radius: 999px; }
+.rail-foot { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 12px; color: var(--fg-dim); font-weight: 500; min-width: 0; flex: none; }
 
 /* Sağ sütun. Üst çubuk tam genişlik: kapat düğmesi pencerenin köşesinde kalır. */
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -68,10 +66,10 @@
 
 .tabs { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow: auto hidden; scrollbar-width: none; margin-left: 12px; }
 .tab { display: flex; align-items: center; flex: none; max-width: 200px; height: 28px; color: var(--fg-dim); border-radius: var(--radius-sm); }
-.tab.is-on { color: var(--fg); background: var(--flat-on); box-shadow: inset 0 0 0 1px rgb(var(--ov) / 0.22); }
+.tab.is-on { color: var(--fg); background: var(--pill); box-shadow: var(--pill-shadow); }
 .tab-main { display: flex; align-items: center; gap: 6px; height: 100%; min-width: 0; padding: 0 10px; font: inherit; font-weight: 500; color: inherit; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; }
 .tab-main > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tab-close { display: grid; place-items: center; width: 18px; height: 18px; margin-right: 5px; padding: 0; color: var(--fg-faint); background: none; border: 0; border-radius: var(--radius-xs); cursor: pointer; }
+.tab-close { display: grid; place-items: center; width: 18px; height: 18px; margin-right: 5px; padding: 0; color: var(--fg-faint); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 .tab-close:hover { color: var(--fg); background: var(--flat-on); }
 .topbar-right { display: flex; align-items: center; gap: 8px; flex: none; }
 /* Sekme yokken de düğmeler sağ köşede kalır; aradaki boşluk sürüklenir. */
@@ -85,8 +83,6 @@
 
 /* Sunucu sayfasının ikinci menüsü; dar pencerede tek satır olur. */
 .subnav { position: relative; width: 188px; flex: none; padding: 8px 0 12px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-/* İlk grup çizgisiz; göstergeler (span) grupların önünde durduğu için türe göre seçilir. */
-.subnav .nav-group:first-of-type { border-top: 0; }
 
 /* İçerik opak panelde; cam yalnız çevresinde kalır (K-163). */
 .main > .stage, .page-host > .subnav, .page-host > .stage { background: var(--sheet); border: 1px solid var(--sheet-edge); border-radius: var(--sheet-radius); box-shadow: var(--sheet-shadow); }
@@ -99,11 +95,8 @@
 @media (max-width: 1050px) {
   .page-host { flex-direction: column; }
   .subnav { width: auto; flex: none; display: flex; align-items: center; padding: 4px 16px; overflow: auto hidden; scrollbar-width: none; }
-  .subnav .nav-group { padding: 0; border: 0; }
-  .subnav .nav-section { display: none; }
-  .subnav .nav { flex-direction: row; gap: 2px; }
+  .subnav .nav { flex-direction: row; padding: 0; gap: 4px; }
   .subnav .nav-item { width: auto; flex: none; height: 32px; }
-  .subnav .nav-item:disabled { display: none; }
 }
 
 @media (max-width: 820px) {

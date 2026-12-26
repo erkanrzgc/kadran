@@ -29,15 +29,15 @@ export function SettingsScreen({ profiles, version, onRemoveProfile }: Props) {
   const codeFaces = families.get(a.codeFont.family) ?? [];
 
   return (
-    <div className="screen" data-testid="screen-settings">
+    <form className="screen settings" onSubmit={(event) => event.preventDefault()} data-testid="screen-settings">
       <header className="stage-head">
         <h1 className="title">{t("settings.title")}</h1>
         <p className="meta">{t("settings.appearance_meta")}</p>
       </header>
 
-      <section className="panel">
-        <div className="panel-head"><h2 className="section-title">{t("settings.theme")}</h2></div>
-        <div className="well">
+      <section>
+        <h2 className="section-title">{t("settings.appearance")}</h2>
+        <div className="set-card">
           <SetRow title={t("settings.theme")} hint={t(glassAvailable ? "settings.theme_hint" : "settings.theme_hint_no_glass")}>
             <Segmented
               label={t("settings.theme")}
@@ -46,12 +46,6 @@ export function SettingsScreen({ profiles, version, onRemoveProfile }: Props) {
               onChange={(next) => update({ theme: next })}
             />
           </SetRow>
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-head"><h2 className="section-title">{t("settings.language")}</h2></div>
-        <div className="well">
           <SetRow title={t("settings.language")} hint={t("settings.language_hint")}>
             <Segmented
               label={t("settings.language")}
@@ -60,12 +54,6 @@ export function SettingsScreen({ profiles, version, onRemoveProfile }: Props) {
               onChange={(lang) => update({ language: lang })}
             />
           </SetRow>
-        </div>
-      </section>
-
-      <section className="panel">
-        <div className="panel-head"><h2 className="section-title">{t("settings.fonts")}</h2></div>
-        <div className="well">
           <SetRow title={t("settings.ui_font")} hint={t("settings.ui_font_hint")}>
             <FontPicker
               families={names}
@@ -102,9 +90,9 @@ export function SettingsScreen({ profiles, version, onRemoveProfile }: Props) {
         </div>
       </section>
 
-      <section className="panel">
-        <div className="panel-head"><h2 className="section-title">{t("settings.console")}</h2></div>
-        <div className="well">
+      <section>
+        <h2 className="section-title">{t("settings.console")}</h2>
+        <div className="set-card">
           <SetRow title={t("settings.console_admin")} hint={t("settings.console_admin_hint")}>
             {/* Değeri Go döndürür; okunana kadar kapalı gösterilir ve değiştirilemez. */}
             <Segmented
@@ -120,47 +108,48 @@ export function SettingsScreen({ profiles, version, onRemoveProfile }: Props) {
         </div>
       </section>
 
-      <section className="panel">
-        <div className="panel-head"><h2 className="section-title">{t("settings.servers")}</h2></div>
-        <div className="well">
-          <SetRow title={t("settings.servers")} hint={t("settings.servers_hint")}>
-            {profiles.length === 0 ? (
-              <span className="empty">{t("settings.no_servers")}</span>
-            ) : (
-              <ul className="server-list">
-                {profiles.map((p) => (
-                  <li key={p.target}>
-                    <span className="mono">{p.target}</span>
-                    <button type="button" className="btn btn-ghost" onClick={() => onRemoveProfile(p.target)}
-                      aria-label={t("settings.remove_server", { target: p.target })}
-                      data-testid={`remove-${p.target}`}
-                    >
-                      {t("settings.remove")}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SetRow>
+      <section>
+        <h2 className="section-title">{t("settings.servers")}</h2>
+        <div className="set-card">
+          <p className="hint">{t("settings.servers_hint")}</p>
+          {profiles.length === 0 ? (
+            <span className="empty">{t("settings.no_servers")}</span>
+          ) : (
+            <ul className="server-list">
+              {profiles.map((p) => (
+                <li key={p.target}>
+                  <span className="mono">{p.target}</span>
+                  <button type="button" className="btn btn-ghost" onClick={() => onRemoveProfile(p.target)}
+                    aria-label={t("settings.remove_server", { target: p.target })}
+                    data-testid={`remove-${p.target}`}
+                  >
+                    {t("settings.remove")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </section>
 
-      <section className="panel">
-        <div className="panel-head"><h2 className="section-title">{t("settings.about")}</h2></div>
-        <div className="well">
-          <SetRow title={t("settings.about")} hint={t("settings.about_hint")}>
-            <span className="about mono" data-testid="about">
-              {t("about.line", { version: version ? versionLabel(version.version) : "…", protocol: version ? version.protocol : "…" })}
-            </span>
-          </SetRow>
+      <section>
+        <h2 className="section-title">{t("settings.about")}</h2>
+        <div className="set-card">
+          <p className="hint">{t("settings.about_hint")}</p>
+          <span className="about mono" data-testid="about">
+            {t("about.line", { version: version ? versionLabel(version.version) : "…", protocol: version ? version.protocol : "…" })}
+          </span>
         </div>
       </section>
 
-      <div className="set-foot">
-        <button type="button" className="btn btn-ghost" onClick={reset} data-testid="reset">
-          {t("settings.reset")}
-        </button>
-      </div>
-    </div>
+      <section>
+        <h2 className="section-title">{t("settings.reset_group")}</h2>
+        <div className="set-card">
+          <button type="button" className="btn btn-ghost" onClick={reset} data-testid="reset">
+            {t("settings.reset")}
+          </button>
+        </div>
+      </section>
+    </form>
   );
 }

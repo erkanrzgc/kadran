@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 
-import { slideBox, type Box } from "../lib/nav-slider.ts";
+import { crossfade, slideBox, type Box } from "../lib/nav-slider.ts";
 
 /** Satırın (menü öğesinin) kap içindeki kutusu; kabın kenarlığı ve kaydırması dahil. */
 function measure(box: HTMLElement, item: Element): Box {
@@ -43,6 +43,8 @@ const sizeOf = (box: HTMLElement): string => `${box.clientWidth}x${box.clientHei
  * kayma yoktur.
  */
 export function NavSlider({ activeKey }: { activeKey: string }) {
+  const previous = useRef("");
+  const ghost = useRef<HTMLSpanElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   const hover = useRef<HTMLSpanElement>(null);
 
@@ -50,7 +52,21 @@ export function NavSlider({ activeKey }: { activeKey: string }) {
   useLayoutEffect(() => {
     const el = pill.current;
     const box = el?.parentElement;
-    if (el && box) followActive(el, box, true);
+    if (!el || !box || !ghost.current) return;
+    const old = ghost.current;
+    const fade = crossfade(previous.current, activeKey);
+    previous.current = activeKey;
+    el.classList.remove("nav-enter");
+    old.classList.remove("nav-previous");
+    // Önceki konum solar, yeni konum aynı anda belirir.
+    if (fade) {
+      old.style.cssText = el.style.cssText;
+      void old.offsetWidth;
+      old.classList.add("nav-previous");
+      el.classList.add("nav-enter");
+    }
+    followActive(el, box, !fade);
+    if (fade) void el.offsetWidth;
   }, [activeKey]);
 
   // Pencere boyutu değişince (dar pencere) cam kaymadan yerine oturur; vurgu
@@ -67,6 +83,8 @@ export function NavSlider({ activeKey }: { activeKey: string }) {
       const now = sizeOf(box);
       if (now === size) return;
       size = now;
+      ghost.current?.classList.remove("nav-previous");
+      if (ghost.current) ghost.current.style.cssText = "";
       followActive(el, box, false);
       mark.classList.remove("is-on");
       delete mark.dataset.ready;
@@ -111,6 +129,7 @@ export function NavSlider({ activeKey }: { activeKey: string }) {
     <>
       <span ref={hover} className="nav-hover" aria-hidden="true" />
       <span ref={pill} className="nav-pill" aria-hidden="true" />
+      <span ref={ghost} className="nav-pill" aria-hidden="true" />
     </>
   );
 }

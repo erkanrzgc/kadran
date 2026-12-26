@@ -55,6 +55,8 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "operation.${}_title": actions,
     "operation.${}_body": actions,
     "action.${}": actions,
+    "db.${}": ["db", "redis", "running", "stopped", "creating", "deleting", "upgrade", "delete"],
+    "db.resume_${}": ["creating", "deleting"],
     "outcome.${}": [...OUTCOME_KEYS, "unspecified"],
     "alarm.${}": protoEnum(proto, "AlarmSeverity"),
     "release.${}": protoEnum(proto, "ReleaseStatus"),

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { loginDraft, nextTarget, setRunning, type ConsoleTarget } from "../src/renderer/lib/consoleTarget.ts";
+import { prepareLine, nextTarget, setRunning, type ConsoleTarget } from "../src/renderer/lib/consoleTarget.ts";
 
 const idle = (server: string): ConsoleTarget => ({ server, pending: null, running: false });
 
@@ -44,9 +44,12 @@ test("done without pending keeps server", () => {
 
 test("giriş yalnız boş konsola hazırlanır", () => {
   const free = { busy: false, awaitingInput: false, held: false, line: "", draft: "" };
-  assert.deepEqual(loginDraft("a", free), { server: "a", line: "login" });
+  assert.deepEqual(prepareLine("a", "login", free), { server: "a", line: "login" });
   for (const patch of [{ busy: true }, { awaitingInput: true }, { held: true }, { line: "status" }, { line: "login -h" }, { line: "login", draft: "status" }])
-    assert.equal(loginDraft("b", { ...free, ...patch }), null);
+    assert.equal(prepareLine("b", "login", { ...free, ...patch }), null);
   // Dokunulmamış hazır satır taslak sayılmaz: ikinci sunucunun düğmesi de çalışır.
-  for (const line of ["login", " "]) assert.deepEqual(loginDraft("b", { ...free, line }), { server: "b", line: "login" });
+  for (const line of ["login", " ", "db backup shop"]) assert.equal(prepareLine("b", "login", { ...free, line }), null);
+  const line = "redis backup shop";
+  assert.deepEqual(prepareLine("b", "login", { ...free, line, draft: line, prepared: line }), { server: "b", line: "login" });
+  assert.equal(prepareLine("b", "login", { ...free, line, draft: "status", prepared: line }), null);
 });

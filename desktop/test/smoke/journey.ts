@@ -161,6 +161,35 @@ export async function checkWordmark(win: Page): Promise<void> {
   expect(mark.offPanel <= 2, `wordmark is not 16px below the panel top: ${mark.offPanel}px off`);
 }
 
+async function databaseJourney(win: Page, theme: string) {
+  const card = '[data-testid="db-fake@test-hello-db"]';
+  const input = '[data-testid="console-input"]';
+  await click(win, '[data-testid="rail-databases"]');
+  await waitFor(win, q(card), "Postgres card");
+  await noHorizontalOverflow(win, "database cards " + theme);
+  await screenshot(win, "databases-" + theme);
+  if (theme === "light") {
+    const more = card + " .db-more > button";
+    await click(win, more);
+    await waitFor(win, q(".db-menu"), "More opened");
+    await evaluate(win, `${q(more)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    await waitFor(win, `!${q(".db-menu")} && document.activeElement === ${q(more)}`, "Escape returns focus");
+    await click(win, '[data-testid="db-new"]');
+    await waitFor(win, `${q("dialog select:last-of-type")} && document.querySelectorAll("dialog select")[2]?.value === "redis"`, "existing engine excluded");
+    await click(win, 'dialog button[type="button"]');
+    await click(win, card + ' [data-testid="db-backups"]');
+    const restore = card + ' [data-testid="db-restore"]';
+    await waitFor(win, q(restore), "database backup");
+    await noHorizontalOverflow(win, "database backups at 760x520");
+    await click(win, restore);
+    await waitFor(win, `${q(input)}?.value === "db restore hello 20261226T223000Z" && ${q('[data-testid="console-prompt"]')}.textContent.includes("fake ›")`, "restore prepared on fake");
+    await fill(win, input, "");
+    await click(win, '[data-testid="console-close"]');
+  }
+  await click(win, '[data-testid="nav-settings"]');
+  await waitFor(win, q('[data-testid="screen-settings"]'), "settings after databases");
+}
+
 /**
  * Duman testinde yerel malzeme kapalı: cam çerçeve opak düşer. Kayıtlı eski cam
  * teması açığa döner; iki tema da ana sürece ulaşır, içerik iki temada da opak
@@ -182,6 +211,10 @@ async function themeJourney(win: Page): Promise<void> {
   expect(ink < 60, `light theme text is not dark: ${ink}`);
   await screenshot(win, "settings-light-1280x820");
 
+  await win.resize(760, 520);
+  await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow database window");
+  await databaseJourney(win, "light");
+  await win.resize(1280, 820);
   await click(win, '[data-testid="theme-dark"]');
   await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(10, 10, 10)" && ${sheet} === "rgb(20, 20, 20)"`, "dark: solid frame, dark panel");
   await waitFor(win, `getComputedStyle(document.documentElement).colorScheme === "dark"`, "native dark controls");
@@ -307,7 +340,16 @@ async function fleetJourney(win: Page): Promise<void> {
   // Sağlayıcı etiketi diske gider ve kart yerini bulur.
   await click(win, '[data-testid="card-edit-fake@verifyfail"]');
   await waitFor(win, q('[data-testid="server-dialog"]'), "server settings");
-  await evaluate(win, `(() => { const el = ${q('[data-testid="server-provider"]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "aws"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  const pickProvider = (key: string) => evaluate(win, `(() => { const el = ${q('[data-testid="server-provider"]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "${key}"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  // Listede olmayan ad elle yazılır, düzenlemede geri gelir.
+  await pickProvider("__other__");
+  await fill(win, '[data-testid="server-provider-name"]', " My Host ");
+  await click(win, '[data-testid="connect"]');
+  await waitFor(win, `${q('[data-provider="My Host"][data-testid="card-fake@verifyfail"]')}`, "typed provider after edit");
+  await click(win, '[data-testid="card-edit-fake@verifyfail"]');
+  await waitFor(win, `${q('[data-testid="server-provider-name"]')}?.value === "My Host"`, "typed provider kept");
+  await pickProvider("aws");
+  await waitFor(win, `!${q('[data-testid="server-provider-name"]')}`, "name field hidden for a listed provider");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-provider="aws"][data-testid="card-fake@verifyfail"]')}`, "provider after edit");
 
@@ -718,6 +760,7 @@ export async function journey(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-settings"]');
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings screen");
   await themeJourney(win);
+  await databaseJourney(win, "dark");
   await click(win, '[data-testid="lang-tr"]');
   await waitFor(win, `${q('[data-testid="nav-settings"]')}?.textContent === "Ayarlar"`, "Turkish UI");
   // Türkçede yüzde işareti sayının önünde (K-166).

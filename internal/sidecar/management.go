@@ -43,6 +43,7 @@ var desktopRef = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$`)
 var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 type managementParams struct {
+	Engine       string          `json:"engine,omitempty"`
 	Target       string          `json:"target"`
 	AppID        string          `json:"app_id,omitempty"`
 	Ref          string          `json:"ref,omitempty"`
@@ -64,6 +65,9 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 	}
 	allowed := map[string]bool{"target": true}
 	switch method {
+	case "databases.backups":
+		allowed["engine"] = true
+		allowed["app_id"] = true
 	case "apps.get":
 		allowed["app_id"] = true
 	case "apps.create":
@@ -91,6 +95,9 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 	}
 	if strings.TrimSpace(p.Target) == "" {
 		return p, errors.New("target is required")
+	}
+	if method == "databases.backups" && (!desktopAppID.MatchString(p.AppID) || (p.Engine != "db" && p.Engine != "redis")) {
+		return p, errors.New("invalid database parameters")
 	}
 	if method != "apps.list" && method != "apps.create" && strings.HasPrefix(method, "apps.") && !desktopAppID.MatchString(p.AppID) {
 		return p, errors.New("invalid app_id")
@@ -148,6 +155,10 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 	return d.withConnTimeout(ctx, params, timeout, func(ctx context.Context, conn *client.Client) (any, error) {
 		rpc := conn.RPC()
 		switch method {
+		case "databases.list":
+			return listDatabases(ctx, rpc)
+		case "databases.backups":
+			return listDatabaseBackups(ctx, rpc, p)
 		case "apps.list":
 			resp, err := rpc.ListApps(ctx, &kadranv1.ListAppsRequest{})
 			if err != nil {

@@ -1,0 +1,25 @@
+package bridge
+
+import (
+	"errors"
+	"github.com/erkanrzgc/kadran/desktop/internal/guard"
+)
+
+func (b *Bridge) DatabasesList(target string) (any, error) {
+	t, err := guard.Target(target)
+	if err != nil {
+		return nil, err
+	}
+	return b.dispatch("databases.list", map[string]any{"target": t})
+}
+
+func (b *Bridge) DatabaseBackups(target, appID, engine string) (any, error) {
+	t, id, err := targetAndApp(target, appID)
+	if err != nil {
+		return nil, err
+	}
+	if engine != "db" && engine != "redis" {
+		return nil, errors.New("invalid engine")
+	}
+	return b.dispatch("databases.backups", map[string]any{"target": t, "app_id": id, "engine": engine})
+}

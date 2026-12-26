@@ -5,6 +5,9 @@
  * docs/decisions.md K-161, K-163.
  */
 :root {
+  --db-postgres: #326891;
+  --db-redis: #be302b;
+  --db-ink: #ffffff;
   color-scheme: dark;
 
   /* Çerçeve: arkada Windows camı (Akrilik, ton temaya göre), üstünde temanın örtüsü. */

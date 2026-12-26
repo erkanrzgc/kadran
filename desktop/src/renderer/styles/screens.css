@@ -93,6 +93,16 @@
 .filter { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--fg-dim); }
 
 /* Sunucu kartları */
+.well:has(> .db-grid) { overflow: visible; padding: 0; background: transparent; box-shadow: none; }
+.db-card { overflow-wrap: anywhere; }
+.db-card .kart-bas { padding-right: 0; }
+.db-card .kart-alt { justify-content: flex-start; }
+.db-card .db-db { background: var(--db-postgres); color: var(--db-ink); }
+.db-card .db-redis { background: var(--db-redis); color: var(--db-ink); }
+.db-warn { background: var(--warn); }
+.db-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.db-more { position: relative; }
+.db-menu { position: absolute; z-index: 2; bottom: 100%; right: 0; display: grid; gap: 4px; padding: 6px; border-radius: var(--radius); background: var(--menu); box-shadow: var(--shadow-modal); }
 .izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; }
 .sag-ad { display: block; font-size: 12px; line-height: 16px; color: var(--fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kart-bas { display: flex; align-items: center; gap: 12px; min-width: 0; padding-right: 44px; }

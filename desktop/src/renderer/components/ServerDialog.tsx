@@ -4,6 +4,11 @@ import type { Profile } from "../bridge.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { PROVIDERS } from "../lib/providers.ts";
 
+/** Seçim kutusunun "başka" değeri; kaydedilmez. */
+const OTHER = "__other__";
+/** Go tarafındaki sınırla aynı (guard.MaxProvider). */
+const MAX_PROVIDER = 64;
+
 export interface ServerDraft {
   target: string;
   name: string;
@@ -27,6 +32,8 @@ export function ServerDialog({ profile, pending, error, onSubmit, onClose }: Pro
   const [target, setTarget] = useState(profile?.target ?? "");
   const [name, setName] = useState(profile?.name ?? "");
   const [provider, setProvider] = useState(profile?.provider ?? "");
+  // Listede olmayan etiket (elle yazılmış ya da dosyadan gelen) metin kutusunda düzenlenir.
+  const [custom, setCustom] = useState(provider !== "" && !PROVIDERS.has(provider));
 
   useEffect(() => {
     const el = dialog.current;
@@ -38,10 +45,12 @@ export function ServerDialog({ profile, pending, error, onSubmit, onClose }: Pro
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (pending || !value) return;
-    onSubmit({ target: value, name: name.trim() || value, provider });
+    onSubmit({ target: value, name: name.trim() || value, provider: provider.trim() });
   };
-  // Elle düzenlenmiş dosyadaki bilinmeyen etiket seçimden düşmesin.
-  const options = provider && !PROVIDERS.has(provider) ? [provider, ...PROVIDERS.keys()] : [...PROVIDERS.keys()];
+  const pickProvider = (key: string) => {
+    setCustom(key === OTHER);
+    setProvider(key === OTHER ? "" : key);
+  };
 
   return (
     <dialog ref={dialog} className="operation-dialog" aria-labelledby="server-dialog-title" onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }} data-testid="server-dialog">
@@ -57,11 +66,17 @@ export function ServerDialog({ profile, pending, error, onSubmit, onClose }: Pro
           <input className="field" value={name} disabled={pending} onChange={(e) => setName(e.target.value)} placeholder={value} spellCheck={false} autoComplete="off" data-testid="server-name" />
         </label>
         <label className="form-field">{t("fleet.provider")}
-          <select className="sel" value={provider} disabled={pending} onChange={(e) => setProvider(e.target.value)} data-testid="server-provider">
+          <select className="sel" value={custom ? OTHER : provider} disabled={pending} onChange={(e) => pickProvider(e.target.value)} data-testid="server-provider">
             <option value="">{t("fleet.no_provider")}</option>
-            {options.map((key) => <option value={key} key={key}>{PROVIDERS.get(key)?.name ?? key}</option>)}
+            {[...PROVIDERS].map(([key, view]) => <option value={key} key={key}>{view.name}</option>)}
+            <option value={OTHER}>{t("fleet.other_provider")}</option>
           </select>
         </label>
+        {custom ? (
+          <label className="form-field">{t("fleet.provider_name")}
+            <input className="field" value={provider} disabled={pending} onChange={(e) => setProvider(e.target.value)} maxLength={MAX_PROVIDER} spellCheck={false} autoComplete="off" data-testid="server-provider-name" />
+          </label>
+        ) : null}
         {profile ? null : <p className="scope-note">{t("setup.compact_help")}</p>}
         {error ? <p className="dialog-error" role="alert" data-testid="server-error">{error}</p> : null}
         <div className="form-actions">

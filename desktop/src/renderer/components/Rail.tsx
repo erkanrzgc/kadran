@@ -5,7 +5,7 @@ import { BrandWordmark } from "./BrandWordmark.tsx";
 import { NavButton } from "./NavButton.tsx";
 import { NavSlider } from "./NavSlider.tsx";
 
-export type FleetView = "servers" | "apps" | "alarms" | "audit" | "settings";
+export type FleetView = "servers" | "apps" | "databases" | "alarms" | "audit" | "settings";
 
 interface Props {
   view: FleetView | null;
@@ -28,6 +28,7 @@ export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Prop
       <nav className="nav" aria-label={t("nav.label")}>
         <NavButton icon="server" label={t("nav.servers")} {...item("servers")} active={serverOpen || view === "servers"} />
         <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} />
+        <NavButton icon="database" label={t("nav.databases")} {...item("databases")} />
         <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} count={alarmCount} />
         <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} />
         <NavButton icon="settings" label={t("nav.settings")} {...item("settings")} />

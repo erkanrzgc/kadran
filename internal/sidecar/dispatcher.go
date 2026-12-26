@@ -96,7 +96,7 @@ type targetParams struct {
 // Dispatch, bir yöntemi çalıştırır. Sonuç JSON'a çevrilebilir bir değerdir.
 func (d *Dispatcher) Dispatch(ctx context.Context, method string, params json.RawMessage) (any, *Error) {
 	switch method {
-	case "apps.list", "apps.get", "apps.create", "apps.update", "apps.delete", "apps.deploy", "apps.rollback", "apps.logs", "alarms.list", "backups.list", "backups.create":
+	case "databases.list", "databases.backups", "apps.list", "apps.get", "apps.create", "apps.update", "apps.delete", "apps.deploy", "apps.rollback", "apps.logs", "alarms.list", "backups.list", "backups.create":
 		return d.dispatchManagement(ctx, method, params)
 	case "github.status", "github.connect", "github.disconnect":
 		return d.dispatchGitHub(ctx, method, params)

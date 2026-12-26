@@ -7,6 +7,12 @@ test("Vercel", () => {
  const p = {id:"prj_x",name:"a.b",address:"a.example.org",production:d};
  const list = {projects:[p],incomplete:false};
  assert.deepEqual(projects(list),list);
+ for (const autoAssignCustomDomains of [false,true]) {
+   const site = {...p,autoAssignCustomDomains};
+   assert.deepEqual(projects({...list,projects:[site]}).projects,[site]);
+ }
+ for (const autoAssignCustomDomains of [0,"false",null,{}])
+   assert.throws(()=>projects({...list,projects:[{...p,autoAssignCustomDomains}]}));
  const empty = { ...p, address: "", production: null };
  assert.deepEqual(projects({projects:[empty], incomplete:true}).projects,[empty]);
  assert.throws(()=>projects({...list,projects:[p,p]}));
@@ -21,3 +27,5 @@ test("Vercel", () => {
  assert.equal(failure("Vercel request timed out."),"vc.timeout");
  assert.equal(failure("private"),"vc.error");
 });
+
+test("unknown write outcome", () => assert.equal(failure("Result unknown. Refresh."), "vc.unknown"));

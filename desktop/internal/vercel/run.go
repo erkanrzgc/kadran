@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -39,7 +40,7 @@ func Find() (string, error) {
 		if !filepath.IsAbs(dir) {
 			continue
 		}
-		info, e := os.Stat(dir)
+		info, e := os.Stat(dir) //nolint:gosec // G703: Mutlak PATH dizininin yalnız kimliği çalışma diziniyle karşılaştırılır.
 		if e != nil || os.SameFile(cwd, info) {
 			continue
 		}
@@ -49,7 +50,7 @@ func Find() (string, error) {
 			if e != nil {
 				continue
 			}
-			parent, e := os.Stat(filepath.Dir(real))
+			parent, e := os.Stat(filepath.Dir(real)) //nolint:gosec // G703: Bağın gerçek üst dizini çalışma dizini ise aracı reddetmek için stat gerekir.
 			if e != nil || os.SameFile(cwd, parent) {
 				continue
 			}
@@ -97,7 +98,12 @@ func (c *capture) Write(p []byte) (int, error) {
 }
 
 func run(parent context.Context, args ...string) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(parent, 30*time.Second)
+	write := args[0] == "redeploy" || args[0] == "rollback" || args[0] == "promote"
+	limit := 30 * time.Second
+	if write {
+		limit = 90 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	if ctx.Err() != nil {
 		return nil, contextError(ctx)
@@ -111,8 +117,8 @@ func run(parent context.Context, args ...string) ([]byte, error) {
 		return nil, ErrFailed
 	}
 	defer os.RemoveAll(dir)
-	// Proje adı veya API yolu açıkça verilir. Çalışma dizini her çağrıda yenidir.
-	cmd := command(path, args)
+	// Proje adı, yayın kimliği veya API yolu açıkça verilir. Çalışma dizini her çağrıda yenidir.
+	cmd := command(ctx, path, args)
 	if cmd == nil {
 		return nil, ErrFailed
 	}
@@ -121,6 +127,15 @@ func run(parent context.Context, args ...string) ([]byte, error) {
 	out, diag := capture{limit: 4 << 20, stop: cancel}, capture{limit: 64 << 10, stop: cancel}
 	cmd.Stdout, cmd.Stderr = &out, &diag
 	e = execute(ctx, cmd)
+	if write && cmd.Process != nil {
+		if ctx.Err() != nil || out.overflow || diag.overflow {
+			return nil, ErrUnknown
+		}
+		if e != nil {
+			return nil, writeError(diag.buf.String() + "\n" + out.buf.String())
+		}
+		return nil, nil
+	}
 	if out.overflow || diag.overflow {
 		return nil, ErrResponse
 	}
@@ -160,4 +175,53 @@ func waitTree(ctx context.Context, cmd *exec.Cmd, kill func()) error {
 		kill()
 		return <-done
 	}
+}
+
+const (
+	ErrUnknown Error = "Result unknown. Refresh."
+	ErrPlan    Error = "Rollback restricted by plan."
+	ErrRefused Error = "Vercel refused the request."
+	ErrStale   Error = "Deployment changed. Refresh."
+)
+
+func writeError(output string) error {
+	s := strings.ToLower(output)
+	for _, word := range []string{"timeout", "timed out", "network", "connection", "socket", "fetch failed", "econn", "etimedout", "enotfound", "eai_again", "eof", "disconnected", "offline", "broken pipe", "dns lookup"} {
+		if strings.Contains(s, word) {
+			return ErrUnknown
+		}
+	}
+	switch {
+	case loginError([]byte(output)):
+		return ErrNotSignedIn
+	case strings.Contains(s, "hobby") || strings.Contains(s, "plan does not") || strings.Contains(s, "upgrade your plan") || strings.Contains(s, "upgrade to pro"):
+		return ErrPlan
+	case strings.Contains(s, "forbidden") || strings.Contains(s, "permission") || strings.Contains(s, "not authorized") || strings.Contains(s, "not found") || strings.Contains(s, "not allowed") || strings.Contains(s, "denied") || strings.Contains(s, "invalid") || strings.Contains(s, "cannot roll back") || strings.Contains(s, "rejected") || strings.Contains(s, "refused the request") || strings.Contains(s, "not supported") || strings.Contains(s, "cannot be redeployed"):
+		return ErrRefused
+	default:
+		return ErrUnknown
+	}
+}
+
+func Redeploy(ctx context.Context, id string) error {
+	if !validID(id, "dpl_") {
+		return ErrInvalidName
+	}
+	_, err := run(ctx, "redeploy", id, "--no-wait", "--target", "production", "--no-color", "--non-interactive")
+	return err
+}
+func Rollback(ctx context.Context, id string) error {
+	return switchProduction(ctx, "rollback", id)
+}
+
+func Promote(ctx context.Context, id string) error {
+	return switchProduction(ctx, "promote", id)
+}
+
+func switchProduction(ctx context.Context, action, id string) error {
+	if !validID(id, "dpl_") {
+		return ErrInvalidName
+	}
+	_, err := run(ctx, action, id, "--yes", "--timeout", "60s", "--no-color", "--non-interactive")
+	return err
 }

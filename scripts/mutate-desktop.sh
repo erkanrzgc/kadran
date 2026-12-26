@@ -235,6 +235,28 @@ mutate_in src/renderer/lib/consoleHistory.ts "geç gelen geçmiş başka sunucuy
 mutate_in src/renderer/lib/consoleHistory.ts "geç gelen geçmiş seçili satırı değiştiriyor" \
     "s=s.replace('if (state.cursor === state.entries.length) return { ...state, entries','if (true) return { ...state, entries',1)"
 
+mutate_go internal/bridge/vercel.go "geç iptal yeni okumayı bozuyor" \
+    "s=s.replace('if seq >= p.seq','if seq > 0',1)"
+mutate_go internal/bridge/vercel.go "eski liste yeni okumayı eziyor" \
+    "s=s.replace('if seq <= p.seq','if seq == 0',1)"
+mutate_go internal/bridge/vercel.go "önceki listede olmayan hedef" \
+    "s=s.replace('rollback && previous != id','rollback && previous == id',1)"
+mutate_go internal/bridge/vercel.go "uygunluk yeniden denetlenmiyor" \
+    "s=s.replace('row.ID == id && row.RollbackEligible','row.ID == id',1)"
+mutate_go internal/bridge/vercel.go "canlı hedef değişikliği gizleniyor" \
+    "s=s.replace('fresh.Production.ID != site.Production.ID || ','',1)"
+mutate_go internal/bridge/vercel.go "okunmayan ayar kapalı sayılıyor" \
+    "s=s.replace('site.AutoAssignCustomDomains != nil &&','site.AutoAssignCustomDomains == nil ||',1)"
+mutate_go internal/bridge/vercel.go "tamamlanmamış yayın canlıya alınıyor" \
+    "s=s.replace('row.State != \"READY\"','false',1)"
+mutate_go internal/bridge/vercel.go "eşit zamanlı adaydan biri seçiliyor" \
+    "s=s.replace('tied = true','tied = false',1)"
+mutate_go internal/bridge/vercel.go "onay reddi yok sayılıyor" \
+    "s=s.replace('err != nil || !ok','err != nil || ok',1)"
+mutate_go internal/vercel/run.go "sonucu belirsiz işlem reddedildi sayılıyor" \
+    "s=s.replace('return nil, ErrUnknown','return nil, ErrRefused',1)"
+mutate_go internal/vercel/run.go "seçenek gibi kimlik geçiyor" \
+    "s=s.replace('if !validID(id, \"dpl_\") {\n\t\treturn ErrInvalidName\n\t}\n\t_, err := run(ctx, \"redeploy\"','if id == \"\" {return ErrInvalidName}\n _, err := run(ctx, \"redeploy\"',1)"
 mutate_go internal/vercel/read.go "seçenek gibi ad geçiyor" \
     "s=s.replace('!projectPattern.MatchString(projectName)','false',1)"
 mutate_go internal/vercel/read.go "eksik liste gizleniyor" \

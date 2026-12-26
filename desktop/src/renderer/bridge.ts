@@ -49,11 +49,14 @@ export interface ConsoleState {
 export type WindowAction = "minimize" | "maximize" | "close";
 
 export interface KadranBridge {
+  vercelPromote(name: string): Promise<boolean>;
+  vercelRedeploy(name: string): Promise<boolean>;
+  vercelRollback(name: string, id: string): Promise<boolean>;
   vercelInstalled(): Promise<boolean>;
-  vercelProjects(): Promise<vc.ProjectList>;
+  vercelProjects(seq: number): Promise<vc.ProjectList>;
   vercelDeployments(name: string): Promise<vc.Deployment[]>;
   openVercel(name: string): Promise<void>;
-  cancelVercel(): Promise<void>;
+  cancelVercel(seq: number): Promise<void>;
   readonly platform: string;
   version(): Promise<VersionPayload>;
   status(target: string): Promise<StatusPayload>;
@@ -107,11 +110,14 @@ export interface KadranBridge {
 
 /** Go'daki yöntemler (desktop/internal/bridge); Wails `window.go` altına koyar. */
 interface GoBridge {
+  VercelPromote(name: string): Promise<boolean>;
+  VercelRedeploy(name: string): Promise<boolean>;
+  VercelRollback(name: string, id: string): Promise<boolean>;
   VercelInstalled(): Promise<unknown>;
-  VercelProjects(): Promise<unknown>;
+  VercelProjects(seq: number): Promise<unknown>;
   VercelDeployments(name: string): Promise<unknown>;
   OpenVercel(name: string): Promise<void>;
-  CancelVercel(): Promise<void>;
+  CancelVercel(seq: number): Promise<void>;
   Version(): Promise<unknown>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
@@ -201,10 +207,13 @@ function platformOf(userAgent: string): string {
 
 export const bridge: KadranBridge = {
   vercelInstalled: () => call((go) => go.VercelInstalled()).then(vc.installed),
-  vercelProjects: () => call((go) => go.VercelProjects()).then(vc.projects),
+  vercelProjects: (seq) => call((go) => go.VercelProjects(seq)).then(vc.projects),
   vercelDeployments: (name) => call((go) => go.VercelDeployments(name)).then(vc.deployments),
   openVercel: (name) => call((go) => go.OpenVercel(name)),
-  cancelVercel: () => call((go) => go.CancelVercel()),
+  cancelVercel: (seq) => call((go) => go.CancelVercel(seq)),
+  vercelPromote: (name) => call((go) => go.VercelPromote(name)).then(vc.installed),
+  vercelRedeploy: (name) => call((go) => go.VercelRedeploy(name)).then(vc.installed),
+  vercelRollback: (name, id) => call((go) => go.VercelRollback(name, id)).then(vc.installed),
   platform: platformOf(navigator.userAgent),
   version: () => call((go) => go.Version()),
   status: (target) => call((go) => go.Status(target)),

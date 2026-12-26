@@ -9,6 +9,7 @@ export interface Project {
   id: string;
   name: string;
   address: string;
+  autoAssignCustomDomains?: boolean;
   production: Deployment | null;
 }
 export interface ProjectList { projects: Project[]; incomplete: boolean }
@@ -30,6 +31,7 @@ function project(v: unknown): v is Project {
   return object(v) && typeof v.id === "string" && v.id.startsWith("prj_") && word.test(v.id.slice(4))
     && typeof v.name === "string" && /^[a-z0-9_][a-z0-9_.-]{0,99}$/i.test(v.name)
     && typeof v.address === "string" && (v.address === "" || (v.address.length <= 253 && host.test(v.address)))
+    && (!("autoAssignCustomDomains" in v) || typeof v.autoAssignCustomDomains === "boolean")
     && (v.production === null || deployment(v.production));
 }
 
@@ -49,6 +51,12 @@ export function installed(v: unknown): boolean {
 
 export function failure(message: string) {
   switch (message) {
+    case "Result unknown. Refresh.": return "vc.unknown";
+    case "Rollback restricted by plan.": return "vc.plan";
+    case "Vercel refused the request.": return "vc.refused";
+    case "Deployment changed. Refresh.": return "vc.stale";
+    case "an operation for this app is already running":
+    case "another confirmation is open; answer it first": return "vc.busy";
     case "Sign in with vercel login.": return "vc.login";
     case "Vercel request timed out.": return "vc.timeout";
     case "Vercel CLI is not installed.": return "vc.install";

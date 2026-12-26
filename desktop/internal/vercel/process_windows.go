@@ -16,11 +16,11 @@ var assignJob = kernel.NewProc("AssignProcessToJobObject")
 var terminateJob = kernel.NewProc("TerminateJobObject")
 var resumeProcess = syscall.NewLazyDLL("ntdll.dll").NewProc("NtResumeProcess")
 
-func command(path string, args []string) *exec.Cmd {
+func command(ctx context.Context, path string, args []string) *exec.Cmd {
 	const createNoWindow = 0x08000000
 	const createSuspended = 4
 	attr := &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow | createSuspended}
-	cmd := exec.Command(path, args...)
+	cmd := exec.CommandContext(ctx, path, args...)
 	if strings.EqualFold(filepath.Ext(path), ".cmd") {
 		var buf [32768]uint16
 		n, _, _ := systemDirectory.Call(uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
@@ -28,7 +28,7 @@ func command(path string, args []string) *exec.Cmd {
 			return nil
 		}
 		shell := filepath.Join(syscall.UTF16ToString(buf[:n]), "cmd.exe")
-		cmd = exec.Command(shell)
+		cmd = exec.CommandContext(ctx, shell)
 		// /d AutoRun'ı, /v:off gecikmeli genişletmeyi kapatır. Yol tırnaklı,
 		// argümanlar sabit veya ad süzgecinden geçmiştir.
 		attr.CmdLine = `cmd.exe /d /v:off /s /c ""` + path + `" ` + strings.Join(args, " ") + `"`
@@ -44,15 +44,19 @@ func execute(ctx context.Context, cmd *exec.Cmd) error {
 	if job == 0 {
 		return ErrFailed
 	}
-	defer syscall.CloseHandle(syscall.Handle(job))
+	defer func() { _ = syscall.CloseHandle(syscall.Handle(job)) }()
 	if e := cmd.Start(); e != nil {
 		return e
 	}
-	kill := func() { terminateJob.Call(job, 1) }
+	kill := func() {
+		if ok, _, _ := terminateJob.Call(job, 1); ok == 0 {
+			_ = cmd.Process.Kill()
+		}
+	}
 	if !attach(job, uint32(cmd.Process.Pid)) {
 		kill()
-		cmd.Process.Kill()
-		cmd.Wait()
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
 		return ErrFailed
 	}
 	return waitTree(ctx, cmd, kill)
@@ -64,7 +68,7 @@ func attach(job uintptr, pid uint32) bool {
 	if e != nil {
 		return false
 	}
-	defer syscall.CloseHandle(p)
+	defer func() { _ = syscall.CloseHandle(p) }()
 	ok, _, _ := assignJob.Call(job, uintptr(p))
 	if ok == 0 || resumeProcess.Find() != nil {
 		return false

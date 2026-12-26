@@ -36,6 +36,11 @@ Site başına bir kart: ad, asıl adres (tarayıcıda açılır), son canlı yay
 satırı. "Ready" yayının tamamlandığını söyler, sitenin sağlıklı olduğunu değil; ekranda da böyle yazılır.
 
 Düğmeler: **Open**, **Deployments** (kart içinde son yayınlar), **Redeploy**, yayın satırında **Roll back to this**.
+Geri alma, Vercel'de otomatik yayını kapatır: yeni push'lar bir yayın elle canlıya alınana kadar siteye çıkmaz
+([Vercel belgesi](https://vercel.com/docs/instant-rollback)). Onay penceresi bunu söyler. Projenin `autoAssignCustomDomains`
+alanı `false` ise kart da söyler ve **Go live with latest** düğmesini gösterir: Go, en yeni "Ready" canlı yayını kendi
+okumasından seçip `vercel promote` çalıştırır. Alan yoksa hiçbir şey iddia edilmez.
+
 Giriş yoksa sayfa tek komut gösterir: `vercel login` (kullanıcı kendi terminalinde çalıştırır).
 
 ## Güvenlik
@@ -45,14 +50,14 @@ Giriş yoksa sayfa tek komut gösterir: `vercel login` (kullanıcı kendi termin
   doğrulanmış proje adı ve dağıtım kimliği verir. `vercel api` yalnız sabit GET yoluyla çağrılır.
 - Windows'ta araç bir `.cmd` dosyasıdır; `cmd.exe` argüman kaçışı tehlikelidir. Kimlikler `^[A-Za-z0-9_-]+$` türü dar
   bir desenle sınırlanır, `-` ile başlayan değer reddedilir.
-- Redeploy ve Roll back canlı siteyi etkiler: Go tarafındaki yerel onay penceresi site adını ve hedef yayını söyler;
+- Üç işlem de canlı siteyi etkiler: Go tarafındaki yerel onay penceresi site adını ve hedef yayını söyler;
   arayüz bu onayı atlatamaz. Aynı site için aynı anda tek işlem.
 - Çıktı boyutu ve süre sınırlıdır. Arayüze yalnız ekrandaki alanlar geçer.
 
 ## Veri akışı
 
-`desktop/internal/vercel` paketi aracı bulur, çalıştırır, yanıtı daraltır. Köprüde dört metot: liste, yayınlar,
-yeniden yayınla, geri al. Liste sayfa açılınca, Refresh'te ve bir işlem bitince okunur; yoklama yok. Sayfadan
+`desktop/internal/vercel` paketi aracı bulur, çalıştırır, yanıtı daraltır. Köprüde liste, yayınlar, adresi açma,
+iptal ve üç işlem var: yeniden yayınla, geri al, canlıya al. Liste sayfa açılınca, Refresh'te ve bir işlem bitince okunur; yoklama yok. Sayfadan
 çıkılınca süren okuma iptal edilir, geç yanıt atılır.
 
 Hatalar ayrı ayrı söylenir: araç yok, giriş yok, ağ/zaman aşımı, tanınmayan yanıt. Tanınmayan yanıt hiçbir zaman
@@ -61,7 +66,7 @@ Hatalar ayrı ayrı söylenir: araç yok, giriş yok, ağ/zaman aşımı, tanın
 ## Parçalar
 
 1. Okuma: paket, köprü, sayfa, kartlar, yayın listesi.
-2. İşlemler: Redeploy ve Roll back, onay, tek işlem kuralı.
+2. İşlemler: Redeploy, Roll back, Go live with latest; onay, tek işlem kuralı.
 
 ## Testler
 

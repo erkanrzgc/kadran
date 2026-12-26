@@ -32,9 +32,13 @@ func TestMain(m *testing.M) {
 
 func fakeCLI() int {
 	if os.Args[1] == "child" {
-		os.WriteFile(os.Getenv("SIGNAL"), []byte("up"), 0600)
+		if os.WriteFile(os.Getenv("SIGNAL"), []byte("up"), 0600) != nil {
+			return 9
+		}
 		time.Sleep(time.Second)
-		os.WriteFile(os.Getenv("SIGNAL"), []byte("orphan"), 0600)
+		if os.WriteFile(os.Getenv("SIGNAL"), []byte("orphan"), 0600) != nil {
+			return 9
+		}
 		return 0
 	}
 	wd, _ := os.Getwd()
@@ -43,6 +47,18 @@ func fakeCLI() int {
 		return 9
 	}
 	switch os.Getenv("MODE") {
+	case "timeout":
+		fmt.Fprint(os.Stderr, "Error: timed out waiting for rollback")
+		return 1
+	case "lost":
+		fmt.Fprint(os.Stderr, "ECONNRESET private")
+		return 1
+	case "plan":
+		fmt.Fprint(os.Stderr, "Hobby plan only supports previous deployment")
+		return 1
+	case "deny":
+		fmt.Fprint(os.Stderr, "Error: forbidden private")
+		return 1
 	case "auth":
 		fmt.Fprint(os.Stderr, "private No existing credentials found")
 		return 1
@@ -65,6 +81,8 @@ func fakeCLI() int {
 		time.Sleep(10 * time.Second)
 	}
 	switch strings.Join(os.Args[1:], " ") {
+	case "redeploy dpl_now --no-wait --target production --no-color --non-interactive", "promote dpl_new --yes --timeout 60s --no-color --non-interactive", "rollback dpl_old --yes --timeout 60s --no-color --non-interactive":
+		return 0
 	case "api /v9/projects?limit=100 --raw --no-color --non-interactive":
 		fmt.Print(os.Getenv("SITES"))
 	case "ls a.b --environment production --format json --no-color --non-interactive", "ls my-site --environment production --format json --no-color --non-interactive":
@@ -147,18 +165,26 @@ func TestErrors(t *testing.T) {
 	install(t)
 	for mode, want := range map[string]error{"expired": ErrNotSignedIn, "auth": ErrNotSignedIn, "fail": ErrFailed, "big": ErrResponse, "stderr": ErrResponse} {
 		t.Setenv("MODE", mode)
-		if _, e := Projects(t.Context()); e != want {
+		if _, e := Projects(t.Context()); !errors.Is(e, want) {
 			t.Fatal(mode, e)
 		}
 	}
 	ctx, cancel := context.WithDeadline(t.Context(), time.Now().Add(-time.Second))
 	defer cancel()
-	if _, e := Projects(ctx); e != ErrTimeout {
+	if _, e := Projects(ctx); !errors.Is(e, ErrTimeout) {
 		t.Fatal(e)
 	}
 }
 
 func TestCancelTree(t *testing.T) {
+	t.Run("read", func(t *testing.T) {
+		checkCancelTree(t, func(ctx context.Context) error { _, e := Projects(ctx); return e }, ErrCancelled)
+	})
+	t.Run("write", func(t *testing.T) {
+		checkCancelTree(t, func(ctx context.Context) error { return Rollback(ctx, "dpl_old") }, ErrUnknown)
+	})
+}
+func checkCancelTree(t *testing.T, op func(context.Context) error, want error) {
 	install(t)
 	file := filepath.Join(t.TempDir(), "signal")
 	t.Setenv("SIGNAL", file)
@@ -166,7 +192,7 @@ func TestCancelTree(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { _, e := Projects(ctx); done <- e }()
+	go func() { done <- op(ctx) }()
 	limit := time.Now().Add(5 * time.Second)
 	for {
 		if b, _ := os.ReadFile(file); string(b) == "up" {
@@ -180,7 +206,7 @@ func TestCancelTree(t *testing.T) {
 	cancel()
 	select {
 	case e := <-done:
-		if e != ErrCancelled {
+		if !errors.Is(e, want) {
 			t.Fatal(e)
 		}
 	case <-time.After(2 * time.Second):
@@ -195,9 +221,9 @@ func TestCancelTree(t *testing.T) {
 func TestReject(t *testing.T) {
 	install(t)
 	// cmd.exe, .cmd dosyasına giderken metni yeniden yorumlar. Sabit seçenekler dışında
-	// yalnız bu süzgeçten geçen ad argv'ye girer. Kimlikler komuta hiç girmez.
+	// yalnız bu süzgeçten geçen ad argv'ye girer. Yazma komutlarında kimlik ayrıca doğrulanır.
 	for _, v := range []string{"-help", "a&b", "a|b", "%PATH%", "a!b", "a b", "a\nx", "a\"", "a^b", "a>", "a/b", "$(id)", ".bad", ""} {
-		if _, e := Deployments(t.Context(), v); e != ErrInvalidName {
+		if _, e := Deployments(t.Context(), v); !errors.Is(e, ErrInvalidName) {
 			t.Fatal(v, e)
 		}
 		if validID(v, "dpl_") || validID("dpl_"+v, "dpl_") {
@@ -205,7 +231,7 @@ func TestReject(t *testing.T) {
 		}
 	}
 	for _, v := range []string{"{}", `{"projects":[],"pagination":{}}`, sites + "!"} {
-		if _, e := parseProjects([]byte(v)); e != ErrResponse {
+		if _, e := parseProjects([]byte(v)); !errors.Is(e, ErrResponse) {
 			t.Fatal(v, e)
 		}
 	}
@@ -244,5 +270,34 @@ func TestParent(t *testing.T) {
 	}
 	if _, e := Deployments(t.Context(), "a.b"); e != nil {
 		t.Error(e)
+	}
+}
+
+func TestWrites(t *testing.T) {
+	install(t)
+	if e := Redeploy(t.Context(), "dpl_now"); e != nil {
+		t.Fatal(e)
+	}
+	if e := Rollback(t.Context(), "dpl_old"); e != nil {
+		t.Fatal(e)
+	}
+	if e := Promote(t.Context(), "dpl_new"); e != nil {
+		t.Fatal(e)
+	}
+	for _, op := range []func(context.Context, string) error{Redeploy, Rollback, Promote} {
+		for _, id := range []string{"--help", "dpl_bad&x", "dpl_a.b", "dpl_.", ""} {
+			if !errors.Is(op(t.Context(), id), ErrInvalidName) {
+				t.Fatal(id)
+			}
+		}
+	}
+	for mode, want := range map[string]error{"timeout": ErrUnknown, "lost": ErrUnknown, "plan": ErrPlan, "deny": ErrRefused} {
+		t.Setenv("MODE", mode)
+		if e := Promote(t.Context(), "dpl_new"); !errors.Is(e, want) {
+			t.Fatal(mode, e)
+		}
+		if e := Rollback(t.Context(), "dpl_old"); !errors.Is(e, want) {
+			t.Fatal(mode, e)
+		}
 	}
 }

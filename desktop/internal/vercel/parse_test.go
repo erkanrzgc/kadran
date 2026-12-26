@@ -1,6 +1,7 @@
 package vercel
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -12,7 +13,7 @@ func TestProjectShape(t *testing.T) {
 		`{"projects":[{}],"projects":[],"pagination":{"next":null}}`,
 		`{"projects":{},"pagination":{"next":null}}`,
 	} {
-		if _, err := parseProjects([]byte(s)); err != ErrResponse {
+		if _, err := parseProjects([]byte(s)); !errors.Is(err, ErrResponse) {
 			t.Errorf("accepted %s", s)
 		}
 	}
@@ -39,7 +40,7 @@ func TestHistoryShape(t *testing.T) {
 		strings.Replace(history, "dpl_old", "-flag", 1),
 		strings.Replace(history, `"uid":"dpl_old"`, `"uid":"dpl_old","id":"dpl_other"`, 1),
 	} {
-		if _, e := parseHistory([]byte(s)); e != ErrResponse {
+		if _, e := parseHistory([]byte(s)); !errors.Is(e, ErrResponse) {
 			t.Errorf("accepted %s", s)
 		}
 	}
@@ -63,7 +64,7 @@ func TestUncertainTarget(t *testing.T) {
 		strings.Replace(history, `"created":20,"target":"production"`, `"created":20`, 1),
 	} {
 		rows, e := parseHistory([]byte(s))
-		if e == ErrResponse {
+		if errors.Is(e, ErrResponse) {
 			continue
 		}
 		markPrevious(rows, Deployment{ID: "dpl_now", State: "READY", CreatedAt: 40})
@@ -71,6 +72,32 @@ func TestUncertainTarget(t *testing.T) {
 			if d.RollbackEligible {
 				t.Errorf("ambiguous: %v", rows)
 			}
+		}
+	}
+}
+
+func TestAssignment(t *testing.T) {
+	if !errors.Is(writeError("To rollback further than the previous production deployment, upgrade to pro."), ErrPlan) {
+		t.Fatal("plan")
+	}
+	for _, x := range []string{"", "true", "false", "null", "0", `"FALSE"`} {
+		field := ""
+		if x != "" {
+			field = `,` + `"autoAssignCustomDomains":` + x
+		}
+		list, e := parseProjects([]byte(`{"projects":[{"name":"demo","id":"prj_x","lastRollbackTarget":{}` + field + `}],"pagination":{"next":null}}`))
+		if e != nil {
+			t.Fatal(e)
+		}
+		if x != "" && x != "true" && x != "false" {
+			if !list.Incomplete || len(list.Projects) != 0 {
+				t.Fatal(x)
+			}
+			continue
+		}
+		flag := list.Projects[0].AutoAssignCustomDomains
+		if (flag == nil) != (x == "") || flag != nil && *flag != (x == "true") {
+			t.Fatal(x)
 		}
 	}
 }

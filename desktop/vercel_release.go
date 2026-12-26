@@ -18,5 +18,10 @@ func (siteReader) Projects(ctx context.Context) (vercel.ProjectList, error) {
 	return vercel.Projects(ctx)
 }
 func (siteReader) Deployments(ctx context.Context, name string) ([]vercel.Deployment, error) {
-	return vercel.Deployments(ctx, name)
+	return vercel.ProductionHistory(ctx, name)
 }
+
+func (siteReader) Redeploy(ctx context.Context, id string) error { return vercel.Redeploy(ctx, id) }
+func (siteReader) Rollback(ctx context.Context, id string) error { return vercel.Rollback(ctx, id) }
+
+func (siteReader) Promote(ctx context.Context, id string) error { return vercel.Promote(ctx, id) }

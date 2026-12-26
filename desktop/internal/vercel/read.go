@@ -14,10 +14,11 @@ type ProjectList struct {
 	Incomplete bool      `json:"incomplete"`
 }
 type Project struct {
-	ID         string      `json:"id"`
-	Name       string      `json:"name"`
-	Address    string      `json:"address"`
-	Production *Deployment `json:"production"`
+	AutoAssignCustomDomains *bool       `json:"autoAssignCustomDomains,omitempty"`
+	ID                      string      `json:"id"`
+	Name                    string      `json:"name"`
+	Address                 string      `json:"address"`
+	Production              *Deployment `json:"production"`
 }
 type Deployment struct {
 	ID               string `json:"id"`
@@ -29,7 +30,7 @@ type Deployment struct {
 
 var namePattern = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}$")
 var projectPattern = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$")
-var hostPattern = regexp.MustCompile("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$")
+var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$`)
 
 func validID(s, prefix string) bool {
 	return strings.HasPrefix(s, prefix) && namePattern.MatchString(strings.TrimPrefix(s, prefix))
@@ -50,9 +51,19 @@ type wireDeployment struct {
 	Meta                               struct{ GithubCommitMessage string }
 }
 
+type optionalBool struct{ value *bool }
+
+func (f *optionalBool) UnmarshalJSON(raw []byte) error {
+	if f.value != nil || string(raw) == "null" {
+		return ErrResponse
+	}
+	return json.Unmarshal(raw, &f.value)
+}
+
 type wireProject struct {
-	ID, Name string
-	Targets  struct{ Production *wireDeployment }
+	AutoAssignCustomDomains optionalBool
+	ID, Name                string
+	Targets                 struct{ Production *wireDeployment }
 }
 
 // encoding/json yinelenen anahtarda önceki listeyi boş bir diziyle ezebilir.
@@ -88,7 +99,7 @@ func parseProjects(b []byte) (ProjectList, error) {
 			out.Incomplete = true
 			continue
 		}
-		p := Project{ID: w.ID, Name: w.Name}
+		p := Project{ID: w.ID, Name: w.Name, AutoAssignCustomDomains: w.AutoAssignCustomDomains.value}
 		if v := w.Targets.Production; v != nil {
 			d, ok := v.decode()
 			if !ok {
@@ -139,6 +150,12 @@ func (v wireDeployment) decode() (Deployment, bool) {
 
 // Güncel kimlik arayüzden alınmaz. Liste okunduktan sonra canlı hedef yeniden sorgulanır.
 func Deployments(ctx context.Context, projectName string) ([]Deployment, error) {
+	rows, err := ProductionHistory(ctx, projectName)
+	return rows[:min(20, len(rows))], err
+}
+
+// Canlıya alma için eşit zamanlı adaylar görünüm sınırında kesilmez.
+func ProductionHistory(ctx context.Context, projectName string) ([]Deployment, error) {
 	if !projectPattern.MatchString(projectName) {
 		return nil, ErrInvalidName
 	}
@@ -165,7 +182,7 @@ func Deployments(ctx context.Context, projectName string) ([]Deployment, error) 
 			break
 		}
 	}
-	return rows[:min(20, len(rows))], nil
+	return rows, nil
 }
 
 func parseHistory(b []byte) ([]Deployment, error) {

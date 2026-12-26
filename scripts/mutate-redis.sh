@@ -132,7 +132,7 @@ mutate "kayit konteynerden sonra degisiyor" internal/dbsetup/restore_volume.go .
 
 mutate "bozuk sunucunun eski diski siliniyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreKeeps" \
-    "s=s.replace('	if !works {','	if false {',1)"
+    "s=s.replace('	if !works {','	if !works && false {',1)"
 
 mutate "kurulamayan donuste eski disk soylenmiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreSays" \
@@ -156,11 +156,11 @@ mutate "calisan diske yukleniyor" internal/dbsetup/restore_volume.go ./internal/
 
 mutate "reddedilen yedek onceki veriyi siliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreRefusals" \
-    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','!out.done',1)"
+    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','!out.done && (true || slices.Contains(out.lines, jobEmptied))',1)"
 
 mutate "yarim yukleme diskte kaliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreRefusals" \
-    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','false',1)"
+    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','false && slices.Contains(out.lines, jobEmptied)',1)"
 
 mutate "kullanilmayan yukleme diskte kaliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreRefusals" \

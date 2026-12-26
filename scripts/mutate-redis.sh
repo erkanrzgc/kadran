@@ -128,7 +128,19 @@ mutate "basarisiz yedek alarmi kapatiyor" internal/api/appdatabase.go ./internal
 
 mutate "kayit konteynerden sonra degisiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRecordMoves" \
-    "s=s.replace('	return m.restartWith(ctx, db, p)\n}','	return works, err\n}',1)"
+    "s=s.replace('	cur, err := m.dbs','	works, err := m.restartWith(ctx, db, p)\n	if err != nil {\n		return false, err\n	}\n	cur, err := m.dbs',1).replace('	return m.restartWith(ctx, db, p)\n}','	return works, nil\n}',1)"
+
+mutate "bozuk sunucunun eski diski siliniyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreKeeps" \
+    "s=s.replace('	if !works {','	if false {',1)"
+
+mutate "kurulamayan donuste eski disk soylenmiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreSays" \
+    "s=s.replace('reason, old.DataVolume, backup','reason, next.DataVolume, backup',1)"
+
+mutate "acilmayan donuste eski disk soylenmiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreSays" \
+    "s=s.replace('m.engine.name, old.DataVolume, backup','m.engine.name, next.DataVolume, backup',1)"
 
 mutate "disk kaydi hic degismiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreMoves|TestRedisRecordMoves" \
@@ -141,6 +153,14 @@ mutate "acilmayan veriden geri donulmuyor" internal/dbsetup/restore_volume.go ./
 mutate "calisan diske yukleniyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreMoves|TestSiblingVolume" \
     "s=s.replace('digit^1','digit',1)"
+
+mutate "reddedilen yedek onceki veriyi siliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreRefusals" \
+    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','!out.done',1)"
+
+mutate "yarim yukleme diskte kaliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreRefusals" \
+    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','false',1)"
 
 mutate "kullanilmayan yukleme diskte kaliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
     "TestRedisRestoreRefusals" \

@@ -404,25 +404,43 @@ redis.register_function('benim', function() return 7 end)" >/dev/null
     on_dumps donus 'head -c 200000 20260101T000000Z.rdb >20260102T000000Z.rdb
         cp 20260101T000000Z.rdb 20260103T000000Z.rdb
         printf BOZUK | dd of=20260103T000000Z.rdb bs=1 seek=150000 conv=notrunc 2>/dev/null'
+    # Yükleme diskinde önceki verinin durduğu geri yükleme.
+    in_red() { docker run --rm --label "$LABEL" --network none -v "$NAME-red:/data" --entrypoint bash "$NAME" -c "$1"; }
+    docker volume create --label "$LABEL" "$NAME-red" >/dev/null
+    in_red 'echo eski >/data/onceki'
     refused() { # <ad> <yedek> <özet> <beklenen sebep>
         out="$(load_into red "$2" "$3" || true)"
-        ! finished "$out" && grep -q "$4" "$work/red.yukle" && ok "$1 reddedildi" ||
+        # Boş çıktı: diski boşaltmaya başladığını bildirmedi.
+        [[ -z "$out" ]] && grep -q "$4" "$work/red.yukle" && ok "$1 reddedildi" ||
             bad "$1: '$out' $(tail -n 2 "$work/red.yukle")"
     }
     refused "yanlış özet" 20260101T000000Z "$(sum_of 20260102T000000Z)" "does not match its checksum"
     refused "yarım yedek" 20260102T000000Z "$(sum_of 20260102T000000Z)" "is damaged"
     refused "bozuk yedek" 20260103T000000Z "$(sum_of 20260103T000000Z)" "is damaged"
     refused "olmayan yedek" 20200101T000000Z "$sum" "is not on disk"
+    expect "reddedilen yedek önceki veriyi silmedi" eski "$(in_red 'cat /data/*')"
     out="$(docker run --rm --label "$LABEL" "${LIMITS[@]}" --network none -v "$NAME-red:/data" \
         -e KADRAN_DB_MODE=discard -e "KADRAN_DB_JOB_TOKEN=$token" "$NAME")"
     expect "vazgeçilen yükleme boşaltıldı" "$token 0" \
-        "$out $(docker run --rm --label "$LABEL" --network none -v "$NAME-red:/data" --entrypoint bash "$NAME" -c 'ls -A /data | wc -l')"
+        "$out $(in_red 'ls -A /data | wc -l')"
 
     out="$(fill donus)"
     [[ "$out" == *OOM* ]] || bad "bellek dolmadı: ${out:0:120}"
     finished "$(backup donus 20260104T000000Z)" || bad "dolu sunucu yedeklenemedi"
     finished "$(load_into dolu 20260104T000000Z "$(sum_of 20260104T000000Z)")" && ok "sınırına kadar dolu yedek yüklendi" ||
         bad "dolu yedek: $(tail -n 3 "$work/dolu.yukle")"
+
+    # Yedeğin bir buçuk katı yer: kopya sığar, günlüğe çevrilmişi sığmaz.
+    # Sunucu çevirmeyi durmadan yeniden denediği için iş saatlerce sürerdi.
+    # Bellekteki disk de sınıra sayıldığından bellek burada geniş.
+    status=0
+    out="$(timeout 60 docker run --rm --name "$NAME-dardisk" --label "$LABEL" "${LIMITS[@]}" --memory 1g --network none \
+        --tmpfs "/data:mode=1777,size=$(($(on_dumps donus 'stat -c %s 20260104T000000Z.rdb') * 3 / 2))" \
+        -v "$NAME-donus-yedek:/backups:ro" -e KADRAN_DB_MODE=load -e "KADRAN_DB_JOB_TOKEN=$token" \
+        -e KADRAN_DB_BACKUP_NAME=20260104T000000Z -e "KADRAN_DB_BACKUP_SHA256=$(sum_of 20260104T000000Z)" \
+        "$NAME" 2>"$work/dardisk.yukle")" || status=$?
+    [[ "$status" == 1 && "$out" == "$token emptied" ]] && grep -q "is the disk full" "$work/dardisk.yukle" && ok "dolan diskte yükleme hemen durdu" ||
+        bad "dolan disk (çıkış $status): $(tail -n 3 "$work/dardisk.yukle")"
 }
 
 # Verisini 60 denemeden uzun sürede okuyan sunucu; key-load-delay mikrosaniyedir.

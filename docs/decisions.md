@@ -13480,7 +13480,10 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
   yükseltmesindeki sıra (önce konteyner, sonra kayıt) burada veri kaybettirirdi: arada ölen kadrand'dan sonra uygulama yeni diske
   yazar, sonraki kurulum kayıttaki eski diske sessizce dönerdi.
 - **İki disk dönüşümlü** (adın son hanesinin son biti). Rastgele ad, yarıda kalan her denemede sahipsiz bir disk bırakırdı;
-  Kadran'ın disk silen bir çağrısı yok. Eski veri sonraki geri yüklemeye kadar durur.
+  Kadran'ın disk silen bir çağrısı yok. Eski veri, sağlam bir yedeğin sonraki yüklemesine kadar durur; o yükleme yarıda kalsa da gider.
+- **Eş disk ancak bugünkü sunucuya giriş yapılabiliyorsa boşaltılır.** Yarıda kalmış bir geçişten sonra kayıt hiç denenmemiş diski,
+  eş disk sağlam veriyi gösterebilir. İnceleme buldu: yeniden deneme o veriyi siliyordu. Dönüş de başarısızsa hata eski diskin ve
+  yedeğin adını verir.
 - **Sayım.** Tasarımdaki "anahtar sayısı yedektekiyle aynı" kuralı sağlam yedekleri de reddederdi: süresi dolan anahtarlar yüklenmez.
   Yüklenen + yüklerken süresi dolan = yedekte okunan (sabit imajda: 1.001 + 50 = 1.051). AOF'a çevrildikten sonra yeniden açılıp
   sayılır; o sırada süre dolumu kapalı.
@@ -13489,3 +13492,8 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
 - Yükleme bellekte ikinci bir kopya açar: boş bellek Redis'in sınırından azsa başlamaz.
 - Gerçek Docker'da denendi: üç kez ortasında öldürülen yükleme yeniden denenince tamamlandı; yanlış özet, yarım ve bozuk dosya
   reddedildi; bellek sınırına kadar dolu yedek aynı sınırla yüklendi; geri yüklenen sunucu `SIGKILL` sonrası yazdığını korudu.
+- Yer yetmeyince Valkey günlüğe çevirmeyi durmadan yeniden deniyor: 12 MB'lık yedek 18 MB'lık diskte 45 saniyede bitmedi (iş sınırı
+  dört saat). Artık ilk başarısız çevirmede, 2 saniyede duruyor.
+- Uçtan uca testte `redis upgrade` aynı commit'le koşuyor: yedek, değiştirme ve geri dönme yalnız sahte yürütücüyle sınandı.
+- Yükleme işi diski boşaltmaya başladığını kendisi bildirir (`emptied`); kadrand başarısız yüklemenin diskini yalnız o zaman temizler.
+  Yoksa reddedilen bir yedeğin ardından gelen temizlik, eş diskteki önceki veriyi silerdi.

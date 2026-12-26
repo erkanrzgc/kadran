@@ -118,7 +118,7 @@ func newManager(o Options, e engine) (*Manager, error) {
 // CancelJobsOn, ctx bitince süren yedeği ya da geri yüklemeyi keser; ilk işlemden önce çağrılır.
 // kadrand kapanırken açık istekleri bekliyor, uzun bir iş onu systemd
 // öldürene kadar tutardı. Geri yüklemenin kısa son
-// adımı kesilmez, en çok swapTimeout sürer.
+// adımı kesilmez: Postgres'te en çok swapTimeout, Redis'te replaceTimeout sürer.
 func (m *Manager) CancelJobsOn(ctx context.Context) { m.stopping = ctx }
 
 // Status, veritabanının kaydı ve konteynerinin durumudur.

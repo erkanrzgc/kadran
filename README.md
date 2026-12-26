@@ -368,8 +368,8 @@ and a Redis server.
   disk; the [volume backup](deploy/offsite/README.md#volume-backup--app-data-k-111) copies them off the server.
 - `redis restore site <backup>` loads a backup into a second volume, backs the current data up, then restarts Redis
   on the new volume. Until that restart the app keeps using its data; if Redis does not come up it goes back. What
-  the app writes once the second backup has started is left behind in the old volume, which stays until you run a
-  restore again. Keys that have expired since the backup do not come back, and jobs that were queued then are queued
+  the app writes once the second backup has started is left behind in the old volume. The next restore of a valid
+  backup reuses that volume, even if it does not finish; `redis delete` leaves both on disk. Keys that have expired since the backup do not come back, and jobs that were queued then are queued
   again. Loading needs free memory up to the memory limit of the Redis server.
 - If Redis is too broken to back up: `redis delete -skip-backup`, `redis create`, then `redis restore`.
 - A server upgrade leaves Redis on the image it has. `redis upgrade site` moves it to the new one after a backup,

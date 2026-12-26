@@ -326,8 +326,8 @@ func (h *fakeHost) runVolumeJob(c *fakeContainer, mode, token string) []logFrame
 	if server := h.containers[appdb.ReleaseID]; server != nil && server.opts.Volumes[0].VolumeName == disk.VolumeName {
 		h.t.Errorf("%s işi sunucunun kullandığı diski (%s) boşalttı", mode, disk.VolumeName)
 	}
-	delete(h.contents, disk.VolumeName)
 	if mode == modeDiscard {
+		delete(h.contents, disk.VolumeName)
 		return []logFrame{{data: token + "\n"}}
 	}
 	name := h.open(c, envBackupName)
@@ -336,7 +336,7 @@ func (h *fakeHost) runVolumeJob(c *fakeContainer, mode, token string) []logFrame
 		return []logFrame{{data: "yüklenemedi\n", isStderr: true}}
 	}
 	h.contents[disk.VolumeName] = name
-	return []logFrame{{data: token + "\n"}}
+	return []logFrame{{data: token + " " + jobEmptied + "\n" + token + "\n"}}
 }
 
 // open, yürütücü gibi davranır: mühür uygulamaya ve değişken adına bağlıdır.

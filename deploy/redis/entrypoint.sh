@@ -222,6 +222,9 @@ key_count() {
         END { print sum + 0 }'
 }
 
+# matches <dosya> <özet>
+matches() { [[ "$(sha256sum <"$1" | cut -d ' ' -f 1)" == "$2" ]]; }
+
 empty_data() { find "$DATA" -mindepth 1 -delete; }
 
 # load: günlüğü açık sunucu, yanında yalnız .rdb bulursa BOŞ açılır ve sağlıklı
@@ -232,12 +235,17 @@ load() {
     local name="${KADRAN_DB_BACKUP_NAME:-}" sum="${KADRAN_DB_BACKUP_SHA256:-}"
     [[ "$name" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$sum" =~ ^[0-9a-f]{64}$ ]] || fail "invalid backup name or checksum"
     [[ -f "$BACKUPS/$name.rdb" ]] || fail "the backup $name is not on disk"
+    # Diskte önceki geri yüklemenin yerine koyduğu veri duruyor olabilir:
+    # bozuk bir yedek yüzünden silinmesin.
+    matches "$BACKUPS/$name.rdb" "$sum" || fail "the backup does not match its checksum"
+    local expected loaded expired before after
+    expected="$(valkey-check-rdb "$BACKUPS/$name.rdb" | sed -n 's/^\[info\] \([0-9]*\) keys read$/\1/p')" ||
+        fail "the backup is damaged"
+    # kadrand başarısız yüklemenin diskini yalnız bu satırı gördüyse boşaltır.
+    printf '%s emptied\n' "$KADRAN_DB_JOB_TOKEN"
     empty_data
     cp -- "$BACKUPS/$name.rdb" "$DATA/dump.rdb"
-    [[ "$(sha256sum <"$DATA/dump.rdb" | cut -d ' ' -f 1)" == "$sum" ]] || fail "the backup does not match its checksum"
-    local expected loaded expired before after
-    expected="$(valkey-check-rdb "$DATA/dump.rdb" | sed -n 's/^\[info\] \([0-9]*\) keys read$/\1/p')" ||
-        fail "the backup is damaged"
+    matches "$DATA/dump.rdb" "$sum" || fail "the backup could not be copied"
 
     start_private --appendonly no
     loaded="$(info_value persistence rdb_last_load_keys_loaded)"
@@ -250,6 +258,8 @@ load() {
     [[ "$(private_cli config set appendonly yes)" == OK ]] || fail "could not prepare the data"
     until [[ "$(info_value persistence aof_rewrite_in_progress)$(info_value persistence aof_rewrite_scheduled)" == 00 ]]; do
         kill -0 "$private_pid" 2>/dev/null || fail "could not prepare the data"
+        # Sunucu başarısız çevirmeyi durmadan yeniden dener; dolu diskte hiç bitmez.
+        [[ "$(info_value persistence aof_last_bgrewrite_status)" != err ]] || fail "the data could not be written, is the disk full?"
         sleep 0.2
     done
     [[ "$(info_value persistence aof_last_bgrewrite_status)" == ok ]] || fail "could not prepare the data"

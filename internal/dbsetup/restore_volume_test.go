@@ -2,6 +2,7 @@ package dbsetup
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,7 @@ func redisBackupFixture(t *testing.T) (*fixture, store.AppDatabase, string) {
 		t.Fatal(err)
 	}
 	f.host.jobs = nil
+	f.host.contents[db.DataVolume] = "önceki"
 	return f, db, b.Name
 }
 
@@ -69,7 +71,7 @@ func TestRedisRestoreMovesToASecondVolume(t *testing.T) {
 	if disk == db.DataVolume || got.OldVolume != db.DataVolume || f.host.contents[disk] != name || got.Previous.Name == name {
 		t.Errorf("disk %q, sonuç %+v", disk, got)
 	}
-	if jobs := strings.Join(f.host.jobs, " "); jobs != "load backup check" {
+	if jobs := strings.Join(f.host.jobs, " "); jobs != "check load backup check" {
 		t.Errorf("işler %q", jobs)
 	}
 	// Veri diski olmayan bir sunucu yerine boşunu açmamalı.
@@ -86,23 +88,31 @@ func TestRedisRestoreMovesToASecondVolume(t *testing.T) {
 
 func TestRedisRestoreRefusals(t *testing.T) {
 	silent := func(string) []logFrame { return []logFrame{{data: "bozuk\n", isStderr: true}} }
+	emptied := func(token string) []logFrame { return []logFrame{{data: token + " " + jobEmptied + "\n"}} }
 	for reason, tc := range map[string]struct {
 		mode, mentions, jobs string
+		output               func(string) []logFrame
 		breakRestored        bool
+		keepsSibling         bool
 		free                 uint64
 	}{
-		"yüklenemedi":          {mode: modeLoad, mentions: "was not changed", jobs: "load discard"},
-		"önceki hal alınamadı": {mode: modeBackup, mentions: "kadran redis delete -skip-backup blog, then redis create, then redis restore", jobs: "load backup discard"},
-		"yeni veri açılmadı":   {breakRestored: true, mentions: "back on the data from before", jobs: "load backup check check discard"},
-		"bellek yetmiyor":      {free: 1 << 20, mentions: "only 1 MB free"},
+		"yedek reddedildi":     {mode: modeLoad, mentions: "was not changed", jobs: "check load", keepsSibling: true},
+		"yükleme yarıda kaldı": {mode: modeLoad, output: emptied, mentions: "was not changed", jobs: "check load discard"},
+		"önceki hal alınamadı": {mode: modeBackup, mentions: "kadran redis delete -skip-backup blog, then redis create, then redis restore", jobs: "check load backup discard"},
+		"yeni veri açılmadı":   {breakRestored: true, mentions: "back on the data from before", jobs: "check load backup check check discard"},
+		"bellek yetmiyor":      {free: 1 << 20, mentions: "only 1 MB free", keepsSibling: true},
 	} {
 		t.Run(reason, func(t *testing.T) {
 			f, db, name := redisBackupFixture(t)
 			f.host.brokenMode, f.host.brokenOutput = tc.mode, silent
+			if tc.output != nil {
+				f.host.brokenOutput = tc.output
+			}
 			sibling, err := siblingVolume(db.DataVolume)
 			if err != nil {
 				t.Fatal(err)
 			}
+			f.host.contents[sibling] = "daha eski"
 			if tc.breakRestored {
 				f.host.brokenVolume = sibling
 			}
@@ -114,8 +124,8 @@ func TestRedisRestoreRefusals(t *testing.T) {
 			if disk := f.wantSameVolume(t); disk != db.DataVolume || !f.host.containers[appdb.ReleaseID].running {
 				t.Errorf("sunucu eski verisiyle çalışmıyor (%s)", disk)
 			}
-			if _, left := f.host.contents[sibling]; left {
-				t.Error("kullanılmayan yükleme diskte kaldı")
+			if _, left := f.host.contents[sibling]; left != tc.keepsSibling {
+				t.Errorf("eş diskteki veri duruyor: %v", left)
 			}
 			if jobs := strings.Join(f.host.jobs, " "); jobs != tc.jobs {
 				t.Errorf("işler %q", jobs)
@@ -131,7 +141,7 @@ func TestRedisRestoreSurvivesEveryFailure(t *testing.T) {
 	for _, after := range []bool{false, true} {
 		steps := 0
 		for at := 1; ; at++ {
-			f, _, name := redisBackupFixture(t)
+			f, db, name := redisBackupFixture(t)
 			f.host.calls, f.host.failAt, f.host.failAfter = 0, at, after
 			_, err := f.m.Restore(t.Context(), "blog", name, Progress{})
 			if f.host.calls < at {
@@ -139,8 +149,10 @@ func TestRedisRestoreSurvivesEveryFailure(t *testing.T) {
 			}
 			steps++
 			f.host.failAt = 0
-			f.wantSameVolume(t)
 			disk := f.wantSameVolume(t)
+			if f.host.contents[db.DataVolume] != "önceki" {
+				t.Errorf("%d (yapıldı=%v): önceki veri silindi", at, after)
+			}
 			if err == nil && f.host.contents[disk] != name {
 				t.Errorf("%d (yapıldı=%v): başarı dendi, veri eski", at, after)
 			}
@@ -201,6 +213,59 @@ func TestRedisRecordMovesBeforeTheContainer(t *testing.T) {
 	}
 }
 
+// Geçiş yarıda kaldıysa sağlam veri eş diskte olabilir: girişi kabul etmeyen
+// bir sunucunun geri yüklemesi o diske dokunmamalı.
+func TestRedisRestoreKeepsTheOldVolumeOfABrokenServer(t *testing.T) {
+	f, db, name := redisBackupFixture(t)
+	if _, err := f.m.Restore(t.Context(), "blog", name, Progress{}); err != nil {
+		t.Fatal(err)
+	}
+	f.host.jobs, f.host.brokenVolume = nil, f.wantSameVolume(t)
+	_, err := f.m.Restore(t.Context(), "blog", name, Progress{})
+	wantRefusal(t, err, "nothing was changed — if it is broken: kadran redis delete -skip-backup blog, then redis create, then redis restore")
+	if jobs := strings.Join(f.host.jobs, " "); jobs != "check" || f.host.contents[db.DataVolume] != "önceki" {
+		t.Errorf("işler %q, eski disk %q", jobs, f.host.contents[db.DataVolume])
+	}
+}
+
+// Dönüş de başarısızsa kullanıcı eski verisinin yerini öğrenmeli.
+func TestRedisRestoreSaysWhereTheOldDataIs(t *testing.T) {
+	for reason, breakBack := range map[string]func(f *fixture){
+		"dönüş kurulamadı": func(f *fixture) { f.host.failAt = f.host.calls + 1 },
+		"dönüş açılmadı":   func(f *fixture) { f.host.brokenLogin = true },
+	} {
+		t.Run(reason, func(t *testing.T) {
+			f, host := redisFixture(t)
+			db, err := f.create(t.Context(), Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, err := f.m.Backup(t.Context(), "blog")
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.m.now = func() time.Time { return time.Now().Add(time.Hour) }
+			f.host.contents[db.DataVolume] = "önceki"
+			if f.host.brokenVolume, err = siblingVolume(db.DataVolume); err != nil {
+				t.Fatal(err)
+			}
+			host.onCreate = func(releaseID, volume string) {
+				if releaseID == appdb.RedisReleaseID && volume == db.DataVolume {
+					breakBack(f)
+				}
+			}
+			_, err = f.m.Restore(t.Context(), "blog", b.Name, Progress{})
+			before := f.host.dumps[len(f.host.dumps)-1]
+			if err == nil || !strings.Contains(err.Error(), "in the volume "+db.DataVolume+" and in the backup "+before) {
+				t.Errorf("hata: %v", err)
+			}
+			if f.host.contents[db.DataVolume] != "önceki" {
+				t.Error("eski veri silindi")
+			}
+		})
+	}
+}
+
 func TestRedisRestoreAndDisconnect(t *testing.T) {
 	for during, wantRestored := range map[string]bool{modeLoad: false, modeCheck: true} {
 		t.Run(during, func(t *testing.T) {
@@ -208,7 +273,7 @@ func TestRedisRestoreAndDisconnect(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			f.host.onJobLogs = func() {
-				if f.host.open(f.host.containers[appdb.JobReleaseID], envMode) == during {
+				if f.host.open(f.host.containers[appdb.JobReleaseID], envMode) == during && (during == modeLoad || slices.Contains(f.host.jobs, modeBackup)) {
 					cancel()
 				}
 			}

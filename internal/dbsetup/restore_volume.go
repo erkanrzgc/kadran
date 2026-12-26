@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -12,6 +14,9 @@ import (
 
 // backupMount, yükleme işinde yedek diskinin bağlandığı yerdir.
 const backupMount = "/backups"
+
+// jobEmptied, yükleme işinin "diski boşaltmaya başlıyorum" satırıdır.
+const jobEmptied = "emptied"
 
 // restoreToVolume, yedeği ikinci bir diske yükler ve sunucuyu ona geçirir.
 // Çalışan verinin diskine hiçbir aşamada yazılmaz.
@@ -33,8 +38,19 @@ func (m *Manager) restoreToVolume(
 		return Restored{}, err
 	}
 
+	// Yükleme eş diski boşaltır. Yarıda kalmış bir geçişten sonra sağlam veri
+	// orada olabilir: önce bugünkü sunucunun çalıştığı görülür.
+	works, err := m.checkLogin(ctx, db, p)
+	if err != nil {
+		return Restored{}, err
+	}
+	if !works {
+		short := strings.TrimPrefix(m.engine.command, "kadran ")
+		return Restored{}, refuse("the %s did not accept a login, nothing was changed — if it is broken: "+
+			"%s delete -skip-backup %s, then %s create, then %s restore",
+			m.engine.name, m.engine.command, db.AppID, short, short)
+	}
 	if err := m.loadVolume(ctx, next, chosen, p); err != nil {
-		m.discardVolume(ctx, next)
 		return Restored{}, err
 	}
 	before, err := m.backupBeforeSwap(ctx, db, chosen.Name, p)
@@ -42,7 +58,7 @@ func (m *Manager) restoreToVolume(
 		m.discardVolume(ctx, next)
 		return Restored{}, err
 	}
-	if err := m.switchVolume(ctx, db, next, p); err != nil {
+	if err := m.switchVolume(ctx, db, next, before.Name, p); err != nil {
 		return Restored{}, err
 	}
 	return Restored{Previous: before, OldVolume: db.DataVolume}, nil
@@ -63,6 +79,9 @@ func siblingVolume(name string) (string, error) {
 	return name[:last] + strconv.FormatUint(digit^1, 16), nil
 }
 
+// loadVolume, yedeği next'in diskine yükler. Başarısız yükleme diski yalnız
+// kendisi boşaltmaya başladıysa temizler: reddedilen bir yedek, orada duran
+// önceki veriyi silmemeli. Satırı kaybolursa yarım yükleme diskte kalır.
 func (m *Manager) loadVolume(ctx context.Context, next store.AppDatabase, b store.DatabaseBackup, p Progress) error {
 	if err := p.step("Loading " + b.Name + " next to the current data"); err != nil {
 		return err
@@ -75,6 +94,9 @@ func (m *Manager) loadVolume(ctx context.Context, next store.AppDatabase, b stor
 			{VolumeName: m.engine.dumpVolume, MountPath: backupMount, ReadOnly: true},
 		},
 	}, p)
+	if !out.done && slices.Contains(out.lines, jobEmptied) {
+		m.discardVolume(ctx, next)
+	}
 	if err != nil {
 		return fmt.Errorf("the backup was not loaded, the data was not changed: %w", err)
 	}
@@ -85,8 +107,9 @@ func (m *Manager) loadVolume(ctx context.Context, next store.AppDatabase, b stor
 }
 
 // switchVolume, sunucuyu yüklenen diske geçirir; giriş yapılamazsa eskisine
-// döner. Başladıktan sonra istemcinin kopması onu kesmez.
-func (m *Manager) switchVolume(ctx context.Context, old, next store.AppDatabase, p Progress) error {
+// döner. Başladıktan sonra istemcinin kopması onu kesmez. backup, eski verinin
+// az önce alınan yedeğidir.
+func (m *Manager) switchVolume(ctx context.Context, old, next store.AppDatabase, backup string, p Progress) error {
 	err := p.step("Switching to the restored data")
 	if err == nil {
 		err = ctx.Err()
@@ -108,12 +131,14 @@ func (m *Manager) switchVolume(ctx context.Context, old, next store.AppDatabase,
 	}
 	back, err := m.moveToVolume(ctx, old, p)
 	if err != nil {
-		return fmt.Errorf("the restored data could not be used (%s) and going back failed too — the %s has either the old "+
-			"data or the restored data, never a mix, see: %s status %s: %w", reason, m.engine.name, m.engine.command, old.AppID, err)
+		return fmt.Errorf("the restored data could not be used (%s) and going back failed too — the data from before is "+
+			"in the volume %s and in the backup %s, see: %s status %s: %w",
+			reason, old.DataVolume, backup, m.engine.command, old.AppID, err)
 	}
 	if !back {
 		return refuse("the restored data could not be used (%s) and the %s no longer accepts a login with the old data — "+
-			"it is still on disk, see: %s status %s", reason, m.engine.name, m.engine.command, old.AppID)
+			"it is in the volume %s and in the backup %s, see: %s status %s",
+			reason, m.engine.name, old.DataVolume, backup, m.engine.command, old.AppID)
 	}
 	m.discardVolume(ctx, next)
 	return refuse("the restored data could not be used (%s), the %s is back on the data from before", reason, m.engine.name)

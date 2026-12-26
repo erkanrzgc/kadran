@@ -5,11 +5,28 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
-The desktop app has a new look: cards, buttons and the selected menu row are gently raised instead of outlined,
-in both themes, and the sidebar lists only pages that work. Settings are grouped in cards, and server cards show
-their provider first. Fleet totals now flag partial application counts and omit unknown ones.
-Fleet lists explain missing data. Sign-in buttons prepare `login` in the built-in console for the selected server
-and wait for Enter, preserving any command or input already in progress (K-174).
+## v0.20.0 — 2026-12-26
+
+The desktop app has a new look (K-174). Nothing changed on the server: a server on v0.19.0 does not need this
+upgrade, and the protocol stays 3.
+
+### Changed
+
+- **Softer desktop look in both themes** (K-174). Cards, buttons and the selected menu row are gently raised
+  instead of outlined. The glass sidebar and the glass frame stay.
+- The sidebar lists only pages that work, and "Upgrade all" is gone until it works. Settings are grouped in cards,
+  and server cards show their provider first.
+- Empty lists say why they are empty: nothing there yet, sign-in needed, or a server that could not be read.
+
+### Added
+
+- **Sign-in buttons.** They type `login` in the built-in console for that server and wait for Enter. A command
+  that is running and text you already typed are left alone.
+
+### Fixed
+
+- The fleet total counted a server that could not be read as 0 applications without saying so. It now flags a
+  partial count.
 
 ## v0.19.0 — 2026-12-26
 

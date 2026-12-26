@@ -834,7 +834,6 @@ Tracked in the open rather than hidden. Each is a real limitation today.
 | 4 | Webhook receiver, deploy-on-push, cron manager | 🔨 deploy-on-push through CI with deploy-only keys and private GitHub repositories (device flow) done |
 | 5 | Offsite backups, Litestream, warm standby, DNS failover | 🔨 hourly local + encrypted offsite snapshots and volume backups done |
 | 6 | Multi-node: `kadrand --mode=agent`, mTLS gRPC | ⏳ |
-| 7 | Octópus integration (local security LLM) | ⏸ on hold (running cost) |
 
 Deliberately **not** planned: a web panel. Management stays behind SSH, so there is no
 browser-facing attack surface and no session cookie to steal.

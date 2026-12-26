@@ -2,12 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { bridge } from "../bridge.ts";
 import { FleetResults } from "../components/FleetResults.tsx";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
+import { useVercelProjects } from "../hooks/useVercelProjects.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { failure, type Deployment, type Project } from "../lib/vercel.ts";
 
 import { errorText } from "../lib/errors.ts";
 
-let sequence = Date.now();
 type Operation = "redeploy" | "promote" | { rollback: string };
 type Change = (name: string, op: Operation) => void;
 type Actions = { busy: boolean; change: Change };
@@ -109,15 +109,10 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
 
 export function VercelScreen() {
   const t = useT();
-  const seq = useRef(0);
   const refresh = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(() => new Set(pending));
   const [notice, setNotice] = useState<{ name: string; key: string }>();
-  const load = useCallback(() => {
-    seq.current = ++sequence;
-    return bridge.vercelProjects(seq.current);
-  }, []);
-  const { data, error, loading, reload } = useManagementQuery(load);
+  const { data, error, loading, reload } = useVercelProjects();
   useEffect(() => {
     function update(name: string, key?: string) {
       setBusy(new Set(pending));
@@ -127,10 +122,7 @@ export function VercelScreen() {
       void reload();
     }
     listeners.add(update);
-    return () => {
-      listeners.delete(update);
-      void bridge.cancelVercel(seq.current).catch(() => {});
-    };
+    return () => { listeners.delete(update); };
   }, [reload]);
   return <div className="screen">
     <header className="resource-head">

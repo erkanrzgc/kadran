@@ -275,7 +275,7 @@ export function App() {
           {active === null ? (
             <main className="stage">
               {view === "servers" ? (
-                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} />
+                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} onVercel={vercel === true ? () => navigate("vercel") : undefined} />
               ) : view === "apps" ? (
                 <FleetApps {...listProps} />
               ) : view === "databases" ? (

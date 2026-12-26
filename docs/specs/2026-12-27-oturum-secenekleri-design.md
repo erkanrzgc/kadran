@@ -25,7 +25,7 @@ Yükseltme hiçbir sunucunun davranışını değiştirmez: TOTP kapalı olan "y
 
 - Uygulama, veritabanı ve Redis silme.
 - Yedekten geri yükleme ve veritabanı sürümü yükseltme.
-- GitHub bağlantısını kesme.
+- GitHub bağlantısını kesme ve yeniden kurma (yeni bağlantı eskisinin yerine geçer).
 - Oturum seçeneğini değiştirme. (TOTP'yi kapatmak ve yeniden kurmak bugün de istiyor.)
 
 Yayın, uygulama geri alma, günlük, yedek alma ve okuma kod istemez.

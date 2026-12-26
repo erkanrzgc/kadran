@@ -1,7 +1,14 @@
 import { click, evaluate, expect, noHorizontalOverflow, q, screenshot, waitFor, type Page } from "./journey.ts";
 
 export async function vercelJourney(win: Page, theme: string) {
-  await click(win, '[data-testid="rail-vercel"]');
+  // Servers sayfasındaki kart aynı sayfayı açar.
+  await click(win, '[data-testid="rail-servers"]');
+  const card = q('[data-testid="card-vercel"]');
+  await waitFor(win, `${card}?.textContent.includes("demo.site")`, "Vercel card");
+  await noHorizontalOverflow(win, "Servers with Vercel " + theme);
+  await evaluate(win, `${card}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "servers-vercel-" + theme);
+  await click(win, '[data-testid="open-vercel"]');
   const more = '[data-testid="vc-more"]';
   const history = '[data-testid="vc-history"]';
   await waitFor(win, q(more), "Vercel projects");

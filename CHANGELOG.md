@@ -5,6 +5,10 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- The Servers page has a Vercel card that names your sites and opens the Vercel page.
+
 ## v0.22.0 — 2026-12-27
 
 The desktop app gets a Vercel page (K-176). Nothing changed on the server: a server on v0.19.0 does not need this

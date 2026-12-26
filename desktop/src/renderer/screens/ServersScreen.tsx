@@ -14,6 +14,7 @@ interface Props {
   onLogin: (name: string) => void;
   onEdit: (target: string) => void;
   onAdd: () => void;
+  onVercel?: () => void;
 }
 
 function useSummary(cards: readonly FleetCard[]): string {
@@ -34,7 +35,7 @@ function useSummary(cards: readonly FleetCard[]): string {
 const METER_POLL_MS = 5_000;
 
 /** Uygulamanın açılış ekranı: bütün sunucular, sağlayıcıya göre gruplu. */
-export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp, onLogin, onEdit, onAdd }: Props) {
+export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp, onLogin, onEdit, onAdd, onVercel }: Props) {
   const t = useT();
   const summary = useSummary(cards);
   // Yalnız bağlı sunucular: erişilemeyen ya da giriş bekleyene her turda bağlanılmaz.
@@ -49,7 +50,7 @@ export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp
         <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add">{t("fleet.add")}</button>
       </header>
       <section data-testid="servers-section">
-        {profiles.length === 0 ? <SetupHelp /> : <ServerCards cards={cards} clientVersion={clientVersion} meters={meters} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} />}
+        {profiles.length === 0 ? <SetupHelp /> : <ServerCards cards={cards} clientVersion={clientVersion} meters={meters} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} onVercel={onVercel} />}
       </section>
     </div>
   );

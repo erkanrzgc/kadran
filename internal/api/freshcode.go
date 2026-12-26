@@ -35,6 +35,8 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_RestoreRedis_FullMethodName:     true,
 	kadranv1.KadranService_UpgradeRedis_FullMethodName:     true,
 	kadranv1.KadranService_DisconnectGitHub_FullMethodName: true,
+	// Tamamlanan yeni bağlantı eskisinin yerine geçer.
+	kadranv1.KadranService_StartGitHubConnect_FullMethodName: true,
 
 	kadranv1.KadranService_Ping_FullMethodName:                  false,
 	kadranv1.KadranService_GetSystemInfo_FullMethodName:         false,
@@ -66,7 +68,6 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_DisableTotp_FullMethodName:           false,
 	kadranv1.KadranService_GetTotpStatus_FullMethodName:         false,
 	kadranv1.KadranService_SetSessionPolicy_FullMethodName:      false,
-	kadranv1.KadranService_StartGitHubConnect_FullMethodName:    false,
 	kadranv1.KadranService_GetGitHubStatus_FullMethodName:       false,
 	kadranv1.KadranService_ResolveGitHubBranch_FullMethodName:   false,
 }

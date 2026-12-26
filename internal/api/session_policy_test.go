@@ -247,6 +247,7 @@ func TestDangerousMethods(t *testing.T) {
 		kadranv1.KadranService_RestoreRedis_FullMethodName,
 		kadranv1.KadranService_UpgradeRedis_FullMethodName,
 		kadranv1.KadranService_DisconnectGitHub_FullMethodName,
+		kadranv1.KadranService_StartGitHubConnect_FullMethodName,
 	}
 	n := 0
 	for _, v := range freshCode {

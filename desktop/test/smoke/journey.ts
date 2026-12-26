@@ -14,6 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
+import { vercelJourney } from "./vercel-journey.ts";
 import { consoleJourney, type ConsoleBox } from "./console-journey.ts";
 
 /** Pencereye ulaşan taraf: değerlendirme, ekran görüntüsü ve boyut. */
@@ -214,6 +215,7 @@ async function themeJourney(win: Page): Promise<void> {
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow database window");
   await databaseJourney(win, "light");
+  await vercelJourney(win, "light");
   await win.resize(1280, 820);
   await click(win, '[data-testid="theme-dark"]');
   await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(10, 10, 10)" && ${sheet} === "rgb(20, 20, 20)"`, "dark: solid frame, dark panel");
@@ -761,6 +763,10 @@ export async function journey(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings screen");
   await themeJourney(win);
   await databaseJourney(win, "dark");
+  await win.resize(760, 520);
+  await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow Vercel window");
+  await vercelJourney(win, "dark");
+  await win.resize(1280, 820);
   await click(win, '[data-testid="lang-tr"]');
   await waitFor(win, `${q('[data-testid="nav-settings"]')}?.textContent === "Ayarlar"`, "Turkish UI");
   // Türkçede yüzde işareti sayının önünde (K-166).

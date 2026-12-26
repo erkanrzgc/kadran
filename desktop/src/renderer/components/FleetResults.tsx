@@ -9,8 +9,8 @@ interface Props extends Coverage {
   id: string;
   icon: LineIconName;
   empty: string;
-  onLogin: (name: string) => void;
-  onServers: () => void;
+  onLogin?: (name: string) => void;
+  onServers?: () => void;
   children: ReactNode;
 }
 
@@ -27,7 +27,7 @@ function LoginButtons({ servers, onLogin }: { servers: readonly UnreadServer[]; 
 }
 
 /** Toplu liste: satır varsa tablo ve okunamayanların notu, yoksa nedeni ve düğmesi olan tek kart. */
-export function FleetResults({ rows, loading, unread, id, icon, empty, onLogin, onServers, children }: Props) {
+export function FleetResults({ rows, loading, unread, id, icon, empty, onLogin = () => {}, onServers, children }: Props) {
   const t = useT();
   const state = listState(rows, loading, unread);
   const login = unread.filter((s) => s.reason === "totp");
@@ -61,7 +61,7 @@ export function FleetResults({ rows, loading, unread, id, icon, empty, onLogin, 
           <div className="empty-actions"><LoginButtons servers={login} onLogin={onLogin} /></div>
         </div>
       ) : null}
-      {state === "empty" || state === "unreachable" ? (
+      {onServers && (state === "empty" || state === "unreachable") ? (
         <button type="button" className="btn btn-ghost" onClick={onServers}>{t("fleet.view_servers")}</button>
       ) : null}
     </div>

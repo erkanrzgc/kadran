@@ -5,6 +5,13 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Vercel page** (K-176), shown when the Vercel CLI is installed. It lists your projects with their last production
+  deployment, using the CLI's own sign-in; Kadran never reads or stores a token.
+- Redeploy, and roll back to the previous production deployment. Both change the live site, so Kadran asks first.
+- After a rollback Vercel stops putting new pushes live. The card says so, and "Go live with latest" turns it back on.
+
 ## v0.21.0 — 2026-12-27
 
 The desktop app gets a Databases page (K-175). Nothing changed on the server: a server on v0.19.0 does not need

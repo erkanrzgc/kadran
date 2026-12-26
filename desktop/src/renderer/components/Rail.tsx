@@ -5,9 +5,10 @@ import { BrandWordmark } from "./BrandWordmark.tsx";
 import { NavButton } from "./NavButton.tsx";
 import { NavSlider } from "./NavSlider.tsx";
 
-export type FleetView = "servers" | "apps" | "databases" | "alarms" | "audit" | "settings";
+export type FleetView = "servers" | "apps" | "databases" | "vercel" | "alarms" | "audit" | "settings";
 
 interface Props {
+  vercel: boolean;
   view: FleetView | null;
   serverOpen: boolean;
   alarmCount: number;
@@ -15,7 +16,7 @@ interface Props {
   onNavigate: (view: FleetView) => void;
 }
 
-export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Props) {
+export function Rail({ vercel, view, serverOpen, alarmCount, version, onNavigate }: Props) {
   const t = useT();
   const item = (name: FleetView) => ({ active: !serverOpen && view === name, onClick: () => onNavigate(name), testId: name === "settings" ? "nav-settings" : `rail-${name}` });
 
@@ -29,6 +30,7 @@ export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Prop
         <NavButton icon="server" label={t("nav.servers")} {...item("servers")} active={serverOpen || view === "servers"} />
         <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} />
         <NavButton icon="database" label={t("nav.databases")} {...item("databases")} />
+        {vercel && <NavButton icon="globe" label={t("nav.vercel")} {...item("vercel")} />}
         <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} count={alarmCount} />
         <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} />
         <NavButton icon="settings" label={t("nav.settings")} {...item("settings")} />

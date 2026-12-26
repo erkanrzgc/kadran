@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { VercelScreen } from "./screens/VercelScreen.tsx";
 import { DatabasesScreen } from "./screens/DatabasesScreen.tsx";
 import { bridge, type Profile } from "./bridge.ts";
 import { ConsolePanel } from "./components/console/ConsolePanel.tsx";
@@ -186,6 +187,8 @@ export function App() {
   // sunucuda GUI baglanamasa da `use` + `login` konsoldan calisir.
   const profileByName = useCallback((name: string) => profiles.find((p) => p.name === name), [profiles]);
   const [target, setTarget] = useState<ConsoleTarget>({ server: "", pending: null, running: false });
+  const [vercel, setVercel] = useState<boolean | null>(null);
+  useEffect(() => { void bridge.vercelInstalled().then(setVercel, () => setVercel(false)); }, []);
   const [databaseRevision, refreshDatabases] = useState(0);
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
   useEffect(() => {
@@ -264,7 +267,7 @@ export function App() {
   return (
     <div className="app" data-testid="app">
       <div className="shell">
-        <Rail view={active === null ? view : null} serverOpen={active !== null} alarmCount={alarmCount(cards)} version={version} onNavigate={navigate} />
+        <Rail vercel={vercel === true} view={active === null ? view : null} serverOpen={active !== null} alarmCount={alarmCount(cards)} version={version} onNavigate={navigate} />
         <div className="main">
           <TopBar target={active} health={health} healthReason={reason} profiles={profiles} onOpenServer={fleetActions.onOpen} onNavigate={navigate}>
             <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} />
@@ -277,12 +280,14 @@ export function App() {
                 <FleetApps {...listProps} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={databaseRevision} prepare={prepare} onApps={() => navigate("apps")} />
+              ) : view === "vercel" ? (
+                <VercelScreen />
               ) : view === "alarms" ? (
                 <FleetAlarms {...listProps} />
               ) : view === "audit" ? (
                 <FleetAudit {...listProps} />
               ) : (
-                <SettingsScreen profiles={profiles} version={version} onRemoveProfile={(target) => void removeProfile(target)} />
+                <SettingsScreen missingVercel={vercel === false} profiles={profiles} version={version} onRemoveProfile={(target) => void removeProfile(target)} />
               )}
             </main>
           ) : (

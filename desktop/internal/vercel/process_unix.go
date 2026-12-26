@@ -1,0 +1,22 @@
+//go:build unix
+
+package vercel
+
+import (
+	"context"
+	"os/exec"
+	"syscall"
+)
+
+func command(ctx context.Context, path string, args []string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, path, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	return cmd
+}
+
+func execute(ctx context.Context, cmd *exec.Cmd) error {
+	if e := cmd.Start(); e != nil {
+		return e
+	}
+	return waitTree(ctx, cmd, func() { _ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) })
+}

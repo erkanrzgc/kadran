@@ -18,8 +18,8 @@ import (
 // yöntemleri birebir aynı olmalı; yeni bir yöntem bilinçli eklenir.
 var Whitelist = []string{
 	"AddServer", "AlarmsList", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList",
-	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "ListServers", "LoadAppearance", "OpenGitHub", "RemoveServer",
-	"ResourceUsage", "SaveAppearance", "Status", "UpdateServer", "Version", "WindowControl",
+	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelVercel", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "ListServers", "LoadAppearance", "OpenGitHub", "OpenVercel", "RemoveServer",
+	"ResourceUsage", "SaveAppearance", "Status", "UpdateServer", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
 }
 
 // goCall, bridge.ts'teki bir Go yöntemi çağrısı: go.Status(…).

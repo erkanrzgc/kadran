@@ -13572,3 +13572,22 @@ Sağlayıcı listesini Claude genişletti.
 - Mutasyon: `mutate-desktop.sh` 156, `mutate-servers.sh` 34, hepsi yakalandı. Sağlayıcı listesi ve konsol
   düzeltmesi bu koşudan sonra geldi; düzeltmenin dört mutantı ayrıca koşuldu, yakalandı.
 - Ölçülmedi: gerçek sunucuda sayfa. Canlıda henüz hiç veritabanı yok.
+- **Canlı (27 Aralık):** v0.21.0 yayında; iki ayrı temiz derleme bayt bayt aynı. Kurulum denetimi yalnız CI'da koştu: Kadran kurulu bir
+  makinede bilerek başlamıyor. Sunucular v0.19.0'da kaldı.
+
+## K-176 — Masaüstünde Vercel sayfası (2026-12-27)
+
+Tasarım: [2026-12-27-masaustu-vercel-design.md](specs/2026-12-27-masaustu-vercel-design.md). Kodu Codex yazdı, Claude inceledi ve
+limit dolunca belgelerle son mutantları tamamladı.
+
+- **Siteler Vercel'de kalır, Kadran'dan yönetilir** (kullanıcı kararı). Kurulu `vercel` aracı çalıştırılır; Kadran jeton okumaz, saklamaz.
+- **Tek tuhaf proje sayfayı düşürmez.** İlk sürümde adında nokta olan ya da hiç yayınlanmamış bir proje bütün listeyi hataya
+  çeviriyordu. Artık anlaşılamayan proje atlanır ve listenin eksik olduğu yazılır.
+- **Geri alma otomatik yayını kapatır.** Vercel'in belgesi söylüyor, ilk sürümümüz söylemiyordu. Onay penceresi ve kart artık söyler;
+  "Go live with latest" bir yayını canlıya alıp geri açar.
+- **İşlemin hedefini Go seçer.** Onaydan önce liste yeniden okunur; canlı yayın değişmişse işlem başlamaz. Sayfadan çıkmak yalnız
+  okumayı iptal eder, işlemi değil.
+- **Sonucu bilinmeyen işlem "olmadı" sayılmaz.** Zaman aşımı, kopan bağlantı ve tanınmayan hata "bilinmiyor, yenile" der.
+- Gerçek hesapta yalnız okuma denendi: üç proje 1,6 sn, bir projenin yayınları 3,4 sn. İşlem seçenekleri aracın kendi yardım
+  metniyle karşılaştırıldı.
+- Ölçülmedi: gerçek sitede Redeploy, Roll back ve Go live with latest; Vercel'in ücretli planı.

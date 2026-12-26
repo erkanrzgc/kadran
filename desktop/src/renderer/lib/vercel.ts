@@ -1,0 +1,66 @@
+export interface Deployment {
+  id: string;
+  state: string;
+  createdAt: number;
+  commitMessage: string;
+  rollbackEligible: boolean;
+}
+export interface Project {
+  id: string;
+  name: string;
+  address: string;
+  autoAssignCustomDomains?: boolean;
+  production: Deployment | null;
+}
+export interface ProjectList { projects: Project[]; incomplete: boolean }
+
+const host = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const word = /^[a-z0-9_][a-z0-9_-]{0,99}$/i;
+const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const invalid = (): never => { throw new Error("Unrecognised Vercel response."); };
+
+function deployment(v: unknown): v is Deployment {
+  return object(v) && typeof v.id === "string" && v.id.startsWith("dpl_") && word.test(v.id.slice(4))
+    && typeof v.state === "string" && word.test(v.state)
+    && typeof v.createdAt === "number" && Number.isSafeInteger(v.createdAt) && v.createdAt > 0 && v.createdAt <= 8640000000000000
+    && typeof v.commitMessage === "string" && !/[\r\n\u2028\u2029]/.test(v.commitMessage)
+    && typeof v.rollbackEligible === "boolean";
+}
+
+function project(v: unknown): v is Project {
+  return object(v) && typeof v.id === "string" && v.id.startsWith("prj_") && word.test(v.id.slice(4))
+    && typeof v.name === "string" && /^[a-z0-9_][a-z0-9_.-]{0,99}$/i.test(v.name)
+    && typeof v.address === "string" && (v.address === "" || (v.address.length <= 253 && host.test(v.address)))
+    && (!("autoAssignCustomDomains" in v) || typeof v.autoAssignCustomDomains === "boolean")
+    && (v.production === null || deployment(v.production));
+}
+
+export function projects(v: unknown): ProjectList {
+  if (!object(v) || typeof v.incomplete !== "boolean" || !Array.isArray(v.projects) || v.projects.length > 100
+    || !v.projects.every(project) || new Set(v.projects.map(p => p.name)).size !== v.projects.length) return invalid();
+  return { projects: v.projects, incomplete: v.incomplete };
+}
+
+export function deployments(v: unknown): Deployment[] {
+  return Array.isArray(v) && v.length <= 20 && v.every(deployment) && new Set(v.map(d => d.id)).size === v.length ? v : invalid();
+}
+
+export function installed(v: unknown): boolean {
+  return typeof v === "boolean" ? v : invalid();
+}
+
+export function failure(message: string) {
+  switch (message) {
+    case "Result unknown. Refresh.": return "vc.unknown";
+    case "Rollback restricted by plan.": return "vc.plan";
+    case "Vercel refused the request.": return "vc.refused";
+    case "Deployment changed. Refresh.": return "vc.stale";
+    case "an operation for this app is already running":
+    case "another confirmation is open; answer it first": return "vc.busy";
+    case "Sign in with vercel login.": return "vc.login";
+    case "Vercel request timed out.": return "vc.timeout";
+    case "Vercel CLI is not installed.": return "vc.install";
+    case "Unrecognised Vercel response.": return "vc.response";
+    default: return "vc.error";
+  }
+}

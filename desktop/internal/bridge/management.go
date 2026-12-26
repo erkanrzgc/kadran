@@ -44,6 +44,9 @@ func (b *Bridge) confirmed(req confirm.Request) (bool, error) {
 	if b.deps.Fixture && req.Target == fixtureTarget {
 		return true, nil
 	}
+	return b.confirmBox(func(language confirm.Language) confirm.Box { return confirm.Build(language, req) })
+}
+func (b *Bridge) confirmBox(build func(confirm.Language) confirm.Box) (bool, error) {
 	b.gateMu.Lock()
 	if b.dialogOpen {
 		b.gateMu.Unlock()
@@ -57,7 +60,7 @@ func (b *Bridge) confirmed(req confirm.Request) (bool, error) {
 		b.gateMu.Unlock()
 	}()
 	language := confirm.Language(b.deps.Settings.Load(b.warn).Language)
-	return b.deps.Host.Confirm(confirm.Build(language, req))
+	return b.deps.Host.Confirm(build(language))
 }
 
 // mutate, onaylı bir işlemin ortak akışı.

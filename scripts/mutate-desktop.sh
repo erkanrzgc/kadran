@@ -27,6 +27,10 @@ if [ ! -d node_modules ]; then
 fi
 
 FILES=(
+    internal/bridge/vercel.go
+    internal/vercel/read.go
+    internal/vercel/run.go
+    src/renderer/lib/vercel.ts
     src/renderer/index.html
     src/renderer/i18n/tr.json
     src/renderer/i18n/en.json
@@ -230,6 +234,47 @@ mutate_in src/renderer/lib/consoleHistory.ts "geç gelen geçmiş başka sunucuy
     "s=s.replace('  if (!same(state, place)) return state;\\n','',1)"
 mutate_in src/renderer/lib/consoleHistory.ts "geç gelen geçmiş seçili satırı değiştiriyor" \
     "s=s.replace('if (state.cursor === state.entries.length) return { ...state, entries','if (true) return { ...state, entries',1)"
+
+mutate_go internal/bridge/vercel.go "geç iptal yeni okumayı bozuyor" \
+    "s=s.replace('if seq >= p.seq','if seq > 0',1)"
+mutate_go internal/bridge/vercel.go "eski liste yeni okumayı eziyor" \
+    "s=s.replace('if seq <= p.seq','if seq == 0',1)"
+mutate_go internal/bridge/vercel.go "önceki listede olmayan hedef" \
+    "s=s.replace('rollback && previous != id','rollback && previous == id',1)"
+mutate_go internal/bridge/vercel.go "uygunluk yeniden denetlenmiyor" \
+    "s=s.replace('row.ID == id && row.RollbackEligible','row.ID == id',1)"
+mutate_go internal/bridge/vercel.go "canlı hedef değişikliği gizleniyor" \
+    "s=s.replace('fresh.Production.ID != site.Production.ID || ','',1)"
+mutate_go internal/bridge/vercel.go "okunmayan ayar kapalı sayılıyor" \
+    "s=s.replace('site.AutoAssignCustomDomains != nil &&','site.AutoAssignCustomDomains == nil ||',1)"
+mutate_go internal/bridge/vercel.go "tamamlanmamış yayın canlıya alınıyor" \
+    "s=s.replace('row.State != \"READY\"','false',1)"
+mutate_go internal/bridge/vercel.go "eşit zamanlı adaydan biri seçiliyor" \
+    "s=s.replace('tied = true','tied = false',1)"
+mutate_go internal/bridge/vercel.go "onay reddi yok sayılıyor" \
+    "s=s.replace('err != nil || !ok','err != nil || ok',1)"
+mutate_go internal/vercel/run.go "sonucu belirsiz işlem reddedildi sayılıyor" \
+    "s=s.replace('return nil, ErrUnknown','return nil, ErrRefused',1)"
+mutate_go internal/vercel/run.go "seçenek gibi kimlik geçiyor" \
+    "s=s.replace('if !validID(id, \"dpl_\") {\n\t\treturn ErrInvalidName\n\t}\n\t_, err := run(ctx, \"redeploy\"','if id == \"\" {return ErrInvalidName}\n _, err := run(ctx, \"redeploy\"',1)"
+mutate_go internal/vercel/read.go "seçenek gibi ad geçiyor" \
+    "s=s.replace('!projectPattern.MatchString(projectName)','false',1)"
+mutate_go internal/vercel/read.go "eksik liste gizleniyor" \
+    "s=s.replace('seen[\"/\"+w.ID] {\n\t\t\tout.Incomplete = true','seen[\"/\"+w.ID] {\n\t\t\tout.Incomplete = false',1)"
+mutate_go internal/vercel/read.go "geçersiz adres geçiyor" \
+    "s=s.replace(' || !ValidHost(a)','',1)"
+mutate_go internal/vercel/read.go "commit ikinci satırı sızıyor" \
+    "s=s.replace('msg = msg[:i]','msg = msg[:len(msg)]',1)"
+mutate_go internal/vercel/run.go "geçersiz oturum tanınmıyor" \
+    "s=s.replace('The specified token is not valid','Token rejected',1)"
+mutate_go internal/bridge/vercel.go "adres denetimi yok" \
+    "s=s.replace('!vercel.ValidHost(host)','len(host) == 0',1)"
+mutate_go internal/bridge/vercel.go "eski yayınlar dönüyor" \
+    "s=s.replace('if ctx.Err() != nil {\n\t\treturn nil, vercel.ErrCancelled','if false {\n\t\treturn nil, vercel.ErrCancelled',1)"
+mutate_in src/renderer/lib/vercel.ts "adres doğrulanmıyor" \
+    "s=s.replace('host.test(v.address)','host.test(v.address) || true',1)"
+mutate_in src/renderer/lib/vercel.ts "zaman doğrulanmıyor" \
+    "s=s.replace('v.createdAt > 0','v.createdAt >= 0',1)"
 
 mutate_in src/renderer/lib/databases.ts "yeni ekran eski okumayı kullanıyor" \
     "s=s.replace('previous.then(start, start)','previous',1)"

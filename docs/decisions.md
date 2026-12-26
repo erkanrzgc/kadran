@@ -13417,8 +13417,18 @@ Tasarım: `docs/specs/2026-12-25-uygulama-redis-design.md` (kullanıcı onayı 2
 Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
 
 **Durum:** dördü de main'de: ortak çekirdek PR #57 → `78fa3fb`, kurulum PR #58 → `d17bdd9`, yedek PR #59 → `e8e33ac`, geri
-yükleme ve sürüm geçişi PR #60 → `7053873` (26 Aralık, her birinde CI yeşil). v0.18.0'a giriyor. Geri yükleme CI'da gerçek
-kadrand ile ilk koşuda geçti. Canlı sunucuda denenmedi.
+yükleme ve sürüm geçişi PR #60 → `7053873` (26 Aralık, her birinde CI yeşil). v0.18.0 yayında (26 Aralık 07:25 TR, etiket
+`0337b4a`; iki temiz derleme ve `latest` SHA256SUMS aynı). Geri yükleme CI'da gerçek kadrand ile ilk koşuda geçti. İki sunucu da
+v0.18.0, ama `redis` ve `db` komutları canlıda hiç kullanılmadı.
+
+Canlı yükseltme (26 Aralık, v0.16.0'dan, kullanıcı onaylı; siteler 0,25 sn arayla iki yerden yoklandı):
+
+- Hetzner 07:25 TR: 42 sn, çıkış 0, 28 ✓. PC 155, GCP 150 istek, 0 hata.
+- GCP 07:28 TR: 54 sn, çıkış 0, 28 ✓. PC 122, Hetzner 166 istek, 0 hata.
+- İkisinde de ters vekil aynı süreç, konteynerler, anahtar özetleri ve `allow-repo` aynı; günlükte uyarı yok. Sunucular yeniden
+  başlatılmadı.
+- Sürüm öncesi tam CI'ın ilk denemesinde Windows duman testi düştü: pano okuyan PowerShell geç açıldı, kod ekranı kapandı (testte
+  yarış). Aynı commit'te yeniden koşuda 18/18; test düzeltmesi PR #61.
 
 **PR 1, ortak çekirdek (dal `app-redis`).** Redis bu PR'da kurulamaz.
 

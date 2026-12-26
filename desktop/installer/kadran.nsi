@@ -53,7 +53,8 @@ VIAddVersionKey "LegalCopyright" "Copyright 2026 erkanrzgc"
 
 ; Çalışan bir .exe yazmak için açılamaz. Sessiz kipte soru sorulamaz: hiçbir
 ; şey değiştirmeden sıfırdan farklı çıkılır. Denetim olmadan NSIS dosyayı
-; atlayıp 0 veriyordu (ölçüldü).
+; atlayıp 0 veriyordu (ölçüldü). Kaldırıcı kendini %TEMP%'e kopyalayıp oradan
+; koşar ve ilk süreç hep 0 döner: kodu yalnız `_?=<dizin>` ile görülür.
 !macro REQUIRE_CLOSED
   ${Do}
     ${IfNot} ${FileExists} "$INSTDIR\Kadran.exe"
@@ -89,23 +90,38 @@ Function .onInit
     SetErrorLevel ${EXIT_FAILED}
     Quit
   ${EndIf}
+  ; /D= ile verilmiş olabilir: kurulum CLI'ın kadran.exe'sini ezerdi.
+  ${If} $INSTDIR == "$LOCALAPPDATA\Programs\kadran"
+    MessageBox MB_OK|MB_ICONSTOP "$INSTDIR belongs to the Kadran CLI. Choose another directory." /SD IDOK
+    SetErrorLevel ${EXIT_FAILED}
+    Quit
+  ${EndIf}
 FunctionEnd
 
 Section
   !insertmacro REQUIRE_CLOSED
 
-  ; Yeni ikili önce yanına açılır: disk dolarsa eski sürüm sağlam kalır.
+  ; Yeni ikili önce yanına açılır, eskisi adı değiştirilip bekletilir: hangi
+  ; adım düşerse düşsün kurulu sürüm yerinde kalır.
   ClearErrors
   SetOutPath "$INSTDIR"
   SetOverwrite try
   File "/oname=Kadran.exe.new" "${STAGE}\Kadran.exe"
   !insertmacro FAIL_IF_ERRORS "Could not write to $INSTDIR. Nothing was changed."
   ${If} ${FileExists} "$INSTDIR\Kadran.exe"
-    Delete "$INSTDIR\Kadran.exe"
+    Delete "$INSTDIR\Kadran.exe.old"
+    ClearErrors
+    Rename "$INSTDIR\Kadran.exe" "$INSTDIR\Kadran.exe.old"
     !insertmacro FAIL_IF_ERRORS "Could not replace Kadran.exe. The old version is still installed."
   ${EndIf}
   Rename "$INSTDIR\Kadran.exe.new" "$INSTDIR\Kadran.exe"
+  ${If} ${Errors}
+    Rename "$INSTDIR\Kadran.exe.old" "$INSTDIR\Kadran.exe"
+    SetErrors
+  ${EndIf}
   !insertmacro FAIL_IF_ERRORS "Could not install Kadran.exe. Run the setup again."
+  Delete "$INSTDIR\Kadran.exe.old"
+  ClearErrors
 
   File "${STAGE}\THIRD_PARTY_NOTICES.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -128,8 +144,16 @@ SectionEnd
 ; bir dosyası varsa dizin kalır.
 Section Uninstall
   !insertmacro REQUIRE_CLOSED
+  ClearErrors
   Delete "$INSTDIR\Kadran.exe"
+  ${If} ${FileExists} "$INSTDIR\Kadran.exe"
+    SetErrors
+  ${Else}
+    ClearErrors
+  ${EndIf}
+  !insertmacro FAIL_IF_ERRORS "Could not remove Kadran.exe. Nothing was removed."
   Delete "$INSTDIR\Kadran.exe.new"
+  Delete "$INSTDIR\Kadran.exe.old"
   Delete "$INSTDIR\THIRD_PARTY_NOTICES.txt"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

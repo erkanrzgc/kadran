@@ -3,13 +3,13 @@
  * Kullanıcının hesabına yazar; bu yüzden Kadran kurulu bir makinede başlamaz.
  * Uygulamayı açmaz.
  *
- * Kullanım (desktop/ içinde, önce `npm run dist`): node scripts/check-installer.ts
+ * Kullanım (desktop/ içinde, önce `npm run dist`): node scripts/check-installer.ts [kurulum dosyası]
  */
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -22,14 +22,14 @@ const env = (name: string): string => {
 };
 
 const dist = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
-const setup = join(dist, "Kadran-Setup.exe");
+const setup = resolve(process.argv[2] ?? join(dist, "Kadran-Setup.exe"));
 const programs = join(env("LOCALAPPDATA"), "Programs");
 const dir = join(programs, "KadranDesktop");
 const exe = join(dir, "Kadran.exe");
 const uninstaller = join(dir, "Uninstall.exe");
 const shortcut = join(env("APPDATA"), "Microsoft", "Windows", "Start Menu", "Programs", "Kadran.lnk");
 const key = String.raw`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\KadranDesktop`;
-const RUNNING = 2;
+const REFUSED = 2;
 
 const hash = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 const listing = (path: string) => (existsSync(path) ? readdirSync(path).sort() : null);
@@ -73,6 +73,8 @@ try {
 
   assert.equal(about.ProductName, "Kadran");
   assert.notEqual(about.ProductVersion, "");
+  const release = /^v(\d+\.\d+\.\d+)(-|$)/.exec(about.ProductVersion)?.[1];
+  assert.equal(about.FileVersionRaw, release ? `${release}.0` : "0.0.0.0");
   assert.deepEqual(properties(setup), about, "the setup and the app carry different versions");
   step(`file properties (${about.ProductVersion}, ${about.FileVersionRaw})`);
 
@@ -82,10 +84,10 @@ try {
   const child = spawn(exe, ["-e", "console.log('up'); setInterval(() => {}, 1000)"], { stdio: ["ignore", "pipe", "ignore"] });
   try {
     await new Promise((ok, fail) => { child.stdout.once("data", ok); child.once("error", fail); child.once("exit", fail); });
-    assert.equal(run(setup, "/S"), RUNNING, "install over a running app");
+    assert.equal(run(setup, "/S"), REFUSED, "install over a running app");
     assert.equal(hash(exe), other, "the running app was replaced");
     // `_?=` kaldırıcıyı yerinde koşturur; yoksa kopyası çalışır ve çıkış kodu görünmez.
-    assert.equal(run(uninstaller, "/S", `_?=${dir}`), RUNNING, "uninstall a running app");
+    assert.equal(run(uninstaller, "/S", `_?=${dir}`), REFUSED, "uninstall a running app");
     assert.deepEqual(listing(dir), ["Kadran.exe", "THIRD_PARTY_NOTICES.txt", "Uninstall.exe"]);
     assert.ok(registry() && existsSync(shortcut), "a refused uninstall removed something");
   } finally {
@@ -93,6 +95,23 @@ try {
     if (child.exitCode === null && child.kill()) await gone;
   }
   step("a running app is left alone");
+
+  // Yazılamayan her adım: dizin, dosyanın yerini tutar ve silinmez.
+  for (const name of ["Kadran.exe.new", "Kadran.exe.old"]) {
+    const block = join(dir, name);
+    mkdirSync(block);
+    assert.equal(run(setup, "/S"), REFUSED, `${name} cannot be written`);
+    assert.equal(hash(exe), other, `a failed update (${name}) lost the installed app`);
+    rmSync(block, { recursive: true });
+  }
+  step("a failed update keeps the installed app");
+
+  // Koruma bozuksa gerçek CLI'ın üstüne yazardı: yalnız CLI'sız makinede (CI).
+  if (cliBefore === null) {
+    assert.equal(run(setup, "/S", `/D=${cli}`), REFUSED, "install into the CLI's directory");
+    assert.equal(listing(cli), null, "the setup wrote into the CLI's directory");
+    step("the CLI's directory is refused");
+  } else console.log("- skipped: the CLI is installed here, its directory is not tried");
 
   assert.equal(run(setup, "/S"), 0);
   assert.equal(hash(exe), packaged, "the update did not replace the app");

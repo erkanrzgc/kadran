@@ -34,6 +34,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 die() { printf 'package-release: %s\n' "$*" >&2; exit 1; }
 
+# Dosya özelliklerindeki sayılar bu biçimden okunur (K-173); "0.19.0" sessizce 0.0.0.0 verirdi.
+[[ $V =~ ^(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?|ci-[0-9a-f]+)$ ]] || die "sürüm vX.Y.Z olmalı: $V"
+
 case "$(uname -s)" in MINGW*|MSYS*) windows=1 ;; *) windows= ;; esac
 desktop="${KADRAN_DESKTOP:-build}"
 [ "$desktop" = build ] || [ "$desktop" = skip ] || die "KADRAN_DESKTOP build ya da skip olabilir: $desktop"

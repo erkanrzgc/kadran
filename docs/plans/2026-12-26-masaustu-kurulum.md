@@ -15,7 +15,7 @@
 |---|---|---|
 | Sürüm kaynağı | `dist.ts` sürümlü `.syso`'yu derleme süresince yerine yazar, `finally` ile geri koyar; `-buildvcs=false` | `go build -overlay` `.syso`'yu değiştirmiyor (ölçüldü). Geçici değişiklik ikiliye `vcs.modified=true` yazmasın; commit zaten damgalı |
 | Sayısal sürüm | `vX.Y.Z…` → `X.Y.Z.0`, başka her şey `0.0.0.0`; metin alanı tam sürüm | Windows alanı dört sayı ister |
-| Güncelleme | Yeni ikili `Kadran.exe.new` olarak açılır, eskisi silinir, ad değişir | Disk dolarsa eski sürüm sağlam kalır; açık uygulamada silme düşer |
+| Güncelleme | Yeni ikili `Kadran.exe.new` olarak açılır, eskisi `.old` olur, ad değişir | Disk dolarsa eski sürüm sağlam kalır; açık uygulamada silme düşer |
 | Açık uygulama | Dosyayı yazma için açma denemesi; sessiz kipte çıkış 2 | Wails'in kilit adına bağlanmaz |
 | NSIS | Tam 3.13 yoksa `dist.ts` durur | Kurulum dosyası NSIS sürümüne göre değişir |
 | Yayın betiği | Masaüstünü Windows'ta derler; başka yerde `KADRAN_DESKTOP=skip` denmedikçe durur | Eksik kurulum dosyalı bir yayın sessizce çıkmasın |

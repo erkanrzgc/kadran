@@ -13522,8 +13522,13 @@ seçti; çıplak `.exe` + tek satır kurulum önerilmişti.
 - **Dizin `Programs\KadranDesktop`.** CLI `Programs\kadran`'da ve Windows büyük/küçük harf ayırmıyor.
 - **Çıkış 0 kurulduğunu kanıtlamıyordu.** Denemede `Kadran.exe` kilitliyken sessiz kurulum dosyayı atlayıp 0 verdi. Betik artık
   dosyayı yazmak için açmayı dener; açamazsa hiçbir şeye dokunmadan 2 verir. `check-installer.ts` bunu gerçekten çalışan bir süreçle sınar.
-- **Yeni ikili yanına açılır, sonra yer değiştirir**: disk dolarsa eski sürüm sağlam kalsın diye. Dolu diskte denenmedi.
+- **Yeni ikili yanına açılır, eskisi adı değiştirilip bekletilir**, sonra yer değişir. İlk biçim eskisini önce siliyordu; inceleme,
+  ardından gelen ad değişikliği düşerse uygulamanın kaybolacağını buldu. Yazılamayan `.new` ve `.old` ile sınandı; dolu disk ve
+  eskisini geri koyma adımı sınanmadı.
+- **Sessiz kaldırma çalışan uygulamada da 0 döner** ama hiçbir şey silmez: NSIS kaldırıcısı kopyasından koşar.
 - **Sürüm bilgisi `.syso`'da ve yalnız paketlenen ikilide.** `go build -overlay` `.syso`'yu değiştirmiyor (ölçüldü: derleme 0 verdi,
   işaret ikilide yoktu). `dist.ts` dosyayı derleme süresince değiştirip geri koyar.
 - **Yayın betiği masaüstünü Windows'ta derler**, başka yerde `KADRAN_DESKTOP=skip` denmedikçe durur.
+- Mutasyon: `desktop/scripts/mutate-installer.ts` 10/10. Eski ikilinin ad değişikliği hatası tek başına ölçülemiyor: sonraki adım da
+  aynı durumda düşüyor.
 - Ölçülmedi: SmartScreen uyarısı, Windows 10, WebView2'si olmayan makine.

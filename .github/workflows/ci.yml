@@ -635,12 +635,19 @@ jobs:
           echo "db9a1038bbc0e53fef24f423fd609979bd578e942f1be1198db186d1c42652a3 *$f" | sha256sum -c -
           MSYS_NO_PATHCONV=1 "$f" /S
           [ "$("/c/Program Files (x86)/NSIS/makensis.exe" -VERSION)" = v3.13 ]
+      # Sığ klonda etiket yok: gerçek biçimli bir sürüm verilir ki sayısal
+      # sürümün dosya özelliklerine ulaştığı da ölçülsün.
       - name: Paket (imzasız)
         working-directory: desktop
+        env:
+          KADRAN_VERSION: v9.8.7
         run: npm run dist
       - name: Kurulum dosyası (gerçek kurulum, güncelleme, kaldırma)
         working-directory: desktop
         run: npm run check:installer
+      - name: Mutasyon (kurulum dosyası)
+        working-directory: desktop
+        run: node scripts/mutate-installer.ts
       - name: Paketin içeriği
         working-directory: desktop
         shell: bash

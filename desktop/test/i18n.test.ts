@@ -71,6 +71,7 @@ const SAME_IN_BOTH = new Set([
   "res.cpu",
   "res.disk",
   "sub.github",
+  "nav.vercel",
 ]);
 
 test("iki dilde aynı değer yalnız dilden bağımsız anahtarlarda", async () => {

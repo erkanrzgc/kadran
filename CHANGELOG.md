@@ -5,6 +5,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+- Desktop shows Vercel projects and recent production deployments when the Vercel CLI is installed.
+
 - Desktop now lists Postgres and Redis across servers, shows backups and prepares database commands in the console. Press Enter to run them.
 - The provider list has 27 entries, Oracle Cloud and a home server among them. "Other…" takes any name you type.
 

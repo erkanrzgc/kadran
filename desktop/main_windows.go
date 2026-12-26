@@ -88,6 +88,7 @@ func run() error {
 	runner := newConsoleRunner(userData, settings, h)
 	b := bridge.New(bridge.Deps{
 		Dispatcher: dispatcher,
+		Vercel:     newVercel(),
 		Host:       h,
 		Settings:   settings,
 		Material:   func() appearance.Material { return material },

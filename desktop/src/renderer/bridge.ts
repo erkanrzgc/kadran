@@ -14,6 +14,7 @@ import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type G
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
 import type { AuditListPayload, StatusPayload, VerifyPayload, VersionPayload } from "./lib/types.ts";
+import * as vc from "./lib/vercel.ts";
 import type { Backup, DatabaseApp, Engine } from "./lib/databases.ts";
 import type { AppSpec, AppUpdate, AppsListPayload, AppGetPayload, AppWritePayload, AppDeletePayload, RollbackPayload, DeployPayload, LogsPayload, AlarmsPayload, BackupsPayload, BackupCreatePayload } from "./lib/types.ts";
 
@@ -48,6 +49,11 @@ export interface ConsoleState {
 export type WindowAction = "minimize" | "maximize" | "close";
 
 export interface KadranBridge {
+  vercelInstalled(): Promise<boolean>;
+  vercelProjects(): Promise<vc.ProjectList>;
+  vercelDeployments(name: string): Promise<vc.Deployment[]>;
+  openVercel(name: string): Promise<void>;
+  cancelVercel(): Promise<void>;
   readonly platform: string;
   version(): Promise<VersionPayload>;
   status(target: string): Promise<StatusPayload>;
@@ -101,6 +107,11 @@ export interface KadranBridge {
 
 /** Go'daki yöntemler (desktop/internal/bridge); Wails `window.go` altına koyar. */
 interface GoBridge {
+  VercelInstalled(): Promise<unknown>;
+  VercelProjects(): Promise<unknown>;
+  VercelDeployments(name: string): Promise<unknown>;
+  OpenVercel(name: string): Promise<void>;
+  CancelVercel(): Promise<void>;
   Version(): Promise<unknown>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
@@ -189,6 +200,11 @@ function platformOf(userAgent: string): string {
 }
 
 export const bridge: KadranBridge = {
+  vercelInstalled: () => call((go) => go.VercelInstalled()).then(vc.installed),
+  vercelProjects: () => call((go) => go.VercelProjects()).then(vc.projects),
+  vercelDeployments: (name) => call((go) => go.VercelDeployments(name)).then(vc.deployments),
+  openVercel: (name) => call((go) => go.OpenVercel(name)),
+  cancelVercel: () => call((go) => go.CancelVercel()),
   platform: platformOf(navigator.userAgent),
   version: () => call((go) => go.Version()),
   status: (target) => call((go) => go.Status(target)),

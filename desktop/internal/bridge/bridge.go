@@ -41,7 +41,7 @@ type Host interface {
 	// SetLook, temaya göre pencerenin zeminini ve camın tonunu ayarlar.
 	SetLook(look appearance.WindowLook)
 	SetClipboard(text string) error
-	// OpenURL, adresi varsayılan tarayıcıda açar. Çağıran (OpenGitHub) adresi
+	// OpenURL, adresi varsayılan tarayıcıda açar. Çağıran adresi
 	// beyaz listeden geçirmiş olmalı.
 	OpenURL(url string) error
 	// Confirm, yerel onay kutusunu gösterir; true: eylem onaylandı.
@@ -51,6 +51,7 @@ type Host interface {
 
 // Deps, köprünün dışarıdan aldıkları.
 type Deps struct {
+	Vercel     VercelReader
 	Dispatcher Dispatcher
 	Host       Host
 	Settings   appearance.Store
@@ -69,7 +70,8 @@ type Deps struct {
 
 // Bridge, arayüzün çağırabildiği yöntemler.
 type Bridge struct {
-	deps Deps
+	deps  Deps
+	sites sitePage
 
 	gateMu sync.Mutex
 	active map[string]bool
@@ -78,7 +80,7 @@ type Bridge struct {
 	// farklı uygulama adlarıyla kutu yağdırıp kullanıcıyı onay yorgunluğuna
 	// itemesin.
 	dialogOpen bool
-	// lastOpen ve lastOpenURL, OpenGitHub'ın son kabul edilen çağrısı
+	// lastOpen ve lastOpenURL, tarayıcıya son kabul edilen çağrısı
 	// (aynı adres 1 sn, farklı adres 250 ms).
 	lastOpen    time.Time
 	lastOpenURL string

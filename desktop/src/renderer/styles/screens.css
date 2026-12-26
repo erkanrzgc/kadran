@@ -94,6 +94,10 @@
 
 /* Sunucu kartları */
 .well:has(> .db-grid) { overflow: visible; padding: 0; background: transparent; box-shadow: none; }
+.vc-grid { align-items: start; }
+.vc-address { color: var(--fg-dim); background: transparent; border: 0; padding: 0; font: inherit; font-size: 12px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.vc-address:hover { text-decoration: underline; }
+.vc-history > div { border-top: 1px solid var(--line-soft); padding-top: 8px; }
 .db-card { overflow-wrap: anywhere; }
 .db-card .kart-bas { padding-right: 0; }
 .db-card .kart-alt { justify-content: flex-start; }

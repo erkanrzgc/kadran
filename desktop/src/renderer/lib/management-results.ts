@@ -1,4 +1,5 @@
 /** Validate the fields the renderer consumes, rather than treating TypeScript as a runtime check. */
+import { backupDate, validID } from "./databases.ts";
 type ObjectValue = Record<string, unknown>;
 const object = (v: unknown): v is ObjectValue => !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown): v is string => typeof v === "string";
@@ -10,6 +11,14 @@ const stringMap = (v: unknown) => object(v) && Object.values(v).every(text);
 const texts = (v: ObjectValue, fields: string[]) => fields.every((field) => text(v[field]));
 const array = (v: unknown, predicate: (item: unknown) => boolean) => Array.isArray(v) && v.every(predicate);
 const volume = (v: unknown) => object(v) && texts(v, ["name", "mount_path"]) && typeof v.read_only === "boolean";
+function dbBackup(v: unknown) {
+  if (!object(v) || !text(v.name) || !u64(v.size)) return false;
+  try { backupDate(v.name); return true; } catch { return false; }
+}
+function database(v: unknown) {
+  return object(v) && text(v.state) && ["absent","unsupported","failed","running","stopped","creating","deleting"].includes(v.state)
+    && u64(v.memory) && (v.last === undefined || dbBackup(v.last));
+}
 function app(v: unknown): boolean {
   if (!object(v) || !object(v.spec) || !uint(v.release_count) || !time(v.created_at) || !time(v.updated_at)) return false;
   const s = v.spec;
@@ -31,6 +40,8 @@ export function validateManagementResult(method: string, value: unknown): unknow
   let valid = false;
   if (object(value)) {
     switch (method) {
+      case "databases.list": valid = array(value.apps, (v) => object(v) && text(v.id) && validID(v.id) && database(v.db) && database(v.redis)); break;
+      case "databases.backups": valid = array(value.backups, dbBackup); break;
       case "apps.list": valid = array(value.apps, app); break;
       case "apps.get": valid = app(value.app) && array(value.releases, release) && (value.active_release_id === undefined || text(value.active_release_id)); break;
       case "apps.create": case "apps.update": valid = app(value.app) && ["proxy_detail", "env_detail", "volume_detail"].every((k) => value[k] === undefined || text(value[k])); break;

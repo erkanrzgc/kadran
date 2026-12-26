@@ -39,6 +39,8 @@ FILES=(
     src/renderer/lib/nav-slider.ts
     src/renderer/lib/fleet.ts
     src/renderer/lib/providers.ts
+    src/renderer/lib/databases.ts
+    internal/bridge/databases.go
     src/renderer/lib/consoleTarget.ts
     src/renderer/lib/audit-window.ts
     src/renderer/lib/health.ts
@@ -218,6 +220,17 @@ mutate_in src/renderer/lib/providers.ts "__proto__ sağlayıcı nesneye düşüy
     "s=s.replace('const known = PROVIDERS.get(provider);','const known = (Object.fromEntries(PROVIDERS) as Record<string, { name: string; color: string; ink?: string }>)[provider];',1)"
 mutate_in src/renderer/lib/consoleTarget.ts "giriş düğmesi geçmişin altındaki taslağı siliyor" \
     "s=s.replace('[state.line, state.draft]','[state.line]',1)"
+
+mutate_in src/renderer/lib/databases.ts "yeni ekran eski okumayı kullanıyor" \
+    "s=s.replace('previous.then(start, start)','previous',1)"
+mutate_in src/renderer/lib/databases.ts "geri yükleme adı denetlenmiyor" \
+    "s=s.replace('if (action === \"restore\") backupDate(name);','',1)"
+mutate_in src/renderer/lib/databases.ts "uygulama adı denetlenmiyor" \
+    "s=s.replace('!validID(id) || ','',1)"
+mutate_in src/renderer/lib/consoleTarget.ts "elle yazılan satırın üzerine yazılıyor" \
+    "s=s.replace('text === state.prepared','true',1)"
+mutate_go internal/bridge/databases.go "bilinmeyen veritabanı türü geçiyor" \
+    "s=s.replace('if engine != \"db\" && engine != \"redis\" {','if false {',1)"
 
 echo "== Ekran mantığı =="
 mutate_in src/renderer/lib/audit-window.ts "son kayıtlar en eskiyi gösteriyor" \

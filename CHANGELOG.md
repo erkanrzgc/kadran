@@ -5,6 +5,9 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+- Desktop now lists Postgres and Redis across servers, shows backups and prepares database commands in the console. Press Enter to run them.
+- The provider list has 27 entries, Oracle Cloud and a home server among them. "Other…" takes any name you type.
+
 ## v0.20.0 — 2026-12-26
 
 The desktop app has a new look (K-174). Nothing changed on the server: a server on v0.19.0 does not need this

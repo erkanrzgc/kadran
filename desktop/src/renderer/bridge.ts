@@ -14,6 +14,7 @@ import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type G
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
 import type { AuditListPayload, StatusPayload, VerifyPayload, VersionPayload } from "./lib/types.ts";
+import type { Backup, DatabaseApp, Engine } from "./lib/databases.ts";
 import type { AppSpec, AppUpdate, AppsListPayload, AppGetPayload, AppWritePayload, AppDeletePayload, RollbackPayload, DeployPayload, LogsPayload, AlarmsPayload, BackupsPayload, BackupCreatePayload } from "./lib/types.ts";
 
 export interface Profile {
@@ -54,6 +55,8 @@ export interface KadranBridge {
   resources(target: string, includeApps: boolean): Promise<ResourceSnapshot>;
   auditList(target: string, afterSeq: number, limit: number): Promise<AuditListPayload>;
   auditVerify(target: string): Promise<VerifyPayload>;
+  databasesList(target: string): Promise<{ apps: DatabaseApp[] }>;
+  databaseBackups(target: string, id: string, engine: Engine): Promise<{ backups: Backup[] }>;
   appsList(target: string): Promise<AppsListPayload>;
   appGet(target: string, appId: string): Promise<AppGetPayload>;
   appCreate(target: string, spec: AppSpec): Promise<Cancellable<AppWritePayload>>;
@@ -103,6 +106,8 @@ interface GoBridge {
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
   AuditList(target: string, afterSeq: number, limit: number): Promise<unknown>;
   AuditVerify(target: string): Promise<unknown>;
+  DatabasesList(target: string): Promise<unknown>;
+  DatabaseBackups(target: string, id: string, engine: Engine): Promise<unknown>;
   AppsList(target: string): Promise<unknown>;
   AppGet(target: string, appId: string): Promise<unknown>;
   AppCreate(target: string, spec: AppSpec): Promise<unknown>;
@@ -173,7 +178,7 @@ function call<T>(run: (go: GoBridge) => Promise<unknown>): Promise<T> {
  * gelir ve olduğu gibi geçer.
  */
 function managed<T>(method: string, run: (go: GoBridge) => Promise<unknown>): Promise<T> {
-  return call<unknown>(run).then((value) => (isCancelled(value) ? value : validateManagementResult(method, value))) as Promise<T>;
+  return call<unknown>(run).then((value) => (!method.startsWith("databases.") && isCancelled(value) ? value : validateManagementResult(method, value))) as Promise<T>;
 }
 
 /** Başlık çubuğu macOS'ta trafik ışıklarına yer bırakır. */
@@ -190,6 +195,8 @@ export const bridge: KadranBridge = {
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),
   auditList: (target, afterSeq = 0, limit = 50) => call((go) => go.AuditList(target, afterSeq, limit)),
   auditVerify: (target) => call((go) => go.AuditVerify(target)),
+  databasesList: (target) => managed("databases.list", (go) => go.DatabasesList(target)),
+  databaseBackups: (target, id, engine) => managed("databases.backups", (go) => go.DatabaseBackups(target, id, engine)),
   appsList: (target) => managed("apps.list", (go) => go.AppsList(target)),
   appGet: (target, appId) => managed("apps.get", (go) => go.AppGet(target, appId)),
   appCreate: (target, spec) => managed("apps.create", (go) => go.AppCreate(target, spec)),

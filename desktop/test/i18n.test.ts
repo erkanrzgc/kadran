@@ -64,6 +64,8 @@ const SAME_IN_BOTH = new Set([
   "rail.target_placeholder",
   "topbar.rtt",
   "tile.executor",
+  "db.db",
+  "db.redis",
   "fleet.alarm_count_one",
   "row.docker",
   "res.cpu",

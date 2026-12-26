@@ -46,14 +46,17 @@ export function isLoginLine(line: string): boolean {
   return words[0] === "login";
 }
 
-const LOGIN = "login";
+interface DraftState {
+  busy: boolean;
+  held: boolean;
+  awaitingInput: boolean;
+  line: string;
+  draft: string;
+  prepared?: string;
+}
 
-/**
- * Kullanıcının yazdığı satır korunur, hedef de değişmez; boş ya da hazır `login`
- * satırı taslak sayılmaz. Geçmişte gezinirken görünen satırın altındaki taslak da sayılır.
- */
-export function loginDraft(server: string, state: { busy: boolean; held: boolean; awaitingInput: boolean; line: string; draft: string }) {
-  const untouched = [state.line, state.draft].every((text) => ["", LOGIN].includes(text.trim()));
+export function prepareLine(server: string, line: string, state: DraftState) {
+  const untouched = [state.line, state.draft].every((text) => text === "" || text === state.prepared);
   if (state.busy || state.held || state.awaitingInput || !untouched) return null;
-  return { server, line: LOGIN };
+  return { server, line };
 }

@@ -13550,3 +13550,21 @@ Claude inceledi; ikinci turu Claude yazdı, Codex inceledi.
   Sağlayıcı harfleri rozette en az 4,5:1, test ölçer.
 - **Pencere testinin arada düşme nedeni:** "Healthy" iki yoklama arasında (100 ms) görünüp kaybolabiliyordu. v0.19.0'ın CI'ı bu
   yüzden bir kez düştü. Test artık sayfadaki değişikliği izler, yoklamaz.
+- **Canlı (27 Aralık):** v0.20.0 yayında; iki ayrı temiz derleme bayt bayt aynı, kurulum denetimi geçti. Sunucu kodu değişmediği için
+  Hetzner ve GCP v0.19.0'da kaldı.
+
+## K-175 — Masaüstünde Databases sayfası (2026-12-27)
+
+Tasarım: [2026-12-26-masaustu-databases-design.md](specs/2026-12-26-masaustu-databases-design.md). Kodu Codex yazdı, Claude inceledi.
+Sağlayıcı listesini Claude genişletti.
+
+- **Düğmeler komutu konsola yazar, çalıştırmaz** (kullanıcı kararı). Satır yalnız doğrulanmış uygulama adından ve yedek adından kurulur.
+- **"Yok" yalnız `NOT_FOUND`'dur.** `UNIMPLEMENTED` sunucunun o türü bilmediğini söyler ve o tür için tek istek atılır. Başka her hata
+  okunamadı diye gösterilir.
+- **Sunucu başına aynı anda en çok dört istek; yoklama yok.** Sayfa açılınca, Refresh'te ve hazırlanan komut bitince okunur.
+- **Hazırlanan satır hatırlanır.** Dokunulmamışsa yeni düğme onun yerine yazar; kullanıcının yazdığı satır ve geçmişin altındaki
+  taslak korunur. Hazırlanan satır başka sunucuya taşınmaz.
+- **Duman testi köprünün izin listesinin güncellenmediğini buldu;** birim testleri geçiyordu.
+- **Sağlayıcı listesi 27 giriş, "Other…" serbest ad alır.** Renkler markalara yakındır, resmi renk oldukları doğrulanmadı. Harfler en az 4,5:1.
+- Mutasyon: `mutate-desktop.sh` 156, `mutate-servers.sh` 34, hepsi yakalandı. Sağlayıcı listesi bu koşudan sonra genişledi.
+- Ölçülmedi: gerçek sunucuda sayfa. Canlıda henüz hiç veritabanı yok.

@@ -44,6 +44,8 @@ export interface ConsoleApi {
   line: string;
   /** Geçmişte gezinirken görünmeyen taslak. */
   draft: string;
+  prepared?: string;
+  prepare: (draft: { line: string; server: string; database: boolean }) => void;
   edit: (text: string) => void;
   historyMove: (direction: "up" | "down") => void;
   run: () => void;
@@ -64,13 +66,13 @@ interface Options {
   /** "Gizli çıktı ayrı kartta gösterildi" satırı (çevrilmiş). */
   secretNote: string;
   /** Çalışma bitti: satır, başladığı sunucu ve çıkış kodu. */
-  onFinish?: (line: string, server: string, exit: number) => void;
+  onFinish?: (line: string, server: string, exit: number, database: boolean) => void;
 }
 
 export function useConsole({ server, onUse, secretNote, onFinish }: Options): ConsoleApi {
   const [session, update] = useReducer(apply, undefined, initialSession);
   const [history, setHistory] = useState<HistoryState>(() => createHistory([]));
-  const runInfo = useRef({ line: "", server: "" });
+  const runInfo = useRef({ line: "", server: "", database: false });
   const live = useRef({ session, server, onUse, secretNote, onFinish });
   live.current = { session, server, onUse, secretNote, onFinish };
   const busy = isBusy(session);
@@ -82,7 +84,7 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
         if (event.name === "console:use") live.current.onUse(event.data.server);
         else {
           if (event.name === "console:done" && isBusy(live.current.session)) {
-            live.current.onFinish?.(runInfo.current.line, runInfo.current.server, event.data.exit);
+            live.current.onFinish?.(runInfo.current.line, runInfo.current.server, event.data.exit, runInfo.current.database);
           }
           update((s) => applyEvent(s, event, live.current.secretNote));
         }
@@ -90,13 +92,18 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
     [],
   );
 
+  // Sunucu değişince eski hedef için hazırlanan satır taşınmaz.
+  useEffect(() => {
+    setHistory((h) => h.prepared && h.prepared.server !== server ? edit(h, "") : h);
+  }, [server]);
+
   // Geçmiş Go'dan gelir (arıtılmış): açılışta, sunucu değişince ve her komuttan sonra.
   useEffect(() => {
     if (busy) return;
     let cancelled = false;
     bridge.consoleState(server).then(
       (state) => {
-        if (!cancelled) setHistory((h) => ({ ...createHistory(state.history), draft: h.draft }));
+        if (!cancelled) setHistory((h) => ({ ...createHistory(state.history), draft: h.draft, prepared: h.prepared }));
       },
       () => {},
     );
@@ -110,7 +117,9 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
     const text = current(history);
     // R17: kart açıkken satır köprüye gitmez; yazılan satır taslakta kalır.
     if (!canRun(s) || text.trim() === "") return;
-    runInfo.current = { line: text, server: name };
+    const prepared = history.cursor === history.entries.length ? history.prepared : undefined;
+    if (prepared && prepared.server !== name) return;
+    runInfo.current = { line: text, server: name, database: prepared?.database ?? false };
     update((x) => begin(x, promptServer(x, name), text));
     setHistory((h) => edit(h, ""));
     bridge.consoleRun(name, text).then(
@@ -163,6 +172,8 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
     awaitingInput: session.input,
     line: current(history),
     draft: history.draft,
+    prepared: history.prepared?.line,
+    prepare: (draft) => setHistory((h) => ({ ...edit(h, draft.line), prepared: draft })),
     edit: editLine,
     historyMove,
     run,

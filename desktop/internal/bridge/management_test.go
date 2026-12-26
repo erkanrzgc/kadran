@@ -216,10 +216,24 @@ func TestInvisibleCharactersEscapedInBox(t *testing.T) {
 	}
 }
 
+func TestDatabaseGuards(t *testing.T) {
+	hs := newHarness(t, false)
+	for _, p := range [][3]string{{"", "shop", "db"}, {target, "-bad", "redis"}, {target, "shop", "bad"}} {
+		if _, err := hs.b.DatabaseBackups(p[0], p[1], p[2]); err == nil {
+			t.Fatal(p)
+		}
+	}
+	if len(hs.d.calls) != 0 {
+		t.Fatal(hs.d.calls)
+	}
+}
+
 func TestReadsNeverAsk(t *testing.T) {
 	hs := newHarness(t, false)
 	for _, f := range []func() (any, error){
 		func() (any, error) { return hs.b.AppsList(target) },
+		func() (any, error) { return hs.b.DatabasesList(target) },
+		func() (any, error) { return hs.b.DatabaseBackups(target, "blog", "redis") },
 		func() (any, error) { return hs.b.AppGet(target, "blog") },
 		func() (any, error) { return hs.b.AppLogs(target, "blog", 100) },
 		func() (any, error) { return hs.b.AlarmsList(target) },
@@ -233,7 +247,7 @@ func TestReadsNeverAsk(t *testing.T) {
 	for _, c := range hs.d.calls {
 		methods = append(methods, c.method)
 	}
-	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,apps.get,apps.logs,alarms.list,backups.list" {
+	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,databases.list,databases.backups,apps.get,apps.logs,alarms.list,backups.list" {
 		t.Fatalf("kutu %d, %v", hs.h.boxCount(), methods)
 	}
 }

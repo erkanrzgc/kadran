@@ -277,6 +277,20 @@ rl.on("line", (line) => {
       if (params.target === "fake@verifyfail" && ++verificationCalls > 1) { reply(rpcFail("call", "verification connection lost")); return; }
       reply({ result: String(params.target).startsWith("fake@flaky") || ["fake@verifyfail", "fake@slow"].includes(params.target) ? healthyVerify : verify });
       return;
+    case "databases.list": {
+      const absent = { state: "absent", memory: "0" };
+      const last = { name: "20261226T223000Z", size: "4096" };
+      const db = { state: "running", memory: "268435456", last };
+      reply({ result: { apps: params.target === "fake@test" ? [
+        { id: "hello", db, redis: absent },
+        { id: "worker", db: absent, redis: { ...db, state: "stopped" } },
+        { id: "blog", db: { state: "creating", memory: "268435456" }, redis: absent },
+      ] : [] } });
+      return;
+    }
+    case "databases.backups":
+      reply({ result: { backups: [{ name: "20261226T223000Z", size: "4096" }] } });
+      return;
     case "apps.list":
       if (params.target === "fake@slow") { setTimeout(() => reply({ result: { apps: [app(appSpec("old-only"))] } }), 1800); return; }
       reply({ result: { apps: [...apps.values()].map(publicApp) } });

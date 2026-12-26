@@ -296,6 +296,9 @@ test("sağlayıcı harfi rozetinde en az 4,5:1 okunur", async () => {
   };
   const contrast = (a: string, b: string): number => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   for (const [id, { color, ink }] of PROVIDERS) assert.ok(contrast(color, ink ?? "#ffffff") >= 4.5, `${id}: ${contrast(color, ink ?? "#ffffff")}`);
+  const palette = await read("tokens.css");
+  const tile = (name: string) => new RegExp("--db-" + name + ": (#[0-9a-f]{6})").exec(palette)![1]!;
+  for (const engine of ["postgres", "redis"]) assert.ok(contrast(tile(engine), tile("ink")) >= 4.5, engine);
   const neutral = /\.rozet \{[^}]*background: (#[0-9a-f]{6})/.exec(await read("screens.css"))?.[1];
   assert.ok(neutral && contrast(neutral, "#ffffff") >= 4.5, `nötr: ${neutral}`);
 });

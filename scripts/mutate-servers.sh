@@ -26,7 +26,8 @@ KEY=internal/cli/key.go
 TOT=internal/cli/totp.go
 DOM=internal/cli/domain.go
 SCS=internal/sidecar/servers.go
-FILES=("$SRV" "$FIL" "$FLG" "$STA" "$MAIN" "$KEY" "$TOT" "$DOM" "$SCS")
+SDB=internal/sidecar/databases.go
+FILES=("$SRV" "$FIL" "$FLG" "$STA" "$MAIN" "$KEY" "$TOT" "$DOM" "$SCS" "$SDB")
 
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -71,7 +72,7 @@ io.open(p,'w',encoding='utf-8',newline='\n').write(s)
     # ── MUTANT DERLENMELİ (K-096) ───────────────────────
     # Derlenmeyen bir mutant her testi düşürür ve sahte "yakalandı" üretirdi.
     local build_out
-    if ! build_out=$(go vet ./internal/servers ./internal/cli 2>&1); then
+    if ! build_out=$(go vet ./internal/servers ./internal/sidecar ./internal/cli 2>&1); then
         echo "  !! MUTANT DERLENMİYOR: $name — ölçüm YAPILMADI. Çıktı:"
         echo "$build_out" | grep -vE '^(#|FAIL|ok)' | head -3 | sed 's/^/       /'
         fail=1
@@ -198,6 +199,31 @@ else
     mutate_in "$FIL" "geçici dosya 0644 (başkası okur)" \
         "s=s.replace('tmp.Chmod(0o600)','tmp.Chmod(0o644)',1)"
 fi
+
+echo "== Veritabanı okuma (sidecar, K-175) =="
+
+mutate_in "$SDB" "yetki hatası 'veritabanı yok' diye okunuyor" \
+    "s=s.replace('case codes.NotFound:','case codes.NotFound, codes.PermissionDenied:',1)"
+
+mutate_in "$SDB" "eski sunucuya her uygulama için yeniden soruluyor" \
+    "s=s.replace('unsupported.Store(true)','unsupported.Store(false)',1)"
+
+mutate_in "$SDB" "eşzamanlı istek sınırı yok" \
+    "s=s.replace('make(chan struct{}, 4)','make(chan struct{}, 64)',1)"
+
+mutate_in "$SDB" "iptalden sonra istek atılıyor" \
+    "s=s.replace('''			for i := range ids {
+				if ctx.Err() != nil {
+					break
+				}
+''','''			for i := range ids {
+''',1).replace('!unsupported.Load() && ctx.Err() == nil','!unsupported.Load()',1)"
+
+mutate_in "$SDB" "başka uygulamanın yanıtı kabul ediliyor" \
+    "s=s.replace('if d.GetAppId() != id {','if d == nil {',1)"
+
+mutate_in "$SDB" "duran veritabanı çalışıyor görünüyor" \
+    "s=s.replace('if d.Running {','if true {',1)"
 
 echo
 if [[ "$fail" -ne 0 ]]; then

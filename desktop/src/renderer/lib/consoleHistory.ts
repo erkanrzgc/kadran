@@ -10,6 +10,7 @@ export interface HistoryState {
   readonly entries: readonly string[];
   readonly cursor: number;
   readonly draft: string;
+  readonly prepared?: { line: string; server: string; database: boolean };
 }
 
 export function createHistory(entries: readonly string[]): HistoryState {

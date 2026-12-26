@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { DatabasesScreen } from "./screens/DatabasesScreen.tsx";
 import { bridge, type Profile } from "./bridge.ts";
 import { ConsolePanel } from "./components/console/ConsolePanel.tsx";
 import { Rail, type FleetView } from "./components/Rail.tsx";
@@ -11,7 +12,7 @@ import { useAppearance } from "./appearance/AppearanceProvider.tsx";
 import { useT } from "./i18n/I18nProvider.tsx";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
-import { isLoginLine, loginDraft, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { isLoginLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
 import { useServer } from "./hooks/useServer.ts";
@@ -185,6 +186,7 @@ export function App() {
   // sunucuda GUI baglanamasa da `use` + `login` konsoldan calisir.
   const profileByName = useCallback((name: string) => profiles.find((p) => p.name === name), [profiles]);
   const [target, setTarget] = useState<ConsoleTarget>({ server: "", pending: null, running: false });
+  const [databaseRevision, refreshDatabases] = useState(0);
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
   useEffect(() => {
     setTarget((c) => nextTarget(c, { kind: "gui", server: activeName }));
@@ -198,7 +200,8 @@ export function App() {
       if (profile) void openServer(profile.target);
     },
     secretNote: t("console.secret_shown"),
-    onFinish: (line, name, exit) => {
+    onFinish: (line, name, exit, database) => {
+      if (database) refreshDatabases((n) => n + 1);
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.
       if (exit !== 0 || !isLoginLine(line)) return;
       const profile = profileByName(name);
@@ -240,17 +243,18 @@ export function App() {
     if (profile) openDialog({ kind: "edit", profile });
   };
   const [promptFocus, setPromptFocus] = useState(0);
-  const onLogin = (name: string) => {
-    const draft = loginDraft(name, consoleApi);
+  const prepare = (name: string, line: string, database = true) => {
+    const draft = prepareLine(name, line, consoleApi);
     if (!consoleShown) updateAppearance({ consoleOpen: true });
     if (!draft) {
-      toast("fleet.console_busy");
+      toast(consoleApi.busy || consoleApi.held || consoleApi.awaitingInput ? "db.busy" : "db.draft");
       return;
     }
     setTarget((c) => nextTarget(c, { kind: "use", server: draft.server }));
-    consoleApi.edit(draft.line);
+    consoleApi.prepare({ ...draft, database });
     setPromptFocus((n) => n + 1);
   };
+  const onLogin = (name: string) => prepare(name, "login", false);
   const fleetActions = { onLogin, onOpen: (target: string) => void openServer(target), onNewApp: newApp, onEdit: editServer, onAdd: () => openDialog({ kind: "add" }) };
   const listProps = { profiles, cards, onLogin, onServers: () => navigate("servers"), onOpen: (target: string, next?: ServerView) => void openServer(target, next) };
   const clientVersion = version?.version ?? null;
@@ -270,6 +274,8 @@ export function App() {
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} />
               ) : view === "apps" ? (
                 <FleetApps {...listProps} />
+              ) : view === "databases" ? (
+                <DatabasesScreen {...listProps} revision={databaseRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "alarms" ? (
                 <FleetAlarms {...listProps} />
               ) : view === "audit" ? (

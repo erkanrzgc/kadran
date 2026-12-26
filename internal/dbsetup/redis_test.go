@@ -92,17 +92,30 @@ func TestRedisKeepsItsPasswordsWhenRecreated(t *testing.T) {
 	}
 }
 
-func TestRedisDelete(t *testing.T) {
+func TestRedisBackupAndDelete(t *testing.T) {
 	f, host := redisFixture(t)
 	db, err := f.create(t.Context(), Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
+	var job *fakeContainer
+	f.host.onJobLogs = func() { job = f.host.containers[appdb.JobReleaseID] }
+	if _, err := f.m.Backup(t.Context(), "blog"); err != nil {
+		t.Fatal(err)
+	}
+	// İş yalnız yöneticinin parolasını alır ve yalnız Redis'in yedek diskini görür.
+	if v := job.opts.Volumes[0]; job.opts.Env[envAppPassword] != "" || job.opts.Env[envAdminPassword] == "" ||
+		v.VolumeName != "redisdump" || v.MountPath != "/data" || v.ReadOnly {
+		t.Errorf("yedek işi: disk %+v", v)
+	}
+
+	f.host.jobOutput = func(string) []logFrame { return nil }
 	_, err = f.m.Delete(t.Context(), "blog", false)
-	wantRefusal(t, err, "cannot be backed up yet, nothing was deleted")
+	wantRefusal(t, err, "the final backup failed, nothing was deleted")
 	if !f.host.containers[appdb.ReleaseID].running {
 		t.Fatal("reddedilen silme sunucuyu durdurdu")
 	}
+	f.host.jobOutput = nil
 	got, err := f.m.Delete(t.Context(), "blog", true)
 	if err != nil || got.DataVolume != db.DataVolume || !got.URLRemoved {
 		t.Fatalf("silme %+v %v", got, err)
@@ -171,8 +184,8 @@ func TestRedisImageAgreesWithTheConstants(t *testing.T) {
 		t.Error(err)
 	}
 	for _, want := range []string{
-		"${" + envMode + ":-}", "$" + envAdminPassword + "\"", "$" + envAppPassword + "\"", "$" + envJobToken + "\"",
-		"\n" + modeServer + ") ", "\n" + modeCheck + ") ", "\n" + modeExisting + ")\n", "DATA=" + redis.dataMount + "\n",
+		"${" + envMode + ":-}", "$" + envAdminPassword + "\"", "$" + envAppPassword + "\"", "$" + envJobToken + "\"", envBackupName, envKeepBackup,
+		"\n" + modeServer + ") ", "\n" + modeCheck + ") ", "\n" + modeBackup + ") ", "\n" + modeExisting + ")\n", "DATA=" + redis.dataMount + "\n",
 		"-h redis ping", `"port 6379"`,
 	} {
 		if !strings.Contains(string(script), want) {

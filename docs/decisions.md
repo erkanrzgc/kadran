@@ -13454,3 +13454,20 @@ Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
 - PR 3'e kalan: uzak yedek betiği yalnız `pgdata-*`'ı dışlıyor, `redisdata-*` de dışlanmalı; canlı günlüğün arşivi bozuk
   olabilir.
 - Ölçülmedi: `vm.overcommit_memory=0` (yerelde 1; betik CI'da değeri yazar), gerçek sunucu.
+
+**PR 3, yedek ve arşiv (dal `app-redis-backup`).** `kadran redis backup|backups`, gece yedeği, silmeden önce son yedek.
+
+- Kopyayı sunucu çıkarır (`valkey-cli --rdb`, yönetici hesabıyla); iş tamamını `valkey-check-rdb` ile okur, özetini yazar, sonra
+  asıl adına geçirir. Budama ve bildirme Postgres betiğinden kopyalandı: paylaşmak çalışan imajı değiştirirdi.
+- Gece yedekleri Postgres'inkilerle tek döngüde, sırayla. Elle alınan yedek yalnız kendi servisinin alarmını kapatır; API
+  bunu Postgres'e sabitlemişti.
+- `redis delete` artık `-skip-backup` istemiyor: önce son yedeği alır, son yedek alınamazsa hiçbir şey silinmez.
+- Disk arşivi: uzak yedek betiği `redisdata-<16 hane>`'yi de dışlıyor, `redisdump` arşivleniyor.
+- `repl-diskless-sync-delay 0`: sunucu, başka kopya isteyen olur mu diye her yedekte 5 sn beklemesin.
+- Ölçülen (Docker Desktop, 128 MB, 0,5 çekirdek): yedek boş bir sunucuya yüklenince 20.001 anahtarın özeti aynı; yazmalar sürerken
+  alınan yedekte birlikte artan iki sayaç eşit (3.250, sunucu sonra 6.994'e ulaştı); bellek doluyken beş yedek alındı ve sunucu
+  ölmedi.
+- `redis restore` yok (PR 4); yedek listesi olmayan komutu önermiyor.
+- Bağımsız inceleme ciddi bulgu çıkarmadı. İmaj denetiminde boşa geçebilen dört kontrol (veri karşılaştırması, yanlış parola, dolu
+  disk, dolu bellek) sebebi de doğrulayacak hale getirildi; öldürülen iş denetimi artık işin gerçekten öldüğünü sayıyor.
+- Mutasyon: `mutate-redis.sh` 28/28, `mutate-database.sh` 97/97.

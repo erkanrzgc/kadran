@@ -61,3 +61,25 @@ func (s *Server) DeleteRedis(
 		AppId: req.GetAppId(), DataVolume: deleted.DataVolume, UrlRemoved: deleted.URLRemoved,
 	}, nil
 }
+
+// BackupRedis, uygulamanın Redis'ini hemen yedekler.
+func (s *Server) BackupRedis(
+	ctx context.Context, req *kadranv1.BackupRedisRequest,
+) (*kadranv1.BackupRedisResponse, error) {
+	backup, err := s.backupDatabase(ctx, s.redis, req.GetAppId())
+	if err != nil {
+		return nil, err
+	}
+	return &kadranv1.BackupRedisResponse{Backup: backup}, nil
+}
+
+// ListRedisBackups, Redis yedeklerini listeler.
+func (s *Server) ListRedisBackups(
+	ctx context.Context, req *kadranv1.ListRedisBackupsRequest,
+) (*kadranv1.ListRedisBackupsResponse, error) {
+	backups, err := databaseBackups(ctx, s.redis, req.GetAppId())
+	if err != nil {
+		return nil, err
+	}
+	return &kadranv1.ListRedisBackupsResponse{Backups: backups}, nil
+}

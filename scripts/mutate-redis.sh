@@ -9,6 +9,8 @@ DOSYALAR=(
     internal/api/appredis.go
     internal/api/server.go
     internal/appdb/names.go
+    internal/api/appdatabase.go
+    internal/cli/dbbackup.go
     internal/cli/dbservice.go
     internal/dbsetup/create.go
     internal/dbsetup/engine.go
@@ -103,9 +105,29 @@ mutate "Redis motoru parolalarini bildirmiyor" internal/dbsetup/redis.go ./inter
     "TestRedisKeepsItsPasswords" \
     "s=s.replace('[]string{envAdminPassword, envAppPassword}','[]string{envAppPassword}',1)"
 
-mutate "yedeksiz silme sessizce geciyor" internal/dbsetup/redis.go ./internal/dbsetup/ \
-    "TestRedisDelete" \
-    "s=s.replace('noBackups:     true','noBackups:     false',1)"
+mutate "Redis yedegi Postgres in diskine yaziliyor" internal/dbsetup/redis.go ./internal/dbsetup/ \
+    "TestRedisBackupAndDelete" \
+    "s=s.replace('dumpVolume: appdb.RedisDumpVolume','dumpVolume: appdb.DumpVolume',1)"
+
+mutate "BackupRedis Postgres i yedekliyor" internal/api/appredis.go ./internal/api/ \
+    "TestRedisCallsNever|TestFailedRedisBackup" \
+    "s=s.replace('s.backupDatabase(ctx, s.redis','s.backupDatabase(ctx, s.databases',1)"
+
+mutate "ListRedisBackups Postgres i listeliyor" internal/api/appredis.go ./internal/api/ \
+    "TestRedisCallsNever|TestFailedRedisBackup" \
+    "s=s.replace('databaseBackups(ctx, s.redis','databaseBackups(ctx, s.databases',1)"
+
+mutate "elle Redis yedegi Postgres alarmini kapatiyor" internal/api/server.go ./internal/api/ \
+    "TestRedisCallsNever" \
+    "s=s.replace('backupAlarm: alarm.KindRedisBackup','backupAlarm: alarm.KindDatabaseBackup',1)"
+
+mutate "basarisiz yedek alarmi kapatiyor" internal/api/appdatabase.go ./internal/api/ \
+    "TestFailedRedisBackup" \
+    "s=s.replace('	taken, err := svc.Backup(ctx, appID)','	s.alarms.Clear(ctx, svc.backupAlarm)\n	taken, err := svc.Backup(ctx, appID)',1)"
+
+mutate "olmayan geri yukleme komutu oneriliyor" internal/cli/dbbackup.go ./internal/cli/ \
+    "TestRedisBackupCommands" \
+    "s=s.replace('if svc.canRestore {','if true {',1)"
 
 mutate "Redis komsusunun disk adini reddediyor" internal/dbsetup/engine.go ./internal/dbsetup/ \
     "TestEachServiceGuards|TestRedisCreate" \
@@ -165,7 +187,7 @@ mutate "API Redis yoneticisini istemiyor" internal/api/server.go ./internal/api/
 
 mutate "silinen Redis in alarmi acik kaliyor" internal/api/server.go ./internal/api/ \
     "TestRedisCallsNever" \
-    "s=s.replace('alarm.KindRedisDown, ','',1)"
+    "s=s.replace('downAlarm: alarm.KindRedisDown','downAlarm: alarm.KindDatabaseDown',1)"
 
 mutate "app delete Redis kaydini gormuyor" internal/api/appdelete.go ./internal/api/ \
     "TestDeleteRefusesWhile" \

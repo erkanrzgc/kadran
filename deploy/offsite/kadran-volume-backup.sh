@@ -27,8 +27,9 @@
 # dökümü hacme almalı (pg_dump, `sqlite3 .backup`); döküm dosyası
 # tutarlıdır. README'de de yazıyor.
 #
-# Kadran'ın kurduğu Postgres'in çalışan dizini (pgdata-<16 onaltılık>) bu
-# yüzden HİÇ arşivlenmez; gece dökümleri (pgdump) arşivlenir (K-171).
+# Kadran'ın kurduğu Postgres'in ve Redis'in çalışan dizini (pgdata- ya da
+# redisdata-<16 onaltılık>) bu yüzden HİÇ arşivlenmez; gece yedekleri (pgdump,
+# redisdump) arşivlenir (K-171, K-172).
 set -uo pipefail
 umask 0027
 export LC_ALL=C   # glob sırası = damga sırası; yerel ayar sıralamayı değiştirmesin
@@ -126,7 +127,7 @@ arsivle() {
     #   dizinindeki o ad; kullanıcının iç dizinlerinde aynı ad arşivlenir.
     #   Ad kullanıcıya kapalı (internal/appdb/names.go).
     tar --one-file-system --numeric-owner --anchored --no-wildcards-match-slash \
-        --exclude="$uyg/pgdata-$ONALTILIK" -C "$VOLUMES_DIR" -cf - "$uyg" 2>"$TMP/tar.err" |
+        --exclude="$uyg/pgdata-$ONALTILIK" --exclude="$uyg/redisdata-$ONALTILIK" -C "$VOLUMES_DIR" -cf - "$uyg" 2>"$TMP/tar.err" |
         zstd -q |
         age -r "$ALICI" > "$gecici" 2>"$TMP/age.err"
     kodlar=("${PIPESTATUS[@]}")

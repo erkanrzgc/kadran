@@ -30,8 +30,8 @@ type databaseService struct {
 	Databases
 	// action, denetim kayıtlarının başı: "<action>.create".
 	action string
-	// alarms, silinince kapanacak alarmların türleri.
-	alarms []string
+	// Silinince iki alarm da, yedek alınınca yalnız backupAlarm kapanır.
+	downAlarm, backupAlarm string
 }
 
 // createDatabase, kurulumu yürütür ve sonucunu denetim zincirine yazar. Kayıt
@@ -203,20 +203,17 @@ func (s *Server) GetDatabase(
 	return &kadranv1.GetDatabaseResponse{Database: db}, nil
 }
 
-// BackupDatabase, veritabanını hemen yedekler.
-func (s *Server) BackupDatabase(
-	ctx context.Context, req *kadranv1.BackupDatabaseRequest,
-) (*kadranv1.BackupDatabaseResponse, error) {
-	const action = "db.backup"
-	appID := req.GetAppId()
-	tgt, params := appTarget(appID), map[string]string{}
-
-	taken, err := s.databases.Backup(ctx, appID)
+// backupDatabase, servisi hemen yedekler.
+func (s *Server) backupDatabase(
+	ctx context.Context, svc databaseService, appID string,
+) (*kadranv1.DatabaseBackup, error) {
+	action, tgt, params := svc.action+".backup", appTarget(appID), map[string]string{}
+	taken, err := svc.Backup(ctx, appID)
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, appError(err))
 	}
 	if s.alarms != nil {
-		s.alarms.Clear(ctx, dbsetup.BackupAlarmID(appID))
+		s.alarms.Clear(ctx, svc.backupAlarm+":"+appID)
 	}
 	params["name"] = taken.Name
 	params["size_bytes"] = strconv.FormatUint(taken.SizeBytes, 10)
@@ -228,26 +225,46 @@ func (s *Server) BackupDatabase(
 	if err != nil {
 		return nil, appError(err)
 	}
+	return backup, nil
+}
+
+// BackupDatabase, uygulamanın Postgres'ini hemen yedekler.
+func (s *Server) BackupDatabase(
+	ctx context.Context, req *kadranv1.BackupDatabaseRequest,
+) (*kadranv1.BackupDatabaseResponse, error) {
+	backup, err := s.backupDatabase(ctx, s.databases, req.GetAppId())
+	if err != nil {
+		return nil, err
+	}
 	return &kadranv1.BackupDatabaseResponse{Backup: backup}, nil
 }
 
-// ListDatabaseBackups, yedekleri listeler.
-func (s *Server) ListDatabaseBackups(
-	ctx context.Context, req *kadranv1.ListDatabaseBackupsRequest,
-) (*kadranv1.ListDatabaseBackupsResponse, error) {
-	list, err := s.databases.Backups(ctx, req.GetAppId())
+// databaseBackups, servisin yedeklerini listeler.
+func databaseBackups(ctx context.Context, svc databaseService, appID string) ([]*kadranv1.DatabaseBackup, error) {
+	list, err := svc.Backups(ctx, appID)
 	if err != nil {
 		return nil, appError(err)
 	}
-	resp := &kadranv1.ListDatabaseBackupsResponse{}
+	backups := make([]*kadranv1.DatabaseBackup, 0, len(list))
 	for _, b := range list {
 		backup, err := databaseBackupToProto(b)
 		if err != nil {
 			return nil, appError(err)
 		}
-		resp.Backups = append(resp.Backups, backup)
+		backups = append(backups, backup)
 	}
-	return resp, nil
+	return backups, nil
+}
+
+// ListDatabaseBackups, Postgres yedeklerini listeler.
+func (s *Server) ListDatabaseBackups(
+	ctx context.Context, req *kadranv1.ListDatabaseBackupsRequest,
+) (*kadranv1.ListDatabaseBackupsResponse, error) {
+	backups, err := databaseBackups(ctx, s.databases, req.GetAppId())
+	if err != nil {
+		return nil, err
+	}
+	return &kadranv1.ListDatabaseBackupsResponse{Backups: backups}, nil
 }
 
 // deleteDatabase, servisi kaldırır; veri diskte kalır.
@@ -269,7 +286,7 @@ func (s *Server) deleteDatabase(
 	}
 	// Gözetmen artık bu servise bakmıyor; açık alarmlarını başka kapatan yok.
 	if s.alarms != nil {
-		for _, kind := range svc.alarms {
+		for _, kind := range []string{svc.downAlarm, svc.backupAlarm} {
 			s.alarms.Clear(ctx, kind+":"+appID)
 		}
 	}

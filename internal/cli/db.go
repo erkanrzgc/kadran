@@ -35,9 +35,9 @@ func (c *cli) runDB(ctx context.Context, args []string) int {
 	case "status":
 		return c.dbStatus(ctx, postgresService, args[1:])
 	case "backup":
-		return c.runDBBackup(ctx, args[1:])
+		return c.dbBackup(ctx, postgresService, args[1:])
 	case "backups":
-		return c.runDBBackups(ctx, args[1:])
+		return c.dbBackups(ctx, postgresService, args[1:])
 	case "restore":
 		return c.runDBRestore(ctx, args[1:])
 	case "upgrade":
@@ -146,9 +146,11 @@ func (c *cli) consumeDBCreate(svc dbService, recv func() (dbCreateEvent, error))
 	}
 	created := last.GetCreated()
 	fmt.Fprintf(c.stdout, "\nThe %s of %s is ready · %s memory · %d millicpu\n"+
-		"%s was added to the app and takes effect on its next deploy: kadran deploy %s\n%s",
+		"%s was added to the app and takes effect on its next deploy: kadran deploy %s\n"+
+		"It is backed up every night at 22:30 UTC. Backups stay on the server's own disk: set up the volume backup "+
+		"to copy them elsewhere.\n",
 		svc.noun, created.GetAppId(), formatSize(created.GetMemoryBytes()), created.GetCpuMillis(),
-		svc.urlKey, created.GetAppId(), svc.backupNote)
+		svc.urlKey, created.GetAppId())
 	return ExitOK
 }
 

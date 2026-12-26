@@ -346,6 +346,8 @@ func TestDeployKeyCannotTouchDatabases(t *testing.T) {
 		kadranv1.KadranService_CreateRedis_FullMethodName,
 		kadranv1.KadranService_GetRedis_FullMethodName,
 		kadranv1.KadranService_DeleteRedis_FullMethodName,
+		kadranv1.KadranService_BackupRedis_FullMethodName,
+		kadranv1.KadranService_ListRedisBackups_FullMethodName,
 	} {
 		if ran, err := birimCagri(id, m, nil); ran || status.Code(err) != codes.PermissionDenied {
 			t.Errorf("%s: çalıştı=%v hata=%v", m, ran, err)

@@ -45,6 +45,22 @@ func TestRedisCallsNeverReachPostgres(t *testing.T) {
 		t.Errorf("durum %v (hata: %v)", got, err)
 	}
 
+	taken, err := srv.BackupRedis(t.Context(), &kadranv1.BackupRedisRequest{AppId: "blog"})
+	if err != nil || taken.GetBackup().GetName() != testBackup.Name {
+		t.Errorf("yedek %v (hata: %v)", taken, err)
+	}
+	if rec := lastAudit(t, db); rec.Action != "redis.backup" || rec.Outcome != audit.OutcomeSuccess {
+		t.Errorf("denetim %+v", rec)
+	}
+	if !slices.Equal(alarms.ids, []string{"redis_backup:blog"}) {
+		t.Errorf("yedek %v alarmlarını kapattı", alarms.ids)
+	}
+	alarms.ids = nil
+	list, err := srv.ListRedisBackups(t.Context(), &kadranv1.ListRedisBackupsRequest{AppId: "blog"})
+	if err != nil || len(list.GetBackups()) != 1 {
+		t.Errorf("liste %v (hata: %v)", list, err)
+	}
+
 	deleted, err := srv.DeleteRedis(t.Context(), &kadranv1.DeleteRedisRequest{AppId: "blog", SkipBackup: true})
 	if err != nil || deleted.GetAppId() != "blog" || deleted.GetDataVolume() == "" || !redis.skip {
 		t.Errorf("silme %v (hata: %v)", deleted, err)
@@ -76,6 +92,21 @@ func TestRedisErrors(t *testing.T) {
 	}
 	if rec := lastAudit(t, db); rec.Action != "redis.delete" || rec.Outcome != audit.OutcomeFailure {
 		t.Errorf("denetim %+v", rec)
+	}
+}
+
+func TestFailedRedisBackupKeepsItsAlarm(t *testing.T) {
+	srv, _, db := newDatabaseServer(t)
+	alarms := &clearedAlarms{}
+	srv.redis.Databases, srv.alarms = &fakeDatabases{err: errors.New("yarım kaldı")}, alarms
+	if _, err := srv.BackupRedis(t.Context(), &kadranv1.BackupRedisRequest{AppId: "blog"}); err == nil || len(alarms.ids) != 0 {
+		t.Errorf("hata %v, kapanan %v", err, alarms.ids)
+	}
+	if rec := lastAudit(t, db); rec.Action != "redis.backup" || rec.Outcome != audit.OutcomeFailure {
+		t.Errorf("denetim %+v", rec)
+	}
+	if _, err := srv.ListRedisBackups(t.Context(), &kadranv1.ListRedisBackupsRequest{AppId: "blog"}); err == nil {
+		t.Error("okunamayan liste boş göründü")
 	}
 }
 

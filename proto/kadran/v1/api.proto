@@ -200,6 +200,13 @@ service KadranService {
   // DeleteRedis, Redis'in konteynerini ve kaydını kaldırır; veri diskte kalır.
   rpc DeleteRedis(DeleteRedisRequest) returns (DeleteRedisResponse);
 
+  // BackupRedis, uygulamanın Redis'ini hemen yedekler. Uzun sürebilir;
+  // uygulamanın dağıtımını bekletmez.
+  rpc BackupRedis(BackupRedisRequest) returns (BackupRedisResponse);
+
+  // ListRedisBackups, yedekleri yeniden eskiye listeler; Redis silinmiş olsa da.
+  rpc ListRedisBackups(ListRedisBackupsRequest) returns (ListRedisBackupsResponse);
+
   // CreateBackup, kontrol düzlemi veritabanının anlık bir yedeğini alır.
   //
   // Zamanlı yedekleme zaten arka planda koşuyor (--backup-interval);
@@ -318,7 +325,7 @@ message AlarmInfo {
   string id = 1;
 
   // Alarm türü: heal_exhausted, backup_failed, proxy_unreconciled,
-  // disk_low, database_down, database_backup, redis_down, login_lockout,
+  // disk_low, database_down, database_backup, redis_down, redis_backup, login_lockout,
   // login_recovery.
   string kind = 2;
 
@@ -1345,7 +1352,8 @@ message GetRedisResponse {
 
 message DeleteRedisRequest {
   string app_id = 1;
-  // Bu sürüm Redis yedekleyemiyor: hazır bir Redis yalnız bu alanla silinir.
+  // Son yedek alınmadan silinsin. Yoksa önce yedek alınır; alınamazsa
+  // hiçbir şey silinmez.
   bool skip_backup = 2;
 }
 
@@ -1355,4 +1363,20 @@ message DeleteRedisResponse {
   string data_volume = 2;
   // REDIS_URL uygulamadan kaldırıldı mı; kullanıcı değiştirdiyse kalır.
   bool url_removed = 3;
+}
+
+message BackupRedisRequest {
+  string app_id = 1;
+}
+
+message BackupRedisResponse {
+  DatabaseBackup backup = 1;
+}
+
+message ListRedisBackupsRequest {
+  string app_id = 1;
+}
+
+message ListRedisBackupsResponse {
+  repeated DatabaseBackup backups = 1;
 }

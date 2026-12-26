@@ -359,7 +359,8 @@ func run() error {
 	databases.CancelJobsOn(shutdown)
 	redis.CancelJobsOn(shutdown)
 	go dbsetup.RunNightly(shutdown,
-		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark, dbsetup.NewNightly(databases, alarms))
+		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark,
+		dbsetup.NewNightly(databases, alarms), dbsetup.NewNightly(redis, alarms))
 
 	startWatchdog(shutdown, beats, db.DB())
 

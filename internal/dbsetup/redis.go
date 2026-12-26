@@ -20,7 +20,6 @@ var redis = engine{
 	minimum:       Limits{MemoryBytes: 128 << 20, CPUMillis: 500},
 	backupAlarm:   alarm.KindRedisBackup,
 	serverSecrets: []string{envAdminPassword, envAppPassword},
-	noBackups:     true,
 	records:       (*store.Store).Redis,
 	secrets:       newRedisSecrets, probe: probeRedis,
 }

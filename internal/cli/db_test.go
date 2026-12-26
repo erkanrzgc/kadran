@@ -147,7 +147,7 @@ func TestDBDeleteTellsWhatIsLeft(t *testing.T) {
 
 func TestDBBackupsList(t *testing.T) {
 	c, out, _ := dbCLI()
-	if code := c.printDBBackups("blog", nil); code != ExitOK || !strings.Contains(out.String(), "NO BACKUPS") {
+	if code := c.printDBBackups(postgresService, "blog", nil); code != ExitOK || !strings.Contains(out.String(), "NO BACKUPS") {
 		t.Errorf("boş liste: çıkış %d, %q", code, out)
 	}
 	b := &kadranv1.DatabaseBackup{
@@ -155,8 +155,8 @@ func TestDBBackupsList(t *testing.T) {
 		TakenAt: timestamppb.New(time.Date(2026, 12, 25, 22, 30, 0, 0, time.UTC)),
 	}
 	c, out, _ = dbCLI()
-	c.printDBBackups("blog", []*kadranv1.DatabaseBackup{b})
-	for _, w := range []string{"20261225T223000Z", humanBytes(2 << 20), "server's own disk"} {
+	c.printDBBackups(postgresService, "blog", []*kadranv1.DatabaseBackup{b})
+	for _, w := range []string{"20261225T223000Z", humanBytes(2 << 20), "server's own disk", "kadran db restore blog"} {
 		if !strings.Contains(out.String(), w) {
 			t.Errorf("listede %q yok:\n%s", w, out)
 		}
@@ -172,7 +172,7 @@ func TestDBUsageErrorsNeverDial(t *testing.T) {
 	for _, args := range [][]string{
 		{"db"}, {"db", "drop", "blog"}, {"db", "create"}, {"db", "status"}, {"db", "delete"}, {"db", "backup"}, {"db", "backups"},
 		{"db", "restore", "blog"}, {"db", "restore", "a", "b", "c", "d"}, {"db", "upgrade"},
-		{"redis"}, {"redis", "backup", "blog"}, {"redis", "create"}, {"redis", "status"}, {"redis", "delete"},
+		{"redis"}, {"redis", "restore", "blog", "x"}, {"redis", "backup"}, {"redis", "backups"}, {"redis", "create"}, {"redis", "status"}, {"redis", "delete"},
 		{"redis", "create", "-memory", "çok", "blog"}, {"redis", "delete", "blog", "sunucu", "-skip-backup"},
 		{"db", "create", "-memory", "çok", "blog"}, {"db", "create", "-cpu-millis", "4294967796", "blog"},
 	} {

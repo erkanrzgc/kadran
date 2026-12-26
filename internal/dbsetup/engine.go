@@ -47,8 +47,6 @@ type engine struct {
 	// sharesImageName, imajın uygulamanın imajlarıyla aynı kalıpta ad aldığını
 	// söyler (kadran/<app_id>:<commit>).
 	sharesImageName bool
-	// noBackups, servisin henüz yedeklenemediğini söyler.
-	noBackups bool
 
 	// records, servisin kontrol düzlemindeki kayıtlarını seçer.
 	records func(*store.Store) *store.Databases

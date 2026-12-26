@@ -283,13 +283,24 @@ wait_for redis_back "$was" && ok "silinen Redis veriyle kalktı" || bad "silinen
 contains "yeniden kurulan Redis de parola istiyor" NOAUTH "$(docker exec "$REDIS" valkey-cli ping 2>&1)"
 contains "app delete doğru komutu söylüyor" "kadran db delete" \
     "$(kadran app delete "$APP" "$TARGET" 2>&1)"
+redis_files() { find "$VOLUMES" -path "*/$APP/redisdump/*.rdb" 2>/dev/null; }
+contains "henüz Redis yedeği yok" "NO BACKUPS" "$(kadran redis backups "$APP" "$TARGET" 2>&1)"
+kadran redis backup "$APP" "$TARGET" >"$WORK/redis-backup" 2>&1
+check "redis backup çıkış kodu" 0 "$?"
+name="$(grep -oE '[0-9]{8}T[0-9]{6}Z' "$WORK/redis-backup" | head -n 1)"
+check "Redis yedeği diskte" "$name.rdb" "$(basename "$(redis_files)")"
+contains "Redis yedeği listede" "$name" "$(kadran redis backups "$APP" "$TARGET" 2>&1)"
 was="$(redis_id)"
+dump_dir="$(dirname "$(redis_files)")"
+chmod 0555 "$dump_dir" # yazılamayan yedek diski
 out="$(kadran redis delete "$APP" "$TARGET" 2>&1)"
-check "yedeksiz silme reddedildi" 1 "$?"
-contains "sebebi söylendi" "-skip-backup" "$out"
+check "yedek alınamayınca Redis silinmedi" 1 "$?"
+contains "sebebi söylendi" "nothing was deleted" "$out"
+chmod 0755 "$dump_dir"
 check "reddedilen silme Redis'e dokunmadı" "$was" "$(redis_id)"
-kadran redis delete -skip-backup "$APP" "$TARGET" >"$WORK/redis-delete" 2>&1
+kadran redis delete "$APP" "$TARGET" >"$WORK/redis-delete" 2>&1
 check "redis delete çıkış kodu" 0 "$?"
+check "son Redis yedeği alındı" 2 "$(redis_files | wc -l)"
 sleep 6 # gözetmen silineni geri getirmemeli
 check "yalnız Postgres kaldı" "$SERVER" "$(docker ps -a --filter "name=^kadran_${APP}_" --format '{{.Names}}')"
 check "Redis verisi diskte" 1 "$(find "$VOLUMES" -path '*/redisdata-*' -name '*.manifest' 2>/dev/null | wc -l)"
@@ -327,7 +338,7 @@ echo "== Kayıtlar"
 kadran audit verify "$TARGET" >"$WORK/verify" 2>&1
 check "iki denetim zinciri de sağlam" 0 "$?"
 if grep -aqF -e "$password" -e "$admin_password" -e "$redis_password" -e "$redis_admin" \
-    "$WORK"/{create,redis-create,redis-delete,restore,upgrade,repair,kadrand.log,exec.log,exec-audit.log}; then
+    "$WORK"/{create,redis-create,redis-backup,redis-delete,restore,upgrade,repair,kadrand.log,exec.log,exec-audit.log}; then
     bad "parola günlükte ya da çıktıda"
 else
     ok "parola günlüklerde ve kurulum çıktısında yok"

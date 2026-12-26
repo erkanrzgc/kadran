@@ -22,6 +22,9 @@ readonly LABEL="kadran.redischeck=$NAME"
 readonly LIMITS=(--cap-drop ALL --security-opt no-new-privileges:true
     --pids-limit 512 --memory 128m --cpus 0.5 --restart no)
 readonly KILL_AFTER=(0.1 0.3 0.6 1 1.5)
+# Ortasında öldürülecek işler yavaşlatılır: hızlı bir makinede öldürmeden
+# bitiyorlardı.
+readonly SLOW=(--cpus 0.05)
 readonly NODE_IMAGE=node:22-slim BULLMQ=5.34.0
 
 secret() { od -An -N16 -tx1 /dev/urandom | tr -d ' \n'; }
@@ -315,7 +318,7 @@ backup_checks() {
     before="$(on_dumps yedek 'sha256sum *.rdb')"
     local killed=0 status
     for after in 0.3 0.6 0.9; do
-        backup yedek 20260103T000000Z --name "$NAME-is$after" >/dev/null 2>&1 &
+        backup yedek 20260103T000000Z "${SLOW[@]}" --name "$NAME-is$after" >/dev/null 2>&1 &
         sleep "$after"
         docker kill "$NAME-is$after" >/dev/null 2>&1 || true
         status=0
@@ -377,7 +380,7 @@ redis.register_function('benim', function() return 7 end)" >/dev/null
     dumps="$(on_dumps donus 'sha256sum *')"
 
     for after in 0.7 1.5 2.5; do
-        load_into yeni 20260101T000000Z "$sum" --name "$NAME-yukle$after" >/dev/null 2>&1 &
+        load_into yeni 20260101T000000Z "$sum" "${SLOW[@]}" --name "$NAME-yukle$after" >/dev/null 2>&1 &
         sleep "$after"
         docker kill "$NAME-yukle$after" >/dev/null 2>&1 || true
         status=0

@@ -262,7 +262,8 @@ load() {
         [[ "$(info_value persistence aof_last_bgrewrite_status)" != err ]] || fail "the data could not be written, is the disk full?"
         sleep 0.2
     done
-    [[ "$(info_value persistence aof_last_bgrewrite_status)" == ok ]] || fail "could not prepare the data"
+    # Döngü iki deneme arasına denk gelip başarısızlığı görmeden çıkabilir.
+    [[ "$(info_value persistence aof_last_bgrewrite_status)" == ok ]] || fail "the data could not be written, is the disk full?"
     stop_private
     [[ -s "$MANIFEST" ]] || fail "could not prepare the data"
     rm -f -- "$DATA/dump.rdb"

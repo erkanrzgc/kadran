@@ -3,6 +3,13 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
+## Unreleased
+
+### Fixed
+
+- `redis restore` on a full disk could stop with a general error instead of asking whether the disk is full
+  (K-172).
+
 ## v0.18.0 — 2026-12-26
 
 An app can now have its own Redis server, with nightly backups, restore and upgrades (K-172). It is

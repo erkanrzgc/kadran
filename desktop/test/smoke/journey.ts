@@ -335,6 +335,12 @@ async function githubJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-github"]');
   await waitFor(win, q('[data-testid="github-not_connected"]'), "GitHub not connected");
   await noHorizontalOverflow(win, "github not connected at 760x520");
+  // Kabul edilen taviz (Ruling 32): Copy adimi GERCEK Windows panosunu okur ve
+  // yazar; once metni saklayip sonda geri yukler (gorsel/dosya icerigi
+  // korunmaz).
+  // Baglanmadan ONCE okunur: PowerShell'in acilmasi saniyeler surebiliyor, kod
+  // ekrani ise sahte sunucunun ikinci yoklamasinda (~6 sn) kapaniyor.
+  const before = readClipboard();
   await click(win, '[data-testid="github-connect"]');
   await waitFor(win, `${q('[data-testid="github-code"] .tile-value')}?.textContent === "WDJB-MJHT"`, "GitHub user code");
   expect((await text(win, '[data-testid="github-open-device"]')).includes("github.com/login/device"), "device page button is missing");
@@ -342,11 +348,6 @@ async function githubJourney(win: Page): Promise<void> {
   await waitFor(win, `${q('[data-testid="github-remaining"]')}?.textContent.includes("Code expires in 1")`, "GitHub code countdown");
   await noHorizontalOverflow(win, "github code at 760x520");
   await screenshot(win, "github-code-760x520");
-  // Kabul edilen taviz (Ruling 32): Copy adimi GERCEK Windows panosunu okur ve
-  // yazar; once metni saklayip sonda geri yukler (gorsel/dosya icerigi
-  // korunmaz). Yalnizca yerel smoke icin; CI'da ya da paylasilan makinede
-  // kosulmaz.
-  const before = readClipboard();
   try {
     await click(win, '[data-testid="github-copy"]');
     await waitFor(win, `${q('[data-testid="github-copy"]')}?.textContent === "Copied"`, "GitHub code copied");

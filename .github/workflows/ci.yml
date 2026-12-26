@@ -294,7 +294,10 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           buf-version: ${{ env.BUF_VERSION }}
 
+      # Masaüstü kurulumu Windows'ta derlenir; onu "Masaüstü (windows)" sınıyor.
       - name: Paketle
+        env:
+          KADRAN_DESKTOP: skip
         run: bash scripts/package-release.sh "$RUNNER_TEMP/rel" "ci-${GITHUB_SHA::12}"
 
       - name: Paketin içeriği
@@ -621,18 +624,33 @@ jobs:
       - name: Duman testi (gerçek pencere, sahte sunucu)
         working-directory: desktop
         run: node scripts/smoke.ts
+      # Sabit sürüm ve özet: kurulum dosyası NSIS'e göre değişir, dist.ts de
+      # başka sürümü reddeder. Özet winget kaydındakiyle aynı.
+      - name: NSIS 3.13
+        shell: bash
+        run: |
+          set -euo pipefail
+          f="$RUNNER_TEMP/nsis-setup.exe"
+          curl -fsSL --retry 5 --retry-all-errors -o "$f" "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13-setup.exe"
+          echo "db9a1038bbc0e53fef24f423fd609979bd578e942f1be1198db186d1c42652a3 *$f" | sha256sum -c -
+          MSYS_NO_PATHCONV=1 "$f" /S
+          [ "$("/c/Program Files (x86)/NSIS/makensis.exe" -VERSION)" = v3.13 ]
       - name: Paket (imzasız)
         working-directory: desktop
         run: npm run dist
+      - name: Kurulum dosyası (gerçek kurulum, güncelleme, kaldırma)
+        working-directory: desktop
+        run: npm run check:installer
       - name: Paketin içeriği
         working-directory: desktop
         shell: bash
         run: |
           set -euo pipefail
-          for f in dist/Kadran.exe dist/THIRD_PARTY_NOTICES.txt; do
+          for f in dist/Kadran.exe dist/THIRD_PARTY_NOTICES.txt dist/Kadran-Setup.exe; do
             test -f "$f" || { echo "::error::pakette yok: $f"; exit 1; }
           done
           grep -q "github.com/wailsapp/wails/v2@" dist/THIRD_PARTY_NOTICES.txt || { echo "::error::Wails'in lisansı bildirimde yok"; exit 1; }
+          grep -q "^NSIS v3.13 " dist/THIRD_PARTY_NOTICES.txt || { echo "::error::NSIS'in lisansı bildirimde yok"; exit 1; }
 
   # ══════════════════════════════════════════════════════════════════
   #  Değişiklik türü: hangi mutasyon betikleri koşacak?

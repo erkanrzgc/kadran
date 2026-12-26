@@ -13511,3 +13511,19 @@ Canlı yükseltme (26 Aralık, v0.16.0'dan, kullanıcı onaylı; siteler 0,25 sn
 - Uçtan uca testte `redis upgrade` aynı commit'le koşuyor: yedek, değiştirme ve geri dönme yalnız sahte yürütücüyle sınandı.
 - Yükleme işi diski boşaltmaya başladığını kendisi bildirir (`emptied`); kadrand başarısız yüklemenin diskini yalnız o zaman temizler.
   Yoksa reddedilen bir yedeğin ardından gelen temizlik, eş diskteki önceki veriyi silerdi.
+
+## K-173 — Masaüstü kurulum dosyası (2026-12-26)
+
+Tasarım: [2026-12-26-masaustu-kurulum-design.md](specs/2026-12-26-masaustu-kurulum-design.md). Kurulum dosyası biçimini kullanıcı
+seçti; çıplak `.exe` + tek satır kurulum önerilmişti.
+
+- **`Kadran-Setup.exe`, NSIS 3.13.** Yalnız bu kullanıcıya kurar, yönetici izni istemez. İmza yok: SignPath'in ücretsiz programı
+  imzalanacak biçimde önceki bir yayın istiyor.
+- **Dizin `Programs\KadranDesktop`.** CLI `Programs\kadran`'da ve Windows büyük/küçük harf ayırmıyor.
+- **Çıkış 0 kurulduğunu kanıtlamıyordu.** Denemede `Kadran.exe` kilitliyken sessiz kurulum dosyayı atlayıp 0 verdi. Betik artık
+  dosyayı yazmak için açmayı dener; açamazsa hiçbir şeye dokunmadan 2 verir. `check-installer.ts` bunu gerçekten çalışan bir süreçle sınar.
+- **Yeni ikili yanına açılır, sonra yer değiştirir**: disk dolarsa eski sürüm sağlam kalsın diye. Dolu diskte denenmedi.
+- **Sürüm bilgisi `.syso`'da ve yalnız paketlenen ikilide.** `go build -overlay` `.syso`'yu değiştirmiyor (ölçüldü: derleme 0 verdi,
+  işaret ikilide yoktu). `dist.ts` dosyayı derleme süresince değiştirip geri koyar.
+- **Yayın betiği masaüstünü Windows'ta derler**, başka yerde `KADRAN_DESKTOP=skip` denmedikçe durur.
+- Ölçülmedi: SmartScreen uyarısı, Windows 10, WebView2'si olmayan makine.

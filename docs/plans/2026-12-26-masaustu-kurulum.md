@@ -30,10 +30,10 @@
 
 ## Adımlar
 
-- [ ] **1. `winres`: sürüm bilgisi.** `Build(ico, manifest []byte, info *VersionInfo)`, `ParseVersion(string) [4]uint16`, komut
+- [x] **1. `winres`: sürüm bilgisi.** `Build(ico, manifest []byte, info *VersionInfo)`, `ParseVersion(string) [4]uint16`, komut
   `internal/winres/stamp`. Test: tür 16 kaynağı, alanlar, belirlenimcilik, nil iken bugünkü baytlar.
-- [ ] **2. `installer/kadran.nsi`, `scripts/dist.ts`, `scripts/check-installer.ts`.** Önce denetim. `dist.ts` sürümü
+- [x] **2. `installer/kadran.nsi`, `scripts/dist.ts`, `scripts/check-installer.ts`.** Önce denetim. `dist.ts` sürümü
   `KADRAN_VERSION`'dan alır, yoksa `git describe`. NSIS lisansı bildirim dosyasına girer. Kurulum gerçek ekranda bakılır.
-- [ ] **3. `package-release.sh` ve CI.** İki temiz klonda aynı SHA256SUMS.
-- [ ] **4. README, rehber, CHANGELOG, K-173.**
+- [x] **3. `package-release.sh` ve CI.** İki temiz klonda aynı SHA256SUMS.
+- [x] **4. README, rehber, CHANGELOG, K-173.**
 - [ ] **5. Mutasyon, bağımsız inceleme, PR.**

@@ -13416,6 +13416,10 @@ uygulamanın kaydını sildi.
 Tasarım: `docs/specs/2026-12-25-uygulama-redis-design.md` (kullanıcı onayı 25 Aralık; denemenin ölçümleri orada). Kalıcı veri,
 Valkey, dört PR; yedek ve geri yükleme olmadan yayınlanmaz.
 
+**Durum:** dördü de main'de: ortak çekirdek PR #57 → `78fa3fb`, kurulum PR #58 → `d17bdd9`, yedek PR #59 → `e8e33ac`, geri
+yükleme ve sürüm geçişi PR #60 → `7053873` (26 Aralık, her birinde CI yeşil). v0.18.0'a giriyor. Geri yükleme CI'da gerçek
+kadrand ile ilk koşuda geçti. Canlı sunucuda denenmedi.
+
 **PR 1, ortak çekirdek (dal `app-redis`).** Redis bu PR'da kurulamaz.
 
 - Postgres'e özgü değerler `dbsetup.engine` yapısında; yeni paket yok. Kayıt tablosu ve `Restore` hâlâ yalnız Postgres için.

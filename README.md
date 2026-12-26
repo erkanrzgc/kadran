@@ -21,9 +21,8 @@
 
 > [!NOTE]
 > **Pre-release.** The core deployment loop is complete and serves a real site on a live
-> server. Changes in the current quality upgrade are verified locally and in synthetic
-> integration tests; a fresh production upgrade is still to be validated. Kadran is
-> maintained by one person, some server-side messages are still in
+> server. App databases and Redis servers are tested against real Docker but have not run on
+> a live server yet. Kadran is maintained by one person, some server-side messages are still in
 > Turkish, and the [known gaps](#known-gaps) matter for production use. Read them first.
 >
 > The project was called Panely until October 2026. Since v0.4.0 every name on the server
@@ -738,7 +737,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      KADRAN_VERSION: v0.17.0  # the release your server runs
+      KADRAN_VERSION: v0.18.0  # the release your server runs
     steps:
       - name: Download and verify kadran
         working-directory: ${{ runner.temp }}

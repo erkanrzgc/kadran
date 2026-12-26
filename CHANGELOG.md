@@ -3,6 +3,37 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
+## v0.18.0 — 2026-12-26
+
+An app can now have its own Redis server, with nightly backups, restore and upgrades (K-172). It is
+tested against real Docker, including killing the work halfway, but it has not run on a live server
+yet: try it with data you can afford to lose first. The protocol stays 3, so this client works with a
+v0.17.0 server and a v0.17.0 client works with a v0.18.0 server; the `redis` commands need v0.18.0 on
+both sides. The upgrade does not restart the reverse proxy. The
+desktop app is still not among the release files: build it from source in `desktop/` (see the
+[desktop guide](docs/guides/desktop.md)).
+
+### Added
+
+- **A Redis server per app** (K-172). `kadran redis create <app>` builds a [Valkey](https://valkey.io) 9 image
+  (the open-source fork of Redis) on the server, starts it on the app's own network and adds `REDIS_URL`. No
+  port is opened and other apps cannot reach it. Data is kept on disk and survives restarts; a crash can lose
+  about the last second of writes. `redis status` and `redis delete` show and remove it; the data files stay
+  on disk.
+- Nightly Redis backups, seven kept, with a `redis_backup` alarm when one fails or is overdue. `redis backup`
+  takes one now, `redis backups` lists them (K-172).
+- `redis restore <app> <backup>` loads a backup into a second volume, backs the current data up and switches to
+  it. If Redis does not come up it goes back. What the app writes during the switch is left behind: read
+  [App Redis](README.md#app-redis) before you rely on it (K-172).
+- `redis upgrade <app>` moves Redis to the image of the server's version and goes back if it does not start
+  (K-172).
+- A `redis_down` alarm when a Redis server does not stay up (K-172).
+
+### Changed
+
+- The volume backup leaves out the live data directories of these Redis servers and carries their backups
+  instead. Install the new `kadran-volume-backup.sh` if you set it up by hand (K-172).
+
 ## v0.17.0 — 2026-12-25
 
 An app can now have its own Postgres database, with nightly backups, restore and upgrades (K-171).

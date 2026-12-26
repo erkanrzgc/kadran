@@ -3,7 +3,12 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
-## Unreleased
+## v0.19.0 — 2026-12-26
+
+The desktop app can now be downloaded: `Kadran-Setup.exe` installs it on 64-bit Windows 10 or newer (K-173).
+Until now it had to be built from source. Installing, updating and uninstalling were tested on Windows 11 and on
+the Windows CI machine, not on Windows 10. The protocol stays 3, so this version works with v0.18.0 clients and
+servers. On the server only a Redis message changed; the upgrade does not restart the reverse proxy.
 
 ### Added
 

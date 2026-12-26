@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.renderer.json",
     "build": "vite build",
     "e2e": "node scripts/smoke.ts",
-    "dist": "npm run build && node scripts/dist.ts"
+    "dist": "npm run build && node scripts/dist.ts",
+    "check:installer": "node scripts/check-installer.ts"
   },
   "dependencies": {
     "react": "19.3.0",

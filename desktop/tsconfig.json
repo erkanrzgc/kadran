@@ -22,5 +22,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src/shared/**/*.ts", "scripts/smoke.ts", "scripts/dist.ts", "test/smoke/**/*.ts"]
+  "include": ["src/shared/**/*.ts", "scripts/smoke.ts", "scripts/dist.ts", "scripts/check-installer.ts", "test/smoke/**/*.ts"]
 }

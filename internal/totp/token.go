@@ -11,13 +11,17 @@ import (
 )
 
 const (
-	// TokenLifetime, bir girişin geçerli kaldığı süre (bir iş günü).
+	// TokenLifetime, bir girişin varsayılan süresi (bir iş günü); bkz. Policy.
 	TokenLifetime = 8 * time.Hour
 	// TokenKeySize, jeton imza anahtarının bayt uzunluğu.
 	TokenKeySize = 32
 	// SessionMetadataKey, jetonun gRPC'de taşındığı metadata anahtarı.
 	// İstemci yazar, kadrand okur; tek kaynak burası.
 	SessionMetadataKey = "kadran-session"
+	// CodeMetadataKey ve RecoveryMetadataKey, geri alınamaz bir işlemle
+	// birlikte gönderilen taze kanıt (K-177). Yalnız biri gönderilir.
+	CodeMetadataKey     = "kadran-code"
+	RecoveryMetadataKey = "kadran-recovery-code"
 
 	tokenVersion = "v1"
 )

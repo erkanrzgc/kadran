@@ -20,7 +20,11 @@ CLI=internal/client/session.go
 RST=cmd/kadrand/totpreset.go
 KCL=internal/cli/totp.go
 KQR=internal/cli/qr.go
-FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR"
+POL=internal/totp/policy.go
+SPO=internal/store/totp_policy.go
+FRE=internal/api/freshcode.go
+SPA=internal/api/sessionpolicy.go
+FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR $POL $SPO $FRE $SPA"
 PKGS="./internal/totp/ ./internal/store/ ./internal/api/"
 
 BAK=$(mktemp -d)
@@ -242,6 +246,35 @@ mutate "etikette kurulum tarihi yok (yeniden kurulum aynı adlı kayıt bırakı
 
 mutate "etiketteki gün UTC değil, sunucunun yerel saati" "$HND" \
     "s=s.replace('now.UTC().Format(time.DateOnly)','now.Format(time.DateOnly)',1)"
+
+echo "== Oturum seçenekleri (K-177) =="
+
+mutate "bilinmeyen politika 7 gün sayılıyor" "$POL" \
+    "s=s.replace('if p == PolicySevenDays {\n\t\treturn sevenDays','if p != PolicyEightHours {\n\t\treturn sevenDays',1)"
+
+mutate "seçenek değişince eski jetonlar yaşıyor" "$SPO" \
+    "s=s.replace('generation = generation + 1','generation = generation',1)"
+
+mutate "TOTP kapalıyken seçenek yazılıyor" "$SPO" \
+    "s=s.replace('WHERE id = 1 AND secret IS NOT NULL','WHERE id = 1',1)"
+
+mutate "silme taze kod istemiyor" "$SES" \
+    "s=s.replace('return s.checkFreshCode(ctx, id.Fingerprint, method, st)','return nil',1)"
+
+mutate "sınıflanmamış yöntem kodsuz geçiyor" "$FRE" \
+    "s=s.replace('return needs || !listed','return needs && listed',1)"
+
+mutate "8 saatlik oturumda da kod isteniyor" "$FRE" \
+    "s=s.replace('st.Policy == totp.PolicyEightHours || !needsFreshCode(method)','!needsFreshCode(method)',1)"
+
+mutate "birden çok koddan ilki deneniyor" "$FRE" \
+    "s=s.replace('if len(v) != 1 {','if len(v) == 0 {',1)"
+
+mutate "seçenek taze kodsuz değişiyor" "$SPA" \
+    "s=s.replace('if err := s.stepUp(ctx, \"session.policy\", msgPolicyCode, fp, st, p, now); err != nil {','if err := s.stepUp(ctx, \"session.policy\", msgPolicyCode, fp, st, p, now); false {',1)"
+
+mutate "giriş seçeneğin süresini kullanmıyor" "$HND" \
+    "s=s.replace('now.Add(p.Lifetime())','now.Add(totp.TokenLifetime)',1)"
 
 restore
 if [[ $fail -ne 0 ]]; then

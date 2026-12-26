@@ -138,6 +138,10 @@ var sessionErrorPrefixes = []string{"TOTP is on", "session expired", "invalid se
 // ("could not get apps: %w") ve status.FromError sarılmış hatada mesajı
 // tüm metin yapar, önek eşleşmezdi.
 func IsSessionError(err error) bool {
+	return unauthenticatedWith(err, sessionErrorPrefixes...)
+}
+
+func unauthenticatedWith(err error, prefixes ...string) bool {
 	var gs interface{ GRPCStatus() *status.Status }
 	if !errors.As(err, &gs) {
 		return false
@@ -146,12 +150,22 @@ func IsSessionError(err error) bool {
 	if st.Code() != codes.Unauthenticated {
 		return false
 	}
-	for _, p := range sessionErrorPrefixes {
+	for _, p := range prefixes {
 		if strings.HasPrefix(st.Message(), p) {
 			return true
 		}
 	}
 	return false
+}
+
+// freshCodePrefix, kadrand'nin taze kod isteğinin başı
+// (internal/api/freshcode.go).
+const freshCodePrefix = "fresh code needed"
+
+// IsFreshCodeError, işlemin yeni bir TOTP kodu istediğini söyler. Oturum
+// geçerli: çözüm yeniden giriş değil, işlemi kodla yinelemek.
+func IsFreshCodeError(err error) bool {
+	return unauthenticatedWith(err, freshCodePrefix)
 }
 
 // SetSession, sonraki çağrılara eklenecek jetonu ayarlar; boş dize jetonu

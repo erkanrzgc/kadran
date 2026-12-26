@@ -27,6 +27,7 @@ type TOTPState struct {
 	TokenKey         []byte
 	PrevTokenKey     []byte // önceki onayın anahtarı; yalnız tanımak için
 	Generation       int64
+	Policy           totp.Policy
 	PendingSecret    []byte
 	PendingCreatedAt time.Time
 }
@@ -47,10 +48,10 @@ func (s *Store) TOTP(ctx context.Context) (TOTPState, error) {
 	var st TOTPState
 	var confirmed, pendingAt sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `
-		SELECT secret, confirmed_at, last_step, token_key, prev_token_key, generation,
+		SELECT secret, confirmed_at, last_step, token_key, prev_token_key, generation, session_policy,
 		       pending_secret, pending_created_at
 		FROM totp WHERE id = 1`).Scan(
-		&st.Secret, &confirmed, &st.LastStep, &st.TokenKey, &st.PrevTokenKey, &st.Generation,
+		&st.Secret, &confirmed, &st.LastStep, &st.TokenKey, &st.PrevTokenKey, &st.Generation, &st.Policy,
 		&st.PendingSecret, &pendingAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return TOTPState{}, nil

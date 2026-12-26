@@ -179,6 +179,12 @@ func (s *stubService) GetTotpStatus(
 	return nil, errors.New("stubService: GetTotpStatus beklenmiyordu")
 }
 
+func (s *stubService) SetSessionPolicy(
+	context.Context, *kadranv1.SetSessionPolicyRequest,
+) (*kadranv1.SetSessionPolicyResponse, error) {
+	return nil, errors.New("stubService: SetSessionPolicy beklenmiyordu")
+}
+
 func (s *stubService) Ping(context.Context, *kadranv1.PingRequest) (*kadranv1.PingResponse, error) {
 	s.pingCalls++
 	return &kadranv1.PingResponse{

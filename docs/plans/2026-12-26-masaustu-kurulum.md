@@ -36,4 +36,4 @@
   `KADRAN_VERSION`'dan alır, yoksa `git describe`. NSIS lisansı bildirim dosyasına girer. Kurulum gerçek ekranda bakılır.
 - [x] **3. `package-release.sh` ve CI.** İki temiz klonda aynı SHA256SUMS.
 - [x] **4. README, rehber, CHANGELOG, K-173.**
-- [ ] **5. Mutasyon, bağımsız inceleme, PR.**
+- [x] **5. Mutasyon, bağımsız inceleme, PR.**

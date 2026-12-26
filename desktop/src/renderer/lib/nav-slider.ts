@@ -35,3 +35,8 @@ export function slideBox(container: RectLike, border: Edge, item: RectLike, scro
     height: item.height,
   };
 }
+
+/** Altta sabit Ayarlar ile diğer satırlar arasında kayma yok. */
+export function crossfade(from: string, to: string): boolean {
+  return !!from && !!to && from !== to && (from === "settings" || to === "settings");
+}

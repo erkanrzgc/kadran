@@ -30,7 +30,11 @@ export function useFleet(profiles: readonly Profile[], foreground: boolean): Fle
         const next: CardData =
           status.status === "rejected"
             ? { failure: errorText(status.reason) }
-            : { status: status.value, ...(apps.status === "fulfilled" ? { apps: apps.value } : {}), ...(alarms.status === "fulfilled" ? { alarms: alarms.value } : {}) };
+            : {
+                status: status.value,
+                ...(apps.status === "fulfilled" ? { apps: apps.value } : { appsFailure: errorText(apps.reason) }),
+                ...(alarms.status === "fulfilled" ? { alarms: alarms.value } : { alarmsFailure: errorText(alarms.reason) }),
+              };
         setData((prev) => new Map(prev).set(target, next));
       }),
     [flight],

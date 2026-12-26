@@ -12,6 +12,8 @@ import {
   cardOf,
   classifyFailure,
   coverage,
+  recordResults,
+  listState,
   diskUsedPercent,
   mergeOperations,
   orderByProvider,
@@ -63,7 +65,7 @@ test("kart tonu: alarm ya da erişilemeyen denetçi uyarıdır, sağlıklı olma
 test("root ile çalışan bozuk kurulum yeşil görünmez", () => {
   const card = cardOf(profile("a"), { status: status({ running_as_user: "root" }), apps: apps(0), alarms: alarms(0) });
   assert.equal(card.tone, "bad");
-  assert.deepEqual(summarize([card]), { servers: 1, ready: 0, warning: 0, signIn: 0, failed: 1, apps: 0 });
+  assert.deepEqual(summarize([card]), { servers: 1, ready: 0, warning: 0, signIn: 0, failed: 1, apps: 0, appsPartial: false });
 });
 
 test("alarm listesi okunamazsa kart 'alarm yok' iddia etmez", () => {
@@ -75,10 +77,10 @@ test("alarm listesi okunamazsa kart 'alarm yok' iddia etmez", () => {
 
 test("toplu liste okunamayanı adıyla söyler, yüklenirken 'yok' demez", () => {
   const noAlarms = cardOf(profile("a"), { status: status(), apps: apps(1) });
-  assert.deepEqual(coverage([noAlarms, ready("b")], "alarms"), { loading: false, unread: ["a"] });
+  assert.deepEqual(coverage([noAlarms, ready("b")], "alarms"), { loading: false, unread: [{ name: "a", target: "a", reason: "unreachable" }] });
   assert.deepEqual(coverage([noAlarms, ready("b")], "apps"), { loading: false, unread: [] });
   const down = cardOf(profile("c"), { failure: "refused" });
-  assert.deepEqual(coverage([down], "apps"), { loading: false, unread: ["c"] });
+  assert.deepEqual(coverage([down], "apps"), { loading: false, unread: [{ name: "c", target: "c", reason: "unreachable" }] });
   assert.deepEqual(coverage([cardOf(profile("d"), {})], "apps"), { loading: true, unread: [] });
 });
 
@@ -111,7 +113,7 @@ test("elle bozulmuş sağlayıcı adı uygulamayı düşürmez", () => {
 
 test("özet yalnız okunabilenleri sayar", () => {
   const s = summarize([ready("a"), ready("b", undefined, 1), cardOf(profile("c"), { failure: "refused" }), cardOf(profile("d"), { failure: '"kadran login"' })]);
-  assert.deepEqual(s, { servers: 4, ready: 1, warning: 1, signIn: 1, failed: 1, apps: 2 });
+  assert.deepEqual(s, { servers: 4, ready: 1, warning: 1, signIn: 1, failed: 1, apps: 2, appsPartial: true });
 });
 
 test("sürüm farkı: yalnız sunucu istemciden eskiyse, 'dev' derlemede susar", () => {
@@ -148,4 +150,36 @@ test("denetim hedefinden uygulama adı", () => {
   assert.equal(appOfTarget("app/blog"), "blog");
   assert.equal(appOfTarget("host"), "host");
   assert.equal(appOfTarget(""), "");
+});
+
+test("bilinmeyen toplam sıfır değildir, kısmi sıfır da belirtilir", () => {
+  const unknown = cardOf(profile("a"), { status: status() });
+  const empty = cardOf(profile("b"), { status: status(), apps: apps(0) });
+  assert.equal(summarize([]).apps, null);
+  assert.equal(summarize([unknown, cardOf(profile("c"), { failure: "kadran login" })]).apps, null);
+  assert.equal(summarize([empty, unknown]).apps, 0);
+  assert.equal(summarize([empty, unknown]).appsPartial, true);
+});
+
+test("listeye özgü oturum hatası ve birden fazla giriş hedefi korunur", () => {
+  const a = cardOf(profile("a"), { status: status(), appsFailure: "kadran login" });
+  const b = cardOf(profile("b"), { failure: "kadran login" });
+  const { unread } = coverage([a, b], "apps");
+  assert.deepEqual(unread.map((x) => [x.target, x.reason]), [["a", "totp"], ["b", "totp"]]);
+  assert.equal(coverage([a], "alarms").unread[0]?.reason, "unreachable");
+  assert.equal(listState(0, true, unread), "loading");
+  assert.equal(listState(0, false, []), "empty");
+  assert.equal(listState(0, false, unread), "totp");
+  assert.equal(listState(0, false, coverage([a], "alarms").unread), "unreachable");
+  assert.equal(listState(1, false, unread), "table");
+  assert.equal(listState(1, true, []), "table");
+});
+
+test("denetim hatası hedef ve sebebiyle kalır", () => {
+  const results = recordResults(["a", "b"], [
+    { status: "fulfilled", value: { target: "a", records: [] } },
+    { status: "rejected", reason: new Error("kadran login") },
+  ]);
+  assert.deepEqual(results.failed, [{ target: "b", message: "kadran login" }]);
+  assert.equal(results.servers[0]?.target, "a");
 });

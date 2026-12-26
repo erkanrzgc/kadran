@@ -11,7 +11,7 @@ import { useAppearance } from "./appearance/AppearanceProvider.tsx";
 import { useT } from "./i18n/I18nProvider.tsx";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
-import { isLoginLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { isLoginLine, loginDraft, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
 import { useServer } from "./hooks/useServer.ts";
@@ -239,8 +239,20 @@ export function App() {
     const profile = profiles.find((p) => p.target === target);
     if (profile) openDialog({ kind: "edit", profile });
   };
-  const fleetActions = { onOpen: (target: string) => void openServer(target), onNewApp: newApp, onEdit: editServer, onAdd: () => openDialog({ kind: "add" }) };
-  const listProps = { profiles, cards, onOpen: (target: string, next?: ServerView) => void openServer(target, next) };
+  const [promptFocus, setPromptFocus] = useState(0);
+  const onLogin = (name: string) => {
+    const draft = loginDraft(name, consoleApi);
+    if (!consoleShown) updateAppearance({ consoleOpen: true });
+    if (!draft) {
+      toast("fleet.console_busy");
+      return;
+    }
+    setTarget((c) => nextTarget(c, { kind: "use", server: draft.server }));
+    consoleApi.edit(draft.line);
+    setPromptFocus((n) => n + 1);
+  };
+  const fleetActions = { onLogin, onOpen: (target: string) => void openServer(target), onNewApp: newApp, onEdit: editServer, onAdd: () => openDialog({ kind: "add" }) };
+  const listProps = { profiles, cards, onLogin, onServers: () => navigate("servers"), onOpen: (target: string, next?: ServerView) => void openServer(target, next) };
   const clientVersion = version?.version ?? null;
   const ready = active !== null && server.state.target === active && server.state.status !== null;
 
@@ -291,7 +303,7 @@ export function App() {
             </div>
             </>
           )}
-          <ConsolePanel api={consoleApi} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />
+          <ConsolePanel promptFocus={promptFocus} api={consoleApi} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />
         </div>
       </div>
       {dialog ? <ServerDialog profile={dialog.kind === "edit" ? dialog.profile : null} pending={dialogPending} error={dialogError} onSubmit={(draft) => void submitDialog(draft)} onClose={() => setDialog(null)} /> : null}

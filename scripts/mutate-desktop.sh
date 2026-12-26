@@ -39,6 +39,7 @@ FILES=(
     src/renderer/lib/nav-slider.ts
     src/renderer/lib/fleet.ts
     src/renderer/lib/providers.ts
+    src/renderer/lib/consoleTarget.ts
     src/renderer/lib/audit-window.ts
     src/renderer/lib/health.ts
     src/renderer/lib/fleet-follow.ts
@@ -179,7 +180,7 @@ mutate_in src/renderer/lib/theme-switch.ts "renkler animasyonsuz hesaplanmadan s
 mutate_in src/renderer/styles/base.css "geçiş sınıfı animasyonu kapatmıyor" \
     "s=s.replace(':root.theme-switching *::after { transition: none !important; }',':root.theme-switching *::after { }',1)"
 mutate_in src/renderer/styles/layout.css "seçili satırın camı ilk açılışta da kayıyor" \
-    "s=s.replace('.nav-pill { position: absolute; top: 0;','.nav-pill { transition: transform 220ms; position: absolute; top: 0;',1)"
+    "s=s.replace('.nav-pill { position: absolute; top: 0;','.nav-pill { transition: transform 190ms; position: absolute; top: 0;',1)"
 mutate_in src/renderer/styles/layout.css "satır kendi zeminini alıyor (gösterge ile iki zemin)" \
     "s=s.replace('.nav-item:not(:disabled):hover { color: var(--fg); }','.nav-item:not(:disabled):hover { color: var(--fg); background: var(--flat); }',1)"
 mutate_in src/renderer/lib/nav-slider.ts "gösterge kabın kenarlığını düşmüyor (panelde 1 px kayık)" \
@@ -192,16 +193,31 @@ mutate_in src/renderer/styles/layout.css "KADRAN panelle hizasız (şerit yükse
     "s=s.replace('padding: 48px 16px 0;','padding: 0 16px;',1)"
 
 echo "== Filo doğruluğu =="
+mutate_in src/renderer/lib/fleet.ts "bilinmeyen toplam sıfır" \
+    "s=s.replace('counts.length === 0 ? null','counts.length === 0 ? 0',1)"
+mutate_in src/renderer/lib/fleet.ts "eksik toplam tam görünüyor" \
+    "s=s.replace('counts.length > 0 && counts.length < cards.length','false',1)"
+mutate_in src/renderer/lib/fleet.ts "okunamayan liste boş görünüyor" \
+    "s=s.replace('if (!unread.length)','if (unread.length >= 0)',1)"
+mutate_in src/renderer/lib/fleet.ts "denetim hatasının sebebi kayboluyor" \
+    "s=s.replace('message: errorText(r.reason)','message: \"\"',1)"
+mutate_in src/renderer/lib/fleet.ts "listeye özel giriş hatası kayboluyor" \
+    "s=s.replace('c.appsFailure : c.alarmsFailure','null : c.alarmsFailure',1)"
+mutate_in src/renderer/lib/nav-slider.ts "Ayarlardan çıkınca gösterge boşlukta kayıyor" \
+    "s=s.replace('from === \"settings\" || to === \"settings\"','to === \"settings\"',1)"
+
 mutate_in src/renderer/lib/fleet.ts "bozuk kurulum yeşil görünüyor" \
     "s=s.replace('state === \"unreachable\" || isBrokenInstall(data.status)','state === \"unreachable\"',1)"
 mutate_in src/renderer/lib/fleet.ts "okunamayan alarm listesi sağlıklı sayılıyor" \
     "s=s.replace(' && data.alarms !== undefined && data.alarms.alarms.length === 0',' && (data.alarms?.alarms.length ?? 0) === 0',1)"
 mutate_in src/renderer/lib/fleet.ts "okunamayan sunucu toplu listede gizleniyor" \
-    "s=s.replace('unread: cards.filter((c) => c.state !== \"loading\" && c[list] === null).map((c) => c.profile.name),','unread: [],',1)"
+    "s=s.replace('c.state !== \"loading\" && c[list] === null','c.state !== \"loading\" && c[list] !== null',1)"
 mutate_in src/renderer/lib/fleet.ts "adında totp geçen sunucu giriş istiyor sanılıyor" \
     "s=s.replace('message.includes(\"kadran login\")','/totp|kadran login/i.test(message)',1)"
 mutate_in src/renderer/lib/providers.ts "__proto__ sağlayıcı nesneye düşüyor" \
-    "s=s.replace('const known = PROVIDERS.get(provider);','const known = (Object.fromEntries(PROVIDERS) as Record<string, { name: string; color: string }>)[provider];',1)"
+    "s=s.replace('const known = PROVIDERS.get(provider);','const known = (Object.fromEntries(PROVIDERS) as Record<string, { name: string; color: string; ink?: string }>)[provider];',1)"
+mutate_in src/renderer/lib/consoleTarget.ts "giriş düğmesi geçmişin altındaki taslağı siliyor" \
+    "s=s.replace('[state.line, state.draft]','[state.line]',1)"
 
 echo "== Ekran mantığı =="
 mutate_in src/renderer/lib/audit-window.ts "son kayıtlar en eskiyi gösteriyor" \

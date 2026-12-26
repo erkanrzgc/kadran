@@ -5,6 +5,13 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **A Windows setup file for the desktop app** (K-173). `Kadran-Setup.exe` is now among the release files: it
+  installs for your account only, needs no administrator rights, adds a Start menu shortcut and updates an
+  installed copy in place. Uninstalling keeps your saved servers, settings and SSH keys. It is not code-signed
+  yet, so Windows may warn about an unknown publisher.
+
 ### Fixed
 
 - `redis restore` on a full disk could stop with a general error instead of asking whether the disk is full

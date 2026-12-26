@@ -13,6 +13,7 @@
 # Çıktı:
 #   kadran-<sürüm>-<os>-<arch>[.exe]           iş istasyonu aracı, 5 platform
 #   kadran-server-<sürüm>-linux-<arch>.tar.gz  sunucu ikilileri + lisanslar
+#   Kadran-Setup.exe                            masaüstü kurulumu (K-173), yalnız Windows'ta
 #   LICENSE, THIRD_PARTY_LICENSES.txt           tek başına ikililer için
 #   SHA256SUMS
 #
@@ -22,6 +23,9 @@
 # Paket DETERMİNİSTİK: ad sırası, sabit zaman (commit'in), sabit sahip ve
 # kip, gzip başlığında ad/zaman yok. Aynı commit'ten iki koşu aynı
 # SHA256SUMS'u vermeli; yayından önce bu karşılaştırılıyor (K-118).
+# Masaüstü yalnız Windows'ta derlenir (node ve NSIS ister). Başka yerde betik
+# DURUR: eksik dosyalı bir yayın sessizce çıkmasın. Yayın olmayan bir koşu
+# (CI'ın Linux işi) bunu KADRAN_DESKTOP=skip ile açıkça söyler.
 set -euo pipefail
 
 OUT="${1:?kullanım: package-release.sh <boş çıktı dizini> <sürüm>}"
@@ -29,6 +33,14 @@ V="${2:?sürüm (ör. v0.3.0)}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 die() { printf 'package-release: %s\n' "$*" >&2; exit 1; }
+
+# Dosya özelliklerindeki sayılar bu biçimden okunur (K-173); "0.19.0" sessizce 0.0.0.0 verirdi.
+[[ $V =~ ^(v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?|ci-[0-9a-f]+)$ ]] || die "sürüm vX.Y.Z olmalı: $V"
+
+case "$(uname -s)" in MINGW*|MSYS*) windows=1 ;; *) windows= ;; esac
+desktop="${KADRAN_DESKTOP:-build}"
+[ "$desktop" = build ] || [ "$desktop" = skip ] || die "KADRAN_DESKTOP build ya da skip olabilir: $desktop"
+[ "$desktop" = skip ] || [ -n "$windows" ] || die "masaüstü yalnız Windows'ta derlenir; yayın değilse KADRAN_DESKTOP=skip"
 
 # Yayın = commit: kirli ağaçtan paket yok.
 [ -z "$(git status --porcelain)" ] || die "çalışma ağacı temiz değil"
@@ -96,6 +108,12 @@ surum="$("$OUT/kadran-$V-$(go env GOHOSTOS)-$(go env GOHOSTARCH)$ext" version | 
 for satir in "server bundle linux/amd64 sha256 $amd64" "server bundle linux/arm64 sha256 $arm64"; do
     grep -qxF "$satir" <<<"$surum" || die "client version does not print: $satir"
 done
+
+# Ad sürümsüz: README'deki releases/latest/download/ bağlantısı kalıcı kalır.
+if [ "$desktop" = build ]; then
+    (cd desktop && npm ci --no-audit --no-fund && KADRAN_VERSION="$V" npm run dist)
+    cp desktop/dist/Kadran-Setup.exe "$OUT/"
+fi
 
 (cd "$OUT" && sha256sum -- * > SHA256SUMS)
 echo "commit: $COMMIT"

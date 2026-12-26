@@ -103,6 +103,12 @@ If the installer says its directory is not on your `PATH`, run the line it print
 server once with plain `ssh` before step 2, to check and accept its host key: Kadran never prompts,
 so an unknown host key stops it.
 
+**Desktop app (Windows 10/11, 64-bit, from v0.19.0).** Download
+[`Kadran-Setup.exe`](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) and run it.
+It installs for your account only and needs no administrator rights. The file is not code-signed yet, so
+Windows may warn about an unknown publisher; the [desktop guide](docs/guides/desktop.md#kurulum) shows how to
+compare it with the release's `SHA256SUMS` first. The app manages servers; `bootstrap` still runs in the CLI.
+
 Point the domain's DNS at the server first, so that Let's Encrypt can reach it. [Domain setup guide](docs/guides/domains.md) covers ~50 DNS hosts step by step. The
 [install guide](#install) covers requirements, the `-sudo` mode and what `bootstrap`
 checks on the way.
@@ -131,8 +137,8 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
 | **CI deploys** | Deploy-only SSH keys scoped to named apps; a GitHub Actions workflow that deploys on every push ([below](#continuous-deployment)) |
-| **Glass desktop management** | Apps, definitions, release history, deploy/rollback, bounded log snapshots, alarms, database backups and audit details, starting from a card for every saved server. English/Turkish; light and dark themes, both with a glass sidebar that shows your desktop blurred behind it and content on opaque panels. Built from source in `desktop/`. [Desktop guide](docs/guides/desktop.md) |
-| **Desktop console** | A bottom panel (Ctrl+`) that runs the CLI's own commands under a server screen. Reads run directly, changes and dangerous commands go through the same native confirmation as the buttons, root commands stay off until you enable them, and `totp enable` shows its secret in a card that is never saved. It is not a shell. Built from source in `desktop/` |
+| **Glass desktop management** | Apps, definitions, release history, deploy/rollback, bounded log snapshots, alarms, database backups and audit details, starting from a card for every saved server. English/Turkish; light and dark themes, both with a glass sidebar that shows your desktop blurred behind it and content on opaque panels. [Download for Windows](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) (from v0.19.0) or build it in `desktop/`. [Desktop guide](docs/guides/desktop.md) |
+| **Desktop console** | A bottom panel (Ctrl+`) that runs the CLI's own commands under a server screen. Reads run directly, changes and dangerous commands go through the same native confirmation as the buttons, root commands stay off until you enable them, and `totp enable` shows its secret in a card that is never saved. It is not a shell |
 | **Typed proxy boundary** | Rootless `kadran-proxy` accepts only bounded domain/IP/port route sets. The daemon cannot reach raw Caddy admin or request file placeholders. [Upgrade guide](docs/guides/quality-upgrade.md) |
 | **Serialized application operations** | Same-app deploy, rollback, update, delete, prune and heal share a cancelable queue; independent apps proceed separately. Health probes must finish reading the response body |
 

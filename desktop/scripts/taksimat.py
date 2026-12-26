@@ -145,6 +145,15 @@ def icons():
     }, indent=2))
 
 
+def installer_side():
+    # NSIS'in yan görseli 164×314; iki katı çizilir ki yüksek DPI'da bulanmasın.
+    width, height = 328, 628
+    mark = Image.open(io.BytesIO(icon(256))).convert("RGBA")
+    canvas = Image.new("RGBA", (width, height), BG)
+    canvas.alpha_composite(mark, ((width - 256) // 2, (height - 256) // 2))
+    canvas.convert("L").save(ASSETS / "installer-side.bmp")
+
+
 def stripes():
     pitch, bar = COARSE
     return "".join(f"M{x} 0h{bar}v100H{x}Z" for x in range(0, int(W), pitch))
@@ -153,3 +162,4 @@ def stripes():
 if __name__ == "__main__":
     wordmark()
     icons()
+    installer_side()

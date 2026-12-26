@@ -30,7 +30,7 @@ func inputs(t *testing.T) ([]byte, []byte) {
 // aynı. Değiştiyse: KADRAN_UPDATE_SYSO=1 go test ./internal/winres
 func TestSysoIsCurrent(t *testing.T) {
 	ico, manifest := inputs(t)
-	want, err := Build(ico, manifest)
+	want, err := Build(ico, manifest, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func resolve(t *testing.T, sec []byte, typ, id uint16) (int, int) {
 
 func TestObjectParsesAndCarriesIconAndManifest(t *testing.T) {
 	ico, manifest := inputs(t)
-	obj, err := Build(ico, manifest)
+	obj, err := Build(ico, manifest, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestObjectParsesAndCarriesIconAndManifest(t *testing.T) {
 
 func TestRejectsNonIcon(t *testing.T) {
 	for _, bad := range [][]byte{nil, []byte("PNG"), {0, 0, 2, 0, 1, 0}, {0, 0, 1, 0, 9, 0}} {
-		if _, err := Build(bad, []byte("<x/>")); err == nil {
+		if _, err := Build(bad, []byte("<x/>"), nil); err == nil {
 			t.Errorf("%v kabul edildi", bad)
 		}
 	}

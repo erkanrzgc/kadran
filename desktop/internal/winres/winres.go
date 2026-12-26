@@ -1,5 +1,5 @@
-// Package winres, masaüstü ikilisinin Windows kaynaklarını (simge ve
-// manifest) Go bağlayıcısının okuduğu bir COFF nesnesine (.syso) yazar.
+// Package winres, masaüstü ikilisinin Windows kaynaklarını (simge,
+// manifest ve sürüm bilgisi) Go bağlayıcısının okuduğu bir COFF nesnesine (.syso) yazar.
 //
 // # Neden kendi üretecimiz?
 //
@@ -7,7 +7,7 @@
 // koyan bir araç yok. Simge olmadan pencere ve görev çubuğu genel simge
 // gösterir; manifest olmadan Windows ortak denetimlerin 6. sürümünü
 // yüklemez ve yerel onay kutusu (TaskDialogIndirect) bulunamaz. Biçim
-// küçük ve sabit: tek .rsrc bölümü, üç kaynak türü. Bir bağımlılık
+// küçük ve sabit: tek .rsrc bölümü, dört kaynak türü. Bir bağımlılık
 // eklemek yerine burada yazıldı ve debug/pe ile sınanıyor.
 //
 // Çıktı belirlenimci: aynı girdi aynı baytları verir; depodaki .syso'nun
@@ -113,11 +113,14 @@ func resources(ico, manifest []byte) ([]resource, error) {
 
 func align(n, to int) int { return (n + to - 1) / to * to }
 
-// Build, .syso nesnesinin baytları.
-func Build(ico, manifest []byte) ([]byte, error) {
+// Build, .syso nesnesinin baytları. info nil ise sürüm bilgisi konmaz.
+func Build(ico, manifest []byte, info *VersionInfo) ([]byte, error) {
 	res, err := resources(ico, manifest)
 	if err != nil {
 		return nil, err
+	}
+	if info != nil {
+		res = append(res, resource{typ: typeVersion, id: versionID, data: info.data()})
 	}
 	sort.SliceStable(res, func(i, j int) bool {
 		if res[i].typ != res[j].typ {

@@ -5,8 +5,24 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
-- Desktop now lists Postgres and Redis across servers, shows backups and prepares database commands in the console. Press Enter to run them.
+## v0.21.0 — 2026-12-27
+
+The desktop app gets a Databases page (K-175). Nothing changed on the server: a server on v0.19.0 does not need
+this upgrade, and the protocol stays 3.
+
+### Added
+
+- **Databases page.** Every app's Postgres and Redis across your servers: whether it is running, its last backup and
+  its memory limit. It needs v0.17.0 on the server for Postgres and v0.18.0 for Redis; an older server says so.
+- Back up, Restore, Upgrade, Delete and New database type the command in the built-in console. Nothing runs until you
+  press Enter.
 - The provider list has 27 entries, Oracle Cloud and a home server among them. "Other…" takes any name you type.
+
+### Fixed
+
+- The console kept the previous server's history for a moment after a switch, so ↑ and Enter could run an old command
+  on the new server. History now belongs to one server.
+- The badge of a provider name that starts with an emoji was broken.
 
 ## v0.20.0 — 2026-12-26
 

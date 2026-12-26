@@ -5,6 +5,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.22.0 — 2026-12-27
+
+The desktop app gets a Vercel page (K-176). Nothing changed on the server: a server on v0.19.0 does not need this
+upgrade, and the protocol stays 3.
+
 ### Added
 
 - **Vercel page** (K-176), shown when the Vercel CLI is installed. It lists your projects with their last production

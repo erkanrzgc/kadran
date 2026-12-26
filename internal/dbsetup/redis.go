@@ -19,9 +19,9 @@ var redis = engine{
 	dockerfile: "deploy/redis/Dockerfile", port: redisPort, urlKey: store.RedisURLKey,
 	minimum:       Limits{MemoryBytes: 128 << 20, CPUMillis: 500},
 	backupAlarm:   alarm.KindRedisBackup,
-	serverSecrets: []string{envAdminPassword, envAppPassword},
-	records:       (*store.Store).Redis,
-	secrets:       newRedisSecrets, probe: probeRedis,
+	serverSecrets: []string{envAdminPassword, envAppPassword}, restoresToVolume: true,
+	records: (*store.Store).Redis,
+	secrets: newRedisSecrets, probe: probeRedis,
 }
 
 // NewRedis, uygulamaların Redis'lerini yöneten Manager'ı kurar.

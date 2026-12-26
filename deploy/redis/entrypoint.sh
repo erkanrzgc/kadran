@@ -7,10 +7,15 @@
 #   existing var olan veriyle çalıştırır; veri yoksa hata verir
 #   check    "redis" adına uygulama parolasıyla bağlanır, başarıda iş değerini yazar
 #   backup   "redis"in bir kopyasını alır, eskileri budar, kalanları bildirir
+#   load     yedeği kendi BOŞ diskine sunucu verisi olarak kurar; "redis"e dokunmaz
+#   discard  kendi diskini boşaltır
+# load ve discard diskteki her şeyi siler: çalışan verinin diski verilmemeli.
 set -Eeuo pipefail
 
 # Disk buraya bağlanır.
 readonly DATA=/data
+# load: yedek diski, salt okunur.
+readonly BACKUPS=/backups
 # Sunucu günlüğünün listesi. En son, tek adımda yazılır: varsa veri de vardır.
 readonly MANIFEST="$DATA/appendonlydir/appendonly.aof.manifest"
 # Bunlar konteynerin kendi dosya sisteminde, diskte DEĞİL. STARTED, konteyner
@@ -19,6 +24,7 @@ readonly STARTED=/tmp/kadran-db-started
 readonly CONFIG=/tmp/kadran-redis.conf
 readonly ACL=/tmp/kadran-redis.acl
 readonly SETUP_SOCKET=/tmp/kadran-redis-setup.sock
+readonly LOAD_SOCKET=/tmp/kadran-redis-load.sock
 readonly SETUP_SECONDS=60
 readonly KEEP_BACKUPS=7
 
@@ -104,11 +110,18 @@ server() {
 check() {
     : "${KADRAN_DB_APP_PASSWORD:?}" "${KADRAN_DB_JOB_TOKEN:?}"
     # valkey-cli yanlış parolada da 0 ile çıkabiliyor: yanıtın kendisine bakılır.
-    for _ in {1..60}; do
-        if [[ "$(REDISCLI_AUTH="$KADRAN_DB_APP_PASSWORD" timeout 3 valkey-cli -h redis ping 2>/dev/null)" == PONG ]]; then
+    local attempts=0 reply
+    while ((attempts < 60)); do
+        reply="$(REDISCLI_AUTH="$KADRAN_DB_APP_PASSWORD" timeout 3 valkey-cli -h redis ping 2>/dev/null || true)"
+        case "$reply" in
+        PONG)
             printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
             return
-        fi
+            ;;
+        # Parola doğru, veri diskten okunuyor: deneme sayılmaz, kadrand sınırlar.
+        LOADING*) ;;
+        *) attempts=$((attempts + 1)) ;;
+        esac
         sleep 1
     done
     fail "the server did not accept a login"
@@ -175,6 +188,99 @@ report_backups() {
     done
 }
 
+# private_cli: yalnız bu işin gördüğü sunucu.
+private_cli() { valkey-cli -s "$LOAD_SOCKET" "$@"; }
+
+# start_private <seçenek…>: ağa kapalı sunucuyu açar, verisi okunana kadar
+# bekler. Süre sınırı yok: işi kadrand sınırlar.
+start_private() {
+    rm -f -- "$LOAD_SOCKET"
+    # Anahtarların süresi sayımın ortasında dolmasın diye debug açık.
+    valkey-server --port 0 --unixsocket "$LOAD_SOCKET" --dir "$DATA" --save '' \
+        --enable-debug-command local "$@" >&2 &
+    private_pid=$!
+    until [[ "$(private_cli ping 2>/dev/null || true)" == PONG ]]; do
+        kill -0 "$private_pid" 2>/dev/null || fail "the backup could not be read"
+        sleep 0.2
+    done
+}
+
+stop_private() {
+    kill "$private_pid"
+    wait "$private_pid" || fail "the temporary server did not stop cleanly"
+}
+
+# info_value <bölüm> <alan>
+info_value() { private_cli info "$1" | tr -d '\r' | sed -n "s/^$2://p"; }
+
+# key_count: bütün veritabanlarındaki anahtarlar ve bu sunucu açıldıktan sonra
+# süresi dolanlar. Tek yanıttan okunur: arada süresi dolan iki kez sayılmasın.
+key_count() {
+    private_cli info | tr -d '\r' | awk -F '[:=,]' '
+        /^expired_keys:/ { sum += $2 }
+        /^db[0-9]+:keys=/ { sum += $3 }
+        END { print sum + 0 }'
+}
+
+# matches <dosya> <özet>
+matches() { [[ "$(sha256sum <"$1" | cut -d ' ' -f 1)" == "$2" ]]; }
+
+empty_data() { find "$DATA" -mindepth 1 -delete; }
+
+# load: günlüğü açık sunucu, yanında yalnız .rdb bulursa BOŞ açılır ve sağlıklı
+# görünür (ölçüldü). Bu yüzden yedek önce günlük kapalı okunur, sonra günlüğe
+# çevrilir ve günlükten yeniden açılıp sayılır.
+load() {
+    : "${KADRAN_DB_JOB_TOKEN:?}"
+    local name="${KADRAN_DB_BACKUP_NAME:-}" sum="${KADRAN_DB_BACKUP_SHA256:-}"
+    [[ "$name" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$sum" =~ ^[0-9a-f]{64}$ ]] || fail "invalid backup name or checksum"
+    [[ -f "$BACKUPS/$name.rdb" ]] || fail "the backup $name is not on disk"
+    # Diskte önceki geri yüklemenin yerine koyduğu veri duruyor olabilir:
+    # bozuk bir yedek yüzünden silinmesin.
+    matches "$BACKUPS/$name.rdb" "$sum" || fail "the backup does not match its checksum"
+    local expected loaded expired before after
+    expected="$(valkey-check-rdb "$BACKUPS/$name.rdb" | sed -n 's/^\[info\] \([0-9]*\) keys read$/\1/p')" ||
+        fail "the backup is damaged"
+    # kadrand başarısız yüklemenin diskini yalnız bu satırı gördüyse boşaltır.
+    printf '%s emptied\n' "$KADRAN_DB_JOB_TOKEN"
+    empty_data
+    cp -- "$BACKUPS/$name.rdb" "$DATA/dump.rdb"
+    matches "$DATA/dump.rdb" "$sum" || fail "the backup could not be copied"
+
+    start_private --appendonly no
+    loaded="$(info_value persistence rdb_last_load_keys_loaded)"
+    expired="$(info_value persistence rdb_last_load_keys_expired)"
+    [[ -n "$expected" && -n "$loaded" && -n "$expired" && $((loaded + expired)) == "$expected" ]] ||
+        fail "the backup has ${expected:-?} keys, only ${loaded:-0} were loaded"
+    [[ "$(private_cli debug set-active-expire 0)" == OK ]] || fail "could not prepare the data"
+    before="$(private_cli info keyspace | tr -d '\r' | awk -F '[=,]' '/^db[0-9]+:/ { sum += $2 } END { print sum + 0 }')"
+
+    [[ "$(private_cli config set appendonly yes)" == OK ]] || fail "could not prepare the data"
+    until [[ "$(info_value persistence aof_rewrite_in_progress)$(info_value persistence aof_rewrite_scheduled)" == 00 ]]; do
+        kill -0 "$private_pid" 2>/dev/null || fail "could not prepare the data"
+        # Sunucu başarısız çevirmeyi durmadan yeniden dener; dolu diskte hiç bitmez.
+        [[ "$(info_value persistence aof_last_bgrewrite_status)" != err ]] || fail "the data could not be written, is the disk full?"
+        sleep 0.2
+    done
+    [[ "$(info_value persistence aof_last_bgrewrite_status)" == ok ]] || fail "could not prepare the data"
+    stop_private
+    [[ -s "$MANIFEST" ]] || fail "could not prepare the data"
+    rm -f -- "$DATA/dump.rdb"
+
+    start_private --appendonly yes
+    after="$(key_count)"
+    [[ "$after" == "$before" ]] || fail "$before keys were prepared, $after could be read back"
+    stop_private
+    sync -f "$DATA"
+    printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
+}
+
+discard() {
+    : "${KADRAN_DB_JOB_TOKEN:?}"
+    empty_data
+    printf '%s\n' "$KADRAN_DB_JOB_TOKEN"
+}
+
 case "${KADRAN_DB_MODE:-}" in
 server) server ;;
 existing)
@@ -183,5 +289,7 @@ existing)
     ;;
 check) check ;;
 backup) backup ;;
+load) load ;;
+discard) discard ;;
 *) fail "unknown mode" ;;
 esac

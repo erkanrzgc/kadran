@@ -129,3 +129,30 @@ func TestNewServerKeepsTheTwoManagersApart(t *testing.T) {
 		t.Error("Redis yöneticisi olmadan kuruldu")
 	}
 }
+
+func TestRestoreAndUpgradeRedis(t *testing.T) {
+	srv, postgres, db := newDatabaseServer(t)
+	postgres.during = func() { t.Error("Redis isteği Postgres'e gitti") }
+	srv.redis.Databases = &fakeDatabases{oldVolume: "redisdata-0123456789abcdef"}
+
+	restore := &fakeStream[kadranv1.RestoreRedisResponse]{ctx: t.Context()}
+	err := srv.RestoreRedis(&kadranv1.RestoreRedisRequest{AppId: "blog", BackupName: "20260101T000000Z"}, restore)
+	if err != nil || len(restore.sent) != 2 || restore.sent[0].GetStep() != "Restoring 20260101T000000Z" {
+		t.Fatalf("geri yükleme %v (hata: %v)", restore.sent, err)
+	}
+	if got := restore.sent[1].GetRestored(); got.GetPrevious().GetName() != testBackup.Name || got.GetOldDataVolume() != "redisdata-0123456789abcdef" {
+		t.Errorf("sonuç %v", got)
+	}
+	if rec := lastAudit(t, db); rec.Action != "redis.restore" || rec.Outcome != audit.OutcomeSuccess ||
+		!strings.Contains(rec.ParamsJSON, "redisdata-0123456789abcdef") {
+		t.Errorf("denetim %+v", rec)
+	}
+	upgrade := &fakeStream[kadranv1.UpgradeRedisResponse]{ctx: t.Context()}
+	err = srv.UpgradeRedis(&kadranv1.UpgradeRedisRequest{AppId: "blog"}, upgrade)
+	if err != nil || len(upgrade.sent) != 2 || upgrade.sent[1].GetUpgraded().GetSourceCommit() != "yeni" {
+		t.Errorf("yükseltme %v (hata: %v)", upgrade.sent, err)
+	}
+	if rec := lastAudit(t, db); rec.Action != "redis.upgrade" || rec.Outcome != audit.OutcomeSuccess {
+		t.Errorf("denetim %+v", rec)
+	}
+}

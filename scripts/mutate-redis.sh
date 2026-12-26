@@ -10,15 +10,16 @@ DOSYALAR=(
     internal/api/server.go
     internal/appdb/names.go
     internal/api/appdatabase.go
-    internal/cli/dbbackup.go
     internal/cli/dbservice.go
     internal/dbsetup/create.go
     internal/dbsetup/engine.go
     internal/dbsetup/probe_redis.go
     internal/dbsetup/redis.go
+    internal/dbsetup/restore_volume.go
     internal/dbsetup/revive.go
     internal/health/database.go
     internal/health/supervisor.go
+    internal/store/appdatabase.go
 )
 YEDEK=$(mktemp -d)
 for f in "${DOSYALAR[@]}"; do cp "$f" "$YEDEK/${f//\//_}"; done
@@ -125,9 +126,81 @@ mutate "basarisiz yedek alarmi kapatiyor" internal/api/appdatabase.go ./internal
     "TestFailedRedisBackup" \
     "s=s.replace('	taken, err := svc.Backup(ctx, appID)','	s.alarms.Clear(ctx, svc.backupAlarm)\n	taken, err := svc.Backup(ctx, appID)',1)"
 
-mutate "olmayan geri yukleme komutu oneriliyor" internal/cli/dbbackup.go ./internal/cli/ \
-    "TestRedisBackupCommands" \
-    "s=s.replace('if svc.canRestore {','if true {',1)"
+mutate "kayit konteynerden sonra degisiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRecordMoves" \
+    "s=s.replace('	cur, err := m.dbs','	works, err := m.restartWith(ctx, db, p)\n	if err != nil {\n		return false, err\n	}\n	cur, err := m.dbs',1).replace('	return m.restartWith(ctx, db, p)\n}','	return works, nil\n}',1)"
+
+mutate "bozuk sunucunun eski diski siliniyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreKeeps" \
+    "s=s.replace('	if !works {','	if !works && false {',1)"
+
+mutate "kurulamayan donuste eski disk soylenmiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreSays" \
+    "s=s.replace('reason, old.DataVolume, backup','reason, next.DataVolume, backup',1)"
+
+mutate "acilmayan donuste eski disk soylenmiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreSays" \
+    "s=s.replace('m.engine.name, old.DataVolume, backup','m.engine.name, next.DataVolume, backup',1)"
+
+mutate "disk kaydi hic degismiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreMoves|TestRedisRecordMoves" \
+    "s=s.replace('cur.DataVolume != db.DataVolume','false',1)"
+
+mutate "acilmayan veriden geri donulmuyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreRefusals" \
+    "s=s.replace('m.moveToVolume(ctx, old, p)','m.moveToVolume(ctx, next, p)',1)"
+
+mutate "calisan diske yukleniyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreMoves|TestSiblingVolume" \
+    "s=s.replace('digit^1','digit',1)"
+
+mutate "reddedilen yedek onceki veriyi siliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreRefusals" \
+    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','!out.done && (true || slices.Contains(out.lines, jobEmptied))',1)"
+
+mutate "yarim yukleme diskte kaliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreRefusals" \
+    "s=s.replace('!out.done && slices.Contains(out.lines, jobEmptied)','false && slices.Contains(out.lines, jobEmptied)',1)"
+
+mutate "kullanilmayan yukleme diskte kaliyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreRefusals" \
+    "s=s.replace('	m.discardVolume(ctx, next)\n	return refuse(\"the restored','	return refuse(\"the restored',1)"
+
+mutate "bos bellek denetlenmiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreRefusals" \
+    "s=s.replace('db.MemoryBytes > free','false',1)"
+
+mutate "kopan istemci gecisi yarida birakiyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreAndDisconnect" \
+    "s=s.replace('context.WithTimeout(context.WithoutCancel(ctx), replaceTimeout)','context.WithTimeout(ctx, replaceTimeout)',1)"
+
+mutate "yedek diski yazilabilir baglaniyor" internal/dbsetup/restore_volume.go ./internal/dbsetup/ \
+    "TestRedisRestoreMoves" \
+    "s=s.replace('MountPath: backupMount, ReadOnly: true','MountPath: backupMount',1)"
+
+mutate "Redis verinin icine yukleniyor" internal/dbsetup/redis.go ./internal/dbsetup/ \
+    "TestRedisRestoreMoves" \
+    "s=s.replace('restoresToVolume: true','restoresToVolume: false',1)"
+
+mutate "hazir olmayan kaydin diski degisiyor" internal/store/appdatabase.go ./internal/store/ \
+    "TestSetDatabaseVolume" \
+    "s=s.replace('AND status = ? AND data_volume = ?\`),\n		to, time.Now().UnixNano(), appID, DatabaseReady, from)','AND data_volume = ?\`),\n		to, time.Now().UnixNano(), appID, from)',1)"
+
+mutate "baska diski gosteren kayit degisiyor" internal/store/appdatabase.go ./internal/store/ \
+    "TestSetDatabaseVolume" \
+    "s=s.replace('	if n != 1 {','	if n > 1 {',1)"
+
+mutate "RestoreRedis Postgres e gidiyor" internal/api/appredis.go ./internal/api/ \
+    "TestRestoreAndUpgradeRedis" \
+    "s=s.replace('s.restoreDatabase(stream.Context(), s.redis','s.restoreDatabase(stream.Context(), s.databases',1)"
+
+mutate "UpgradeRedis Postgres e gidiyor" internal/api/appredis.go ./internal/api/ \
+    "TestRestoreAndUpgradeRedis" \
+    "s=s.replace('s.upgradeDatabase(stream.Context(), s.redis','s.upgradeDatabase(stream.Context(), s.databases',1)"
+
+mutate "eski verinin yeri soylenmiyor" internal/cli/dbservice.go ./internal/cli/ \
+    "TestRedisRestoreAndUpgrade" \
+    "s=s.replace('r.GetOldDataVolume()','\"\"',1)"
 
 mutate "Redis komsusunun disk adini reddediyor" internal/dbsetup/engine.go ./internal/dbsetup/ \
     "TestEachServiceGuards|TestRedisCreate" \
@@ -167,7 +240,7 @@ mutate "baglantisi dolu sunucu bozuk sayiliyor" internal/dbsetup/probe_redis.go 
 
 mutate "CreateRedis Postgres e gidiyor" internal/api/appredis.go ./internal/api/ \
     "TestRedisCallsNever" \
-    "s=s.replace('stream.Context(), s.redis','stream.Context(), s.databases',1)"
+    "s=s.replace('s.createDatabase(stream.Context(), s.redis','s.createDatabase(stream.Context(), s.databases',1)"
 
 mutate "GetRedis Postgres i okuyor" internal/api/appredis.go ./internal/api/ \
     "TestRedisCallsNever" \

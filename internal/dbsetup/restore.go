@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -21,18 +22,27 @@ const (
 // jobUnchanged, değiştirme işinin "veri kesinlikle değişmedi" satırıdır.
 const jobUnchanged = "unchanged"
 
-// Restore, Postgres veritabanını seçilen yedekteki haline döndürür ve bugünkü halin
-// değiştirmeden hemen önce alınan yedeğini verir.
+// Restored, geri yüklemeden geriye ne kaldığını söyler.
+type Restored struct {
+	// Previous, bugünkü halin değiştirmeden hemen önce alınan yedeği.
+	Previous store.DatabaseBackup
+	// OldVolume, değiştirilen verinin durduğu disk; veri aynı diskte
+	// kaldıysa (Postgres, app_old) boş.
+	OldVolume string
+}
+
+// Restore, veritabanını seçilen yedekteki haline döndürür.
 //
 // Üç ayrı iştir: yedek çalışan verinin YANINA yüklenir, bugünkü veri
 // yedeklenir, adlar değiştirilir. Uzun sürebilen ilk ikisi çalışan veriye
 // yazmaz: istemci koptuktan sonra yaşamayı sürdüren bir iş bile onu
 // değiştiremez. Yedek, yükleme başardıktan sonra alınır; yüklenemeyen bir
 // yedeği yeniden denemek eskileri tüketmez. Eski veri sunucuda app_old adıyla kalır.
-func (m *Manager) Restore(ctx context.Context, appID, name string, p Progress) (before store.DatabaseBackup, _ error) {
+// Redis aynı sırayı ikinci bir diskle izler (restoreToVolume).
+func (m *Manager) Restore(ctx context.Context, appID, name string, p Progress) (Restored, error) {
 	unlock, err := m.jobs.take(appID)
 	if err != nil {
-		return store.DatabaseBackup{}, err
+		return Restored{}, err
 	}
 	defer unlock()
 	ctx, release := m.untilShutdown(ctx)
@@ -40,21 +50,24 @@ func (m *Manager) Restore(ctx context.Context, appID, name string, p Progress) (
 
 	db, chosen, err := m.findBackup(ctx, appID, name)
 	if err != nil {
-		return store.DatabaseBackup{}, err
+		return Restored{}, err
+	}
+	if m.engine.restoresToVolume {
+		return m.restoreToVolume(ctx, db, chosen, p)
 	}
 	if err := m.load(ctx, db, chosen, p); err != nil {
 		m.discard(ctx, db)
-		return store.DatabaseBackup{}, err
+		return Restored{}, err
 	}
-	before, err = m.backupBeforeSwap(ctx, db, name, p)
+	before, err := m.backupBeforeSwap(ctx, db, name, p)
 	if err != nil {
 		m.discard(ctx, db)
-		return store.DatabaseBackup{}, err
+		return Restored{}, err
 	}
 	if err := m.swap(ctx, db, p); err != nil {
-		return store.DatabaseBackup{}, err
+		return Restored{}, err
 	}
-	return before, nil
+	return Restored{Previous: before}, nil
 }
 
 func (m *Manager) findBackup(ctx context.Context, appID, name string) (store.AppDatabase, store.DatabaseBackup, error) {
@@ -63,7 +76,7 @@ func (m *Manager) findBackup(ctx context.Context, appID, name string) (store.App
 		return store.AppDatabase{}, store.DatabaseBackup{}, err
 	}
 	if db.Status != store.DatabaseReady {
-		return store.AppDatabase{}, store.DatabaseBackup{}, refuse("the database of %s is not ready", appID)
+		return store.AppDatabase{}, store.DatabaseBackup{}, refuse("the %s of %s is not ready", m.engine.name, appID)
 	}
 	list, err := m.dbs.ListDatabaseBackups(ctx, appID)
 	if err != nil {
@@ -72,7 +85,7 @@ func (m *Manager) findBackup(ctx context.Context, appID, name string) (store.App
 	i := slices.IndexFunc(list, func(b store.DatabaseBackup) bool { return b.Name == name })
 	if i < 0 {
 		return store.AppDatabase{}, store.DatabaseBackup{}, refuse(
-			"there is no backup named %q — list them with: kadran db backups %s", name, appID)
+			"there is no backup named %q — list them with: %s backups %s", name, m.engine.command, appID)
 	}
 	return db, list[i], nil
 }
@@ -103,8 +116,10 @@ func (m *Manager) backupBeforeSwap(ctx context.Context, db store.AppDatabase, na
 	}
 	before, err := m.backup(ctx, db, name)
 	if err != nil {
+		short := strings.TrimPrefix(m.engine.command, "kadran ")
 		return store.DatabaseBackup{}, refuse("the current data could not be backed up, nothing was changed (%v) — if the "+
-			"database is broken: kadran db delete -skip-backup %s, then db create, then db restore", err, db.AppID)
+			"%s is broken: %s delete -skip-backup %s, then %s create, then %s restore",
+			err, m.engine.name, m.engine.command, db.AppID, short, short)
 	}
 	return before, nil
 }

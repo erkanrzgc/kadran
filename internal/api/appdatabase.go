@@ -21,7 +21,7 @@ type Databases interface {
 	// Backup uygulama kilidini istemez; işlerin kendi kilidi var.
 	Backup(ctx context.Context, appID string) (store.DatabaseBackup, error)
 	Backups(ctx context.Context, appID string) ([]store.DatabaseBackup, error)
-	Restore(ctx context.Context, appID, backup string, p dbsetup.Progress) (before store.DatabaseBackup, err error)
+	Restore(ctx context.Context, appID, backup string, p dbsetup.Progress) (dbsetup.Restored, error)
 	Upgrade(ctx context.Context, appID string, p dbsetup.Progress) (store.AppDatabase, error)
 }
 
@@ -89,22 +89,42 @@ func (s *Server) CreateDatabase(
 	})
 }
 
+// restoreDatabase, servisi bir yedeğe döndürür ve sonucunu denetim zincirine
+// yazar.
+func (s *Server) restoreDatabase(
+	ctx context.Context, svc databaseService, appID, backup string, p dbsetup.Progress,
+) (*kadranv1.DatabaseRestored, error) {
+	action, tgt, params := svc.action+".restore", appTarget(appID), map[string]string{"backup": backup}
+	release, err := s.acquireApp(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
+	defer release()
+
+	restored, err := svc.Restore(ctx, appID, backup, p)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, appError(err))
+	}
+	params["previous_backup"] = restored.Previous.Name
+	if restored.OldVolume != "" {
+		params["old_data_volume"] = restored.OldVolume
+	}
+	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
+		return nil, err
+	}
+	previous, err := databaseBackupToProto(restored.Previous)
+	if err != nil {
+		return nil, appError(err)
+	}
+	return &kadranv1.DatabaseRestored{Previous: previous, OldDataVolume: restored.OldVolume}, nil
+}
+
 // RestoreDatabase, veritabanını bir yedeğe döndürür ve ilerleyişini akıtır.
 func (s *Server) RestoreDatabase(
 	req *kadranv1.RestoreDatabaseRequest,
 	stream grpc.ServerStreamingServer[kadranv1.RestoreDatabaseResponse],
 ) error {
-	const action = "db.restore"
-	ctx, appID := stream.Context(), req.GetAppId()
-	tgt, params := appTarget(appID), map[string]string{"backup": req.GetBackupName()}
-
-	release, err := s.acquireApp(ctx, appID)
-	if err != nil {
-		return s.completed(ctx, action, tgt, params, err)
-	}
-	defer release()
-
-	before, err := s.databases.Restore(ctx, appID, req.GetBackupName(), dbsetup.Progress{
+	restored, err := s.restoreDatabase(stream.Context(), s.databases, req.GetAppId(), req.GetBackupName(), dbsetup.Progress{
 		Step: func(text string) error {
 			return stream.Send(&kadranv1.RestoreDatabaseResponse{
 				Event: &kadranv1.RestoreDatabaseResponse_Step{Step: text},
@@ -119,19 +139,33 @@ func (s *Server) RestoreDatabase(
 		},
 	})
 	if err != nil {
-		return s.completed(ctx, action, tgt, params, appError(err))
-	}
-	params["previous_backup"] = before.Name
-	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
 		return err
 	}
-	previous, err := databaseBackupToProto(before)
-	if err != nil {
-		return appError(err)
-	}
 	return stream.Send(&kadranv1.RestoreDatabaseResponse{
-		Event: &kadranv1.RestoreDatabaseResponse_Restored{Restored: &kadranv1.DatabaseRestored{Previous: previous}},
+		Event: &kadranv1.RestoreDatabaseResponse_Restored{Restored: restored},
 	})
+}
+
+// upgradeDatabase, servisi bu sunucunun imajına geçirir.
+func (s *Server) upgradeDatabase(
+	ctx context.Context, svc databaseService, appID string, p dbsetup.Progress,
+) (*kadranv1.Database, error) {
+	action, tgt, params := svc.action+".upgrade", appTarget(appID), map[string]string{}
+	release, err := s.acquireApp(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
+	defer release()
+
+	db, err := svc.Upgrade(ctx, appID, p)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, appError(err))
+	}
+	params["source_commit"] = db.SourceCommit
+	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
+		return nil, err
+	}
+	return databaseToProto(db, true), nil
 }
 
 // UpgradeDatabase, veritabanını bu sunucunun imajına geçirir ve ilerleyişini
@@ -140,17 +174,7 @@ func (s *Server) UpgradeDatabase(
 	req *kadranv1.UpgradeDatabaseRequest,
 	stream grpc.ServerStreamingServer[kadranv1.UpgradeDatabaseResponse],
 ) error {
-	const action = "db.upgrade"
-	ctx, appID := stream.Context(), req.GetAppId()
-	tgt, params := appTarget(appID), map[string]string{}
-
-	release, err := s.acquireApp(ctx, appID)
-	if err != nil {
-		return s.completed(ctx, action, tgt, params, err)
-	}
-	defer release()
-
-	db, err := s.databases.Upgrade(ctx, appID, dbsetup.Progress{
+	upgraded, err := s.upgradeDatabase(stream.Context(), s.databases, req.GetAppId(), dbsetup.Progress{
 		Step: func(text string) error {
 			return stream.Send(&kadranv1.UpgradeDatabaseResponse{
 				Event: &kadranv1.UpgradeDatabaseResponse_Step{Step: text},
@@ -165,14 +189,10 @@ func (s *Server) UpgradeDatabase(
 		},
 	})
 	if err != nil {
-		return s.completed(ctx, action, tgt, params, appError(err))
-	}
-	params["source_commit"] = db.SourceCommit
-	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
 		return err
 	}
 	return stream.Send(&kadranv1.UpgradeDatabaseResponse{
-		Event: &kadranv1.UpgradeDatabaseResponse_Upgraded{Upgraded: databaseToProto(db, true)},
+		Event: &kadranv1.UpgradeDatabaseResponse_Upgraded{Upgraded: upgraded},
 	})
 }
 

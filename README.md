@@ -300,7 +300,7 @@ variables, visible through `docker inspect` on the host.
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
-| `redis create\|status\|backup\|backups\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
+| `redis create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
@@ -366,6 +366,14 @@ and a Redis server.
 - It is backed up every night like the databases, the last seven backups are kept, and a failing or overdue backup
   raises a `redis_backup` alarm. `redis backup` takes one now, `redis backups` lists them. They are on the same
   disk; the [volume backup](deploy/offsite/README.md#volume-backup--app-data-k-111) copies them off the server.
+- `redis restore site <backup>` loads a backup into a second volume, backs the current data up, then restarts Redis
+  on the new volume. Until that restart the app keeps using its data; if Redis does not come up it goes back. What
+  the app writes once the second backup has started is left behind in the old volume. The next restore of a valid
+  backup reuses that volume, even if it does not finish; `redis delete` leaves both on disk. Keys that have expired since the backup do not come back, and jobs that were queued then are queued
+  again. Loading needs free memory up to the memory limit of the Redis server.
+- If Redis is too broken to back up: `redis delete -skip-backup`, `redis create`, then `redis restore`.
+- A server upgrade leaves Redis on the image it has. `redis upgrade site` moves it to the new one after a backup,
+  and goes back if it does not start.
 - `redis delete` takes a final backup first and removes nothing if that fails; `-skip-backup` skips it. The data
   files stay on disk.
 - 62.5% of the memory limit is for data. When that is full, writes fail with an `OOM` error and nothing is

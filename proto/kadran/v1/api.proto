@@ -207,6 +207,14 @@ service KadranService {
   // ListRedisBackups, yedekleri yeniden eskiye listeler; Redis silinmiş olsa da.
   rpc ListRedisBackups(ListRedisBackupsRequest) returns (ListRedisBackupsResponse);
 
+  // RestoreRedis, Redis'i seçilen yedekteki haline döndürür. Yedek ikinci bir
+  // diske yüklenir, bugünkü hal yedeklenir, sunucu o diskle yeniden başlar.
+  rpc RestoreRedis(RestoreRedisRequest) returns (stream RestoreRedisResponse);
+
+  // UpgradeRedis, Redis'i bu sunucunun sürümündeki imaja geçirir. Önce yedek
+  // alınır; yeni imajla giriş yapılamazsa eskisine dönülür.
+  rpc UpgradeRedis(UpgradeRedisRequest) returns (stream UpgradeRedisResponse);
+
   // CreateBackup, kontrol düzlemi veritabanının anlık bir yedeğini alır.
   //
   // Zamanlı yedekleme zaten arka planda koşuyor (--backup-interval);
@@ -1283,6 +1291,8 @@ message RestoreDatabaseResponse {
 message DatabaseRestored {
   // Geri yüklemeden hemen önceki halin yedeği.
   DatabaseBackup previous = 1;
+  // Değiştirilen verinin durduğu disk; yalnız Redis'te dolu.
+  string old_data_volume = 2;
 }
 
 message UpgradeDatabaseRequest {
@@ -1379,4 +1389,36 @@ message ListRedisBackupsRequest {
 
 message ListRedisBackupsResponse {
   repeated DatabaseBackup backups = 1;
+}
+
+message RestoreRedisRequest {
+  string app_id = 1;
+  // ListRedisBackups'taki ad.
+  string backup_name = 2;
+}
+
+// RestoreRedisResponse, akışın tek bir olayıdır: `restored` görmeden biten
+// akış BAŞARISIZDIR.
+message RestoreRedisResponse {
+  oneof event {
+    string step = 1;
+    BuildOutput output = 2;
+    // Son mesaj, YALNIZCA başarıda.
+    DatabaseRestored restored = 3;
+  }
+}
+
+message UpgradeRedisRequest {
+  string app_id = 1;
+}
+
+// UpgradeRedisResponse, akışın tek bir olayıdır: `upgraded` görmeden biten
+// akış BAŞARISIZDIR.
+message UpgradeRedisResponse {
+  oneof event {
+    string step = 1;
+    BuildOutput output = 2;
+    // Son mesaj, YALNIZCA başarıda.
+    Database upgraded = 3;
+  }
 }

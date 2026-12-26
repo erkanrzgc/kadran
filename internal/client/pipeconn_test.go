@@ -477,3 +477,15 @@ func (s *stubService) BackupRedis(context.Context, *kadranv1.BackupRedisRequest)
 func (s *stubService) ListRedisBackups(context.Context, *kadranv1.ListRedisBackupsRequest) (*kadranv1.ListRedisBackupsResponse, error) {
 	return nil, errors.New("stubService: ListRedisBackups beklenmiyordu")
 }
+
+func (s *stubService) RestoreRedis(
+	*kadranv1.RestoreRedisRequest, grpc.ServerStreamingServer[kadranv1.RestoreRedisResponse],
+) error {
+	return errors.New("stubService: RestoreRedis beklenmiyordu")
+}
+
+func (s *stubService) UpgradeRedis(
+	*kadranv1.UpgradeRedisRequest, grpc.ServerStreamingServer[kadranv1.UpgradeRedisResponse],
+) error {
+	return errors.New("stubService: UpgradeRedis beklenmiyordu")
+}

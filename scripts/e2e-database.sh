@@ -290,8 +290,33 @@ check "redis backup çıkış kodu" 0 "$?"
 name="$(grep -oE '[0-9]{8}T[0-9]{6}Z' "$WORK/redis-backup" | head -n 1)"
 check "Redis yedeği diskte" "$name.rdb" "$(basename "$(redis_files)")"
 contains "Redis yedeği listede" "$name" "$(kadran redis backups "$APP" "$TARGET" 2>&1)"
+redis_volume() { docker inspect "$REDIS" --format '{{range .Mounts}}{{println .Source .Name}}{{end}}' | grep -oE 'redisdata-[0-9a-f]{16}' | head -n 1; }
+first_volume="$(redis_volume)"
+check "yedekten sonra değişti" OK "$(redis_cli set kalici 7)"
 was="$(redis_id)"
-dump_dir="$(dirname "$(redis_files)")"
+kadran redis restore "$APP" 20200101T000000Z "$TARGET" >/dev/null 2>&1
+check "olmayan yedek reddedildi" 1 "$?"
+check "reddedilen geri yükleme Redis'e dokunmadı" "$was" "$(redis_id)"
+kadran redis restore "$APP" "$name" "$TARGET" >"$WORK/redis-restore" 2>&1
+check "redis restore çıkış kodu" 0 "$?"
+redis_intact && ok "Redis verisi yedekteki" || bad "Redis verisi dönmedi: $(tail -n 5 "$WORK/redis-restore")"
+[[ -n "$first_volume" && "$(redis_volume)" != "$first_volume" ]] && ok "ikinci diske geçti" ||
+    bad "disk değişmedi: '$first_volume' '$(redis_volume)'"
+contains "eski verinin yeri söylendi" "$first_volume" "$(<"$WORK/redis-restore")"
+previous="$(grep -oE 'to go back: kadran redis restore [^ ]+ [0-9TZ]+' "$WORK/redis-restore" | grep -oE '[0-9]{8}T[0-9]{6}Z$')"
+kadran redis restore "$APP" "$previous" "$TARGET" >>"$WORK/redis-restore" 2>&1
+check "önceki hale dönüldü" 7 "$(redis_cli get kalici)"
+check "yalnız iki veri diski var" 2 "$(find "$VOLUMES" -maxdepth 4 -type d -name 'redisdata-*' 2>/dev/null | wc -l)"
+kadran redis restore "$APP" "$name" "$TARGET" >>"$WORK/redis-restore" 2>&1
+was="$(redis_id)"
+docker rm -f "$REDIS" >/dev/null
+wait_for redis_back "$was" && ok "geri yüklenen Redis silinince aynı veriyle kalktı" || bad "geri yüklenen Redis kalkmadı"
+kadran redis upgrade "$APP" "$TARGET" >"$WORK/redis-upgrade" 2>&1
+check "redis upgrade çıkış kodu" 0 "$?"
+redis_intact && ok "yükseltmeden sonra veri yerinde" || bad "yükseltme: $(tail -n 5 "$WORK/redis-upgrade")"
+kept="$(redis_files | wc -l)"
+was="$(redis_id)"
+dump_dir="$(dirname "$(redis_files | head -n 1)")"
 chmod 0555 "$dump_dir" # yazılamayan yedek diski
 out="$(kadran redis delete "$APP" "$TARGET" 2>&1)"
 check "yedek alınamayınca Redis silinmedi" 1 "$?"
@@ -300,12 +325,22 @@ chmod 0755 "$dump_dir"
 check "reddedilen silme Redis'e dokunmadı" "$was" "$(redis_id)"
 kadran redis delete "$APP" "$TARGET" >"$WORK/redis-delete" 2>&1
 check "redis delete çıkış kodu" 0 "$?"
-check "son Redis yedeği alındı" 2 "$(redis_files | wc -l)"
+check "son Redis yedeği alındı" $((kept + 1)) "$(redis_files | wc -l)"
 sleep 6 # gözetmen silineni geri getirmemeli
 check "yalnız Postgres kaldı" "$SERVER" "$(docker ps -a --filter "name=^kadran_${APP}_" --format '{{.Names}}')"
-check "Redis verisi diskte" 1 "$(find "$VOLUMES" -path '*/redisdata-*' -name '*.manifest' 2>/dev/null | wc -l)"
+check "Redis verisi diskte" 2 "$(find "$VOLUMES" -path '*/redisdata-*' -name '*.manifest' 2>/dev/null | wc -l)"
 shown="$(kadran app show "$APP" "$TARGET" 2>&1)"
 lacks "REDIS_URL kaldırıldı" "REDIS_URL" "$shown"
+# Belgelenen kurtarma yolu: sil, kur, eski yedeği yükle.
+kadran redis create "$APP" "$TARGET" >>"$WORK/redis-create" 2>&1
+check "Redis yeniden kuruldu" 0 "$?"
+kadran redis restore "$APP" "$name" "$TARGET" >>"$WORK/redis-restore" 2>&1
+new_password="$(redis_env KADRAN_DB_APP_PASSWORD)"
+check "silinen Redis'in yedeği yenisine yüklendi" 42 \
+    "$(docker exec -e "REDISCLI_AUTH=$new_password" "$REDIS" valkey-cli get kalici 2>&1)"
+kadran redis delete "$APP" "$TARGET" >>"$WORK/redis-delete" 2>&1
+check "yeniden silindi" 0 "$?"
+shown="$(kadran app show "$APP" "$TARGET" 2>&1)"
 contains "DATABASE_URL yine duruyor" "DATABASE_URL" "$shown"
 [[ "$(started_at)" == "$before" ]] && data_intact && ok "Redis işleri Postgres'e dokunmadı" ||
     bad "Postgres yeniden başladı ya da verisi değişti"
@@ -337,8 +372,8 @@ check "durum artık veritabanı bulmuyor" 1 "$?"
 echo "== Kayıtlar"
 kadran audit verify "$TARGET" >"$WORK/verify" 2>&1
 check "iki denetim zinciri de sağlam" 0 "$?"
-if grep -aqF -e "$password" -e "$admin_password" -e "$redis_password" -e "$redis_admin" \
-    "$WORK"/{create,redis-create,redis-backup,redis-delete,restore,upgrade,repair,kadrand.log,exec.log,exec-audit.log}; then
+if grep -aqF -e "$password" -e "$admin_password" -e "$redis_password" -e "$redis_admin" -e "$new_password" \
+    "$WORK"/{create,redis-create,redis-backup,redis-restore,redis-upgrade,redis-delete,restore,upgrade,repair,kadrand.log,exec.log,exec-audit.log}; then
     bad "parola günlükte ya da çıktıda"
 else
     ok "parola günlüklerde ve kurulum çıktısında yok"

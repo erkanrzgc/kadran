@@ -24,9 +24,11 @@ const sealedSecret = "muhurlu-parola"
 // fakeDatabases, veritabanı akışının sahtesi; akışın kendisi dbsetup'ta
 // sınanıyor.
 type fakeDatabases struct {
-	err    error
-	limits dbsetup.Limits
-	skip   bool
+	// oldVolume, geri yüklemenin bildirdiği eski disk.
+	oldVolume string
+	err       error
+	limits    dbsetup.Limits
+	skip      bool
 	// during, işlem sürerken çağrılır.
 	during func()
 }
@@ -73,12 +75,12 @@ func (f *fakeDatabases) Backups(context.Context, string) ([]store.DatabaseBackup
 	return []store.DatabaseBackup{testBackup}, f.err
 }
 
-func (f *fakeDatabases) Restore(_ context.Context, _, backup string, p dbsetup.Progress) (store.DatabaseBackup, error) {
+func (f *fakeDatabases) Restore(_ context.Context, _, backup string, p dbsetup.Progress) (dbsetup.Restored, error) {
 	if f.during != nil {
 		f.during()
 	}
 	_ = p.Step("Restoring " + backup)
-	return testBackup, f.err
+	return dbsetup.Restored{Previous: testBackup, OldVolume: f.oldVolume}, f.err
 }
 
 func (f *fakeDatabases) Upgrade(_ context.Context, appID string, p dbsetup.Progress) (store.AppDatabase, error) {
@@ -348,6 +350,8 @@ func TestDeployKeyCannotTouchDatabases(t *testing.T) {
 		kadranv1.KadranService_DeleteRedis_FullMethodName,
 		kadranv1.KadranService_BackupRedis_FullMethodName,
 		kadranv1.KadranService_ListRedisBackups_FullMethodName,
+		kadranv1.KadranService_RestoreRedis_FullMethodName,
+		kadranv1.KadranService_UpgradeRedis_FullMethodName,
 	} {
 		if ran, err := birimCagri(id, m, nil); ran || status.Code(err) != codes.PermissionDenied {
 			t.Errorf("%s: çalıştı=%v hata=%v", m, ran, err)

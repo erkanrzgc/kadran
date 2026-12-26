@@ -83,3 +83,57 @@ func (s *Server) ListRedisBackups(
 	}
 	return &kadranv1.ListRedisBackupsResponse{Backups: backups}, nil
 }
+
+// RestoreRedis, Redis'i bir yedeğe döndürür ve ilerleyişini akıtır.
+func (s *Server) RestoreRedis(
+	req *kadranv1.RestoreRedisRequest,
+	stream grpc.ServerStreamingServer[kadranv1.RestoreRedisResponse],
+) error {
+	restored, err := s.restoreDatabase(stream.Context(), s.redis, req.GetAppId(), req.GetBackupName(), dbsetup.Progress{
+		Step: func(text string) error {
+			return stream.Send(&kadranv1.RestoreRedisResponse{
+				Event: &kadranv1.RestoreRedisResponse_Step{Step: text},
+			})
+		},
+		Output: func(data []byte, isStderr bool) error {
+			return stream.Send(&kadranv1.RestoreRedisResponse{
+				Event: &kadranv1.RestoreRedisResponse_Output{Output: &kadranv1.BuildOutput{
+					Data: data, IsStderr: isStderr,
+				}},
+			})
+		},
+	})
+	if err != nil {
+		return err
+	}
+	return stream.Send(&kadranv1.RestoreRedisResponse{
+		Event: &kadranv1.RestoreRedisResponse_Restored{Restored: restored},
+	})
+}
+
+// UpgradeRedis, Redis'i bu sunucunun imajına geçirir ve ilerleyişini akıtır.
+func (s *Server) UpgradeRedis(
+	req *kadranv1.UpgradeRedisRequest,
+	stream grpc.ServerStreamingServer[kadranv1.UpgradeRedisResponse],
+) error {
+	upgraded, err := s.upgradeDatabase(stream.Context(), s.redis, req.GetAppId(), dbsetup.Progress{
+		Step: func(text string) error {
+			return stream.Send(&kadranv1.UpgradeRedisResponse{
+				Event: &kadranv1.UpgradeRedisResponse_Step{Step: text},
+			})
+		},
+		Output: func(data []byte, isStderr bool) error {
+			return stream.Send(&kadranv1.UpgradeRedisResponse{
+				Event: &kadranv1.UpgradeRedisResponse_Output{Output: &kadranv1.BuildOutput{
+					Data: data, IsStderr: isStderr,
+				}},
+			})
+		},
+	})
+	if err != nil {
+		return err
+	}
+	return stream.Send(&kadranv1.UpgradeRedisResponse{
+		Event: &kadranv1.UpgradeRedisResponse_Upgraded{Upgraded: upgraded},
+	})
+}

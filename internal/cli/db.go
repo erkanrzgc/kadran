@@ -39,9 +39,9 @@ func (c *cli) runDB(ctx context.Context, args []string) int {
 	case "backups":
 		return c.dbBackups(ctx, postgresService, args[1:])
 	case "restore":
-		return c.runDBRestore(ctx, args[1:])
+		return c.dbRestore(ctx, postgresService, args[1:])
 	case "upgrade":
-		return c.runDBUpgrade(ctx, args[1:])
+		return c.dbUpgrade(ctx, postgresService, args[1:])
 	case "delete":
 		return c.dbDelete(ctx, postgresService, args[1:])
 	default:

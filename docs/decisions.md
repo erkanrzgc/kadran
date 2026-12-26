@@ -13564,7 +13564,11 @@ Sağlayıcı listesini Claude genişletti.
 - **Sunucu başına aynı anda en çok dört istek; yoklama yok.** Sayfa açılınca, Refresh'te ve hazırlanan komut bitince okunur.
 - **Hazırlanan satır hatırlanır.** Dokunulmamışsa yeni düğme onun yerine yazar; kullanıcının yazdığı satır ve geçmişin altındaki
   taslak korunur. Hazırlanan satır başka sunucuya taşınmaz.
+- **Konsol geçmişi sunucunun ssh hedefine bağlı.** İkinci inceleme iki yol buldu: hazırlanmış `db delete`, sunucu adları yer değiştirince
+  adın yeni sahibinde çalışabiliyordu; sunucu değişince eskisinin geçmişi, yenisi okunana kadar seçilebiliyordu. Satır artık yalnız adı
+  ve hedefi tutan sunucuda çalışır.
 - **Duman testi köprünün izin listesinin güncellenmediğini buldu;** birim testleri geçiyordu.
 - **Sağlayıcı listesi 27 giriş, "Other…" serbest ad alır.** Renkler markalara yakındır, resmi renk oldukları doğrulanmadı. Harfler en az 4,5:1.
-- Mutasyon: `mutate-desktop.sh` 156, `mutate-servers.sh` 34, hepsi yakalandı. Sağlayıcı listesi bu koşudan sonra genişledi.
+- Mutasyon: `mutate-desktop.sh` 156, `mutate-servers.sh` 34, hepsi yakalandı. Sağlayıcı listesi ve konsol
+  düzeltmesi bu koşudan sonra geldi; düzeltmenin dört mutantı ayrıca koşuldu, yakalandı.
 - Ölçülmedi: gerçek sunucuda sayfa. Canlıda henüz hiç veritabanı yok.

@@ -6,12 +6,12 @@
  * olaylarını gösterir.
  */
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 
 import { bridge } from "../bridge.ts";
 import { errorText } from "../lib/errors.ts";
 import { applyCompletion } from "../lib/consoleKeys.ts";
-import { createHistory, current, edit, move, type HistoryState } from "../lib/consoleHistory.ts";
+import { createHistory, current, edit, loaded, move, prepared, retarget, type HistoryState, type Prepared } from "../lib/consoleHistory.ts";
 import {
   addNote,
   answer,
@@ -45,7 +45,7 @@ export interface ConsoleApi {
   /** Geçmişte gezinirken görünmeyen taslak. */
   draft: string;
   prepared?: string;
-  prepare: (draft: { line: string; server: string; database: boolean }) => void;
+  prepare: (line: Prepared) => void;
   edit: (text: string) => void;
   historyMove: (direction: "up" | "down") => void;
   run: () => void;
@@ -61,6 +61,8 @@ export interface ConsoleApi {
 interface Options {
   /** Kenar çubuğunda seçili sunucunun adı; yoksa boş. */
   server: string;
+  /** O adın şu anki ssh hedefi; kayıtlı değilse boş. */
+  target: string;
   /** console:use: kenar çubuğu bu sunucuya geçsin. */
   onUse: (name: string) => void;
   /** "Gizli çıktı ayrı kartta gösterildi" satırı (çevrilmiş). */
@@ -69,12 +71,12 @@ interface Options {
   onFinish?: (line: string, server: string, exit: number, database: boolean) => void;
 }
 
-export function useConsole({ server, onUse, secretNote, onFinish }: Options): ConsoleApi {
+export function useConsole({ server, target, onUse, secretNote, onFinish }: Options): ConsoleApi {
   const [session, update] = useReducer(apply, undefined, initialSession);
   const [history, setHistory] = useState<HistoryState>(() => createHistory([]));
   const runInfo = useRef({ line: "", server: "", database: false });
-  const live = useRef({ session, server, onUse, secretNote, onFinish });
-  live.current = { session, server, onUse, secretNote, onFinish };
+  const live = useRef({ session, server, target, onUse, secretNote, onFinish });
+  live.current = { session, server, target, onUse, secretNote, onFinish };
   const busy = isBusy(session);
 
   // Olaylar consoleRun dönmeden önce de gelir: abonelik panelden bağımsız, hep açık.
@@ -92,10 +94,10 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
     [],
   );
 
-  // Sunucu değişince eski hedef için hazırlanan satır taşınmaz.
-  useEffect(() => {
-    setHistory((h) => h.prepared && h.prepared.server !== server ? edit(h, "") : h);
-  }, [server]);
+  // Boyamadan önce: eski sunucunun geçmişi yeni sunucuda seçilemesin.
+  useLayoutEffect(() => {
+    setHistory((h) => retarget(h, { server, target }));
+  }, [server, target]);
 
   // Geçmiş Go'dan gelir (arıtılmış): açılışta, sunucu değişince ve her komuttan sonra.
   useEffect(() => {
@@ -103,23 +105,24 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
     let cancelled = false;
     bridge.consoleState(server).then(
       (state) => {
-        if (!cancelled) setHistory((h) => ({ ...createHistory(state.history), draft: h.draft, prepared: h.prepared }));
+        if (!cancelled) setHistory((h) => loaded(h, { server, target }, state.history));
       },
       () => {},
     );
     return () => {
       cancelled = true;
     };
-  }, [server, busy]);
+  }, [server, target, busy]);
 
   const run = useCallback(() => {
-    const { session: s, server: name } = live.current;
+    const { session: s, server: name, target: at } = live.current;
     const text = current(history);
     // R17: kart açıkken satır köprüye gitmez; yazılan satır taslakta kalır.
     if (!canRun(s) || text.trim() === "") return;
-    const prepared = history.cursor === history.entries.length ? history.prepared : undefined;
-    if (prepared && prepared.server !== name) return;
-    runInfo.current = { line: text, server: name, database: prepared?.database ?? false };
+    // Satır yalnız ait olduğu sunucuda çalışır.
+    if (history.server !== name || history.target !== at) return;
+    const fromDraft = history.cursor === history.entries.length;
+    runInfo.current = { line: text, server: name, database: (fromDraft && history.prepared?.database) || false };
     update((x) => begin(x, promptServer(x, name), text));
     setHistory((h) => edit(h, ""));
     bridge.consoleRun(name, text).then(
@@ -173,7 +176,7 @@ export function useConsole({ server, onUse, secretNote, onFinish }: Options): Co
     line: current(history),
     draft: history.draft,
     prepared: history.prepared?.line,
-    prepare: (draft) => setHistory((h) => ({ ...edit(h, draft.line), prepared: draft })),
+    prepare: (line) => setHistory((h) => prepared(h, line)),
     edit: editLine,
     historyMove,
     run,

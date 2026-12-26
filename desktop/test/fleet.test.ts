@@ -102,6 +102,7 @@ test("bilinmeyen sağlayıcı etiketi metin olarak kalır, renk uydurulmaz", () 
   assert.equal(providerView("kendi-sunucum").letter, "K");
   assert.equal(providerView("kendi-sunucum").color, null);
   assert.equal(providerView("").letter, "?");
+  assert.equal(providerView("🚀 host").letter, "🚀");
 });
 
 test("elle bozulmuş sağlayıcı adı uygulamayı düşürmez", () => {

@@ -47,5 +47,5 @@ export const PROVIDERS: ReadonlyMap<string, { name: string; color: string; ink?:
 export function providerView(provider: string): ProviderView {
   const known = PROVIDERS.get(provider);
   if (known) return { name: known.name, letter: known.name[0]!, color: known.color, ink: known.ink };
-  return { name: provider, letter: provider ? provider[0]!.toUpperCase() : "?", color: null };
+  return { name: provider, letter: [...provider][0]?.toUpperCase() ?? "?", color: null };
 }

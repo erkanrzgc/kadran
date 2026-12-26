@@ -193,6 +193,7 @@ export function App() {
   }, [activeName]);
   const consoleApi = useConsole({
     server: target.server,
+    target: profileByName(target.server)?.target ?? "",
     onUse: (name) => {
       setTarget((c) => nextTarget(c, { kind: "use", server: name }));
       const profile = profileByName(name);
@@ -251,7 +252,7 @@ export function App() {
       return;
     }
     setTarget((c) => nextTarget(c, { kind: "use", server: draft.server }));
-    consoleApi.prepare({ ...draft, database });
+    consoleApi.prepare({ ...draft, target: profileByName(name)?.target ?? "", database });
     setPromptFocus((n) => n + 1);
   };
   const onLogin = (name: string) => prepare(name, "login", false);

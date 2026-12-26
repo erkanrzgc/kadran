@@ -42,6 +42,7 @@ FILES=(
     src/renderer/lib/databases.ts
     internal/bridge/databases.go
     src/renderer/lib/consoleTarget.ts
+    src/renderer/lib/consoleHistory.ts
     src/renderer/lib/audit-window.ts
     src/renderer/lib/health.ts
     src/renderer/lib/fleet-follow.ts
@@ -220,6 +221,15 @@ mutate_in src/renderer/lib/providers.ts "__proto__ sağlayıcı nesneye düşüy
     "s=s.replace('const known = PROVIDERS.get(provider);','const known = (Object.fromEntries(PROVIDERS) as Record<string, { name: string; color: string; ink?: string }>)[provider];',1)"
 mutate_in src/renderer/lib/consoleTarget.ts "giriş düğmesi geçmişin altındaki taslağı siliyor" \
     "s=s.replace('[state.line, state.draft]','[state.line]',1)"
+
+mutate_in src/renderer/lib/consoleHistory.ts "eski sunucunun geçmişi yeni sunucuda çalışıyor" \
+    "s=s.replace('{ ...createHistory([]), ...place,','{ ...state, ...place,',1)"
+mutate_in src/renderer/lib/consoleHistory.ts "hazırlanan silme satırı adın yeni sahibine geçiyor" \
+    "s=s.replace(' && a.target === b.target','',1)"
+mutate_in src/renderer/lib/consoleHistory.ts "geç gelen geçmiş başka sunucuya yazılıyor" \
+    "s=s.replace('  if (!same(state, place)) return state;\\n','',1)"
+mutate_in src/renderer/lib/consoleHistory.ts "geç gelen geçmiş seçili satırı değiştiriyor" \
+    "s=s.replace('if (state.cursor === state.entries.length) return { ...state, entries','if (true) return { ...state, entries',1)"
 
 mutate_in src/renderer/lib/databases.ts "yeni ekran eski okumayı kullanıyor" \
     "s=s.replace('previous.then(start, start)','previous',1)"

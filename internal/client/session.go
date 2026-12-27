@@ -202,12 +202,28 @@ func (c *Client) unarySession(
 	ctx context.Context, method string, req, reply any, cc *grpc.ClientConn,
 	invoker grpc.UnaryInvoker, opts ...grpc.CallOption,
 ) error {
-	return invoker(c.withSession(ctx), method, req, reply, cc, opts...)
+	err := invoker(c.withSession(ctx), method, req, reply, cc, opts...)
+	if err == nil {
+		return nil
+	}
+	retry, cancel, ok, err := c.retryContext(ctx, err)
+	if !ok {
+		return err
+	}
+	defer cancel()
+	return invoker(retry, method, req, reply, cc, opts...)
 }
 
 func (c *Client) streamSession(
 	ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string,
 	streamer grpc.Streamer, opts ...grpc.CallOption,
 ) (grpc.ClientStream, error) {
-	return streamer(c.withSession(ctx), desc, cc, method, opts...)
+	open := func(ctx context.Context) (grpc.ClientStream, error) {
+		return streamer(ctx, desc, cc, method, opts...)
+	}
+	first, err := open(c.withSession(ctx))
+	if err != nil || desc.ClientStreams {
+		return first, err
+	}
+	return &freshStream{ClientStream: first, c: c, ctx: ctx, open: open}, nil
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/sidecar"
 )
 
@@ -24,6 +25,8 @@ func (c *cli) runSidecar(ctx context.Context, args []string) int {
 	d := sidecar.New(c.sidecarDeps(*o.timeout))
 	defer d.Close()
 
+	// stdin burada JSON-RPC akışı: kod oradan sorulamaz.
+	ctx = client.WithFreshCode(ctx, nil)
 	if err := sidecar.Serve(ctx, d, c.stdin, c.stdout); err != nil {
 		return c.fail(err)
 	}

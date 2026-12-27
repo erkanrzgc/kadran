@@ -5,6 +5,7 @@
 package cli
 
 import (
+	"bufio"
 	"context"
 	"crypto/x509"
 	"errors"
@@ -59,6 +60,7 @@ type cli struct {
 	stdin  io.Reader
 	stdout io.Writer
 	stderr io.Writer
+	in     *bufio.Reader // stdin'in tek okuyucusu, input() kurar
 
 	// Env kancalari (nil: bugunku davranis).
 	sensitiveOut io.Writer
@@ -138,6 +140,7 @@ func (c *cli) run(ctx context.Context, args []string) int {
 		c.serverTarget = args[len(args)-1]
 	}
 
+	ctx = client.WithFreshCode(ctx, c.askFreshCode)
 	for _, cmd := range commands() {
 		if cmd.name == name {
 			return cmd.run(c, ctx, args[1:])

@@ -98,12 +98,19 @@ func (c *cli) deleteSession(rawTarget string) (string, error) {
 	return key, store.Delete(key)
 }
 
-// prompt, stdin'den bir satır okur. Komut başına TEK okuyucu kullanılmalı:
-// her istem için yeni bir bufio.Reader ileriyi tamponlayıp sonraki satırı
-// yutardı.
-func (c *cli) prompt(in *bufio.Reader, label string) (string, error) {
+// input, komutun TEK stdin okuyucusu: her istem için yeni bir bufio.Reader
+// ileriyi tamponlayıp sonraki satırı yutardı.
+func (c *cli) input() *bufio.Reader {
+	if c.in == nil {
+		c.in = bufio.NewReader(c.stdin)
+	}
+	return c.in
+}
+
+// prompt, stdin'den bir satır okur.
+func (c *cli) prompt(label string) (string, error) {
 	fmt.Fprintf(c.stderr, "%s: ", label)
-	line, err := in.ReadString('\n')
+	line, err := c.input().ReadString('\n')
 	line = strings.TrimSpace(line)
 	if line != "" {
 		return line, nil
@@ -125,14 +132,14 @@ const maxCodeTries = 3
 // giriş sunucuya GÖNDERİLMEZ, yani kilit sayacına eklenmez: neye benzediği
 // söylenip yeniden sorulur. Kurulumda çıkmak yeni bir sır, telefonda yeni
 // bir kayıt demekti. Boşluklar sunucudaki gibi atılır ("123 456", K-155).
-func (c *cli) promptCode(in *bufio.Reader, label string) (string, error) {
+func (c *cli) promptCode(label string) (string, error) {
 	for try := 1; ; try++ {
-		raw, err := c.prompt(in, label)
+		raw, err := c.prompt(label)
 		if err != nil {
 			return "", err
 		}
 		code := strings.ReplaceAll(raw, " ", "")
-		if len(code) == totp.Digits && strings.Trim(code, "0123456789") == "" {
+		if isCode(code) {
 			return code, nil
 		}
 		hint := codeHint(code)
@@ -143,10 +150,19 @@ func (c *cli) promptCode(in *bufio.Reader, label string) (string, error) {
 	}
 }
 
+func isCode(s string) bool {
+	return len(s) == totp.Digits && strings.Trim(s, "0123456789") == ""
+}
+
+// looksLikeRecovery: XXXXX-XXXXX. İçeriğini sunucu denetliyor.
+func looksLikeRecovery(s string) bool {
+	return len(s) == 11 && strings.Count(s, "-") == 1
+}
+
 // codeHint, 6 haneli olmayan bir girişin neye benzediğini söyler.
 func codeHint(code string) string {
 	switch {
-	case len(code) == 11 && strings.Count(code, "-") == 1: // XXXXX-XXXXX
+	case looksLikeRecovery(code):
 		return "that looks like a recovery code: to use it, run the command again with -recovery"
 	case len(code) >= 16 && strings.Trim(strings.ToUpper(code), "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567") == "":
 		return "that is the setup key, which goes into the app: type the 6-digit code the app shows"
@@ -157,11 +173,11 @@ func codeHint(code string) string {
 
 // promptProof, bir kodu ya da (-recovery ile) kurtarma kodunu sorar.
 // Kurtarma kodu olduğu gibi gider; biçimini sunucu denetliyor.
-func (c *cli) promptProof(in *bufio.Reader, recovery bool, label string) (string, error) {
+func (c *cli) promptProof(recovery bool, label string) (string, error) {
 	if recovery {
-		return c.prompt(in, "recovery code")
+		return c.prompt("recovery code")
 	}
-	return c.promptCode(in, label)
+	return c.promptCode(label)
 }
 
 // totpErr, TOTP'yi bilmeyen eski bir sunucunun cevabını anlaşılır yapar.
@@ -199,7 +215,7 @@ func (c *cli) runLogin(ctx context.Context, args []string) int {
 
 	// Kod bağlanmadan önce soruluyor: kullanıcı telefonunu ararken bir
 	// çağrı süresi işlemesin.
-	code, err := c.promptProof(bufio.NewReader(c.stdin), *o.recovery, codeLabel)
+	code, err := c.promptProof(*o.recovery, codeLabel)
 	if err != nil {
 		return c.fail(err)
 	}
@@ -363,6 +379,9 @@ func (c *cli) runTotpStatus(ctx context.Context, raw string) int {
 		return ExitOK
 	}
 	fmt.Fprintf(c.stdout, "TOTP: on since %s\n", localTime(st.GetConfirmedAt().AsTime()))
+	if name, ok := policyNames[st.GetSessionPolicy()]; ok {
+		fmt.Fprintf(c.stdout, "sign-in lasts: %s\n", name)
+	}
 	left := st.GetRecoveryRemaining()
 	fmt.Fprintf(c.stdout, "recovery codes left: %d\n", left)
 	if len(st.GetLocked()) > 0 {
@@ -382,7 +401,6 @@ func (c *cli) runTotpStatus(ctx context.Context, raw string) int {
 // runTotpEnable, TOTP'yi kurar ya da (açıksa) yeniden kurar. recovery:
 // yeniden kurulumda şu anki kod yerine kurtarma kodu (telefon kayıp).
 func (c *cli) runTotpEnable(ctx context.Context, raw string, recovery bool) int {
-	in := bufio.NewReader(c.stdin)
 	connCtx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
 	conn, ping, err := c.connect(connCtx, raw)
@@ -397,7 +415,7 @@ func (c *cli) runTotpEnable(ctx context.Context, raw string, recovery bool) int 
 		// Yeniden kurulum: oturumun yanında şu anki sırrın kodu ya da bir
 		// kurtarma kodu (K-155).
 		fmt.Fprintln(c.stderr, "TOTP is already on: replacing it needs a code from your current authenticator, or a recovery code with -recovery")
-		proof, err := c.promptProof(in, recovery, "current "+codeLabel)
+		proof, err := c.promptProof(recovery, "current "+codeLabel)
 		if err != nil {
 			return c.fail(err)
 		}
@@ -417,7 +435,7 @@ func (c *cli) runTotpEnable(ctx context.Context, raw string, recovery bool) int 
 	}
 
 	c.printEnrollment(b)
-	code, err := c.promptCode(in, codeLabel)
+	code, err := c.promptCode(codeLabel)
 	if err != nil {
 		return c.fail(err)
 	}
@@ -445,14 +463,18 @@ func (c *cli) runTotpEnable(ctx context.Context, raw string, recovery bool) int 
 // runTotpDisable, TOTP'yi kapatır; sunucu oturumun yanında taze bir kod (ya
 // da kurtarma kodu) ister.
 func (c *cli) runTotpDisable(ctx context.Context, raw string, recovery bool) int {
-	proof, err := c.promptProof(bufio.NewReader(c.stdin), recovery, codeLabel)
+	proof, err := c.promptProof(recovery, codeLabel)
 	if err != nil {
 		return c.fail(err)
 	}
-	req := &kadranv1.DisableTotpRequest{Code: proof}
 	if recovery {
-		req = &kadranv1.DisableTotpRequest{RecoveryCode: proof}
+		return c.disableTotp(ctx, raw, client.Proof{Recovery: proof})
 	}
+	return c.disableTotp(ctx, raw, client.Proof{Code: proof})
+}
+
+func (c *cli) disableTotp(ctx context.Context, raw string, p client.Proof) int {
+	req := &kadranv1.DisableTotpRequest{Code: p.Code, RecoveryCode: p.Recovery}
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
 	defer cancel()
 	conn, _, err := c.connect(ctx, raw)

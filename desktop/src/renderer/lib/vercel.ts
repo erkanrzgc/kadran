@@ -49,6 +49,14 @@ export function installed(v: unknown): boolean {
   return typeof v === "boolean" ? v : invalid();
 }
 
+/** Servers sayfasındaki kartın tek satırı: proje adları ya da neden görünmedikleri. */
+export function cardNote(list: ProjectList | null, error: string | null): { names: string } | { key: string } {
+  if (error !== null) return { key: failure(error) === "vc.login" ? "vc.signIn" : failure(error) };
+  if (list === null) return { key: "resource.loading" };
+  if (list.projects.length > 0) return { names: list.projects.map((p) => p.name).join(", ") };
+  return { key: list.incomplete ? "vc.partial" : "vc.empty" };
+}
+
 export function failure(message: string) {
   switch (message) {
     case "Result unknown. Refresh.": return "vc.unknown";

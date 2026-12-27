@@ -1,7 +1,16 @@
 import { click, evaluate, expect, noHorizontalOverflow, q, screenshot, waitFor, type Page } from "./journey.ts";
 
 export async function vercelJourney(win: Page, theme: string) {
-  await click(win, '[data-testid="rail-vercel"]');
+  // Vercel sayfasının tek girişi Servers'taki karttır.
+  await click(win, '[data-testid="rail-servers"]');
+  const card = q('[data-testid="card-vercel"]');
+  await waitFor(win, `${card}?.textContent.includes("demo.site")`, "Vercel card");
+  await noHorizontalOverflow(win, "Servers with Vercel " + theme);
+  await evaluate(win, `${card}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "servers-vercel-" + theme);
+  expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="rail-vercel"]')})`)), "Vercel is still in the sidebar");
+  await click(win, '[data-testid="open-vercel"]');
+  await waitFor(win, `${q('[data-testid="rail-servers"]')}?.getAttribute("aria-current") === "page"`, "Servers stays selected on the Vercel page");
   const more = '[data-testid="vc-more"]';
   const history = '[data-testid="vc-history"]';
   await waitFor(win, q(more), "Vercel projects");

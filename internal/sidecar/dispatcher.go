@@ -102,6 +102,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context, method string, params json.Ra
 		return d.dispatchGitHub(ctx, method, params)
 	case "servers.list", "servers.add", "servers.update", "servers.remove", "servers.import":
 		return d.dispatchServers(method, params)
+	case "session.status":
+		return d.dispatchSignIn(ctx, params)
 	case "version":
 		return map[string]any{
 			"version":  version.Version,

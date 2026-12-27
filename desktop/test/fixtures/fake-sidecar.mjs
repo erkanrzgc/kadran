@@ -348,10 +348,15 @@ rl.on("line", (line) => {
     case "backups.create":
       setTimeout(() => {
         if (++backupCalls === 1) { reply(rpcFail("call", "backup failed: disk full")); return; }
+        // 7 günlük oturum (K-177): sunucu işlemi başlatmadan taze kod ister.
+        if (backupCalls === 3) { reply(rpcFail("call", "rpc error: code = Unauthenticated desc = fresh code needed: this action needs a current code")); return; }
         const backup = { path: "/var/lib/kadran/backups/kadran-20261011T120000Z.db", bytes: "266240", taken_unix: "1791720000" };
         backups.unshift(backup);
         reply({ result: { backup, volumes_excluded: true } });
       }, 150);
+      return;
+    case "session.status":
+      reply({ result: { policy: "8h", upgrade: false } });
       return;
     case "github.status":
     case "github.connect":

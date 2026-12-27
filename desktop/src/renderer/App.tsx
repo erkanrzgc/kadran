@@ -11,6 +11,7 @@ import { Tabs } from "./components/Tabs.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useAppearance } from "./appearance/AppearanceProvider.tsx";
 import { useT } from "./i18n/I18nProvider.tsx";
+import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
 import { isLoginLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
@@ -195,7 +196,10 @@ export function App() {
     setDialog(null);
     navigate(platform);
   };
-  const [databaseRevision, refreshDatabases] = useState(0);
+  // Hazırlanan bir komut konsolda bitince artar: gösterilen veri yeniden okunur.
+  const [consoleRevision, setConsoleRevision] = useState(0);
+  // Ayrı sayaç: uygulama sayfasındaki yarım form başka bir komut bitince silinmesin.
+  const [deletedRevision, setDeletedRevision] = useState(0);
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
   useEffect(() => {
     setTarget((c) => nextTarget(c, { kind: "gui", server: activeName }));
@@ -210,8 +214,9 @@ export function App() {
       if (profile) void openServer(profile.target);
     },
     secretNote: t("console.secret_shown"),
-    onFinish: (line, name, exit, database) => {
-      if (database) refreshDatabases((n) => n + 1);
+    onFinish: (line, name, exit, prepared) => {
+      if (prepared) setConsoleRevision((n) => n + 1);
+      if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevision((n) => n + 1);
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.
       if (exit !== 0 || !isLoginLine(line)) return;
       const profile = profileByName(name);
@@ -264,6 +269,11 @@ export function App() {
     consoleApi.prepare({ ...draft, target: profileByName(name)?.target ?? "", database });
     setPromptFocus((n) => n + 1);
   };
+  const toConsole = useRef((_: string) => {});
+  toConsole.current = (line) => {
+    if (activeName) prepare(activeName, line);
+  };
+  const [runInConsole] = useState(() => (line: string) => toConsole.current(line));
   const onLogin = (name: string) => prepare(name, "login", false);
   const fleetActions = { onLogin, onOpen: (target: string) => void openServer(target), onNewApp: newApp, onEdit: editServer, onAdd: () => openDialog({ kind: "add" }) };
   const listProps = { profiles, cards, onLogin, onServers: () => navigate("servers"), onOpen: (target: string, next?: ServerView) => void openServer(target, next) };
@@ -285,7 +295,7 @@ export function App() {
               ) : view === "apps" ? (
                 <FleetApps {...listProps} />
               ) : view === "databases" ? (
-                <DatabasesScreen {...listProps} revision={databaseRevision} prepare={prepare} onApps={() => navigate("apps")} />
+                <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
                 <VercelScreen />
               ) : view === "railway" ? (
@@ -299,7 +309,7 @@ export function App() {
               )}
             </main>
           ) : (
-            <>
+            <ConsoleCommandContext.Provider value={runInConsole}>
             <div className="page-host">
               <ServerSubnav view={serverView} onNavigate={setServerView} />
               <main className="stage">
@@ -307,21 +317,21 @@ export function App() {
                 {!ready ? (
                   <p className="meta" role="status" data-testid="server-loading">{t("resource.loading")}</p>
                 ) : serverView === "status" ? (
-                  <StatusScreen server={server} profile={currentProfile} onEdit={editServer} onSeeAll={() => setServerView("audit")} />
+                  <StatusScreen server={server} profile={currentProfile} revision={consoleRevision} onEdit={editServer} onSeeAll={() => setServerView("audit")} />
                 ) : serverView === "audit" ? (
                   <AuditScreen target={server.state.target} />
                 ) : serverView === "apps" ? (
-                  <AppsScreen key={server.state.target} target={server.state.target} startCreating={newAppFor === active} onCreateConsumed={() => setNewAppFor(null)} />
+                  <AppsScreen key={`${server.state.target}:${deletedRevision}`} target={server.state.target} startCreating={newAppFor === active} onCreateConsumed={() => setNewAppFor(null)} />
                 ) : serverView === "github" ? (
-                  <GitHubScreen key={server.state.target} target={server.state.target} />
+                  <GitHubScreen key={`${server.state.target}:${consoleRevision}`} target={server.state.target} />
                 ) : serverView === "alarms" ? (
                   <AlarmsScreen key={server.state.target} target={server.state.target} />
                 ) : (
-                  <BackupsScreen key={server.state.target} target={server.state.target} />
+                  <BackupsScreen key={`${server.state.target}:${consoleRevision}`} target={server.state.target} />
                 )}
               </main>
             </div>
-            </>
+            </ConsoleCommandContext.Provider>
           )}
           <ConsolePanel promptFocus={promptFocus} api={consoleApi} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />
         </div>

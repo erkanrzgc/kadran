@@ -47,7 +47,7 @@ açıklamasında yazılacak.
 ## Ekran
 
 Sunucu sayfasında "Sign-in" kartı: üç seçenek, her birinin altında tek satır risk. Değiştirmek komutu konsola yazar; kod, konsolun
-bugünkü gizli giriş kutusunda sorulur. CLI: `kadran session policy <sunucu> ssh|7d|8h`. `ssh` seçmek `totp disable` ile aynı işi
+bugünkü gizli giriş kutusunda sorulur. CLI: `kadran session policy <ssh|7d|8h> [hedef]` (hedef sonda: `-s ad` onu sona ekler). `ssh` seçmek `totp disable` ile aynı işi
 yapar, `7d` ve `8h` TOTP kurulu değilse önce kurulumu başlatır.
 
 ## Değerlendirilen öteki yollar

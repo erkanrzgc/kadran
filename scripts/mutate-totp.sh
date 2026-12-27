@@ -25,7 +25,9 @@ SPO=internal/store/totp_policy.go
 FRE=internal/api/freshcode.go
 SPA=internal/api/sessionpolicy.go
 TOK=internal/totp/token.go
-FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR $POL $SPO $FRE $SPA $TOK"
+CFR=internal/client/freshcode.go
+SCL=internal/cli/session.go
+FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR $POL $SPO $FRE $SPA $TOK $CFR $SCL"
 PKGS="./internal/totp/ ./internal/store/ ./internal/api/"
 
 BAK=$(mktemp -d)
@@ -283,7 +285,7 @@ mutate "sınıflanmamış yöntem kodsuz geçiyor" "$FRE" \
 mutate "8 saatlik oturumda da kod isteniyor" "$FRE" \
     "s=s.replace('st.Policy == totp.PolicyEightHours || !needsFreshCode(method)','!needsFreshCode(method)',1)"
 
-mutate "birden çok koddan ilki deneniyor" "$FRE" \
+mutate "birden çok oturum jetonundan ilki deneniyor" "$FRE" \
     "s=s.replace('if len(v) != 1 {','if len(v) == 0 {',1)"
 
 mutate "seçenek taze kodsuz değişiyor" "$SPA" \
@@ -291,6 +293,34 @@ mutate "seçenek taze kodsuz değişiyor" "$SPA" \
 
 mutate "giriş seçeneğin süresini kullanmıyor" "$HND" \
     "s=s.replace('now.Add(p.Lifetime())','now.Add(totp.TokenLifetime)',1)"
+
+# İstemci tarafı: kod sorma ve komut.
+mutate "kod yazılırken komutun süresi işliyor" "$CFR" \
+    "s=s.replace('context.WithTimeout(asker.base, left)','context.WithTimeout(asker.base, min(left, time.Until(deadline)))',1)" "./internal/client/"
+
+mutate "ikinci deneme sınırsız" "$CFR" \
+    "s=s.replace('if limited {','if false && limited {',1)" "./internal/client/"
+
+mutate "kurtarma kodu uygulama kodu diye gidiyor" "$CFR" \
+    "s=s.replace('if p.Recovery != \"\" {\n\t\tkey, value = totp.RecoveryMetadataKey','if p.Recovery != \"\" {\n\t\tkey, value = totp.CodeMetadataKey',1)" "./internal/client/"
+
+mutate "akışta kod sorulmuyor" "$CFR" \
+    "s=s.replace('if err != nil && !s.received && s.cancel == nil {','if false {',1)" "./internal/client/"
+
+mutate "akışta istek yeniden gönderilmiyor" "$CFR" \
+    "s=s.replace('\ts.request = m\n','',1)" "./internal/client/"
+
+mutate "her hata kod sorduruyor" "$CFR" \
+    "s=s.replace('asker.ask == nil || !IsFreshCodeError(err)','asker.ask == nil',1)" "./internal/client/"
+
+mutate "seçeneği bilmeyen sunucuda TOTP yarım açılıyor" "$SCL" \
+    "s=s.replace('if status.Code(err) == codes.Unimplemented {','if false && status.Code(err) == codes.Unimplemented {',1)" "./internal/cli/"
+
+mutate "yeni jeton kaydedilmiyor" "$SCL" \
+    "s=s.replace('if err := c.saveSession(raw, resp.GetSessionToken(), exp); err != nil {','if err := error(nil); err != nil {',1)" "./internal/cli/"
+
+mutate "kurtarma kodunun yanacağı söylenmiyor" "$SCL" \
+    "s=s.replace('\tfmt.Fprintln(c.stderr, msgRecoveryBurn)\n','',1)" "./internal/cli/"
 
 restore
 if [[ $fail -ne 0 ]]; then

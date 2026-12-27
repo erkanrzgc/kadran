@@ -151,6 +151,8 @@
 .settings { width: 100%; max-width: 760px; gap: 26px; }
 .settings .section-title { font-size: 16px; color: var(--fg); margin-bottom: 12px; }
 .set-row { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: center; padding: 8px 0; }
+/* Oturum seçenekleri: uzun açıklama sola, tek düğme sağa. */
+.sign-in-rows .set-row { grid-template-columns: minmax(0, 1fr) auto; }
 .set-card { padding: 14px 18px; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); }
 .set-card > .hint:first-child { margin-top: 0; }
 .set-label strong { display: block; font-size: 13px; font-weight: 500; }

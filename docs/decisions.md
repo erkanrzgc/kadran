@@ -13618,3 +13618,21 @@ Tasarım: [2026-12-27-masaustu-railway-design.md](specs/2026-12-27-masaustu-rail
 - Ölçülmedi: gerçek serviste Deploy latest ve Restart; oturumu kapalı aracın yanıtı.
 - **Canlı (27 Aralık):** v0.23.0 yayında, CI 18/18, iki ayrı temiz derleme bayt bayt aynı. Kullanıcının PC'sinde v0.22.1'in üstüne kuruldu ve
   açıldı. Kadran açıkken sessiz kurulum hiçbir dosyayı değiştirmeden durdu; pencere kapanınca geçti. Sunucular v0.22.1'de kaldı.
+
+## K-177 — Oturum seçenekleri: yalnız SSH, 7 gün, 8 saat (2026-12-27)
+
+Tasarım: [2026-12-27-oturum-secenekleri-design.md](specs/2026-12-27-oturum-secenekleri-design.md). Kodu Claude yazdı, Codex inceledi.
+
+- **Süre sunucuda durur ve jetona sunucu yazar.** İstemci kendi süresini uzatamaz. Yükseltme hiçbir sunucunun davranışını değiştirmez.
+- **7 günde geri alınamaz işlemler taze kod ister**, her seferinde. Liste tek yerde (`internal/api/freshcode.go`); listede olmayan
+  yöntem kod İSTER sayılır ve test eksik kalanı bulur. Elle yedek de listede: her yeni yedek en eskisini düşürür.
+- **Uygulama ayarı değiştirmek kod istemez.** Çalınmış 7 günlük oturum ayarı değiştirebilir, yayın yapabilir ve ortam değişkenlerinin
+  değerlerini okuyabilir; silemez, geri yükleyemez. Rehberde ve kartta yazılı.
+- **7 günlük jeton `v2`.** Eski sürüme dönen sunucu onu reddeder; yoksa taze kod denetimi olmadan 7 gün geçerdi.
+- **Seçenek yalnız kodun doğrulandığı kuruluma yazılır** (imza anahtarı ve kuşak aynıysa) ve kuşağı artırır: eski jetonlar düşer.
+- **İstemci hangi işlemin kod istediğini bilmez.** Sunucu işlemi başlatmadan "fresh code needed" der; kod sorulur, çağrı BİR kez
+  yinelenir (yanlış kod kilide sayılır). Akışlarda ret ilk okumada gelir, akış kodla yeniden açılır. Kod yazmak komutun süresinden
+  yemez. Soran bağlantıda değil bağlamda taşınır: masaüstü konsolu bağlantıyı komutlar arasında paylaşıyor.
+- **7 gün seçmek TOTP'yi yarım açmaz:** seçeneği bilmeyen sunucu kurulumdan önce bulunur.
+- **Masaüstü düğmeleri kodu kendileri sormaz**, aynı komutu konsola yazar. Konsol satırına yanlışlıkla yazılan kod geçmişe girmez.
+- Kurtarma kodu, sonra reddedilen bir işlemde de yanar; istemden önce söylenir.

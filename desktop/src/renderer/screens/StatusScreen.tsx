@@ -5,6 +5,7 @@ import { ChainCard } from "../components/ChainCard.tsx";
 import { KeyValues } from "../components/KeyValues.tsx";
 import type { Profile } from "../bridge.ts";
 import { ResourcePanel } from "../components/ResourcePanel.tsx";
+import { SignInCard } from "../components/SignInCard.tsx";
 import { Sparkline } from "../components/Sparkline.tsx";
 import { Tile } from "../components/Tile.tsx";
 import { useAudit } from "../hooks/useAudit.ts";
@@ -21,7 +22,7 @@ import { statusMetaKeys } from "../lib/health.ts";
 const LIVE_INTERVAL_MS = 10_000;
 const PREVIEW_SIZE = 10;
 
-export function StatusScreen({ server, profile, onEdit, onSeeAll }: { server: ServerApi; profile: Profile | null; onEdit: (target: string) => void; onSeeAll: () => void }) {
+export function StatusScreen({ server, profile, revision, onEdit, onSeeAll }: { server: ServerApi; revision: number; profile: Profile | null; onEdit: (target: string) => void; onSeeAll: () => void }) {
   const t = useT();
   const language = useLanguage();
   const { target, status, verify, rtt, rttSamples, stale, verifiedAt, verifyStale } = server.state;
@@ -146,6 +147,8 @@ export function StatusScreen({ server, profile, onEdit, onSeeAll }: { server: Se
           />
         </div>
       </section>
+
+      <SignInCard target={target} revision={revision} />
 
       <section className="panel">
         <div className="panel-head">

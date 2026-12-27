@@ -36,7 +36,10 @@ func Redact(args []string) string {
 	return strings.Join(out, " ")
 }
 
-// maskSecretPositionals: login ve totp alt komutlarına yazılan değerler (kod,
+// sessionChoices, `session policy`nin düz gösterilen değerleri.
+var sessionChoices = []string{"ssh", "7d", "8h"}
+
+// maskSecretPositionals: login, session ve totp alt komutlarına yazılan değerler (kod,
 // kurtarma kodu) -env değeri gibi sırdır ve CLI reddetse bile satır geçmişe
 // düşerdi. Komuttan sonraki tireli olmayan her sözcük *** olur, tireli
 // "ad=değer" değeri *** olur. Çalışan komut değişmez; yalnız gösterim.
@@ -53,6 +56,11 @@ func maskSecretPositionals(args []string) []string {
 	case "login":
 	case "totp":
 		rest++
+	case "session":
+		rest++
+		if rest < len(args) && slices.Contains(sessionChoices, args[rest]) {
+			rest++
+		}
 	default:
 		return args
 	}

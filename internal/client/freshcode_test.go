@@ -26,9 +26,13 @@ type tazeSunucu struct {
 	yapilan int
 	sureler []time.Duration // çağrının kalan süresi (0: sınırsız)
 	app     string
+	baska   error // doluysa her çağrı bununla döner
 }
 
 func (s *tazeSunucu) kapi(ctx context.Context) error {
+	if s.baska != nil {
+		return s.baska
+	}
 	md, _ := metadata.FromIncomingContext(ctx)
 	kod, kurtar := md.Get(totp.CodeMetadataKey), md.Get(totp.RecoveryMetadataKey)
 	s.kodlar, s.kurtar = append(s.kodlar, kod), append(s.kurtar, kurtar)
@@ -177,6 +181,24 @@ func TestWithoutAskerTheErrorPasses(t *testing.T) {
 		}
 		if _, err := geriYukle(ctx, c); !IsFreshCodeError(err) {
 			t.Fatalf("akış hatası değişti: %v", err)
+		}
+	}
+}
+
+// Başka bir hata kod sordurmaz: yazılan kod boşa harcanırdı.
+func TestOtherErrorsDoNotAskForACode(t *testing.T) {
+	s, c := tazeKur(t)
+	for _, hata := range []error{
+		status.Error(codes.NotFound, "no such app"),
+		status.Error(codes.Unauthenticated, "session expired: sign in again"),
+	} {
+		s.baska = hata
+		kez := 0
+		ctx := WithFreshCode(context.Background(), soran(Proof{Code: "123456"}, nil, &kez))
+		_, err := c.RPC().DeleteApp(ctx, &kadranv1.DeleteAppRequest{})
+		_, akis := geriYukle(ctx, c)
+		if kez != 0 || status.Code(err) != status.Code(hata) || status.Code(akis) != status.Code(hata) {
+			t.Fatalf("soru %d: %v / %v", kez, err, akis)
 		}
 	}
 }

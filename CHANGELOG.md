@@ -5,6 +5,20 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+Choose how long a sign-in lasts on each server (K-177). Upgrade the servers to use it; upgrading alone changes nothing.
+
+### Added
+
+- **Sign-in length** (K-177): `kadran session policy <ssh|7d|8h>`, and a "Sign-in" card on the server's Status page in the desktop
+  app. With 7 days you type a code once a week, and again to delete, restore or upgrade, to take a backup by hand, and to connect or
+  disconnect GitHub. A stolen 7-day session cannot do those.
+- `kadran totp status` shows the current setting.
+- Commands that need a fresh code ask for it and accept a recovery code as well.
+
+### Security
+
+- Session tokens are tied to the TOTP setup and setting they were issued under, and a server older than this one rejects 7-day tokens.
+
 ## v0.23.0 — 2026-12-27
 
 The desktop app shows and manages your Railway services (K-178). Nothing changed on the server, and the protocol stays 3.

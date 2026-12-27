@@ -310,7 +310,8 @@ variables, visible through `docker inspect` on the host.
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
 | `key add\|list\|remove root@server` | Manage deploy-only keys for CI |
-| `login [-recovery]` | Sign in with a TOTP code (or a recovery code) when TOTP is on; lasts 8 hours |
+| `login [-recovery]` | Sign in with a TOTP code (or a recovery code) when TOTP is on |
+| `session policy <ssh\|7d\|8h>` | Choose how long a sign-in lasts on a server ([guide](docs/guides/totp.md#choose-how-long-a-sign-in-lasts)) |
 | `logout` | Delete the saved session on this machine |
 | `totp status\|enable\|disable` | Manage two-step sign-in ([guide](docs/guides/totp.md)) |
 | `totp reset root@server` | Turn TOTP off through root when the phone and recovery codes are lost |
@@ -569,7 +570,8 @@ forced command closes that class entirely.
 
 Without TOTP, an admin key can do everything, including reading environment values through
 the API. With TOTP on (`kadran totp enable`), admin calls also need a session token, which
-`kadran login` exchanges for a code from an authenticator app (RFC 6238). The token lasts 8 hours.
+`kadran login` exchanges for a code from an authenticator app (RFC 6238). The token lasts 8 hours,
+or 7 days if you choose that for the server (`kadran session policy 7d`).
 It travels in gRPC metadata, which the client controls, so the server accepts it only on a
 connection whose preamble carries the same key fingerprint it was issued to.
 
@@ -828,11 +830,13 @@ Tracked in the open rather than hidden. Each is a real limitation today.
   symlinks, and Git LFS depends on the repository's GitHub archive setting. Disconnecting deletes
   the token on the server but cannot revoke it on GitHub (that needs a client secret Kadran does
   not hold); the guide lists the two revoke pages.
-- **TOTP is a sign-in, not a per-action check.** For 8 hours a session covers every admin
-  call, destructive ones included; only turning TOTP off and replacing its secret ask for a fresh
-  code. Tokens cannot be revoked one by one: `logout` deletes the local copy, and invalidating
-  all of them takes a re-enroll or `totp reset`. The desktop has no code prompt yet: sign in
-  with the CLI.
+- **TOTP is a sign-in, not a per-action check.** With 8-hour sign-ins a session covers every admin
+  call, destructive ones included; only turning TOTP off, replacing its secret and changing the
+  sign-in length ask for a fresh code. With 7-day sign-ins, deletes, restores, database upgrades,
+  manual backups and GitHub connection changes ask too; reading app variables, changing app
+  settings and deploying do not. Tokens cannot be revoked one by one: `logout` deletes the local copy, and invalidating
+  all of them takes a re-enroll, a different sign-in length or `totp reset`. The desktop asks for
+  codes in its console.
 - **Single node.** No rate limiting on app traffic, no Cloudflare integration.
 
 ## Roadmap

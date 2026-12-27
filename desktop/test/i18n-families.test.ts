@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
+import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
 import { THEMES } from "../src/shared/appearance.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -61,6 +62,8 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "alarm.${}": protoEnum(proto, "AlarmSeverity"),
     "release.${}": protoEnum(proto, "ReleaseStatus"),
     "apps.tab_${}": appTabs(appsSrc),
+    "signin.${}": SIGN_IN_POLICIES,
+    "signin.${}_risk": SIGN_IN_POLICIES,
     "theme.${}": THEMES,
     "health.reason.${}": ["stale", "executor-unreachable", "chain-not-valid", "no-verify"], // lib/health.ts HealthReason
   };

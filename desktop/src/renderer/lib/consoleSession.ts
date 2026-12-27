@@ -20,6 +20,7 @@
  * altında kalır.
  */
 
+import { SIGN_IN_POLICIES, type SignInPolicy } from "./sign-in.ts";
 import type { ConsoleEvent } from "../bridge.ts";
 import { append, emptyBuffer, endLine, finish, type BufferState } from "./consoleBuffer.ts";
 
@@ -83,7 +84,7 @@ export function isRootLine(line: string): boolean {
 }
 
 /**
- * Yankı için: login ve totp alt komutundan sonraki tireli olmayan sözcükler
+ * Yankı için: login, session ve totp alt komutundan sonraki tireli olmayan sözcükler
  * (kod, kurtarma kodu) *** olur; Go'daki Redact ile aynı kural. Tırnaklı
  * boşluklu değer parçalanır ve fazladan maskelenir (güvenli yön). Yalnız
  * görünüm; çalışan satır değişmez.
@@ -92,8 +93,9 @@ export function maskSecretWords(line: string): string {
   const words = [...line.matchAll(/\S+/g)];
   let at = words[0]?.[0] === "kadran" ? 1 : 0;
   const head = words[at]?.[0];
-  if (head !== "login" && head !== "totp") return line;
-  at += head === "totp" ? 2 : 1;
+  if (head !== "login" && head !== "session" && head !== "totp") return line;
+  at += head === "login" ? 1 : 2;
+  if (head === "session" && SIGN_IN_POLICIES.includes(words[at]?.[0] as SignInPolicy)) at++;
   let out = line;
   for (const m of words.slice(at).reverse()) {
     const w = m[0];

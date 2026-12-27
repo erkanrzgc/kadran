@@ -92,7 +92,7 @@ function AppDetail({ target, appId, onBack, onDeleted }: { target: string; appId
       setMessage({ key: "operation.rolled_back", params: { from: result.from_release_id, to: result.to_release_id }, detail: result.recreated ? t("operation.recreated") : undefined });
     } else {
       if (!canDeleteApp(query.data)) return;
-      const result = await operation.run(() => bridge.appDelete(target, appId, confirmation), closeDialog);
+      const result = await operation.run(() => bridge.appDelete(target, appId, confirmation), closeDialog, `app delete ${appId}`);
       if (!result) return;
       onDeleted(result);
       return;

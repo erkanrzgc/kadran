@@ -13595,3 +13595,5 @@ limit dolunca belgelerle son mutantları tamamladı.
   kuruldu ve açıldı. Yalnız masaüstü değişti; iki sunucu v0.19.0'da kaldı.
 - **Menüden karta (27 Aralık, kullanıcı kararı):** Vercel yan menüden kalktı, Servers'ta sunucuların yanında kart oldu. Kayıtlı
   sunucu yokken de görünür; yoksa sayfaya giden yol kalmazdı.
+- **Canlı (27 Aralık):** v0.22.1 yayında, CI 18/18, iki ayrı temiz derleme bayt bayt aynı. Hetzner 31, GCP 45 saniyede v0.19.0'dan
+  yükseldi; her biri iki yerden yoklandı, 349 ve 267 isteğin hiçbiri düşmedi. Anahtarlar, izinli depolar ve konteynerler aynı kaldı.

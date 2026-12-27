@@ -5,6 +5,7 @@ import { versionLabel } from "../lib/format.ts";
 import { providerView } from "../lib/providers.ts";
 import { LineIcon } from "./LineIcon.tsx";
 import { ResourceMeters } from "./ResourceMeters.tsx";
+import { VercelCard } from "./VercelCard.tsx";
 
 interface Props {
   cards: readonly FleetCard[];
@@ -15,15 +16,18 @@ interface Props {
   onNewApp: (target: string) => void;
   onLogin: (name: string) => void;
   onEdit: (target: string) => void;
+  /** Vercel aracı kuruluysa sayfasını açar. */
+  onVercel?: () => void;
 }
 
 /** Sunucu kartları: aynı sağlayıcı yan yana, kartın içinde sağlayıcısı. */
-export function ServerCards({ cards, clientVersion, meters, onOpen, onNewApp, onLogin, onEdit }: Props) {
+export function ServerCards({ cards, clientVersion, meters, onOpen, onNewApp, onLogin, onEdit, onVercel }: Props) {
   return (
     <div className="izgara" data-testid="server-groups">
       {orderByProvider(cards).map((card) => (
         <Card key={card.profile.target} card={card} clientVersion={clientVersion} meter={card.state === "ready" ? meters.get(card.profile.target) : undefined} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} />
       ))}
+      {onVercel ? <VercelCard onOpen={onVercel} /> : null}
     </div>
   );
 }

@@ -267,7 +267,7 @@ export function App() {
   return (
     <div className="app" data-testid="app">
       <div className="shell">
-        <Rail vercel={vercel === true} view={active === null ? view : null} serverOpen={active !== null} alarmCount={alarmCount(cards)} version={version} onNavigate={navigate} />
+        <Rail view={active === null ? view : null} serverOpen={active !== null} alarmCount={alarmCount(cards)} version={version} onNavigate={navigate} />
         <div className="main">
           <TopBar target={active} health={health} healthReason={reason} profiles={profiles} onOpenServer={fleetActions.onOpen} onNavigate={navigate}>
             <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} />
@@ -275,7 +275,7 @@ export function App() {
           {active === null ? (
             <main className="stage">
               {view === "servers" ? (
-                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} />
+                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} onVercel={vercel === true ? () => navigate("vercel") : undefined} />
               ) : view === "apps" ? (
                 <FleetApps {...listProps} />
               ) : view === "databases" ? (

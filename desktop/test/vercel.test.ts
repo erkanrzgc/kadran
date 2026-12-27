@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { projects, deployments, installed, failure } from "../src/renderer/lib/vercel.ts";
+import { projects, deployments, installed, failure, cardNote } from "../src/renderer/lib/vercel.ts";
 
 test("Vercel", () => {
  const d = {id:"dpl_1",state:"READY",createdAt:10,commitMessage:"hello",rollbackEligible:false};
@@ -29,3 +29,16 @@ test("Vercel", () => {
 });
 
 test("unknown write outcome", () => assert.equal(failure("Result unknown. Refresh."), "vc.unknown"));
+
+test("Vercel kartı adları ya da neden görünmediklerini söyler", () => {
+  const site = (name: string) => ({ id: "prj_" + name, name, address: "", production: null });
+  const list = (names: string[], incomplete = false) => ({ projects: names.map(site), incomplete });
+  assert.deepEqual(cardNote(null, null), { key: "resource.loading" });
+  assert.deepEqual(cardNote(list(["blog", "shop"]), null), { names: "blog, shop" });
+  assert.deepEqual(cardNote(list([]), null), { key: "vc.empty" });
+  assert.deepEqual(cardNote(list([], true), null), { key: "vc.partial" });
+  assert.deepEqual(cardNote(null, "Sign in with vercel login."), { key: "vc.signIn" });
+  assert.deepEqual(cardNote(null, "Vercel request timed out."), { key: "vc.timeout" });
+  // Hata, eski listeyle birlikte gelse de gizlenmez.
+  assert.deepEqual(cardNote(list(["blog"]), "Vercel request timed out."), { key: "vc.timeout" });
+});

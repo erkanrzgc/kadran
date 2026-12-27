@@ -2,8 +2,9 @@ import type { FleetMeter } from "../hooks/useFleetResources.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { diskUsedPercent, isBrokenInstall, orderByProvider, updateAvailable, type FleetCard } from "../lib/fleet.ts";
 import { versionLabel } from "../lib/format.ts";
-import { providerView } from "../lib/providers.ts";
+import { providerView, type Platform } from "../lib/providers.ts";
 import { LineIcon } from "./LineIcon.tsx";
+import { RailwayCard } from "./RailwayCard.tsx";
 import { ResourceMeters } from "./ResourceMeters.tsx";
 import { VercelCard } from "./VercelCard.tsx";
 
@@ -16,18 +17,20 @@ interface Props {
   onNewApp: (target: string) => void;
   onLogin: (name: string) => void;
   onEdit: (target: string) => void;
-  /** Vercel aracı kuruluysa sayfasını açar. */
-  onVercel?: () => void;
+  /** Aracı kurulu platformlar; kartları sunuculardan sonra gelir. */
+  platforms: readonly Platform[];
+  onPlatform: (platform: Platform) => void;
 }
 
 /** Sunucu kartları: aynı sağlayıcı yan yana, kartın içinde sağlayıcısı. */
-export function ServerCards({ cards, clientVersion, meters, onOpen, onNewApp, onLogin, onEdit, onVercel }: Props) {
+export function ServerCards({ cards, clientVersion, meters, onOpen, onNewApp, onLogin, onEdit, platforms, onPlatform }: Props) {
   return (
     <div className="izgara" data-testid="server-groups">
       {orderByProvider(cards).map((card) => (
         <Card key={card.profile.target} card={card} clientVersion={clientVersion} meter={card.state === "ready" ? meters.get(card.profile.target) : undefined} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} />
       ))}
-      {onVercel ? <VercelCard onOpen={onVercel} /> : null}
+      {platforms.includes("vercel") ? <VercelCard onOpen={() => onPlatform("vercel")} /> : null}
+      {platforms.includes("railway") ? <RailwayCard onOpen={() => onPlatform("railway")} /> : null}
     </div>
   );
 }

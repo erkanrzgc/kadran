@@ -83,6 +83,10 @@ func (s *Store) BeginTOTPEnrollment(ctx context.Context, pending []byte, now tim
 
 // ConfirmTOTP, bekleyen kurulumu etkin yapar.
 //
+// `pending`, kodu doğrulanan sırdır: bu arada yeni bir kurulum başlatıldıysa
+// onun hiç doğrulanmamış sırrı etkin olmasın diye karşılaştırılır. Seçenek de
+// aynı transaction'dan döner; önceden okunan, bu arada daraltılmış olabilir.
+//
 // Tek transaction: sır yer değiştirir, son adım yazılır (onay kodu bir
 // daha kullanılamasın), kuşak artar (eski jetonların hepsi düşer),
 // kurtarma kodları değiştirilir.
@@ -94,11 +98,11 @@ func (s *Store) BeginTOTPEnrollment(ctx context.Context, pending []byte, now tim
 // yeniden kurulumdan önce alınmış jetona "geçersiz" yerine "oturumun
 // süresi doldu" denebilsin.
 func (s *Store) ConfirmTOTP(
-	ctx context.Context, step int64, tokenKey []byte, recovery [][32]byte, now time.Time,
-) (int64, error) {
+	ctx context.Context, pending []byte, step int64, tokenKey []byte, recovery [][32]byte, now time.Time,
+) (int64, totp.Policy, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("could not start a transaction: %w", err)
+		return 0, "", fmt.Errorf("could not start a transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -107,34 +111,35 @@ func (s *Store) ConfirmTOTP(
 			secret = pending_secret, confirmed_at = ?, last_step = ?,
 			generation = generation + 1, prev_token_key = token_key, token_key = ?,
 			pending_secret = NULL, pending_created_at = NULL
-		WHERE id = 1 AND pending_secret IS NOT NULL`,
-		now.Unix(), step, tokenKey)
+		WHERE id = 1 AND pending_secret = ?`,
+		now.Unix(), step, tokenKey, pending)
 	if err != nil {
-		return 0, fmt.Errorf("could not confirm the TOTP enrollment: %w", err)
+		return 0, "", fmt.Errorf("could not confirm the TOTP enrollment: %w", err)
 	}
 	if n, err := res.RowsAffected(); err != nil {
-		return 0, fmt.Errorf("could not confirm the TOTP enrollment: %w", err)
+		return 0, "", fmt.Errorf("could not confirm the TOTP enrollment: %w", err)
 	} else if n == 0 {
-		return 0, ErrNoPendingEnrollment
+		return 0, "", ErrNoPendingEnrollment
 	}
 
 	if _, err := tx.ExecContext(ctx, `DELETE FROM totp_recovery`); err != nil {
-		return 0, fmt.Errorf("could not replace the recovery codes: %w", err)
+		return 0, "", fmt.Errorf("could not replace the recovery codes: %w", err)
 	}
 	for _, h := range recovery {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO totp_recovery (hash) VALUES (?)`, h[:]); err != nil {
-			return 0, fmt.Errorf("could not store a recovery code: %w", err)
+			return 0, "", fmt.Errorf("could not store a recovery code: %w", err)
 		}
 	}
 
 	var gen int64
-	if err := tx.QueryRowContext(ctx, `SELECT generation FROM totp WHERE id = 1`).Scan(&gen); err != nil {
-		return 0, fmt.Errorf("could not read the TOTP generation: %w", err)
+	var policy totp.Policy
+	if err := tx.QueryRowContext(ctx, `SELECT generation, session_policy FROM totp WHERE id = 1`).Scan(&gen, &policy); err != nil {
+		return 0, "", fmt.Errorf("could not read the TOTP generation: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("could not confirm the TOTP enrollment: %w", err)
+		return 0, "", fmt.Errorf("could not confirm the TOTP enrollment: %w", err)
 	}
-	return gen, nil
+	return gen, policy, nil
 }
 
 // AcceptTOTPStep, adımı son kabul edilen adım yapar; yalnız gerçekten

@@ -5,9 +5,23 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.23.0 — 2026-12-27
+
+The desktop app shows and manages your Railway services (K-178). Nothing changed on the server, and the protocol stays 3.
+
 ### Added
 
-- The Servers page has a Vercel card that names your sites and opens the Vercel page.
+- **Railway** (K-178): a card on the Servers page and a page with every service, its deployments and its logs. Deploy the latest
+  code or restart a service; Kadran asks first. It uses the Railway CLI and your own sign-in, and never reads or stores a token.
+- "Add a server" now lists Vercel and Railway as platforms, with the commands to install and sign in.
+
+## v0.22.1 — 2026-12-27
+
+Vercel moves next to your servers in the desktop app (K-176). Nothing changed on the server, and the protocol stays 3.
+
+### Changed
+
+- Vercel moved from the sidebar to the Servers page: a card names your sites and opens the Vercel page.
 
 ## v0.22.0 — 2026-12-27
 

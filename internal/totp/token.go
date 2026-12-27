@@ -24,6 +24,10 @@ const (
 	RecoveryMetadataKey = "kadran-recovery-code"
 
 	tokenVersion = "v1"
+	// longTokenVersion, taze kod isteyen uzun oturumların jetonu (K-177).
+	// v0.23.0 ve öncesi taze kodu bilmez: eski sürüme dönen sunucu bu jetonu
+	// kabul etseydi, kalan günlerde her şeyi kodsuz sildirirdi.
+	longTokenVersion = "v2"
 )
 
 // Jeton hataları.
@@ -41,6 +45,7 @@ type Claims struct {
 	Fingerprint string
 	Expires     time.Time
 	Generation  int64
+	Long        bool // 8 saatten uzun oturum
 }
 
 type payload struct {
@@ -55,11 +60,15 @@ func sign(key []byte, msg string) []byte {
 	return mac.Sum(nil)
 }
 
-// SignToken, iddiaları `v1.<içerik>.<imza>` biçiminde imzalar.
+// SignToken, iddiaları `<sürüm>.<içerik>.<imza>` biçiminde imzalar.
 func SignToken(key []byte, c Claims) string {
 	// Yalnız dize ve tamsayı alanları: Marshal hata vermez.
 	raw, _ := json.Marshal(payload{FP: c.Fingerprint, Exp: c.Expires.Unix(), Gen: c.Generation})
-	head := tokenVersion + "." + base64.RawURLEncoding.EncodeToString(raw)
+	version := tokenVersion
+	if c.Long {
+		version = longTokenVersion
+	}
+	head := version + "." + base64.RawURLEncoding.EncodeToString(raw)
 	return head + "." + base64.RawURLEncoding.EncodeToString(sign(key, head))
 }
 
@@ -69,7 +78,7 @@ func SignToken(key []byte, c Claims) string {
 // Sürenin ve kuşağın denetimi çağıranın işi.
 func ParseToken(key []byte, token string) (Claims, error) {
 	parts := strings.Split(token, ".")
-	if len(parts) != 3 || parts[0] != tokenVersion {
+	if len(parts) != 3 || parts[0] != tokenVersion && parts[0] != longTokenVersion {
 		return Claims{}, ErrMalformedToken
 	}
 	got, err := base64.RawURLEncoding.DecodeString(parts[2])
@@ -87,5 +96,5 @@ func ParseToken(key []byte, token string) (Claims, error) {
 	if err := json.Unmarshal(raw, &p); err != nil {
 		return Claims{}, ErrMalformedToken
 	}
-	return Claims{Fingerprint: p.FP, Expires: time.Unix(p.Exp, 0), Generation: p.Gen}, nil
+	return Claims{Fingerprint: p.FP, Expires: time.Unix(p.Exp, 0), Generation: p.Gen, Long: parts[0] == longTokenVersion}, nil
 }

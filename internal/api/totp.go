@@ -163,7 +163,7 @@ func (s *Server) ConfirmTotpEnrollment(
 	if _, err := rand.Read(key); err != nil {
 		return nil, status.Error(codes.Internal, "could not generate a session key")
 	}
-	gen, err := s.store.ConfirmTOTP(ctx, step, key, hashes, now)
+	gen, policy, err := s.store.ConfirmTOTP(ctx, st.PendingSecret, step, key, hashes, now)
 	if errors.Is(err, store.ErrNoPendingEnrollment) {
 		return nil, status.Error(codes.FailedPrecondition, "no enrollment in progress: run kadran totp enable")
 	}
@@ -178,7 +178,7 @@ func (s *Server) ConfirmTotpEnrollment(
 	// koşulu kapandı.
 	s.clearTOTPAlarms(ctx, alarm.KindLoginRecovery)
 	// Anahtar her onayda yenileniyor (store.ConfirmTOTP): yeni jeton onunla.
-	token, exp := s.issueToken(key, fp, gen, st.Policy, now)
+	token, exp := s.issueToken(key, fp, gen, policy, now)
 	return &kadranv1.ConfirmTotpEnrollmentResponse{
 		RecoveryCodes: codesPlain,
 		SessionToken:  token,
@@ -188,7 +188,9 @@ func (s *Server) ConfirmTotpEnrollment(
 
 func (s *Server) issueToken(key []byte, fp string, gen int64, p totp.Policy, now time.Time) (string, time.Time) {
 	exp := now.Add(p.Lifetime())
-	return totp.SignToken(key, totp.Claims{Fingerprint: fp, Expires: exp, Generation: gen}), exp
+	return totp.SignToken(key, totp.Claims{
+		Fingerprint: fp, Expires: exp, Generation: gen, Long: p != totp.PolicyEightHours,
+	}), exp
 }
 
 // Login, bir TOTP ya da kurtarma koduyla oturum jetonu verir.

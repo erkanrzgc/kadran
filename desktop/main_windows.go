@@ -89,6 +89,7 @@ func run() error {
 	b := bridge.New(bridge.Deps{
 		Dispatcher: dispatcher,
 		Vercel:     newVercel(),
+		Railway:    newRailway(),
 		Host:       h,
 		Settings:   settings,
 		Material:   func() appearance.Material { return material },

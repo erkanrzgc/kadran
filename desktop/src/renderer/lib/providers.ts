@@ -44,6 +44,20 @@ export const PROVIDERS: ReadonlyMap<string, { name: string; color: string; ink?:
   ["home-server", { name: "Home server", color: "#4b5563" }],
 ]);
 
+/** Sunucu olmayan yerler: SSH ile değil, kendi komut satırı araçlarıyla bağlanır. */
+export type Platform = "vercel" | "railway";
+
+export const PLATFORMS: Readonly<Record<Platform, { name: string; color: string; install: string; login: string }>> = {
+  vercel: { name: "Vercel", color: "#52525b", install: "npm i -g vercel", login: "vercel login" },
+  railway: { name: "Railway", color: "#853bce", install: "npm i -g @railway/cli", login: "railway login" },
+};
+
+export const PLATFORM_KEYS = Object.keys(PLATFORMS) as Platform[];
+
+export function isPlatform(key: string): key is Platform {
+  return Object.hasOwn(PLATFORMS, key);
+}
+
 export function providerView(provider: string): ProviderView {
   const known = PROVIDERS.get(provider);
   if (known) return { name: known.name, letter: known.name[0]!, color: known.color, ink: known.ink };

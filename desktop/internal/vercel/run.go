@@ -4,13 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"time"
+
+	"github.com/erkanrzgc/kadran/desktop/internal/toolrun"
 )
 
 type Error string
@@ -28,73 +26,14 @@ const (
 )
 
 func Find() (string, error) {
-	cwd, e := os.Stat(".")
+	path, e := toolrun.Find("vercel")
+	if errors.Is(e, toolrun.ErrNotFound) {
+		return "", ErrNotInstalled
+	}
 	if e != nil {
 		return "", ErrFailed
 	}
-	names := []string{"vercel"}
-	if runtime.GOOS == "windows" {
-		names = []string{"vercel.exe", "vercel.cmd"}
-	}
-	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		if !filepath.IsAbs(dir) {
-			continue
-		}
-		info, e := os.Stat(dir) //nolint:gosec // G703: Mutlak PATH dizininin yalnız kimliği çalışma diziniyle karşılaştırılır.
-		if e != nil || os.SameFile(cwd, info) {
-			continue
-		}
-		for _, name := range names {
-			p := filepath.Join(dir, name)
-			real, e := filepath.EvalSymlinks(p)
-			if e != nil {
-				continue
-			}
-			parent, e := os.Stat(filepath.Dir(real)) //nolint:gosec // G703: Bağın gerçek üst dizini çalışma dizini ise aracı reddetmek için stat gerekir.
-			if e != nil || os.SameFile(cwd, parent) {
-				continue
-			}
-			if path, e := exec.LookPath(p); e == nil && path == p {
-				return p, nil
-			}
-		}
-	}
-	return "", ErrNotInstalled
-}
-
-// CLI kendi oturumunu kullansın. Üst süreçteki VERCEL_TOKEN başka bir
-// hesaba ait olabilir. Yalnız listedeki değişkenleri okuyup aktarıyoruz.
-var environmentKeys = []string{
-	"PATH", "PATHEXT", "SystemRoot", "WINDIR", "COMSPEC", "TEMP", "TMP", "TMPDIR",
-	"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEDRIVE", "HOMEPATH",
-	"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "LANG", "LC_ALL",
-	"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy", "NODE_EXTRA_CA_CERTS",
-}
-
-func environment() []string {
-	var env []string
-	for _, key := range environmentKeys {
-		if value, ok := os.LookupEnv(key); ok {
-			env = append(env, key+"="+value)
-		}
-	}
-	return env
-}
-
-type capture struct {
-	buf      bytes.Buffer
-	limit    int
-	overflow bool
-	stop     context.CancelFunc
-}
-
-func (c *capture) Write(p []byte) (int, error) {
-	if len(p) > c.limit-c.buf.Len() {
-		c.overflow = true
-		c.stop()
-		return len(p), nil
-	}
-	return c.buf.Write(p)
+	return path, nil
 }
 
 func run(parent context.Context, args ...string) ([]byte, error) {
@@ -112,43 +51,30 @@ func run(parent context.Context, args ...string) ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	dir, e := os.MkdirTemp("", "kadran-vercel-")
-	if e != nil {
-		return nil, ErrFailed
-	}
-	defer os.RemoveAll(dir)
 	// Proje adı, yayın kimliği veya API yolu açıkça verilir. Çalışma dizini her çağrıda yenidir.
-	cmd := command(ctx, path, args)
-	if cmd == nil {
-		return nil, ErrFailed
-	}
-	cmd.Dir = dir
-	cmd.Env = environment()
-	out, diag := capture{limit: 4 << 20, stop: cancel}, capture{limit: 64 << 10, stop: cancel}
-	cmd.Stdout, cmd.Stderr = &out, &diag
-	e = execute(ctx, cmd)
-	if write && cmd.Process != nil {
-		if ctx.Err() != nil || out.overflow || diag.overflow {
+	res := toolrun.Run(ctx, path, args...)
+	if write && res.Started {
+		if ctx.Err() != nil || res.Overflow {
 			return nil, ErrUnknown
 		}
-		if e != nil {
-			return nil, writeError(diag.buf.String() + "\n" + out.buf.String())
+		if res.Err != nil {
+			return nil, writeError(string(res.Diag) + "\n" + string(res.Out))
 		}
 		return nil, nil
 	}
-	if out.overflow || diag.overflow {
+	if res.Overflow {
 		return nil, ErrResponse
 	}
 	if ctx.Err() != nil {
 		return nil, contextError(ctx)
 	}
-	if e != nil {
-		if loginError(diag.buf.Bytes()) || loginError(out.buf.Bytes()) {
+	if res.Err != nil {
+		if loginError(res.Diag) || loginError(res.Out) {
 			return nil, ErrNotSignedIn
 		}
 		return nil, ErrFailed
 	}
-	return out.buf.Bytes(), nil
+	return res.Out, nil
 }
 
 var invalidToken = regexp.MustCompile(`\bThe specified token is not valid([.,!]|\s*$)`)
@@ -162,19 +88,6 @@ func contextError(ctx context.Context) error {
 		return ErrTimeout
 	}
 	return ErrCancelled
-}
-
-func waitTree(ctx context.Context, cmd *exec.Cmd, kill func()) error {
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
-	select {
-	case e := <-done:
-		kill()
-		return e
-	case <-ctx.Done():
-		kill()
-		return <-done
-	}
 }
 
 const (

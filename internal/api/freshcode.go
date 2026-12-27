@@ -15,7 +15,8 @@ import (
 // ── Taze kod (K-177) ──────────────────────────────────────────────────
 //
 // 7 günlük oturumda geri alınamaz işlemler her seferinde yeni bir kod ister:
-// çalınmış bir oturum okuyabilir ve yayın yapabilir ama silemez. 8 saatlik
+// çalınmış bir oturum okuyabilir, yayın yapabilir ve uygulama ayarını
+// değiştirebilir ama uygulamayı, veritabanını ve yedekleri silemez. 8 saatlik
 // oturumda istenmez.
 
 // msgNeedsFreshCode; istemci (client.IsFreshCodeError) başına bakıyor.
@@ -35,6 +36,10 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_RestoreRedis_FullMethodName:     true,
 	kadranv1.KadranService_UpgradeRedis_FullMethodName:     true,
 	kadranv1.KadranService_DisconnectGitHub_FullMethodName: true,
+	// Her yeni yedek en eskisini düşürür: art arda yedek almak eskileri siler.
+	kadranv1.KadranService_CreateBackup_FullMethodName:   true,
+	kadranv1.KadranService_BackupDatabase_FullMethodName: true,
+	kadranv1.KadranService_BackupRedis_FullMethodName:    true,
 	// Tamamlanan yeni bağlantı eskisinin yerine geçer.
 	kadranv1.KadranService_StartGitHubConnect_FullMethodName: true,
 
@@ -53,13 +58,10 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_PruneApp_FullMethodName:              false,
 	kadranv1.KadranService_CreateDatabase_FullMethodName:        false,
 	kadranv1.KadranService_GetDatabase_FullMethodName:           false,
-	kadranv1.KadranService_BackupDatabase_FullMethodName:        false,
 	kadranv1.KadranService_ListDatabaseBackups_FullMethodName:   false,
 	kadranv1.KadranService_CreateRedis_FullMethodName:           false,
 	kadranv1.KadranService_GetRedis_FullMethodName:              false,
-	kadranv1.KadranService_BackupRedis_FullMethodName:           false,
 	kadranv1.KadranService_ListRedisBackups_FullMethodName:      false,
-	kadranv1.KadranService_CreateBackup_FullMethodName:          false,
 	kadranv1.KadranService_ListBackups_FullMethodName:           false,
 	kadranv1.KadranService_ListAlarms_FullMethodName:            false,
 	kadranv1.KadranService_Login_FullMethodName:                 false,
@@ -85,6 +87,9 @@ func (s *Server) checkFreshCode(ctx context.Context, fp, method string, st store
 		return nil
 	}
 	md, _ := metadata.FromIncomingContext(ctx)
+	if len(md.Get(totp.CodeMetadataKey)) > 1 || len(md.Get(totp.RecoveryMetadataKey)) > 1 {
+		return status.Error(codes.InvalidArgument, msgOneProof)
+	}
 	p := newProof(single(md, totp.CodeMetadataKey), single(md, totp.RecoveryMetadataKey))
 	if p.empty() {
 		return status.Error(codes.Unauthenticated, msgNeedsFreshCode)

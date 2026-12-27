@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -89,6 +90,17 @@ func TestSevenDaySessionLastsSevenDays(t *testing.T) {
 	}
 }
 
+// TestOnlyLongSessionsGetLongTokens: 8 saatlik jetonu eski sunucu da okur,
+// 7 günlüğü okumaz (totp.longTokenVersion).
+func TestOnlyLongSessionsGetLongTokens(t *testing.T) {
+	d := haftalik(t)
+	uzun := d.jeton
+	d.sec(kadranv1.SessionPolicy_SESSION_POLICY_EIGHT_HOURS)
+	if !strings.HasPrefix(uzun, "v2.") || !strings.HasPrefix(d.jeton, "v1.") {
+		t.Fatalf("7 gün %q, 8 saat %q", uzun[:3], d.jeton[:3])
+	}
+}
+
 func TestNarrowingThePolicyDropsLongSessions(t *testing.T) {
 	d := haftalik(t)
 	uzun := d.jeton
@@ -155,7 +167,10 @@ func TestDangerousActionNeedsFreshCodeOnLongSessions(t *testing.T) {
 func TestFreshCodeMustBeSingle(t *testing.T) {
 	d := haftalik(t)
 	kod := d.yeniKod()
-	durumMesaj(t, d.sil(d.kodla(totp.CodeMetadataKey, "000000", kod)), codes.Unauthenticated, msgNeedsFreshCode)
+	durumMesaj(t, d.sil(d.kodla(totp.CodeMetadataKey, "000000", kod)), codes.InvalidArgument, "")
+	// Yinelenen kod, yanındaki kurtarma kodunu harcatmaz.
+	cift := metadata.AppendToOutgoingContext(d.kodla(totp.CodeMetadataKey, "000000", kod), totp.RecoveryMetadataKey, d.kodlar[0])
+	durumMesaj(t, d.sil(cift), codes.InvalidArgument, "")
 	ikisi := metadata.AppendToOutgoingContext(d.kodla(totp.CodeMetadataKey, kod), totp.RecoveryMetadataKey, d.kodlar[0])
 	durumMesaj(t, d.sil(ikisi), codes.InvalidArgument, "")
 	gectiMi(t, d.sil(d.kodla(totp.CodeMetadataKey, kod))) // reddedilenler kodu harcamadı
@@ -248,6 +263,9 @@ func TestDangerousMethods(t *testing.T) {
 		kadranv1.KadranService_UpgradeRedis_FullMethodName,
 		kadranv1.KadranService_DisconnectGitHub_FullMethodName,
 		kadranv1.KadranService_StartGitHubConnect_FullMethodName,
+		kadranv1.KadranService_CreateBackup_FullMethodName,
+		kadranv1.KadranService_BackupDatabase_FullMethodName,
+		kadranv1.KadranService_BackupRedis_FullMethodName,
 	}
 	n := 0
 	for _, v := range freshCode {
@@ -266,13 +284,23 @@ func TestDangerousMethods(t *testing.T) {
 }
 
 func TestPolicyChangeIsAuditedWithoutSecrets(t *testing.T) {
-	d := haftalik(t)
+	d := totpKur(t)
+	d.etkinlestir()
+	ilkJeton := d.jeton
+	d.sec(kadranv1.SessionPolicy_SESSION_POLICY_SEVEN_DAYS)
+	gizli := []string{ilkJeton, d.jeton, totp.CodeAt(d.sir, d.now), totp.EncodeSecret(d.sir), d.kodlar[0]}
 	recs, err := d.db.ListAudit(context.Background(), 0, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var bulundu bool
 	for _, r := range recs {
+		satir := fmt.Sprintf("%+v", r)
+		for _, g := range gizli {
+			if strings.Contains(satir, g) {
+				t.Errorf("%s kaydında gizli değer var", r.Action)
+			}
+		}
 		if r.Action == "session.policy" {
 			bulundu = true
 			if !strings.Contains(r.ParamsJSON, "seven-days") {
@@ -283,4 +311,12 @@ func TestPolicyChangeIsAuditedWithoutSecrets(t *testing.T) {
 	if !bulundu {
 		t.Fatal("session.policy kaydı yok")
 	}
+}
+
+// TestTwoSessionTokensAreRejected: hangisinin sayılacağı tahmin edilmez.
+func TestTwoSessionTokensAreRejected(t *testing.T) {
+	d := haftalik(t)
+	ctx := metadata.AppendToOutgoingContext(oturumla(d.jeton), totp.SessionMetadataKey, "x")
+	_, err := d.istemci(yonetici).ListApps(ctx, &kadranv1.ListAppsRequest{})
+	durumMesaj(t, err, codes.Unauthenticated, mesajJetonYok)
 }

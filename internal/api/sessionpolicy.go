@@ -15,6 +15,7 @@ import (
 
 const (
 	msgPolicyCode    = "changing the session policy needs a current code from your authenticator app or a recovery code"
+	msgTOTPChanged   = "TOTP was changed from another connection: sign in again and retry"
 	msgUnknownPolicy = "choose a session policy: eight hours or seven days"
 )
 
@@ -63,11 +64,11 @@ func (s *Server) SetSessionPolicy(
 		return nil, err
 	}
 
-	gen, opErr := s.store.SetSessionPolicy(ctx, policy)
+	gen, opErr := s.store.SetSessionPolicy(ctx, st, policy)
 	params := map[string]string{"policy": string(policy)}
 	if err := s.completed(ctx, "session.policy", auditTOTPTarget, params, opErr); err != nil {
-		if errors.Is(err, store.ErrTOTPDisabled) {
-			return nil, status.Error(codes.FailedPrecondition, msgNoTOTP)
+		if errors.Is(err, store.ErrTOTPChanged) {
+			return nil, status.Error(codes.FailedPrecondition, msgTOTPChanged)
 		}
 		return nil, status.Error(codes.Internal, "could not change the session policy")
 	}

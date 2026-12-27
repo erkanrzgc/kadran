@@ -1,6 +1,6 @@
 //go:build unix
 
-package vercel
+package toolrun
 
 import (
 	"context"

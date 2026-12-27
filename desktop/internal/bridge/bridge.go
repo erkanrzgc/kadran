@@ -52,6 +52,7 @@ type Host interface {
 // Deps, köprünün dışarıdan aldıkları.
 type Deps struct {
 	Vercel     VercelReader
+	Railway    RailwayClient
 	Dispatcher Dispatcher
 	Host       Host
 	Settings   appearance.Store
@@ -70,8 +71,9 @@ type Deps struct {
 
 // Bridge, arayüzün çağırabildiği yöntemler.
 type Bridge struct {
-	deps  Deps
-	sites sitePage
+	deps     Deps
+	sites    sitePage
+	services servicePage
 
 	gateMu sync.Mutex
 	active map[string]bool

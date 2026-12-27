@@ -14,6 +14,7 @@ import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type G
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
 import type { AuditListPayload, StatusPayload, VerifyPayload, VersionPayload } from "./lib/types.ts";
+import * as rw from "./lib/railway.ts";
 import * as vc from "./lib/vercel.ts";
 import type { Backup, DatabaseApp, Engine } from "./lib/databases.ts";
 import type { AppSpec, AppUpdate, AppsListPayload, AppGetPayload, AppWritePayload, AppDeletePayload, RollbackPayload, DeployPayload, LogsPayload, AlarmsPayload, BackupsPayload, BackupCreatePayload } from "./lib/types.ts";
@@ -49,6 +50,14 @@ export interface ConsoleState {
 export type WindowAction = "minimize" | "maximize" | "close";
 
 export interface KadranBridge {
+  railwayInstalled(): Promise<boolean>;
+  railwayServices(seq: number): Promise<rw.ServiceList>;
+  railwayDeployments(key: string): Promise<rw.Deployment[]>;
+  railwayLogs(key: string): Promise<rw.LogLine[]>;
+  railwayDeploy(key: string): Promise<boolean>;
+  railwayRestart(key: string): Promise<boolean>;
+  openRailway(key: string): Promise<void>;
+  cancelRailway(seq: number): Promise<void>;
   vercelPromote(name: string): Promise<boolean>;
   vercelRedeploy(name: string): Promise<boolean>;
   vercelRollback(name: string, id: string): Promise<boolean>;
@@ -110,6 +119,14 @@ export interface KadranBridge {
 
 /** Go'daki yöntemler (desktop/internal/bridge); Wails `window.go` altına koyar. */
 interface GoBridge {
+  RailwayInstalled(): Promise<unknown>;
+  RailwayServices(seq: number): Promise<unknown>;
+  RailwayDeployments(key: string): Promise<unknown>;
+  RailwayLogs(key: string): Promise<unknown>;
+  RailwayDeploy(key: string): Promise<unknown>;
+  RailwayRestart(key: string): Promise<unknown>;
+  OpenRailway(key: string): Promise<void>;
+  CancelRailway(seq: number): Promise<void>;
   VercelPromote(name: string): Promise<boolean>;
   VercelRedeploy(name: string): Promise<boolean>;
   VercelRollback(name: string, id: string): Promise<boolean>;
@@ -206,6 +223,14 @@ function platformOf(userAgent: string): string {
 }
 
 export const bridge: KadranBridge = {
+  railwayInstalled: () => call((go) => go.RailwayInstalled()).then(rw.done),
+  railwayServices: (seq) => call((go) => go.RailwayServices(seq)).then(rw.services),
+  railwayDeployments: (key) => call((go) => go.RailwayDeployments(key)).then(rw.deployments),
+  railwayLogs: (key) => call((go) => go.RailwayLogs(key)).then(rw.logs),
+  railwayDeploy: (key) => call((go) => go.RailwayDeploy(key)).then(rw.done),
+  railwayRestart: (key) => call((go) => go.RailwayRestart(key)).then(rw.done),
+  openRailway: (key) => call((go) => go.OpenRailway(key)),
+  cancelRailway: (seq) => call((go) => go.CancelRailway(seq)),
   vercelInstalled: () => call((go) => go.VercelInstalled()).then(vc.installed),
   vercelProjects: (seq) => call((go) => go.VercelProjects(seq)).then(vc.projects),
   vercelDeployments: (name) => call((go) => go.VercelDeployments(name)).then(vc.deployments),

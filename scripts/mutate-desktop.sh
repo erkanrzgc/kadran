@@ -31,6 +31,11 @@ FILES=(
     internal/vercel/read.go
     internal/vercel/run.go
     src/renderer/lib/vercel.ts
+    internal/bridge/railway.go
+    internal/railway/read.go
+    internal/railway/run.go
+    src/renderer/lib/railway.ts
+    src/renderer/lib/operations.ts
     src/renderer/index.html
     src/renderer/i18n/tr.json
     src/renderer/i18n/en.json
@@ -275,6 +280,35 @@ mutate_in src/renderer/lib/vercel.ts "adres doğrulanmıyor" \
     "s=s.replace('host.test(v.address)','host.test(v.address) || true',1)"
 mutate_in src/renderer/lib/vercel.ts "zaman doğrulanmıyor" \
     "s=s.replace('v.createdAt > 0','v.createdAt >= 0',1)"
+
+mutate_go internal/bridge/railway.go "Railway: onay reddi yok sayılıyor" \
+    "s=s.replace('if e != nil || !ok {','if e != nil || !ok && false {',1)"
+mutate_go internal/bridge/railway.go "Railway: yeniden adlandırılan ortam onaylanıyor" \
+    "s=s.replace(' ||\n\t\tfresh.Project != known.Project || fresh.Environment != known.Environment','',1)"
+mutate_go internal/bridge/railway.go "Railway: onaydan sonra yeniden bakılmıyor" \
+    "s=s.replace('\t\tif e := b.unchanged(ctx, known); e != nil {\n\t\t\treturn false, e\n\t\t}\n','',1)"
+mutate_go internal/bridge/railway.go "Railway: değişen yayına işlem yapılıyor" \
+    "s=s.replace('fresh.DeploymentID != known.DeploymentID || ','',1)"
+mutate_go internal/bridge/railway.go "Railway: eski liste yeni okumayı eziyor" \
+    "s=s.replace('if seq <= p.seq {','if false {',1)"
+mutate_go internal/bridge/railway.go "Railway: yeniden başlatma yerine yayın" \
+    "s=s.replace('run = b.deps.Railway.Restart','run = b.deps.Railway.DeployLatest',1)"
+mutate_go internal/railway/run.go "Railway: belirsiz sonuç başarısız sayılıyor" \
+    "s=s.replace('\t\treturn ErrRefused\n\t}\n\treturn ErrUnknown','\t\treturn ErrRefused\n\t}\n\treturn ErrFailed',1)"
+mutate_go internal/railway/run.go "Railway: erişim yokluğu oturum yokluğu sayılıyor" \
+    "s=s.replace('please run \`railway login\` again','run \`railway login\` again',1)"
+mutate_go internal/railway/read.go "Railway: eski derleme yayınlanıyor" \
+    "s=s.replace('\"redeploy\", \"--from-source\"','\"redeploy\"',1)"
+mutate_go internal/railway/read.go "Railway: okunamayan ortam gizleniyor" \
+    "s=s.replace('failed++\n\t\t\tout.Incomplete = true','failed++',1)"
+mutate_in src/renderer/lib/railway.ts "Railway: adres doğrulanmıyor" \
+    "s=s.replace('host.test(v.address)','(host.test(v.address) || true)',1)"
+mutate_in src/renderer/lib/railway.ts "Railway: belirsiz sonuç bağlantı hatası oluyor" \
+    "s=s.replace('return key === \"rw.error\" ? \"rw.unknown\" : key;','return key;',1)"
+mutate_in src/renderer/lib/operations.ts "sayfa kapalıyken biten işlemin sonucu kayboluyor" \
+    "s=s.replace('this.unread.push(notice);','',1)"
+mutate_in src/renderer/lib/operations.ts "aynı hedefte ikinci işlem başlıyor" \
+    "s=s.replace('if (this.pending.has(key)) return;','',1)"
 
 mutate_in src/renderer/lib/databases.ts "yeni ekran eski okumayı kullanıyor" \
     "s=s.replace('previous.then(start, start)','previous',1)"

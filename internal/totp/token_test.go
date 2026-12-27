@@ -34,6 +34,23 @@ func TestTokenRoundTrip(t *testing.T) {
 	}
 }
 
+// TestLongTokenIsUnreadableToOldServers: eski kadrand yalnız "v1" tanıyor.
+func TestLongTokenIsUnreadableToOldServers(t *testing.T) {
+	c := ornekClaims()
+	c.Long = true
+	tok := SignToken(anahtar, c)
+	if !strings.HasPrefix(tok, "v2.") {
+		t.Fatalf("jeton biçimi %q", tok)
+	}
+	if got, err := ParseToken(anahtar, tok); err != nil || got != c {
+		t.Fatalf("geri okunan %+v %v", got, err)
+	}
+	// Sürüm de imzalı: v2, v1'e çevrilemez.
+	if _, err := ParseToken(anahtar, "v1."+strings.TrimPrefix(tok, "v2.")); !errors.Is(err, ErrBadSignature) {
+		t.Fatalf("sürümü değiştirilen jeton: %v", err)
+	}
+}
+
 // TestTokenRejectsTamperedPayload: imza aynı kalıp içerik değişirse
 // (ör. süre uzatılırsa) jeton reddedilir.
 func TestTokenRejectsTamperedPayload(t *testing.T) {
@@ -64,7 +81,7 @@ func TestTokenRejectsMalformed(t *testing.T) {
 	for _, tok := range []string{
 		"",
 		"v1.x",
-		"v2." + good[1] + "." + good[2],
+		"v3." + good[1] + "." + good[2],
 		"v1.!!!." + good[2],
 		"v1." + good[1] + ".!!!",
 		// İmzası GEÇERLİ ama içeriği JSON değil: imza önce doğrulanıyor,

@@ -26,9 +26,10 @@ Yükseltme hiçbir sunucunun davranışını değiştirmez: TOTP kapalı olan "y
 - Uygulama, veritabanı ve Redis silme.
 - Yedekten geri yükleme ve veritabanı sürümü yükseltme.
 - GitHub bağlantısını kesme ve yeniden kurma (yeni bağlantı eskisinin yerine geçer).
+- Elle yedek alma: her yeni yedek en eskisini düşürür, art arda alınanlar eskileri siler. Zamanlı yedek etkilenmez.
 - Oturum seçeneğini değiştirme. (TOTP'yi kapatmak ve yeniden kurmak bugün de istiyor.)
 
-Yayın, uygulama geri alma, günlük, yedek alma ve okuma kod istemez.
+Yayın, uygulama geri alma, uygulama ayarı, günlük ve okuma kod istemez. (Yedek alma, inceleme sonrası listeye girdi.)
 
 Bilinen açık: uygulama ayrıntısı ortam değişkenlerinin değerlerini de döndürür. 7 günlük oturumla okunabilirler; bu seçeneğin
 açıklamasında yazılacak.
@@ -37,6 +38,7 @@ açıklamasında yazılacak.
 
 - **Süre sunucudan gelir.** Ayar, `totp` tablosunda yeni bir sütun. Girişte jetonun bitişi ona göre hesaplanır.
 - **Seçenek daraltılınca eski jetonlar düşer.** Değişiklik jeton kuşağını artırır; herkes bir kez yeniden girer.
+- **7 günlük jetonu eski sunucu tanımaz** (`v2`): sunucu eski sürüme dönerse taze kod denetimi olmadan kabul edilmesin.
 - **Taze kod isteğe metadata olarak eklenir**, tek kullanımlıktır ve girişle aynı yanlış kod kilidine sayılır. Tehlikeli
   işlemler tek bir listede tutulur; test, API'ye eklenen her yeni yöntemin "ister" ya da "istemez" diye sınıflandığını denetler.
 - **Eski istemci** kod gönderemez: anlaşılır bir hata ve yükseltme önerisi alır, işlem yapılmaz.

@@ -30,7 +30,7 @@ func etkinlestir(t *testing.T, s *Store, sir []byte, step int64) int64 {
 	if err := s.BeginTOTPEnrollment(ctx, sir, simdi); err != nil {
 		t.Fatal(err)
 	}
-	gen, err := s.ConfirmTOTP(ctx, step, jetonA, kurtarmaOzetleri(sir[0]), simdi)
+	gen, _, err := s.ConfirmTOTP(ctx, sir, step, jetonA, kurtarmaOzetleri(sir[0]), simdi)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestEnrollmentNeedsConfirm(t *testing.T) {
 		t.Fatalf("onaysız kurulum: %+v", st)
 	}
 
-	gen, err := s.ConfirmTOTP(ctx, 42, jetonA, kurtarmaOzetleri(1), simdi)
+	gen, _, err := s.ConfirmTOTP(ctx, sir1, 42, jetonA, kurtarmaOzetleri(1), simdi)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestReenrollKeepsActiveSecretUntilConfirm(t *testing.T) {
 	}
 
 	jetonB := bytes.Repeat([]byte{8}, 32)
-	gen, err := s.ConfirmTOTP(ctx, 11, jetonB, kurtarmaOzetleri(2), simdi)
+	gen, _, err := s.ConfirmTOTP(ctx, sir2, 11, jetonB, kurtarmaOzetleri(2), simdi)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestReenrollKeepsActiveSecretUntilConfirm(t *testing.T) {
 }
 
 func TestConfirmWithoutPending(t *testing.T) {
-	_, err := newTestStore(t).ConfirmTOTP(context.Background(), 1, jetonA, kurtarmaOzetleri(1), simdi)
+	_, _, err := newTestStore(t).ConfirmTOTP(context.Background(), sir1, 1, jetonA, kurtarmaOzetleri(1), simdi)
 	if !errors.Is(err, ErrNoPendingEnrollment) {
 		t.Fatalf("bekleyen kurulum yokken: %v", err)
 	}
@@ -308,7 +308,7 @@ func TestDisableClearsEverything(t *testing.T) {
 	if err := s.BeginTOTPEnrollment(ctx, sir2, simdi); err != nil {
 		t.Fatal(err)
 	}
-	if gen, err := s.ConfirmTOTP(ctx, 5, jetonB, kurtarmaOzetleri(2), simdi); err != nil || gen != 1 {
+	if gen, _, err := s.ConfirmTOTP(ctx, sir2, 5, jetonB, kurtarmaOzetleri(2), simdi); err != nil || gen != 1 {
 		t.Fatalf("yeniden açılış gen=%d (%v)", gen, err)
 	}
 	if st, err := s.TOTP(ctx); err != nil || !bytes.Equal(st.TokenKey, jetonB) || st.PrevTokenKey != nil {

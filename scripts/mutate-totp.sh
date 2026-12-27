@@ -24,7 +24,8 @@ POL=internal/totp/policy.go
 SPO=internal/store/totp_policy.go
 FRE=internal/api/freshcode.go
 SPA=internal/api/sessionpolicy.go
-FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR $POL $SPO $FRE $SPA"
+TOK=internal/totp/token.go
+FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR $POL $SPO $FRE $SPA $TOK"
 PKGS="./internal/totp/ ./internal/store/ ./internal/api/"
 
 BAK=$(mktemp -d)
@@ -255,8 +256,23 @@ mutate "bilinmeyen politika 7 gün sayılıyor" "$POL" \
 mutate "seçenek değişince eski jetonlar yaşıyor" "$SPO" \
     "s=s.replace('generation = generation + 1','generation = generation',1)"
 
-mutate "TOTP kapalıyken seçenek yazılıyor" "$SPO" \
-    "s=s.replace('WHERE id = 1 AND secret IS NOT NULL','WHERE id = 1',1)"
+mutate "seçenek başka kuruluma yazılıyor" "$SPO" \
+    "s=s.replace('token_key = ?','(token_key = ? OR 1)',1)"
+
+mutate "seçenek başka kuşağa yazılıyor" "$SPO" \
+    "s=s.replace('AND generation = ?','AND (generation = ? OR 1)',1)"
+
+mutate "doğrulanmamış sır etkin oluyor" "$STO" \
+    "s=s.replace('AND pending_secret = ?','AND (pending_secret = ? OR pending_secret IS NOT NULL)',1)"
+
+mutate "7 günlük jetonu eski sunucu da okuyor" "$TOK" \
+    "s=s.replace('if c.Long {','if false {',1)"
+
+mutate "7 günlük giriş kısa jeton basıyor" "$HND" \
+    "s=s.replace('Long: p != totp.PolicyEightHours','Long: false',1)"
+
+mutate "yinelenen kod kurtarma kodunu harcatıyor" "$FRE" \
+    "s=s.replace('len(md.Get(totp.CodeMetadataKey)) > 1 || ','',1)"
 
 mutate "silme taze kod istemiyor" "$SES" \
     "s=s.replace('return s.checkFreshCode(ctx, id.Fingerprint, method, st)','return nil',1)"

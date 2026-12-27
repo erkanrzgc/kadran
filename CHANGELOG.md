@@ -5,6 +5,10 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.23.0 — 2026-12-27
+
+The desktop app shows and manages your Railway services (K-178). Nothing changed on the server, and the protocol stays 3.
+
 ### Added
 
 - **Railway** (K-178): a card on the Servers page and a page with every service, its deployments and its logs. Deploy the latest

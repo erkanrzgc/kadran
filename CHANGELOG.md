@@ -5,6 +5,12 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Railway** (K-178): a card on the Servers page and a page with every service, its deployments and its logs. Deploy the latest
+  code or restart a service; Kadran asks first. It uses the Railway CLI and your own sign-in, and never reads or stores a token.
+- "Add a server" now lists Vercel and Railway as platforms, with the commands to install and sign in.
+
 ## v0.22.1 — 2026-12-27
 
 Vercel moves next to your servers in the desktop app (K-176). Nothing changed on the server, and the protocol stays 3.

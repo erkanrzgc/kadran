@@ -1,11 +1,12 @@
 import { useT } from "../i18n/I18nProvider.tsx";
 import { railVersion, versionLabel } from "../lib/format.ts";
+import { isPlatform, type Platform } from "../lib/providers.ts";
 import type { VersionPayload } from "../lib/types.ts";
 import { BrandWordmark } from "./BrandWordmark.tsx";
 import { NavButton } from "./NavButton.tsx";
 import { NavSlider } from "./NavSlider.tsx";
 
-export type FleetView = "servers" | "apps" | "databases" | "vercel" | "alarms" | "audit" | "settings";
+export type FleetView = "servers" | "apps" | "databases" | Platform | "alarms" | "audit" | "settings";
 
 interface Props {
   view: FleetView | null;
@@ -17,8 +18,8 @@ interface Props {
 
 export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Props) {
   const t = useT();
-  // Vercel sayfası Servers'taki karttan açılır; menüde o satır seçili kalır.
-  const onServers = serverOpen || view === "servers" || view === "vercel";
+  // Platform sayfaları Servers'taki karttan açılır; menüde o satır seçili kalır.
+  const onServers = serverOpen || view === "servers" || (view !== null && isPlatform(view));
   const item = (name: FleetView) => ({ active: !serverOpen && view === name, onClick: () => onNavigate(name), testId: name === "settings" ? "nav-settings" : `rail-${name}` });
 
   return (

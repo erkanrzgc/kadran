@@ -136,6 +136,18 @@ func (b *Bridge) RailwayRestart(key string) (bool, error) {
 	return b.changeService(key, confirm.RestartService)
 }
 
+func (b *Bridge) unchanged(ctx context.Context, known railway.Service) error {
+	fresh, e := b.deps.Railway.Current(ctx, known)
+	if e != nil {
+		return e
+	}
+	if fresh.Ref != known.Ref || fresh.DeploymentID != known.DeploymentID || fresh.Name != known.Name || fresh.Address != known.Address ||
+		fresh.Project != known.Project || fresh.Environment != known.Environment {
+		return railway.ErrStale
+	}
+	return nil
+}
+
 func (b *Bridge) changeService(key string, action confirm.ServiceAction) (bool, error) {
 	_, known, e := b.services.find(key)
 	if e != nil {
@@ -151,21 +163,20 @@ func (b *Bridge) changeService(key string, action confirm.ServiceAction) (bool, 
 	}
 	defer release()
 
-	// Sayfanın iptali yalnız okumaları durdurur. Onaydan önce servis yeniden okunur:
-	// kutuda yazan yayın, ekranda görülen yayındır.
+	// Sayfanın iptali yalnız okumaları durdurur. Servis onaydan önce ve sonra yeniden okunur:
+	// kutuda ekrandaki yayın yazar ve kutu açıkken gelen yeni yayına dokunulmaz.
 	ctx := context.Background()
-	fresh, e := b.deps.Railway.Current(ctx, known)
-	if e != nil {
+	if e := b.unchanged(ctx, known); e != nil {
 		return false, e
-	}
-	if fresh.Ref != known.Ref || fresh.DeploymentID != known.DeploymentID || fresh.Name != known.Name || fresh.Address != known.Address {
-		return false, railway.ErrStale
 	}
 	if !b.deps.Fixture {
 		ok, e := b.confirmBox(func(lang confirm.Language) confirm.Box {
-			return confirm.Railway(lang, action, fresh.Name, fresh.Project, fresh.Environment, fresh.Address)
+			return confirm.Railway(lang, action, known.Name, known.Project, known.Environment, known.Address)
 		})
 		if e != nil || !ok {
+			return false, e
+		}
+		if e := b.unchanged(ctx, known); e != nil {
 			return false, e
 		}
 	}

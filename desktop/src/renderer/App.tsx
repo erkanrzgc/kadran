@@ -16,11 +16,13 @@ import { action as consoleAction } from "./lib/consoleKeys.ts";
 import { isLoginLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
+import { usePlatforms } from "./hooks/usePlatforms.ts";
 import { useServer } from "./hooks/useServer.ts";
 import { errorText, serverListError } from "./lib/errors.ts";
 import { alarmCount, classifyFailure } from "./lib/fleet.ts";
 import { healthOf, healthReason } from "./lib/health.ts";
 import { createProfileStore } from "./lib/profile-store.ts";
+import { PLATFORM_KEYS, type Platform } from "./lib/providers.ts";
 import type { VersionPayload } from "./lib/types.ts";
 import { AlarmsScreen } from "./screens/AlarmsScreen.tsx";
 import { AppsScreen } from "./screens/AppsScreen.tsx";
@@ -28,6 +30,7 @@ import { AuditScreen } from "./screens/AuditScreen.tsx";
 import { BackupsScreen } from "./screens/BackupsScreen.tsx";
 import { GitHubScreen } from "./screens/GitHubScreen.tsx";
 import { FleetAlarms, FleetApps, FleetAudit } from "./screens/FleetLists.tsx";
+import { RailwayScreen } from "./screens/RailwayScreen.tsx";
 import { ServersScreen } from "./screens/ServersScreen.tsx";
 import { SettingsScreen } from "./screens/SettingsScreen.tsx";
 import { StatusScreen } from "./screens/StatusScreen.tsx";
@@ -187,8 +190,11 @@ export function App() {
   // sunucuda GUI baglanamasa da `use` + `login` konsoldan calisir.
   const profileByName = useCallback((name: string) => profiles.find((p) => p.name === name), [profiles]);
   const [target, setTarget] = useState<ConsoleTarget>({ server: "", pending: null, running: false });
-  const [vercel, setVercel] = useState<boolean | null>(null);
-  useEffect(() => { void bridge.vercelInstalled().then(setVercel, () => setVercel(false)); }, []);
+  const { installed, check: checkPlatforms } = usePlatforms();
+  const openPlatform = (platform: Platform) => {
+    setDialog(null);
+    navigate(platform);
+  };
   const [databaseRevision, refreshDatabases] = useState(0);
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
   useEffect(() => {
@@ -275,19 +281,21 @@ export function App() {
           {active === null ? (
             <main className="stage">
               {view === "servers" ? (
-                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} onVercel={vercel === true ? () => navigate("vercel") : undefined} />
+                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={PLATFORM_KEYS.filter((p) => installed[p])} onPlatform={openPlatform} />
               ) : view === "apps" ? (
                 <FleetApps {...listProps} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={databaseRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
                 <VercelScreen />
+              ) : view === "railway" ? (
+                <RailwayScreen />
               ) : view === "alarms" ? (
                 <FleetAlarms {...listProps} />
               ) : view === "audit" ? (
                 <FleetAudit {...listProps} />
               ) : (
-                <SettingsScreen missingVercel={vercel === false} profiles={profiles} version={version} onRemoveProfile={(target) => void removeProfile(target)} />
+                <SettingsScreen missing={PLATFORM_KEYS.filter((p) => installed[p] === false).map((p) => (p === "vercel" ? "vc.install" : "rw.install"))} profiles={profiles} version={version} onRemoveProfile={(target) => void removeProfile(target)} />
               )}
             </main>
           ) : (
@@ -318,7 +326,7 @@ export function App() {
           <ConsolePanel promptFocus={promptFocus} api={consoleApi} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />
         </div>
       </div>
-      {dialog ? <ServerDialog profile={dialog.kind === "edit" ? dialog.profile : null} pending={dialogPending} error={dialogError} onSubmit={(draft) => void submitDialog(draft)} onClose={() => setDialog(null)} /> : null}
+      {dialog ? <ServerDialog profile={dialog.kind === "edit" ? dialog.profile : null} pending={dialogPending} error={dialogError} onSubmit={(draft) => void submitDialog(draft)} onClose={() => setDialog(null)} installed={installed} onCheckPlatforms={checkPlatforms} onPlatform={openPlatform} /> : null}
     </div>
   );
 }

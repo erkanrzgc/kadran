@@ -13597,3 +13597,18 @@ limit dolunca belgelerle son mutantları tamamladı.
   sunucu yokken de görünür; yoksa sayfaya giden yol kalmazdı.
 - **Canlı (27 Aralık):** v0.22.1 yayında, CI 18/18, iki ayrı temiz derleme bayt bayt aynı. Hetzner 31, GCP 45 saniyede v0.19.0'dan
   yükseldi; her biri iki yerden yoklandı, 349 ve 267 isteğin hiçbiri düşmedi. Anahtarlar, izinli depolar ve konteynerler aynı kaldı.
+
+## K-178 — Masaüstünde Railway ve platform listesi (2026-12-27)
+
+Tasarım: [2026-12-27-masaustu-railway-design.md](specs/2026-12-27-masaustu-railway-design.md). Kodu Claude yazdı, Codex inceledi.
+
+- **Servisler Railway'de kalır, Kadran'dan yönetilir** (kullanıcı kararı). Kurulu `railway` aracı çalıştırılır; jeton okunmaz, ortam
+  değişkenleri hiç istenmez.
+- **Proje, ortam ve servis her çağrıda verilir.** Eksik olanı araç klasöre bağlı projeden tamamlar ve başka bir uygulamaya dokunabilirdi.
+- **"Deploy latest" kaynağın son halini derler** (`--from-source`); onsuz araç eski derlemeyi yeniden yayınlar. Araçta geri alma komutu
+  yok, düğmesi de yok.
+- **Platformlar "Add a server" listesinde de var** (kullanıcı isteği: kart görünüp listede görünmemesi çelişkiydi). Sunuculardan ayrı
+  grupta durur; seçilince SSH alanlarının yerine kurulum ve giriş komutu gelir. Kadran bu komutları çalıştırmaz, kopyalatır.
+- Vercel ve Railway aynı kartı, aynı işlem takibini ve aynı komut satırını kullanır.
+- Gerçek hesapta yalnız okuma denendi: iki proje 2,5 sn, bir servisin yayınları 1,7 sn, günlüğü 1,9–2,6 sn.
+- Ölçülmedi: gerçek serviste Deploy latest ve Restart; oturumu kapalı aracın yanıtı.

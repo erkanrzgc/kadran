@@ -129,8 +129,18 @@ func TestServices(t *testing.T) {
 	if s, e := Current(t.Context(), want); e != nil || s != want {
 		t.Fatal(s, e)
 	}
+	renamed := want
+	renamed.Project, renamed.Environment = "old", "staging"
+	if s, e := Current(t.Context(), renamed); e != nil || s != want {
+		t.Fatal("old names kept", s, e)
+	}
 	gone := want
 	gone.Ref.Service = oldID
+	if _, e := Current(t.Context(), gone); !errors.Is(e, ErrStale) {
+		t.Fatal(e)
+	}
+	gone = want
+	gone.Ref.Environment = oldID
 	if _, e := Current(t.Context(), gone); !errors.Is(e, ErrStale) {
 		t.Fatal(e)
 	}

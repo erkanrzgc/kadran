@@ -100,6 +100,11 @@
 .vc-history > div { border-top: 1px solid var(--line-soft); padding-block: 14px; }
 .vc-history .btn { margin-top: 8px; }
 .vc-grid .head-actions { flex-wrap: wrap; }
+.rw-logs { max-height: 260px; margin: 0 0 8px; padding: 10px 12px; overflow: auto; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--radius); background: var(--flat); }
+.rw-logs time { color: var(--fg-faint); }
+.command-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.platform-steps { display: grid; gap: 12px; margin: 12px 0; padding-left: 20px; }
+.platform-steps .command-line { margin-top: 6px; }
 .db-card { overflow-wrap: anywhere; }
 .db-card .kart-bas { padding-right: 0; }
 .db-card .kart-alt { justify-content: flex-start; }

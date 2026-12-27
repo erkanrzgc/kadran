@@ -52,3 +52,42 @@ export function logs(v: unknown): LogLine[] {
 export function done(v: unknown): boolean {
   return typeof v === "boolean" ? v : invalid();
 }
+
+const states = new Map([
+  ["SUCCESS", "rw.SUCCESS"], ["FAILED", "vc.ERROR"], ["CRASHED", "rw.CRASHED"], ["BUILDING", "vc.BUILDING"], ["DEPLOYING", "rw.DEPLOYING"],
+  ["QUEUED", "vc.QUEUED"], ["WAITING", "vc.PENDING"], ["INITIALIZING", "vc.INITIALIZING"], ["REMOVED", "rw.REMOVED"], ["REMOVING", "rw.REMOVING"],
+  ["SLEEPING", "rw.SLEEPING"], ["SKIPPED", "rw.SKIPPED"], ["STOPPED", "rw.STOPPED"],
+]);
+
+/** Bilinmeyen durum için undefined: araç ne dediyse o gösterilir. */
+export const stateKey = (state: string): string | undefined => states.get(state);
+export const isBad = (state: string): boolean => state === "FAILED" || state === "CRASHED";
+
+export function failure(message: string): string {
+  switch (message) {
+    case "Result unknown. Refresh.": return "rw.unknown";
+    case "Railway refused the request.": return "rw.refused";
+    case "Deployment changed. Refresh.": return "vc.stale";
+    case "an operation for this app is already running":
+    case "another confirmation is open; answer it first": return "vc.busy";
+    case "Sign in with railway login.": return "vc.login";
+    case "Railway request timed out.": return "rw.timeout";
+    case "Railway CLI is not installed.": return "rw.install";
+    case "Unrecognised Railway response.": return "rw.response";
+    default: return "rw.error";
+  }
+}
+
+/** Tanınmayan işlem hatası "olmadı" demek değildir. */
+export function operationFailure(message: string): string {
+  const key = failure(message);
+  return key === "rw.error" ? "rw.unknown" : key;
+}
+
+/** Servers sayfasındaki kartın tek satırı: servis adları ya da neden görünmedikleri. */
+export function cardNote(list: ServiceList | null, error: string | null): { names: string } | { key: string } {
+  if (error !== null) return { key: failure(error) === "vc.login" ? "vc.signIn" : failure(error) };
+  if (list === null) return { key: "resource.loading" };
+  if (list.services.length > 0) return { names: [...new Set(list.services.map((s) => s.name))].join(", ") };
+  return { key: list.incomplete ? "rw.partial" : "rw.empty" };
+}

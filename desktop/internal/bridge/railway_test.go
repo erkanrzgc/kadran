@@ -12,6 +12,8 @@ import (
 type fakeRailway struct {
 	service railway.Service
 	fresh   railway.Service
+	later   *railway.Service // onaydan sonraki okuma
+	reads   int
 	calls   []string
 }
 
@@ -20,6 +22,10 @@ func (f *fakeRailway) Services(context.Context) (railway.ServiceList, error) {
 	return railway.ServiceList{Services: []railway.Service{f.service, {Key: "bare", Name: "bare"}}}, nil
 }
 func (f *fakeRailway) Current(context.Context, railway.Service) (railway.Service, error) {
+	f.reads++
+	if f.later != nil && f.reads > 1 {
+		return *f.later, nil
+	}
 	return f.fresh, nil
 }
 func (f *fakeRailway) Deployments(ctx context.Context, _ railway.Ref) ([]railway.Deployment, error) {
@@ -85,6 +91,21 @@ func TestRailwayRefusesWhatWasNotShown(t *testing.T) {
 	}
 	if len(f.calls) != 0 || len(hs.h.boxes) != 0 {
 		t.Fatal(f.calls, hs.h.boxes)
+	}
+}
+
+func TestRailwayRefusesChangesAroundTheQuestion(t *testing.T) {
+	hs, f := railwayHarness(t, true)
+	f.fresh.Environment = "renamed"
+	if _, e := hs.b.RailwayRestart("k"); !errors.Is(e, railway.ErrStale) || len(hs.h.boxes) != 0 {
+		t.Fatal("renamed environment", e, hs.h.boxes)
+	}
+	hs, f = railwayHarness(t, true)
+	next := f.fresh
+	next.DeploymentID = "d2"
+	f.later = &next
+	if _, e := hs.b.RailwayRestart("k"); !errors.Is(e, railway.ErrStale) || len(hs.h.boxes) != 1 || len(f.calls) != 0 {
+		t.Fatal("deployed while the question was open", e, hs.h.boxes, f.calls)
 	}
 }
 

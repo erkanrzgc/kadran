@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -120,12 +121,27 @@ func Services(ctx context.Context) (ServiceList, error) {
 	return out, nil
 }
 
-// Current, işlemden hemen önce servisin son halini okur.
+// Current, işlemden hemen önce servisin son halini okur. Proje ve ortam adları da yeniden
+// okunur: onay kutusu eski adı göstermemeli.
 func Current(ctx context.Context, known Service) (Service, error) {
 	if !known.Ref.valid() {
 		return Service{}, ErrInvalid
 	}
-	list, e := servicesAt(ctx, place{known.Ref.Project, known.Project, known.Ref.Environment, known.Environment})
+	b, e := read(ctx, "list", "--json")
+	if e != nil {
+		return Service{}, e
+	}
+	places, _, e := parsePlaces(b)
+	if e != nil {
+		return Service{}, e
+	}
+	i := slices.IndexFunc(places, func(p place) bool {
+		return p.projectID == known.Ref.Project && p.environmentID == known.Ref.Environment
+	})
+	if i < 0 {
+		return Service{}, ErrStale
+	}
+	list, e := servicesAt(ctx, places[i])
 	if e != nil {
 		return Service{}, e
 	}

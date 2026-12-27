@@ -1,47 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
+
 import { bridge } from "../bridge.ts";
+import { CommandLine } from "../components/CommandLine.tsx";
+import { Notices } from "../components/Notices.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
+import { useOperations } from "../hooks/useOperations.ts";
 import { useVercelProjects } from "../hooks/useVercelProjects.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { failure, type Deployment, type Project } from "../lib/vercel.ts";
-
 import { errorText } from "../lib/errors.ts";
+import { Operations } from "../lib/operations.ts";
+import { PLATFORMS } from "../lib/providers.ts";
+import { failure, type Deployment, type Project } from "../lib/vercel.ts";
 
 type Operation = "redeploy" | "promote" | { rollback: string };
 type Change = (name: string, op: Operation) => void;
 type Actions = { busy: boolean; change: Change };
 
-// İşlem sayfadan bağımsızdır. Dönüşte açık olan ekran sonucu alır.
-const pending = new Set<string>();
-const listeners = new Set<(name: string, result?: string) => void>();
-async function operate(name: string, op: Operation) {
-  if (pending.has(name)) return;
-  pending.add(name);
-  listeners.forEach(fn => fn(name));
-  let result: string;
-  try {
-    const ok = await (op === "promote" ? bridge.vercelPromote(name)
-      : op === "redeploy" ? bridge.vercelRedeploy(name) : bridge.vercelRollback(name, op.rollback));
-    result = !ok ? "vc.cancelled" : op === "promote" ? "vc.promoted" : op === "redeploy" ? "vc.started" : "vc.rolled";
-  } catch (err) {
-    const key = failure(errorText(err));
-    result = key === "vc.error" ? "vc.unknown" : key;
-  }
-  pending.delete(name);
-  listeners.forEach(fn => fn(name, result));
-}
+const operations = new Operations();
 
-const login = "vercel login";
+function operate(name: string, op: Operation) {
+  void operations.start(name, name, async () => {
+    try {
+      const ok = await (op === "promote" ? bridge.vercelPromote(name)
+        : op === "redeploy" ? bridge.vercelRedeploy(name) : bridge.vercelRollback(name, op.rollback));
+      return !ok ? "vc.cancelled" : op === "promote" ? "vc.promoted" : op === "redeploy" ? "vc.started" : "vc.rolled";
+    } catch (err) {
+      const key = failure(errorText(err));
+      return key === "vc.error" ? "vc.unknown" : key;
+    }
+  });
+}
 
 function Problem({ message }: { message: string }) {
   const t = useT();
-  const [label, setLabel] = useState("github.copy");
   const key = failure(message);
-  const copy = () => bridge.copyText(login).then(() => setLabel("vc.copied"), () => setLabel("vc.copyError"));
   return <div role="alert" className="fleet-note">
     <span>{t(key)}</span>
-    {key === "vc.login" && <><code>{login}</code><button className="btn btn-ghost" onClick={copy}>{t(label)}</button></>}
+    {key === "vc.login" && <CommandLine command={PLATFORMS.vercel.login} />}
   </div>;
 }
 
@@ -109,27 +105,14 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
 
 export function VercelScreen() {
   const t = useT();
-  const refresh = useRef<HTMLButtonElement>(null);
-  const [busy, setBusy] = useState(() => new Set(pending));
-  const [notice, setNotice] = useState<{ name: string; key: string }>();
   const { data, error, loading, reload } = useVercelProjects();
-  useEffect(() => {
-    function update(name: string, key?: string) {
-      setBusy(new Set(pending));
-      if (!key) return;
-      setNotice({ name, key });
-      if (document.activeElement?.closest(".vc-grid")) refresh.current?.focus();
-      void reload();
-    }
-    listeners.add(update);
-    return () => { listeners.delete(update); };
-  }, [reload]);
+  const { refresh, busy, notices, clearNotices } = useOperations(operations, reload);
   return <div className="screen">
     <header className="resource-head">
-      <div><h1 className="title">{t("nav.vercel")}</h1><p className="meta">{t("vc.note")}</p></div>
-      <button className="btn btn-ghost" ref={refresh} data-testid="vc-refresh" onClick={() => { setNotice(undefined); void reload(); }}>{t("status.refresh")}</button>
+      <div><h1 className="title">{PLATFORMS.vercel.name}</h1><p className="meta">{t("vc.note")}</p></div>
+      <button className="btn btn-ghost" ref={refresh} data-testid="vc-refresh" onClick={() => { clearNotices(); void reload(); }}>{t("status.refresh")}</button>
     </header>
-    {notice && <p role="status" className="fleet-note" data-testid="vc-result">{notice.name} · {t(notice.key)}</p>}
+    {notices.length > 0 && <Notices notices={notices} id="vc-result" />}
     {data?.incomplete && data.projects.length > 0 && <p className="fleet-note" role="status">{t("vc.partial")}</p>}
     {error ? <Problem message={error} /> : <FleetResults id="vercel" icon="globe" empty={data?.incomplete ? "vc.partial" : "vc.empty"}
       rows={data?.projects.length ?? 0} loading={loading} unread={[]}>

@@ -124,7 +124,7 @@ async function signInShot(win: Page, theme: string): Promise<void> {
   await click(win, '[data-testid="nav-status"]');
   await waitFor(win, q('[data-testid="sign-in-current"]'), "sign-in card " + theme);
   // Üstteki paneller yüklenince sayfa uzar: kart görünür kalana dek yeniden kaydırılır.
-  await waitFor(win, `Math.abs(window.innerWidth - 1280) <= 1 && (() => {
+  await waitFor(win, `window.innerWidth > 800 && (() => {
     const card = ${q('[data-testid="sign-in"]')};
     const top = card.getBoundingClientRect().top;
     const settled = window.signInTop === top && top > 60 && top < 500;

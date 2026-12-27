@@ -13616,3 +13616,5 @@ Tasarım: [2026-12-27-masaustu-railway-design.md](specs/2026-12-27-masaustu-rail
 - **Sayfa kapalıyken biten işlemin sonucu saklanır** ve sayfa açılınca bir kez gösterilir; Vercel'de de.
 - Mutasyon: `mutate-desktop.sh` 193, hepsi yakalandı. İkisi ilk koşuda ölçülemedi ya da yakalanmadı, düzeltilip ayrıca koşuldu.
 - Ölçülmedi: gerçek serviste Deploy latest ve Restart; oturumu kapalı aracın yanıtı.
+- **Canlı (27 Aralık):** v0.23.0 yayında, CI 18/18, iki ayrı temiz derleme bayt bayt aynı. Kullanıcının PC'sinde v0.22.1'in üstüne kuruldu ve
+  açıldı. Kadran açıkken sessiz kurulum hiçbir dosyayı değiştirmeden durdu; pencere kapanınca geçti. Sunucular v0.22.1'de kaldı.

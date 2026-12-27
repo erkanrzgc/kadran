@@ -52,6 +52,14 @@ var codeCommands = map[string]int{
 // codeShape: rakamlar (6 haneli kod, boşluklu da) ya da XXXXX-XXXXX.
 var codeShape = regexp.MustCompile(`^([0-9 ]+|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})$`)
 
+// appName, sunucunun kabul ettiği uygulama adı (internal/api/appvalidate.go).
+// Kod biçiminde olup buna uymayan ilk sözcük uygulama olamaz: o da gizlenir.
+var appName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// codeFlag: CLI'da olmayan ama kod taşıyacağı adından belli bayrak
+// (-code, -recovery); ardındaki sözcük uygulama adı sayılmaz.
+var codeFlag = regexp.MustCompile(`(?i)^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$`)
+
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {
 	if start+1 >= len(args) {
@@ -62,16 +70,24 @@ func maskTypedCodes(args []string, start int) []string {
 		return args
 	}
 	out := slices.Clone(args)
+	first := plain > 0
 	for i := start + 2; i < len(out); i++ {
 		name, value, joined := strings.Cut(out[i], "=")
+		isCode := codeShape.MatchString(out[i])
 		switch {
+		case isCode && codeFlag.MatchString(args[i-1]):
+			out[i] = redacted
 		case strings.HasPrefix(out[i], "-"):
 			if joined && codeShape.MatchString(value) {
 				out[i] = name + "=" + redacted
 			}
 		case plain > 0:
+			if first && isCode && !appName.MatchString(out[i]) {
+				out[i] = redacted
+			}
+			first = false
 			plain--
-		case codeShape.MatchString(out[i]):
+		case isCode:
 			out[i] = redacted
 		}
 	}

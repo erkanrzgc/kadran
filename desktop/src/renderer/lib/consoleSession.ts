@@ -91,19 +91,30 @@ const CODE_COMMANDS: Record<string, number> = {
 };
 const CODE_SHAPE = /^["']?([0-9]+|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})["']?$/;
 
+const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
+
 function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): string {
   let plain = CODE_COMMANDS[`${words[at]?.[0]} ${words[at + 1]?.[0]}`];
   if (plain === undefined) return line;
   let out = "";
   let from = 0;
+  let first = plain > 0;
+  let previous = "";
   for (const m of words.slice(at + 2)) {
     const w = m[0];
     const eq = w.indexOf("=");
     let masked = w;
-    if (w.startsWith("-")) {
+    const isCode = CODE_SHAPE.test(w);
+    if (isCode && CODE_FLAG.test(previous)) masked = "***";
+    else if (w.startsWith("-")) {
       if (eq >= 0 && CODE_SHAPE.test(w.slice(eq + 1))) masked = `${w.slice(0, eq)}=***`;
-    } else if (plain > 0) plain--;
-    else if (CODE_SHAPE.test(w)) masked = "***";
+    } else if (plain > 0) {
+      if (first && isCode && !APP_NAME.test(w)) masked = "***";
+      first = false;
+      plain--;
+    } else if (isCode) masked = "***";
+    previous = w;
     out += line.slice(from, m.index) + masked;
     from = m.index! + w.length;
   }

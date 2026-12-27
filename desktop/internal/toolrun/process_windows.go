@@ -1,4 +1,4 @@
-package vercel
+package toolrun
 
 import (
 	"context"
@@ -30,7 +30,7 @@ func command(ctx context.Context, path string, args []string) *exec.Cmd {
 		shell := filepath.Join(syscall.UTF16ToString(buf[:n]), "cmd.exe")
 		cmd = exec.CommandContext(ctx, shell)
 		// /d AutoRun'ı, /v:off gecikmeli genişletmeyi kapatır. Yol tırnaklı,
-		// argümanlar sabit veya ad süzgecinden geçmiştir.
+		// argümanları çağıran paket sabit tutar veya süzer.
 		attr.CmdLine = `cmd.exe /d /v:off /s /c ""` + path + `" ` + strings.Join(args, " ") + `"`
 	}
 	cmd.SysProcAttr = attr
@@ -42,7 +42,7 @@ func command(ctx context.Context, path string, args []string) *exec.Cmd {
 func execute(ctx context.Context, cmd *exec.Cmd) error {
 	job, _, _ := createJob.Call(0, 0)
 	if job == 0 {
-		return ErrFailed
+		return errStart
 	}
 	defer func() { _ = syscall.CloseHandle(syscall.Handle(job)) }()
 	if e := cmd.Start(); e != nil {
@@ -57,7 +57,7 @@ func execute(ctx context.Context, cmd *exec.Cmd) error {
 		kill()
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
-		return ErrFailed
+		return errStart
 	}
 	return waitTree(ctx, cmd, kill)
 }

@@ -4,6 +4,7 @@ import { SetupHelp } from "../components/SetupHelp.tsx";
 import { useFleetResources } from "../hooks/useFleetResources.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { summarize, type FleetCard } from "../lib/fleet.ts";
+import type { Platform } from "../lib/providers.ts";
 
 interface Props {
   profiles: readonly Profile[];
@@ -14,7 +15,8 @@ interface Props {
   onLogin: (name: string) => void;
   onEdit: (target: string) => void;
   onAdd: () => void;
-  onVercel?: () => void;
+  platforms: readonly Platform[];
+  onPlatform: (platform: Platform) => void;
 }
 
 function useSummary(cards: readonly FleetCard[]): string {
@@ -35,7 +37,7 @@ function useSummary(cards: readonly FleetCard[]): string {
 const METER_POLL_MS = 5_000;
 
 /** Uygulamanın açılış ekranı: bütün sunucular, sağlayıcıya göre gruplu. */
-export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp, onLogin, onEdit, onAdd, onVercel }: Props) {
+export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp, onLogin, onEdit, onAdd, platforms, onPlatform }: Props) {
   const t = useT();
   const summary = useSummary(cards);
   // Yalnız bağlı sunucular: erişilemeyen ya da giriş bekleyene her turda bağlanılmaz.
@@ -51,7 +53,7 @@ export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp
       </header>
       <section data-testid="servers-section">
         {profiles.length === 0 ? <SetupHelp /> : null}
-        {profiles.length > 0 || onVercel ? <ServerCards cards={cards} clientVersion={clientVersion} meters={meters} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} onVercel={onVercel} /> : null}
+        {profiles.length > 0 || platforms.length > 0 ? <ServerCards cards={cards} clientVersion={clientVersion} meters={meters} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} platforms={platforms} onPlatform={onPlatform} /> : null}
       </section>
     </div>
   );

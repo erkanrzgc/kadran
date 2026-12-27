@@ -14,13 +14,14 @@ import { LANGUAGES } from "../lib/languages.ts";
 import type { VersionPayload } from "../lib/types.ts";
 
 interface Props {
-  missingVercel: boolean;
+  /** Aracı kurulu olmayan platformların metin anahtarları. */
+  missing: readonly string[];
   profiles: readonly Profile[];
   version: VersionPayload | null;
   onRemoveProfile: (target: string) => void;
 }
 
-export function SettingsScreen({ missingVercel, profiles, version, onRemoveProfile }: Props) {
+export function SettingsScreen({ missing, profiles, version, onRemoveProfile }: Props) {
   const t = useT();
   const language = useLanguage();
   const { appearance: a, theme, glassAvailable, families, fontsListed, update, reset } = useAppearance();
@@ -35,7 +36,7 @@ export function SettingsScreen({ missingVercel, profiles, version, onRemoveProfi
         <h1 className="title">{t("settings.title")}</h1>
         <p className="meta">{t("settings.appearance_meta")}</p>
       </header>
-      {missingVercel && <p className="meta">{t("vc.install")}</p>}
+      {missing.map((key) => <p className="meta" key={key}>{t(key)}</p>)}
 
       <section>
         <h2 className="section-title">{t("settings.appearance")}</h2>

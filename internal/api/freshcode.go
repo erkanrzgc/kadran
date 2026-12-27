@@ -36,7 +36,7 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_RestoreRedis_FullMethodName:     true,
 	kadranv1.KadranService_UpgradeRedis_FullMethodName:     true,
 	kadranv1.KadranService_DisconnectGitHub_FullMethodName: true,
-	// Her yeni yedek en eskisini düşürür: art arda yedek almak eskileri siler.
+	// Yalnız en yeni yedekler saklanır: art arda yedek almak eskileri siler.
 	kadranv1.KadranService_CreateBackup_FullMethodName:   true,
 	kadranv1.KadranService_BackupDatabase_FullMethodName: true,
 	kadranv1.KadranService_BackupRedis_FullMethodName:    true,

@@ -2,9 +2,11 @@ package cli
 
 import (
 	"context"
+	"io"
 	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -137,6 +139,50 @@ func TestOldServerIsToldBeforeAnythingChanges(t *testing.T) {
 		if !strings.Contains(d.errOut.String(), msgPolicyUnsupported) || strings.Contains(d.errOut.String(), codeLabel) {
 			t.Fatalf("açık=%v: %s", acik, d.errOut)
 		}
+	}
+}
+
+// Destek öğrenilemediyse (ağ, süre) kurulum başlamaz.
+func TestUnknownSupportStopsBeforeSetup(t *testing.T) {
+	d := totpCLI(t, "111111\n222222\n", false)
+	d.rpc.policyErr = status.Error(codes.DeadlineExceeded, "timeout")
+	if code := d.calistir(t, "session", "policy", "7d", totpHedef); code != ExitError || d.rpc.begin != nil {
+		t.Fatalf("çıkış %d, kurulum %v", code, d.rpc.begin)
+	}
+	if !strings.Contains(d.errOut.String(), "nothing was changed") {
+		t.Fatal(d.errOut)
+	}
+}
+
+// Ping ile durum arasında TOTP kapatıldıysa başarı denmez.
+func TestPolicyIsNotReportedWhenTotpWentOff(t *testing.T) {
+	for _, secim := range []string{"7d", "8h"} {
+		d := totpCLI(t, "111111\n", true)
+		d.rpc.status = &kadranv1.GetTotpStatusResponse{}
+		if code := d.calistir(t, "session", "policy", secim, totpHedef); code != ExitError || d.rpc.policy != nil || d.out.Len() != 0 {
+			t.Fatalf("%s: çıkış %d, çıktı %q", secim, code, d.out)
+		}
+	}
+}
+
+// Ctrl+C, kod beklerken de komutu bitirir.
+func TestCtrlCEndsThePrompt(t *testing.T) {
+	d := totpCLI(t, "", true)
+	r, w := io.Pipe()
+	t.Cleanup(func() { _ = w.Close() })
+	d.c.stdin = r
+	ctx, iptal := context.WithCancel(context.Background())
+	bitti := make(chan int, 1)
+	go func() { bitti <- d.c.run(ctx, []string{"session", "policy", "ssh", totpHedef}) }()
+	time.Sleep(50 * time.Millisecond)
+	iptal()
+	select {
+	case code := <-bitti:
+		if code != ExitError || d.rpc.disable != nil {
+			t.Fatalf("çıkış %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("istem Ctrl+C ile bitmedi")
 	}
 }
 

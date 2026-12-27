@@ -98,6 +98,9 @@ type cli struct {
 	// `totp reset`: root yolundan sıfırlama (nil: gerçek ssh).
 	totpReset func(ctx context.Context, opts bootstrap.KeyOptions, out io.Writer) error
 
+	// done, komutun iptali (Ctrl+C): istem okurken de dinlenir.
+	done <-chan struct{}
+
 	// target, connect'e verilen ham hedef: oturum hatasında "kadran login
 	// <hedef>" ipucu için.
 	target string
@@ -140,6 +143,7 @@ func (c *cli) run(ctx context.Context, args []string) int {
 		c.serverTarget = args[len(args)-1]
 	}
 
+	c.done = ctx.Done()
 	ctx = client.WithFreshCode(ctx, c.askFreshCode)
 	for _, cmd := range commands() {
 		if cmd.name == name {

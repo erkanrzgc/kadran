@@ -155,10 +155,14 @@ func (c *cli) checkPolicySupport(ctx context.Context, raw string) error {
 	_, err = conn.RPC().SetSessionPolicy(ctx, &kadranv1.SetSessionPolicyRequest{
 		Policy: kadranv1.SessionPolicy_SESSION_POLICY_SEVEN_DAYS,
 	})
-	if status.Code(err) == codes.Unimplemented {
+	switch status.Code(err) {
+	case codes.FailedPrecondition: // "TOTP is not on": sunucu seçeneği biliyor
+		return nil
+	case codes.Unimplemented:
 		return errors.New(msgPolicyUnsupported)
+	default: // öğrenilemedi: kuruluma geçilmez
+		return fmt.Errorf("could not check whether the server supports this; nothing was changed: %w", err)
 	}
-	return nil
 }
 
 // setPolicy, TOTP açıkken seçeneği yazar. justEnrolled: kurulum az önce bir
@@ -175,6 +179,9 @@ func (c *cli) setPolicy(ctx context.Context, raw string, want kadranv1.SessionPo
 	st, err := conn.RPC().GetTotpStatus(connCtx, &kadranv1.GetTotpStatusRequest{})
 	if err != nil {
 		return c.fail(totpErr("session policy", err))
+	}
+	if !st.GetEnabled() { // Ping'den sonra başka biri kapatmış
+		return c.fail(errors.New("two-step sign-in was just turned off on this server; run the command again"))
 	}
 	switch st.GetSessionPolicy() {
 	case want:

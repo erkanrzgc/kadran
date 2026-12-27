@@ -14,7 +14,7 @@ import { useT } from "./i18n/I18nProvider.tsx";
 import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
-import { isLoginLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { bump, isLoginLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
 import { usePlatforms } from "./hooks/usePlatforms.ts";
@@ -196,10 +196,11 @@ export function App() {
     setDialog(null);
     navigate(platform);
   };
-  // Hazırlanan bir komut konsolda bitince artar: gösterilen veri yeniden okunur.
-  const [consoleRevision, setConsoleRevision] = useState(0);
+  // Hazırlanan bir komut konsolda bitince o sunucununki artar: verisi yeniden okunur.
+  const [consoleRevisions, setConsoleRevisions] = useState<Record<string, number>>({});
+  const [signInRevisions, setSignInRevisions] = useState<Record<string, number>>({});
   // Ayrı sayaç: uygulama sayfasındaki yarım form başka bir komut bitince silinmesin.
-  const [deletedRevision, setDeletedRevision] = useState(0);
+  const [deletedRevisions, setDeletedRevisions] = useState<Record<string, number>>({});
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
   useEffect(() => {
     setTarget((c) => nextTarget(c, { kind: "gui", server: activeName }));
@@ -215,8 +216,9 @@ export function App() {
     },
     secretNote: t("console.secret_shown"),
     onFinish: (line, name, exit, prepared) => {
-      if (prepared) setConsoleRevision((n) => n + 1);
-      if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevision((n) => n + 1);
+      if (prepared) setConsoleRevisions((all) => bump(all, name));
+      if (isSignInLine(line)) setSignInRevisions((all) => bump(all, name));
+      if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevisions((all) => bump(all, name));
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.
       if (exit !== 0 || !isLoginLine(line)) return;
       const profile = profileByName(name);
@@ -295,7 +297,7 @@ export function App() {
               ) : view === "apps" ? (
                 <FleetApps {...listProps} />
               ) : view === "databases" ? (
-                <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
+                <DatabasesScreen {...listProps} revision={Object.values(consoleRevisions).reduce((a, b) => a + b, 0)} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
                 <VercelScreen />
               ) : view === "railway" ? (
@@ -317,17 +319,17 @@ export function App() {
                 {!ready ? (
                   <p className="meta" role="status" data-testid="server-loading">{t("resource.loading")}</p>
                 ) : serverView === "status" ? (
-                  <StatusScreen server={server} profile={currentProfile} revision={consoleRevision} onEdit={editServer} onSeeAll={() => setServerView("audit")} />
+                  <StatusScreen server={server} profile={currentProfile} revision={signInRevisions[activeName ?? ""] ?? 0} onEdit={editServer} onSeeAll={() => setServerView("audit")} />
                 ) : serverView === "audit" ? (
                   <AuditScreen target={server.state.target} />
                 ) : serverView === "apps" ? (
-                  <AppsScreen key={`${server.state.target}:${deletedRevision}`} target={server.state.target} startCreating={newAppFor === active} onCreateConsumed={() => setNewAppFor(null)} />
+                  <AppsScreen key={`${server.state.target}:${deletedRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} startCreating={newAppFor === active} onCreateConsumed={() => setNewAppFor(null)} />
                 ) : serverView === "github" ? (
-                  <GitHubScreen key={`${server.state.target}:${consoleRevision}`} target={server.state.target} />
+                  <GitHubScreen key={`${server.state.target}:${consoleRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} />
                 ) : serverView === "alarms" ? (
                   <AlarmsScreen key={server.state.target} target={server.state.target} />
                 ) : (
-                  <BackupsScreen key={`${server.state.target}:${consoleRevision}`} target={server.state.target} />
+                  <BackupsScreen key={`${server.state.target}:${consoleRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} />
                 )}
               </main>
             </div>

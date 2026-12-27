@@ -1,6 +1,7 @@
 package console
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -39,6 +40,44 @@ func Redact(args []string) string {
 // sessionChoices, `session policy`nin düz gösterilen değerleri.
 var sessionChoices = []string{"ssh", "7d", "8h"}
 
+// codeCommands: sunucunun taze kod isteyebildiği komutlar (K-177) ve düz
+// gösterilen konum değeri sayısı. Fazladan yazılan ve koda benzeyen sözcük
+// *** olur; hedef gibi ötekiler görünür kalır.
+var codeCommands = map[string]int{
+	"app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
+	"db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
+	"redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
+}
+
+// codeShape: rakamlar (6 haneli kod, boşluklu da) ya da XXXXX-XXXXX.
+var codeShape = regexp.MustCompile(`^([0-9 ]+|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})$`)
+
+// maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
+func maskTypedCodes(args []string, start int) []string {
+	if start+1 >= len(args) {
+		return args
+	}
+	plain, ok := codeCommands[args[start]+" "+args[start+1]]
+	if !ok {
+		return args
+	}
+	out := slices.Clone(args)
+	for i := start + 2; i < len(out); i++ {
+		name, value, joined := strings.Cut(out[i], "=")
+		switch {
+		case strings.HasPrefix(out[i], "-"):
+			if joined && codeShape.MatchString(value) {
+				out[i] = name + "=" + redacted
+			}
+		case plain > 0:
+			plain--
+		case codeShape.MatchString(out[i]):
+			out[i] = redacted
+		}
+	}
+	return out
+}
+
 // maskSecretPositionals: login, session ve totp alt komutlarına yazılan değerler (kod,
 // kurtarma kodu) -env değeri gibi sırdır ve CLI reddetse bile satır geçmişe
 // düşerdi. Komuttan sonraki tireli olmayan her sözcük *** olur, tireli
@@ -62,7 +101,7 @@ func maskSecretPositionals(args []string) []string {
 			rest++
 		}
 	default:
-		return args
+		return maskTypedCodes(args, start)
 	}
 	out := slices.Clone(args)
 	for i := rest; i < len(out); i++ {

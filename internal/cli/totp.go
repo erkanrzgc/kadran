@@ -107,10 +107,36 @@ func (c *cli) input() *bufio.Reader {
 	return c.in
 }
 
+// readLine, stdin'den bir satır okur; komut iptal edilirse beklemeyi bırakır.
+// Okuma kesilemediği için goroutine süreçle birlikte ölür; iptalden sonra
+// stdin'e yeni bir okuma başlamaz.
+func (c *cli) readLine() (string, error) {
+	select {
+	case <-c.done:
+		return "", context.Canceled
+	default:
+	}
+	type result struct {
+		line string
+		err  error
+	}
+	in, got := c.input(), make(chan result, 1)
+	go func() {
+		line, err := in.ReadString('\n')
+		got <- result{line, err}
+	}()
+	select {
+	case r := <-got:
+		return r.line, r.err
+	case <-c.done:
+		return "", context.Canceled
+	}
+}
+
 // prompt, stdin'den bir satır okur.
 func (c *cli) prompt(label string) (string, error) {
 	fmt.Fprintf(c.stderr, "%s: ", label)
-	line, err := c.input().ReadString('\n')
+	line, err := c.readLine()
 	line = strings.TrimSpace(line)
 	if line != "" {
 		return line, nil

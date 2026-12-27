@@ -83,6 +83,33 @@ export function isRootLine(line: string): boolean {
   return words[0] === "totp" && words[1] === "reset";
 }
 
+/** Taze kod istenebilen komutlar ve düz kalan konum değeri sayısı; Go'daki codeCommands ile aynı. */
+const CODE_COMMANDS: Record<string, number> = {
+  "app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
+  "db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
+  "redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
+};
+const CODE_SHAPE = /^["']?([0-9]+|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})["']?$/;
+
+function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): string {
+  let plain = CODE_COMMANDS[`${words[at]?.[0]} ${words[at + 1]?.[0]}`];
+  if (plain === undefined) return line;
+  let out = "";
+  let from = 0;
+  for (const m of words.slice(at + 2)) {
+    const w = m[0];
+    const eq = w.indexOf("=");
+    let masked = w;
+    if (w.startsWith("-")) {
+      if (eq >= 0 && CODE_SHAPE.test(w.slice(eq + 1))) masked = `${w.slice(0, eq)}=***`;
+    } else if (plain > 0) plain--;
+    else if (CODE_SHAPE.test(w)) masked = "***";
+    out += line.slice(from, m.index) + masked;
+    from = m.index! + w.length;
+  }
+  return out + line.slice(from);
+}
+
 /**
  * Yankı için: login, session ve totp alt komutundan sonraki tireli olmayan sözcükler
  * (kod, kurtarma kodu) *** olur; Go'daki Redact ile aynı kural. Tırnaklı
@@ -93,7 +120,7 @@ export function maskSecretWords(line: string): string {
   const words = [...line.matchAll(/\S+/g)];
   let at = words[0]?.[0] === "kadran" ? 1 : 0;
   const head = words[at]?.[0];
-  if (head !== "login" && head !== "session" && head !== "totp") return line;
+  if (head !== "login" && head !== "session" && head !== "totp") return maskTypedCodes(line, words, at);
   at += head === "login" ? 1 : 2;
   if (head === "session" && SIGN_IN_POLICIES.includes(words[at]?.[0] as SignInPolicy)) at++;
   let out = line;

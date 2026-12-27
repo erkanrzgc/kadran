@@ -104,7 +104,7 @@ Changing the setting asks for a fresh code and signs out every other computer. I
 same as `kadran totp disable`.
 
 With `7d`, these ask for a fresh code every time: deleting an app, database or Redis server; restoring or
-upgrading one; taking a backup by hand (each new backup removes the oldest); connecting or
+upgrading one; taking a backup by hand (only the newest ones are kept, so many new ones push out the old); connecting or
 disconnecting GitHub. Scheduled backups and deploy-only CI keys are not affected.
 
 You can answer with a recovery code too. It works once and is used up even if the action is then

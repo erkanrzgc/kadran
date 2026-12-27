@@ -191,7 +191,7 @@ mutate "sarılmış oturum hatası tanınmıyor (login ipucu kaybolur)" "$CLI" \
 echo "== Kurulum ve kod istemi (K-156) =="
 
 mutate "6 rakam olmayan kod sunucuya gidiyor (kilide sayılır)" "$KCL" \
-    "s=s.replace('if len(code) == totp.Digits && strings.Trim(code, \"0123456789\") == \"\" {','if true || len(code) == totp.Digits && strings.Trim(code, \"0123456789\") == \"\" {',1)" \
+    "s=s.replace('return len(s) == totp.Digits &&','return true || len(s) == totp.Digits &&',1)" \
     "./internal/cli/"
 
 mutate "boşluklu kod (123 456) yerelde reddediliyor" "$KCL" \
@@ -207,7 +207,7 @@ mutate "kurulum anahtarı koda yazılınca söylenmiyor" "$KCL" \
     "./internal/cli/"
 
 mutate "kurtarma kodu da 6 hane denetiminden geçiyor" "$KCL" \
-    "s=s.replace('\tif recovery {\n\t\treturn c.prompt(in, \"recovery code\")','\tif false && recovery {\n\t\treturn c.prompt(in, \"recovery code\")',1)" \
+    "s=s.replace('\tif recovery {\n\t\treturn c.prompt(\"recovery code\")','\tif false && recovery {\n\t\treturn c.prompt(\"recovery code\")',1)" \
     "./internal/cli/"
 
 mutate "kurulum anahtarı boşlukla gruplanıyor (canlıda uygulama reddetti)" "$KCL" \
@@ -313,8 +313,20 @@ mutate "akışta istek yeniden gönderilmiyor" "$CFR" \
 mutate "her hata kod sorduruyor" "$CFR" \
     "s=s.replace('asker.ask == nil || !IsFreshCodeError(err)','asker.ask == nil',1)" "./internal/client/"
 
+mutate "destek öğrenilemeden TOTP yarım açılıyor" "$SCL" \
+    "s=s.replace('\tdefault: // öğrenilemedi','\tcase codes.DeadlineExceeded:\n\t\treturn nil\n\tdefault: // öğrenilemedi',1)" "./internal/cli/"
+
 mutate "seçeneği bilmeyen sunucuda TOTP yarım açılıyor" "$SCL" \
-    "s=s.replace('if status.Code(err) == codes.Unimplemented {','if false && status.Code(err) == codes.Unimplemented {',1)" "./internal/cli/"
+    "s=s.replace('\t\treturn errors.New(msgPolicyUnsupported)\n\tdefault','\t\treturn nil\n\tdefault',1)" "./internal/cli/"
+
+mutate "vazgeçilen çağrı kod gelince yine yapılıyor" "$CFR" \
+    "s=s.replace('\tif errors.Is(ctx.Err(), context.Canceled) {\n\t\treturn nil','\tif false && errors.Is(ctx.Err(), context.Canceled) {\n\t\treturn nil',1).replace('\t\tif errors.Is(ctx.Err(), context.Canceled) {\n\t\t\tcancel()','\t\tif false && errors.Is(ctx.Err(), context.Canceled) {\n\t\t\tcancel()',1)" "./internal/client/"
+
+mutate "arada kapanan TOTP başarı sayılıyor" "$SCL" \
+    "s=s.replace('if !st.GetEnabled() {','if false {',1)" "./internal/cli/"
+
+mutate "istem Ctrl+C ile bitmiyor" "$KCL" \
+    "s=s.replace('\t\treturn r.line, r.err\n\tcase <-c.done:\n\t\treturn \"\", context.Canceled\n','\t\treturn r.line, r.err\n',1)" "./internal/cli/"
 
 mutate "yeni jeton kaydedilmiyor" "$SCL" \
     "s=s.replace('if err := c.saveSession(raw, resp.GetSessionToken(), exp); err != nil {','if err := error(nil); err != nil {',1)" "./internal/cli/"

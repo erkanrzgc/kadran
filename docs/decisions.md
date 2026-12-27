@@ -13625,7 +13625,8 @@ Tasarım: [2026-12-27-oturum-secenekleri-design.md](specs/2026-12-27-oturum-sece
 
 - **Süre sunucuda durur ve jetona sunucu yazar.** İstemci kendi süresini uzatamaz. Yükseltme hiçbir sunucunun davranışını değiştirmez.
 - **7 günde geri alınamaz işlemler taze kod ister**, her seferinde. Liste tek yerde (`internal/api/freshcode.go`); listede olmayan
-  yöntem kod İSTER sayılır ve test eksik kalanı bulur. Elle yedek de listede: her yeni yedek en eskisini düşürür.
+  yöntem kod İSTER sayılır ve test eksik kalanı bulur. Elle yedek de listede: yalnız en yeni
+  yedekler saklanıyor, art arda alınanlar eskileri siler.
 - **Uygulama ayarı değiştirmek kod istemez.** Çalınmış 7 günlük oturum ayarı değiştirebilir, yayın yapabilir ve ortam değişkenlerinin
   değerlerini okuyabilir; silemez, geri yükleyemez. Rehberde ve kartta yazılı.
 - **7 günlük jeton `v2`.** Eski sürüme dönen sunucu onu reddeder; yoksa taze kod denetimi olmadan 7 gün geçerdi.
@@ -13636,3 +13637,7 @@ Tasarım: [2026-12-27-oturum-secenekleri-design.md](specs/2026-12-27-oturum-sece
 - **7 gün seçmek TOTP'yi yarım açmaz:** seçeneği bilmeyen sunucu kurulumdan önce bulunur.
 - **Masaüstü düğmeleri kodu kendileri sormaz**, aynı komutu konsola yazar. Konsol satırına yanlışlıkla yazılan kod geçmişe girmez.
 - Kurtarma kodu, sonra reddedilen bir işlemde de yanar; istemden önce söylenir.
+- **Kod yazılırken ekranda görünür** (Codex gizlensin dedi, uygulanmadı): tek kullanımlık ve hemen harcanıyor; görmeden yazılan yanlış
+  kod ise kilide sayılırdı.
+- **Codex'in bulduğu açıklar:** `backup create 123456` gibi satırdaki kod geçmişe düşüyordu; destek sorusu zaman aşımına uğrarsa TOTP
+  yarım açılabiliyordu; vazgeçilen çağrı kod gelince yine yapılabiliyordu; istem Ctrl+C ile bitmiyordu. Hepsi kapandı.

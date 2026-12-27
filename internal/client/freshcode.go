@@ -2,10 +2,12 @@ package client
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/totp"
 )
@@ -56,12 +58,22 @@ func (c *Client) retryContext(ctx context.Context, err error) (_ context.Context
 	if p.Recovery != "" {
 		key, value = totp.RecoveryMetadataKey, p.Recovery
 	}
+	// Süre dolması beklenir (kod yazılırken geçti); çağıranın VAZGEÇMESİ değil.
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return nil, nil, false, status.FromContextError(ctx.Err()).Err()
+	}
 	next, cancel := context.WithCancel(asker.base)
 	if limited {
 		cancel()
 		next, cancel = context.WithTimeout(asker.base, left)
 	}
-	return metadata.AppendToOutgoingContext(c.withSession(next), key, value), cancel, true, nil
+	stop := context.AfterFunc(ctx, func() {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			cancel()
+		}
+	})
+	done := func() { stop(); cancel() }
+	return metadata.AppendToOutgoingContext(c.withSession(next), key, value), done, true, nil
 }
 
 // freshStream, ilk okumada taze kod istenirse akışı kodla yeniden açar:

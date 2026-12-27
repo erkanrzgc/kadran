@@ -162,6 +162,50 @@ func TestWrongFreshCodeIsNotAskedAgain(t *testing.T) {
 	}
 }
 
+// Çağıran kod yazılırken vazgeçtiyse işlem YAPILMAZ.
+func TestCancelledCallIsNotRetried(t *testing.T) {
+	s, c := tazeKur(t)
+	for _, cagir := range []func(context.Context) error{
+		func(ctx context.Context) error {
+			_, err := c.RPC().DeleteApp(ctx, &kadranv1.DeleteAppRequest{})
+			return err
+		},
+		func(ctx context.Context) error { _, err := geriYukle(ctx, c); return err },
+	} {
+		vazgec := make(chan context.CancelFunc, 1)
+		ctx, iptal := context.WithCancel(WithFreshCode(context.Background(), func(context.Context) (Proof, error) {
+			(<-vazgec)()
+			return Proof{Code: "123456"}, nil
+		}))
+		vazgec <- iptal
+		err := cagir(ctx)
+		iptal()
+		if err == nil || s.yapilan != 0 {
+			t.Fatalf("iptal edilen çağrı yapıldı: %v, yapılan %d", err, s.yapilan)
+		}
+	}
+}
+
+// İkinci deneme sürerken gelen iptal de ona ulaşır.
+func TestCancelReachesTheRetry(t *testing.T) {
+	_, c := tazeKur(t)
+	ctx, iptal := context.WithCancel(WithFreshCode(context.Background(), func(context.Context) (Proof, error) {
+		return Proof{Code: "123456"}, nil
+	}))
+	defer iptal()
+	next, birak, ok, err := c.retryContext(ctx, status.Error(codes.Unauthenticated, freshCodePrefix+": x"))
+	if !ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	defer birak()
+	iptal()
+	select {
+	case <-next.Done():
+	case <-time.After(5 * time.Second):
+		t.Fatal("iptal ikinci denemeye ulaşmadı")
+	}
+}
+
 func TestNoProofMeansNoSecondCall(t *testing.T) {
 	s, c := tazeKur(t)
 	kez, vazgec := 0, errors.New("vazgeçti")

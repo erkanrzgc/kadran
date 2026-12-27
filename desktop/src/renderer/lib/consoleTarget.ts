@@ -46,6 +46,18 @@ export function isLoginLine(line: string): boolean {
   return words[0] === "login";
 }
 
+/** Satır giriş ayarını değiştirebilir mi: elle yazılsa da Sign-in kartı yeniden okunur. */
+export function isSignInLine(line: string): boolean {
+  const words = line.trim().split(/\s+/);
+  if (words[0] === "kadran") words.shift();
+  return (words[0] === "session" && words[1] === "policy") || (words[0] === "totp" && ["enable", "disable", "reset"].includes(words[1] ?? ""));
+}
+
+/** Sunucu başına sayaç: bir sunucuda biten komut öbürünün yarım formunu silmesin. */
+export function bump(counts: Record<string, number>, server: string): Record<string, number> {
+  return { ...counts, [server]: (counts[server] ?? 0) + 1 };
+}
+
 interface DraftState {
   busy: boolean;
   held: boolean;

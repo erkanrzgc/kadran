@@ -135,12 +135,14 @@ query ana 'SELECT pg_sleep(300)' >/dev/null 2>&1 &
 sleep 1
 [[ "$(query ana "SELECT count(*) FROM pg_stat_activity WHERE query LIKE 'SELECT pg_sleep%'")" == 1 ]] ||
     bad "istemci bağlı değil, kapanış ölçülmedi"
+# Son satırlara bakılır: kurulumun geçici sunucusu da aynı satırı yazıyor. `grep -q` erken
+# çıkınca pipefail altında `docker logs` SIGPIPE ile düşüyordu.
 SECONDS=0
 docker stop -t 30 "$NAME-ana" >/dev/null
 took=$SECONDS
 wait || true
 code="$(docker inspect "$NAME-ana" --format '{{.State.ExitCode}}')"
-if [[ "$code" == 0 && $took -lt 15 ]] && docker logs "$NAME-ana" 2>&1 | grep -q "database system is shut down"; then
+if [[ "$code" == 0 && $took -lt 15 ]] && docker logs "$NAME-ana" 2>&1 | tail -n 5 | grep "database system is shut down" >/dev/null; then
     ok "düzgün kapandı ($took sn)"
 else
     bad "düzgün kapanmadı (çıkış $code, $took sn)"
@@ -158,7 +160,7 @@ start ana existing
 docker rm -f "$NAME-ana" >/dev/null
 start bos existing
 code="$(docker wait "$NAME-bos")"
-[[ "$code" == 1 ]] && docker logs "$NAME-bos" 2>&1 | grep -q "data directory is missing" &&
+[[ "$code" == 1 ]] && docker logs "$NAME-bos" 2>&1 | grep "data directory is missing" >/dev/null &&
     ok "disk boşsa yeni veritabanı kurulmadı" || bad "boş diskte çıkış $code"
 
 # backup <ad> <yedek-adı> [docker seçenekleri]: yedek işi, kendi diskiyle.
@@ -380,7 +382,7 @@ docker stop -t 30 "$NAME-silik" >/dev/null
 docker run --rm --label "$LABEL" --entrypoint rm -v "$NAME-silik:$MOUNT" "$NAME" -rf "$MOUNT/data"
 docker start "$NAME-silik" >/dev/null
 code="$(timeout 60 docker wait "$NAME-silik" || echo çalışıyor)"
-[[ "$code" == 1 ]] && docker logs "$NAME-silik" 2>&1 | grep -q "data directory is missing" &&
+[[ "$code" == 1 ]] && docker logs "$NAME-silik" 2>&1 | grep "data directory is missing" >/dev/null &&
     ok "boş veritabanı kurulmadı" || bad "silinen veriden sonra çıkış $code"
 
 echo "== Kurulum yarıda SIGKILL ile kesilince"

@@ -13611,4 +13611,8 @@ Tasarım: [2026-12-27-masaustu-railway-design.md](specs/2026-12-27-masaustu-rail
   grupta durur; seçilince SSH alanlarının yerine kurulum ve giriş komutu gelir. Kadran bu komutları çalıştırmaz, kopyalatır.
 - Vercel ve Railway aynı kartı, aynı işlem takibini ve aynı komut satırını kullanır.
 - Gerçek hesapta yalnız okuma denendi: iki proje 2,5 sn, bir servisin yayınları 1,7 sn, günlüğü 1,9–2,6 sn.
+- **Codex'in bulduğu iki açık:** onay kutusu açıkken gelen yeni yayına Restart uygulanabiliyordu ve adı değişen ortam eski adıyla
+  onaylanıyordu. Servis artık onaydan önce ve sonra, proje ve ortam adıyla birlikte yeniden okunur.
+- **Sayfa kapalıyken biten işlemin sonucu saklanır** ve sayfa açılınca bir kez gösterilir; Vercel'de de.
+- Mutasyon: `mutate-desktop.sh` 193, hepsi yakalandı. İkisi ilk koşuda ölçülemedi ya da yakalanmadı, düzeltilip ayrıca koşuldu.
 - Ölçülmedi: gerçek serviste Deploy latest ve Restart; oturumu kapalı aracın yanıtı.

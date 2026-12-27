@@ -113,14 +113,13 @@ func mentions(res toolrun.Result, phrases ...string) bool {
 	return false
 }
 
-const noAccess = "you do not have access"
-
-// Erişimi olmayan kaynak da "railway login" önerir; oturum yok demek değildir.
+// Erişimi olmayan kaynak da "run `railway login` again" önerir ama oturum yok demek değildir;
+// bu yüzden cümle baştaki "please" ile aranır.
 func notSignedIn(res toolrun.Result) bool {
-	return !mentions(res, noAccess) && mentions(res, "please login with `railway login`", "please run `railway login` again", "not logged in", "not authenticated")
+	return mentions(res, "please login with `railway login`", "please run `railway login` again", "not logged in", "not authenticated")
 }
 
 // Bağlantı koptuysa istek ulaşmış olabilir; "not found" DNS hatasında da geçer.
 func refused(res toolrun.Result) bool {
-	return !mentions(res, "timed out", "timeout", "connection", "network", "dns", "error sending request") && mentions(res, noAccess, "not found", "no deployment", "cannot be redeployed", "cannot be restarted")
+	return !mentions(res, "timed out", "timeout", "connection", "network", "dns", "error sending request") && mentions(res, "you do not have access", "not found", "no deployment", "cannot be redeployed", "cannot be restarted")
 }

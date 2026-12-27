@@ -282,7 +282,7 @@ mutate_in src/renderer/lib/vercel.ts "zaman doğrulanmıyor" \
     "s=s.replace('v.createdAt > 0','v.createdAt >= 0',1)"
 
 mutate_go internal/bridge/railway.go "Railway: onay reddi yok sayılıyor" \
-    "s=s.replace('if e != nil || !ok {','if e != nil {',1)"
+    "s=s.replace('if e != nil || !ok {','if e != nil || !ok && false {',1)"
 mutate_go internal/bridge/railway.go "Railway: yeniden adlandırılan ortam onaylanıyor" \
     "s=s.replace(' ||\n\t\tfresh.Project != known.Project || fresh.Environment != known.Environment','',1)"
 mutate_go internal/bridge/railway.go "Railway: onaydan sonra yeniden bakılmıyor" \
@@ -296,7 +296,7 @@ mutate_go internal/bridge/railway.go "Railway: yeniden başlatma yerine yayın" 
 mutate_go internal/railway/run.go "Railway: belirsiz sonuç başarısız sayılıyor" \
     "s=s.replace('\t\treturn ErrRefused\n\t}\n\treturn ErrUnknown','\t\treturn ErrRefused\n\t}\n\treturn ErrFailed',1)"
 mutate_go internal/railway/run.go "Railway: erişim yokluğu oturum yokluğu sayılıyor" \
-    "s=s.replace('!mentions(res, noAccess) && ','',1)"
+    "s=s.replace('please run \`railway login\` again','run \`railway login\` again',1)"
 mutate_go internal/railway/read.go "Railway: eski derleme yayınlanıyor" \
     "s=s.replace('\"redeploy\", \"--from-source\"','\"redeploy\"',1)"
 mutate_go internal/railway/read.go "Railway: okunamayan ortam gizleniyor" \

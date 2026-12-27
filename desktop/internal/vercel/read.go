@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/erkanrzgc/kadran/desktop/internal/toolrun"
 )
 
 type ProjectList struct {
@@ -30,7 +32,6 @@ type Deployment struct {
 
 var namePattern = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}$")
 var projectPattern = regexp.MustCompile("^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$")
-var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$`)
 
 func validID(s, prefix string) bool {
 	return strings.HasPrefix(s, prefix) && namePattern.MatchString(strings.TrimPrefix(s, prefix))
@@ -123,7 +124,7 @@ func parseProjects(b []byte) (ProjectList, error) {
 	return out, nil
 }
 
-func ValidHost(a string) bool { return len(a) <= 253 && hostPattern.MatchString(a) }
+func ValidHost(a string) bool { return toolrun.ValidHost(a) }
 
 func (v wireDeployment) decode() (Deployment, bool) {
 	if v.ID != "" && v.UID != "" && v.ID != v.UID {

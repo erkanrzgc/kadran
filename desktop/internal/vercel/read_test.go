@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/erkanrzgc/kadran/desktop/internal/toolrun"
 )
 
 const sites = `{"projects":[{"id":"prj_abc","name":"my-site","targets":{"production":{"id":"dpl_now","readyState":"READY","createdAt":40,"alias":["x.vercel.app","example.org","other.org"],"meta":{"githubCommitMessage":"first\r\nsecret","githubCommitAuthorEmail":"private"}}}}],"pagination":{"next":1}}`
@@ -26,7 +28,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv("FAKE_VC") == "1" {
 		os.Exit(fakeCLI())
 	}
-	environmentKeys = append(environmentKeys, "FAKE_VC", "SIGNAL", "MODE", "SITES", "HISTORY")
+	toolrun.EnvironmentKeys = append(toolrun.EnvironmentKeys, "FAKE_VC", "SIGNAL", "MODE", "SITES", "HISTORY")
 	os.Exit(m.Run())
 }
 
@@ -43,7 +45,7 @@ func fakeCLI() int {
 	}
 	wd, _ := os.Getwd()
 	entries, e := os.ReadDir(wd)
-	if e != nil || len(entries) != 0 || os.Getenv("VERCEL_TOKEN") != "" {
+	if e != nil || len(entries) != 0 || os.Getenv("VERCEL_TOKEN") != "" || os.Getenv("VERCEL_PROJECT_ID") != "" {
 		return 9
 	}
 	switch os.Getenv("MODE") {
@@ -125,11 +127,6 @@ func install(t *testing.T) string {
 func TestRead(t *testing.T) {
 	dir := install(t)
 	t.Setenv("VERCEL_PROJECT_ID", "prj_unrelated")
-	for _, entry := range environment() {
-		if strings.HasPrefix(strings.ToUpper(entry), "VERCEL_") {
-			t.Fatal("inherited Vercel settings")
-		}
-	}
 	path, e := Find()
 	if e != nil || filepath.Dir(path) != dir {
 		t.Fatal(path, e)

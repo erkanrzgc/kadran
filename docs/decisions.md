@@ -13591,3 +13591,5 @@ limit dolunca belgelerle son mutantları tamamladı.
 - Gerçek hesapta yalnız okuma denendi: üç proje 1,6 sn, bir projenin yayınları 3,4 sn. İşlem seçenekleri aracın kendi yardım
   metniyle karşılaştırıldı.
 - Ölçülmedi: gerçek sitede Redeploy, Roll back ve Go live with latest; Vercel'in ücretli planı.
+- **Canlı (27 Aralık):** v0.22.0 yayında, CI 18/18, iki ayrı temiz derleme bayt bayt aynı. Kullanıcının PC'sinde v0.21.0'ın üstüne
+  kuruldu ve açıldı. Yalnız masaüstü değişti; iki sunucu v0.19.0'da kaldı.

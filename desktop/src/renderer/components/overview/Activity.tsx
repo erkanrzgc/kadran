@@ -14,7 +14,8 @@ export function Activity({ recent, profiles, now }: { recent: RecentRecords; pro
   const t = useT();
   const language = useLanguage();
   const operations = mergeOperations(recent.servers, ROWS);
-  if (operations.length === 0) return <p className="meta">{t(recent.loaded ? "fleet.no_operations" : "resource.loading")}</p>;
+  const unread = recent.failed.length > 0 ? <p className="meta" data-testid="overview-activity-unread">{t("overview.activity_unread", { count: recent.failed.length })}</p> : null;
+  if (operations.length === 0) return unread ?? <p className="meta">{t(recent.loaded ? "fleet.no_operations" : "resource.loading")}</p>;
   return (
     <div className="ov-list" data-testid="overview-activity">
       {operations.map(({ server, record }) => {
@@ -30,6 +31,7 @@ export function Activity({ recent, profiles, now }: { recent: RecentRecords; pro
           </div>
         );
       })}
+      {unread}
     </div>
   );
 }

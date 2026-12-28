@@ -7,16 +7,16 @@ export async function railwayJourney(win: Page, theme: string) {
   // Çöken servis en üstte ve kartın noktası da onun renginde.
   expect((await text(win, '[data-testid="card-railway"] .kart-site')).includes("worker") && await evaluate<boolean>(win, `${q('[data-testid="card-railway"]')}.dataset.tone === "bad"`), "the crashed service is not on top");
   await click(win, '[data-testid="server-add"]');
-  await waitFor(win, q('[data-testid="target-input"]'), "add dialog");
-  expect(await evaluate<boolean>(win, `document.activeElement === ${q('[data-testid="target-input"]')}`), "the address field is not focused");
+  await waitFor(win, q('[data-testid="connect-address"]'), "add dialog");
+  expect(await evaluate<boolean>(win, `document.activeElement === ${q('[data-testid="connect-address"]')}`), "the address field is not focused");
   await pickProvider(win, "vercel");
   await waitFor(win, `${q('[data-testid="setup-vercel"]')}?.textContent.includes("vercel login")`, "Vercel setup");
   await pickProvider(win, "railway");
   await waitFor(win, `${q('[data-testid="setup-railway"]')}?.textContent.includes("railway login")`, "Railway setup");
-  expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="target-input"]')})`)), "SSH fields stay for a platform");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="connect-address"]')})`)), "SSH fields stay for a platform");
   await screenshot(win, "add-railway-" + theme);
   await pickProvider(win, "hetzner");
-  await waitFor(win, q('[data-testid="target-input"]'), "SSH fields back");
+  await waitFor(win, q('[data-testid="connect-address"]'), "SSH fields back");
   await pickProvider(win, "railway");
   await click(win, '[data-testid="platform-open"]');
 

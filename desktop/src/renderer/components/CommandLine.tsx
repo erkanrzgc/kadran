@@ -9,5 +9,6 @@ export function CommandLine({ command }: { command: string }) {
   const t = useT();
   const [label, setLabel] = useState("github.copy");
   const copy = () => bridge.copyText(command).then(() => setLabel("vc.copied"), () => setLabel("vc.copyError"));
-  return <span className="command-line"><code>{command}</code><button type="button" className="btn btn-ghost" onClick={copy} data-testid="command-copy"><LineIcon name="copy" />{t(label)}</button></span>;
+  const space = command.indexOf(" ");
+  return <span className="command-line"><code><b>{command.slice(0, space)}</b>{command.slice(space)}</code><button type="button" className="btn btn-ghost" onClick={copy} data-testid="command-copy"><LineIcon name="copy" />{t(label)}</button></span>;
 }

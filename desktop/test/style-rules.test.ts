@@ -69,6 +69,8 @@ test("seçim her yerde aynı ışık: sekme, konsol düğmesi, ayar bölümü, a
     ["screens.css", ".settings-link.is-on"], ["search.css", '.search-option[aria-selected="true"]'],
   ] as const) assert.match(block(await read(file), selector), /background: var\(--flat-on\);/, selector);
   for (const [name, css] of await styles()) assert.doesNotMatch(css, /--pill/, name);
+  // Üstüne gelince seçili sekme sönmez.
+  assert.match(await read("management.css"), /\.detail-tab:hover:not\(:disabled\):not\(\.is-active\) \{/);
 });
 
 const THEME_BLOCKS = [':root[data-theme="dark"]', ':root[data-theme="light"]'];

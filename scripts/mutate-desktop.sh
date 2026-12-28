@@ -100,6 +100,8 @@ FILES=(
     internal/bridge/notify.go
     src/renderer/lib/applications.ts
     src/renderer/lib/overview.ts
+    src/renderer/lib/overview-detail.ts
+    src/renderer/lib/connect.ts
     src/renderer/lib/search.ts
     src/renderer/lib/updates.ts
     src/renderer/lib/traffic.ts
@@ -732,6 +734,36 @@ mutate_in src/renderer/lib/updates.ts "tipografik tırnaklı ad kabukta bölün�
     "s=s.replace('value.replace(/[\\'‘’‚‛]/g, \"\$&\$&\")','value.replaceAll(\"\\'\", \"\\'\\'\")',1)"
 mutate_in src/renderer/lib/updates.ts "yönetici hedefi yokken -s öneriliyor" \
     "s=s.replace('return hasAdmin ?','return name ?',1)"
+
+echo "== Yeni sunucu satırı ve okunamayan değerler (K-183) =="
+mutate_in src/renderer/lib/connect.ts "seçenekle başlayan makine adı komuta giriyor" \
+    "s=s.replace('(?:\\\\w[\\\\w.-]*|','(?:[\\\\w.-]+|',1)"
+mutate_in src/renderer/lib/connect.ts "seçenekle başlayan kullanıcı adı komuta giriyor" \
+    "s=s.replace('USER = /^\\\\w[\\\\w.-]*','USER = /^[\\\\w.-]+',1)"
+mutate_in src/renderer/lib/connect.ts "ek komut kurulum satırına giriyor" \
+    "s=s.replace('if (!match && !BARE_IPV6.test(address)) return null;','',1)"
+mutate_in src/renderer/lib/connect.ts "root olmayan hesap sudo istemeden kuruluyor" \
+    "s=s.replace('admin === \"root\" ? \"\" : \"-sudo \"','admin === \"root\" ? \"\" : \"\"',1)"
+mutate_in src/renderer/lib/connect.ts "kurulum istemci hesabıyla deneniyor" \
+    "s=s.replace('user === CLIENT_USER ? \"root\" : user','user',1)"
+mutate_in src/renderer/lib/connect.ts "bağlanırken port kayboluyor" \
+    "s=s.replace('target: \`\${CLIENT_USER}@\${address}\`','target: \`\${CLIENT_USER}@\${port === undefined ? address : address.slice(0, -port.length - 1)}\`',1)"
+mutate_in src/renderer/lib/overview-detail.ts "51. uygulama sıfır istek görünüyor" \
+    "s=s.replace('traffic.apps.length < MAX_ROWS ? 0 : null','0',1)"
+mutate_in src/renderer/lib/overview-detail.ts "düşen okumanın sayıları canlı görünüyor" \
+    "s=s.replace('v.traffic !== null && v.state !== \"live\"','v.traffic === null && v.state !== \"live\"',1)"
+mutate_in src/renderer/lib/overview-detail.ts "okunamayan sunucuda 0 uygulama" \
+    "s=s.replace('.length || null);','.length);',1)"
+mutate_in src/renderer/lib/overview-detail.ts "girişsiz platform bağlı görünüyor" \
+    "s=s.replace('if (read.error !== null) return','if (read.error === \"\") return',1)"
+mutate_in src/renderer/lib/overview-detail.ts "eski sunucunun trafiği hep okunuyor görünüyor" \
+    "s=s.replace('if (views.size === 0 || has(\"loading\"))','if (views.size > 0)',1)"
+mutate_in src/renderer/lib/overview.ts "okunamayan yer varken hepsi çalışıyor" \
+    "s=s.replace('return blind > 0 ? { value, note','return blind > 99 ? { value, note',1)"
+mutate_in src/renderer/lib/overview.ts "okunamayan liste \"uygulama yok\" oluyor" \
+    "s=s.replace('if (total === 0) return blind > 0 ?','if (total === 0) return blind > 99 ?',1)"
+mutate_in src/renderer/lib/overview.ts "cevabı beklenen sunucu ulaşılmış sayılıyor" \
+    "s=s.replace('return count(\"loading\") > 0 ?','return count(\"loading\") > 99 ?',1)"
 
 echo "== Canlı trafik (K-180) =="
 mutate_in src/renderer/lib/traffic.ts "bozuk sayı 0 gösteriliyor" \

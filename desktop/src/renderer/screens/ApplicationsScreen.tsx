@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Profile } from "../bridge.ts";
+import { useNarrow } from "../hooks/useNarrow.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
@@ -38,17 +39,6 @@ function Feedback({ data, onLogin }: { data: Data; onLogin: Props["onLogin"] }) 
     {data.site.offline && <p className="fleet-note" role="status" data-testid="sites-offline">{t("sites.offline")}</p>}
     {!!ops.notices.length && <Notices notices={ops.notices} id="sites-result" />}
   </>;
-}
-
-function useNarrow() {
-  const [media] = useState(() => window.matchMedia("(width < 1050px)"));
-  const [narrow, setNarrow] = useState(media.matches);
-  useEffect(() => {
-    const sync = () => setNarrow(media.matches);
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, [media]);
-  return narrow;
 }
 
 function List({ rows, selected, site, select }: {

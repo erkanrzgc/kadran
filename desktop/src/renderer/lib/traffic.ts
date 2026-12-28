@@ -12,7 +12,7 @@ import { decimal, formatCount } from "./format.ts";
 const SECONDS = 60;
 /** Sayılar son 60 saniyeyi anlatır; bundan eski okuma ekranda tutulmaz. */
 export const STALE_MS = SECONDS * 1000;
-const MAX_ROWS = 50;
+export const MAX_ROWS = 50;
 const MAX_PATH = 64;
 const INVALID = "invalid traffic";
 

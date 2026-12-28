@@ -35,7 +35,7 @@ async function links(win: Page) {
 /** Site ve sunucu satırları kendi sayfasını açar; kilitli sunucu giriş ister. */
 async function rows(win: Page) {
   await home(win);
-  await waitFor(win, `${q(id("overview-domains"))}?.textContent.includes("24 ms")`, "the median answer time");
+  await waitFor(win, `${q(`${id("overview-domains")} strong`)}?.textContent === "24"`, "the median answer time");
   // Sorunlu olan önce: tabloda hangi satır üstteyse o açılmalı.
   const first = await evaluate<{ name: string; place: string }>(win, `({ ...${q(id("overview-site"))}.dataset })`);
   await click(win, `${id("overview-site")} ${id("overview-site-open")}`);

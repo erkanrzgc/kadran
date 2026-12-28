@@ -92,7 +92,7 @@ function serverTrouble(card: FleetCard): Attention[] {
 }
 
 /** Alarm karosu: okunamayan ya da beklenen sunucu varken "hiç alarm yok" denmez. */
-export function alarmTile(cards: readonly FleetCard[]): { value: string; note: string; tone: "ok" | "warn" | "bad" | "muted"; count: number } {
+export function alarmTile(cards: readonly FleetCard[]): Tile {
   const count = alarmCount(cards);
   const { loading, unread } = coverage(cards, "alarms");
   if (count > 0) {
@@ -102,6 +102,29 @@ export function alarmTile(cards: readonly FleetCard[]): { value: string; note: s
   if (loading) return { value: "…", note: "resource.loading", tone: "muted", count };
   if (unread.length > 0) return { value: "—", note: "overview.alarms_unread", tone: "muted", count: unread.length };
   return { value: "0", note: "overview.alarms_none", tone: "ok", count };
+}
+
+export interface Tile { value: string; note: string; tone: "ok" | "warn" | "bad" | "muted"; count: number }
+
+/** Uygulama karosu. pending: hiç okunmamış yer var; blind: okunamayan yer sayısı. İkisinde de "hepsi çalışıyor" denmez. */
+export function sitesTile({ total, ok, problems, unknown }: SiteSummary, pending: boolean, blind: number): Tile {
+  const value = `${ok} / ${total}`;
+  if (problems > 0) return { value, note: "overview.sites_problem", tone: "warn", count: problems };
+  if (pending) return { value: total === 0 ? "…" : value, note: "resource.loading", tone: "muted", count: 0 };
+  if (total === 0) return blind > 0 ? { value: "—", note: "overview.sites_unread", tone: "muted", count: blind } : { value: "0", note: "overview.sites_none", tone: "muted", count: 0 };
+  if (unknown > 0) return { value, note: "overview.sites_unknown", tone: ok > 0 ? "ok" : "muted", count: unknown };
+  return blind > 0 ? { value, note: "overview.sites_unread", tone: "muted", count: blind } : { value, note: "overview.sites_ok", tone: "ok", count: 0 };
+}
+
+/** Sunucu karosu: cevabı beklenen sunucu ulaşılmış sayılmaz. */
+export function serversTile(cards: readonly FleetCard[]): Tile {
+  const count = (state: FleetCard["state"]) => cards.filter((c) => c.state === state).length;
+  const failed = cards.filter((c) => c.tone === "bad").length;
+  const value = `${count("ready")} / ${cards.length}`;
+  if (cards.length === 0) return { value: "0", note: "overview.servers_none", tone: "muted", count: 0 };
+  if (failed > 0) return { value, note: "fleet.sum_failed", tone: "bad", count: failed };
+  if (count("totp") > 0) return { value, note: "fleet.sum_sign_in", tone: "warn", count: count("totp") };
+  return count("loading") > 0 ? { value, note: "resource.loading", tone: "muted", count: 0 } : { value, note: "overview.servers_ok", tone: "ok", count: 0 };
 }
 
 /** İlk okumalar bitmeden "her şey yolunda" denmez. unread: uygulamaları hiç okunmamış yer var. */

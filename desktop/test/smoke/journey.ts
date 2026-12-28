@@ -49,7 +49,7 @@ async function writeSharedServers(change: (servers: unknown[]) => unknown[]): Pr
   await replaceFile(`${file}.new`, file);
 }
 
-/** Hiç uygulama satırı yokken yenilemek bilinen sorunu gizlemez, "her şey yolunda" yazmaz. */
+/** Hiç uygulama satırı yokken okunamayan yer "0 uygulama" olmaz; yenilemek bilinen sorunu gizlemez, "her şey yolunda" yazmaz. */
 async function emptyFleetRefresh(win: Page): Promise<void> {
   const needs = q('[data-testid="overview-needs"]');
   await evaluate(win, `(() => {
@@ -63,11 +63,11 @@ async function emptyFleetRefresh(win: Page): Promise<void> {
   try {
     await click(win, '[data-testid="rail-overview"]');
     await click(win, '[data-testid="overview-refresh"]');
-    await waitFor(win, `${q('[data-testid="overview-apps"] strong')}?.textContent === "0 / 0" && ${needs}?.textContent.includes("totp needs a sign-in")`, "a fleet without applications");
+    await waitFor(win, `${q('[data-testid="overview-apps"] strong')}?.textContent === "—" && ${q('[data-testid="overview-apps"]')}.textContent.includes("could not be read") && ${needs}?.textContent.includes("totp needs a sign-in")`, "unread places are not zero applications");
     await evaluate(win, `void (window.go.bridge.Bridge.AppsOverview = (() => { const read = window.go.bridge.Bridge.AppsOverview;
       return async (...args) => { await new Promise((done) => window.heldOverviews.push(done)); return read(...args); }; })())`);
     await click(win, '[data-testid="overview-refresh"]');
-    await waitFor(win, `window.heldOverviews.length > 0 && ${q('[data-testid="overview-apps"] strong')}?.textContent === "…"`, "a refresh in progress");
+    await waitFor(win, `window.heldOverviews.length > 0 && ${q('[data-testid="overview-deployments"] strong')}?.textContent === "…"`, "a refresh in progress");
     expect(await evaluate<boolean>(win, `Boolean(${needs}?.textContent.includes("totp needs a sign-in"))`), "refreshing hides a known problem");
   } finally {
     await evaluate(win, "(() => { window.freeOverview(); delete window.freeOverview; delete window.heldOverviews; })()");
@@ -278,6 +278,7 @@ async function fleetJourney(win: Page): Promise<void> {
   await fill(win, '[data-testid="provider-search"]', "hetz");
   await press(win, "provider-search", "Enter");
   await waitFor(win, `${q('[data-testid="server-provider"]')}?.dataset.value === "hetzner"`, "Enter picks the found provider");
+  await click(win, '[data-testid="connect-existing"]');
   await fill(win, '[data-testid="target-input"]', "fake@down");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-testid="server-error"]')}?.textContent.includes("Connection refused")`, "add failure shown in the dialog");
@@ -286,6 +287,7 @@ async function fleetJourney(win: Page): Promise<void> {
 
   // TOTP isteyen sunucu yerinde: kaydedilir, kart giriş ister.
   await click(win, '[data-testid="server-add"]');
+  await click(win, '[data-testid="connect-existing"]');
   await fill(win, '[data-testid="target-input"]', "fake@totp-new");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${card("fake@totp-new")}`, "TOTP server added");

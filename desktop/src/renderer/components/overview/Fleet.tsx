@@ -1,6 +1,7 @@
 import type { FleetMeter } from "../../hooks/useFleetResources.ts";
 import { useInventory } from "../../hooks/useInventory.ts";
 import { useT } from "../../i18n/I18nProvider.tsx";
+import { appCount, platformState, type PlatformState } from "../../lib/overview-detail.ts";
 import { isBrokenInstall, orderByProvider, updateAvailable, type FleetCard } from "../../lib/fleet.ts";
 import { versionLabel } from "../../lib/format.ts";
 import { PLATFORMS, providerView, type Platform } from "../../lib/providers.ts";
@@ -18,6 +19,10 @@ interface Props {
   onPlatform: (platform: Platform) => void;
 }
 
+const PLATFORM_STATE: Record<PlatformState, readonly [tone: string, text: string]> = {
+  loading: ["muted", "sites.checking"], connected: ["ok", "overview.connected"], signin: ["muted", "overview.signed_out"], failed: ["warn", "overview.unread"],
+};
+
 function stateText(card: FleetCard, t: ReturnType<typeof useT>): string {
   if (card.state === "loading") return t("fleet.loading");
   if (card.state === "totp") return t("overview.signed_out");
@@ -32,7 +37,8 @@ function stateText(card: FleetCard, t: ReturnType<typeof useT>): string {
 /** Sunucular ve platformlar, satır satır: kim, yükü ne, üstünde kaç uygulama var. */
 export function Fleet({ cards, clientVersion, meters, platforms, onOpen, onLogin, onPlatform }: Props) {
   const t = useT();
-  const { rows } = useInventory();
+  const inventory = useInventory();
+  const { rows } = inventory;
   return (
     <div className="ov-fleet">
       {orderByProvider(cards).map((card) => {
@@ -40,6 +46,7 @@ export function Fleet({ cards, clientVersion, meters, platforms, onOpen, onLogin
         const provider = providerView(card.profile.provider ?? "");
         const meter = card.state === "ready" ? meters.get(target) : undefined;
         const version = card.status?.daemon_version ?? "";
+        const apps = appCount(card, rows);
         const stale = clientVersion !== null && updateAvailable(version, clientVersion);
         return (
           <div className="ov-server" key={target} data-testid={`overview-server-${target}`} data-state={card.state}>
@@ -51,7 +58,7 @@ export function Fleet({ cards, clientVersion, meters, platforms, onOpen, onLogin
             {meter ? <ResourceMeters meter={meter} /> : card.state === "totp"
               ? <button type="button" className="btn btn-ghost" onClick={() => onLogin(name)} data-testid={`overview-login-${target}`}><LineIcon name="lock" />{t("fleet.sign_in", { name })}</button> : <span />}
             <span className="ov-server-end">
-              <span>{t("fleet.app_count", { count: rows.filter((row) => row.place === `server:${target}`).length })}</span>
+              <span>{apps === null ? "—" : t("fleet.app_count", { count: apps })}</span>
               {version ? <span className={stale ? "mono is-warn" : "mono"}>{versionLabel(version)}</span> : null}
             </span>
           </div>
@@ -59,14 +66,15 @@ export function Fleet({ cards, clientVersion, meters, platforms, onOpen, onLogin
       })}
       {platforms.map((platform) => {
         const view = PLATFORMS[platform];
-        const mine = rows.filter((row) => row.platform === platform).length;
+        const state = platformState(platform, inventory[platform]);
+        const [tone, text] = PLATFORM_STATE[state];
         return (
           <div className="ov-server" key={platform} data-testid={`overview-platform-${platform}`}>
             <button type="button" className="ov-site" onClick={() => onPlatform(platform)} data-testid={`overview-open-${platform}`}>
               <BrandTile icon={view.icon} color={view.color} size="sm" /><span><strong>{view.name}</strong><span>{t("platform.kind")}</span></span>
             </button>
-            <span className="ov-badge is-ok"><i className="dot is-ok" aria-hidden="true" />{t("overview.connected")}</span><span />
-            <span className="ov-server-end"><span>{t("fleet.app_count", { count: mine })}</span></span>
+            <span className={`ov-badge is-${tone}`} data-state={state}><i className={`dot is-${tone}`} aria-hidden="true" />{t(text)}</span><span />
+            <span className="ov-server-end"><span>{state === "connected" ? t("fleet.app_count", { count: rows.filter((row) => row.platform === platform).length }) : "—"}</span></span>
           </div>
         );
       })}

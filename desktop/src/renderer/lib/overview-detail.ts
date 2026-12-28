@@ -3,7 +3,11 @@
 import { isFailedRelease } from "./releases.ts";
 import { tone, type Row, type SiteResult, type Tone } from "./applications.ts";
 import type { Deployment } from "./overview.ts";
-import type { TrafficPage, TrafficView } from "./traffic.ts";
+import type { FleetCard } from "./fleet.ts";
+import type { Platform } from "./providers.ts";
+import { failure as railwayFailure } from "./railway.ts";
+import { MAX_ROWS, type TrafficPage, type TrafficView } from "./traffic.ts";
+import { failure as vercelFailure } from "./vercel.ts";
 
 const DAYS = 7;
 
@@ -47,6 +51,8 @@ export interface MergedTraffic {
   total: number;
   /** Toplama giren sunucu sayısı. */
   servers: number;
+  /** Bir sunucunun son okuması düştü: sayılarının bir bölümü eski (en çok bir dakika). */
+  stale: boolean;
   pages: (TrafficPage & { target: string })[];
 }
 
@@ -62,15 +68,37 @@ export function mergeTraffic(views: ReadonlyMap<string, TrafficView>): MergedTra
     errors: read.map((r) => r.traffic.errors).reduce(add),
     total: requests.reduce((a, b) => a + b, 0),
     servers: read.length,
+    stale: [...views.values()].some((v) => v.traffic !== null && v.state !== "live"),
     pages: read.flatMap(({ target, traffic }) => traffic.pages.map((page) => ({ ...page, target }))).sort((a, b) => b.count - a.count),
   };
 }
 
-/** Sitenin son dakikadaki istekleri; o yer ölçülmüyorsa null. */
+/** Gösterilecek trafik yokken nedeni (çeviri anahtarı). asked: sorulan sunucu sayısı. */
+export function missingTraffic(views: ReadonlyMap<string, TrafficView>, asked: number): string {
+  if (asked === 0) return "overview.traffic_signin";
+  const has = (state: TrafficView["state"]) => [...views.values()].some((v) => v.state === state);
+  if (views.size === 0 || has("loading")) return "resource.loading";
+  if (has("signin")) return "overview.traffic_signin";
+  return has("failed") ? "overview.traffic_failed" : "overview.traffic_unsupported";
+}
+
+/** Sunucudaki uygulama sayısı; okunamadıysa hatırlanan satırlar, o da yoksa null ("0 uygulama" denmez). */
+export function appCount(card: FleetCard, rows: readonly Row[]): number | null {
+  return card.appCount ?? (rows.filter((row) => row.place === `server:${card.profile.target}`).length || null);
+}
+
+export type PlatformState = "loading" | "connected" | "signin" | "failed";
+
+export function platformState(platform: Platform, read: { last: unknown; error: string | null }): PlatformState {
+  if (read.error !== null) return (platform === "vercel" ? vercelFailure : railwayFailure)(read.error) === "vc.login" ? "signin" : "failed";
+  return read.last === null ? "loading" : "connected";
+}
+
+/** Sitenin son dakikadaki istekleri; o yer ölçülmüyorsa ya da site dolu listenin dışında kaldıysa null. */
 export function requestsOf(row: Row, views: ReadonlyMap<string, TrafficView>): number | null {
   if (!row.place.startsWith("server:")) return null;
   const traffic = views.get(row.place.slice("server:".length))?.traffic;
-  return traffic ? (traffic.apps.find((app) => app.app === row.name)?.count ?? 0) : null;
+  return traffic ? (traffic.apps.find((app) => app.app === row.name)?.count ?? (traffic.apps.length < MAX_ROWS ? 0 : null)) : null;
 }
 
 const ORDER: readonly Tone[] = ["bad", "warn", "ok", "muted"];

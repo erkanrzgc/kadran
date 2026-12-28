@@ -2,6 +2,7 @@ import type { Profile } from "../bridge.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { healthKey, healthTone, type Health, type HealthReason } from "../lib/health.ts";
 import { useFleetResources } from "../hooks/useFleetResources.ts";
+import { useNarrow } from "../hooks/useNarrow.ts";
 import type { FleetCard } from "../lib/fleet.ts";
 import { humanDuration, versionLabel } from "../lib/format.ts";
 import { providerView, type TileIcon } from "../lib/providers.ts";
@@ -53,7 +54,9 @@ function ServerHead({ target, profile, health, healthReason }: Pick<Props, "targ
 function ServerFacts({ card, onLogin }: { card: FleetCard; onLogin: (name: string) => void }) {
   const t = useT();
   const { target, name, provider = "" } = card.profile;
-  const meter = useFleetResources(card.state === "ready" ? [target] : [], METER_POLL_MS).get(target);
+  // Dar pencerede bu bölüm görünmez; görünmeyen ölçer sorulmaz.
+  const narrow = useNarrow();
+  const meter = useFleetResources(card.state === "ready" && !narrow ? [target] : [], METER_POLL_MS).get(target);
   if (card.state === "totp") {
     return (
       <div className="server-facts">
@@ -82,7 +85,7 @@ function ServerFacts({ card, onLogin }: { card: FleetCard; onLogin: (name: strin
 export function ServerSubnav({ view, onNavigate, card, onLogin, ...head }: Props) {
   const t = useT();
   const button = (name: ServerView, icon: LineIconName | TileIcon, key: string, count?: number | null) => (
-    <NavButton icon={icon} label={t(key)} active={view === name} onClick={() => onNavigate(name)} testId={`nav-${name}`} count={count ?? 0} alert={name === "alarms"} />
+    <NavButton icon={icon} label={t(key)} active={view === name} onClick={() => onNavigate(name)} testId={`nav-${name}`} count={count ?? undefined} alert={name === "alarms" && (count ?? 0) > 0} />
   );
   return (
     <aside className="subnav" aria-label={t("sub.label")}>

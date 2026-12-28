@@ -104,7 +104,21 @@
 .vc-grid .head-actions { flex-wrap: wrap; }
 .rw-logs { max-height: 260px; margin: 0 0 8px; padding: 10px 12px; overflow: auto; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--radius); background: var(--flat); }
 .rw-logs time { color: var(--fg-faint); }
-.command-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.command-line { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; background: var(--groove); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line-soft); }
+.command-line code { flex: 1; min-width: 0; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; user-select: text; }
+.command-line code b { font-weight: 500; color: var(--focus); }
+.command-line .btn { flex: none; }
+/* Yeni sunucunun numaralı adımları. */
+.connect-steps { display: grid; gap: 16px; margin: 18px 0 0; padding: 16px 0 0; list-style: none; counter-reset: step; border-top: 1px solid var(--line-soft); }
+.connect-steps > li { position: relative; display: grid; gap: 8px; min-width: 0; padding-left: 32px; counter-increment: step; }
+.connect-steps > li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 22px; height: 22px; display: grid; place-items: center; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 50%; background: var(--flat-on); }
+.connect-steps strong { font-weight: 600; line-height: 20px; }
+.connect-steps .scope-note { margin: 0; }
+.connect-wait { margin: 0; padding: 12px; font-size: 12px; color: var(--fg-dim); border: 1px dashed var(--line); border-radius: var(--radius); }
+.operation-dialog.connect-dialog { width: min(620px, calc(100vw - 56px)); }
+.connect-dialog .seg { margin-top: 14px; }
+.connect-dialog .seg button { flex: 1; }
+.connect-dialog .connect-fields { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 12px; }
 .platform-steps { display: grid; gap: 12px; margin: 12px 0; padding-left: 20px; }
 .platform-steps .command-line { margin-top: 6px; }
 .db-card { overflow-wrap: anywhere; }

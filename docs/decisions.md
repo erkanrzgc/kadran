@@ -13759,11 +13759,22 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
   ana dalda birebir aynıydı. Yer ve konu dolu, eylem kalın çizgi. `>_` işareti Kadran'ın kendi çizimi olarak kaldı.
 - **Seçim kaymıyor.** Kabarık ve kayan gösterge (K-163) kalktı: seçili satırın zemini, yazısı ve simgesi 150 ms'de birlikte aydınlanır.
   Sekme, ayar bölümü ve arama satırı aynı ışığı kullanır. Ölçüm yapan bileşen ve hesabı silindi.
-- **Overview gerçek veriyle dolu.** Altı karo, dikkat isteyenler, canlı trafik, bütün siteler tek tabloda, sunucular ve platformlar, son
-  dağıtımlar, son işlemler, sertifikalar, yedekler. Okunamayan değer "—" kalır, tahmin yazılmaz.
+- **Overview gerçek veriyle dolu.** Altı karo, dikkat isteyenler, canlı trafik, siteler tablosu (sorunlu olan önce, en çok sekiz satır),
+  sunucular ve platformlar, son dağıtımlar, son işlemler, sertifikalar, yedekler.
+- **Okunamayan değer sıfır ya da "sorun yok" sayılmaz.** İlk sürüm giriş isteyen sunucuya "0 uygulama", girişsiz platforma "Connected",
+  hiç okunamayan listeye "All working" yazıyordu; düşen okumanın eski trafiğini de canlı gösteriyordu (Codex buldu). Şimdi "—" ya da
+  nedeni yazar. Sunucu yalnız en çok istek alan 50 uygulamayı bildirir: listede olmayan site 51. sıradaysa "—" kalır, 0 yazılmaz.
+- **Dağıtım karosu uygulama sayar, dağıtım değil.** Her uygulamanın yalnız son dağıtımı bilinir; bütün geçmişi okumak uygulama başına ayrı
+  bir istektir ve açılış sayfasında küçük sunucuyu yorar. Tam liste Deployments sayfasında.
 - **Kart çift çerçeveli.** Başlık ve alt satır dışta, içerik kendi yüzeyinde. Şimdilik Overview, Servers ve sunucu menüsünde.
 - **Sunucu menüsü** sayıları, yükü (CPU, bellek, disk) ve künyeyi gösterir; GitHub satırında GitHub'ın kendi logosu var. Oturum yoksa
   ölçerlerin yerinde giriş düğmesi durur.
-- **"Add server" yerine "Connect machine".**
+- Kırmızı durum etiketi kendi zemininde 4,48, satırın üstüne gelince 4,03 karşıtlıktaydı; yazı rengine yaklaştırıldı, en az 4,86.
+- Dar pencerede sunucu menüsünün ölçerleri gizlidir ve artık sorulmaz. Durum sayfası açıkken menü kendi okumasını sürdürür (5 saniyede
+  bir, uygulamasız); aynı sayıyı iki yer okur, bilerek bırakıldı.
+- **"Add server" yerine "Connect machine", içinde iki yol.** Yeni sunucuda adres yazılır, kurulum satırı ondan üretilir (`root` ise
+  `kadran bootstrap`, başka hesapsa `-sudo`) ve kopyalanır; bitince Connect aynı makineye `kadran-client` ile bağlanır. Kadran kurulumu
+  kendisi çalıştırmaz ve "bekleniyor" demez: sunucuda onu haber verecek bir şey yok. Seçenek, boşluk ya da kabuk karakteri taşıyan
+  yazıdan komut üretilmez. Kurulu sunucu için eski tek alan ikinci sekmede durur.
 - Duman testinin bir koşusu CPU ölçerini beklerken düştü, aynı kod sonraki koşuda geçti. Neden kanıtlanmadı; üstü örtülen pencerede
   yoklamalar durduğu için zaman aşımı iletisi artık pencerenin gizli olup olmadığını söyler.

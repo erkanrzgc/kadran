@@ -18,10 +18,10 @@ import { useFleetTraffic } from "../hooks/useFleetTraffic.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useRecentRecords } from "../hooks/useRecentRecords.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { summarize, type FleetCard } from "../lib/fleet.ts";
+import type { FleetCard } from "../lib/fleet.ts";
 import { formatCount, formatUnix, humanBytes, relativeTime } from "../lib/format.ts";
-import { answerTimes, dailyDeployments, mergeTraffic, statusBar } from "../lib/overview-detail.ts";
-import { alarmTile, attention, certificate, deploymentsOf, siteSummary, stillChecking, type Destination } from "../lib/overview.ts";
+import { answerTimes, dailyDeployments, mergeTraffic, missingTraffic, statusBar } from "../lib/overview-detail.ts";
+import { alarmTile, attention, certificate, deploymentsOf, serversTile, sitesTile, siteSummary, stillChecking, type Destination } from "../lib/overview.ts";
 import type { Platform } from "../lib/providers.ts";
 import { PlaceTile } from "./ApplicationDetail.tsx";
 
@@ -107,7 +107,7 @@ export function OverviewScreen(props: Props) {
   const { profiles, cards, onNavigate } = props;
   const t = useT();
   const language = useLanguage();
-  const { rows, site, loading, unread, refresh } = useInventory();
+  const { rows, site, loading, unread, login, down, problems, refresh } = useInventory();
   // Canlı sayılar oturum ister: giriş bekleyen sunucuya sorulmaz, boş bölümü de çizilmez.
   const ready = cards.filter((c) => c.state === "ready").map((c) => c.profile);
   const targets = ready.map((p) => p.target);
@@ -115,8 +115,10 @@ export function OverviewScreen(props: Props) {
   const views = useFleetTraffic(targets, TRAFFIC_POLL_MS);
   const activity = useRecentRecords(ready, ready.length > 0, ACTIVITY_PER_SERVER);
   const traffic = mergeTraffic(views);
-  const sites = siteSummary(rows, site.checks);
-  const servers = summarize(cards);
+  // Hatırlanan satırı da olmayan sunucu ile okunamayan platform: orada ne çalıştığı bilinmiyor.
+  const blind = [...login, ...down].filter((p) => !rows.some((row) => row.place === `server:${p.target}`)).length + problems.length;
+  const sites = sitesTile(siteSummary(rows, site.checks), unread, blind);
+  const servers = serversTile(cards);
   const alarms = alarmTile(cards);
   const answers = answerTimes(rows, site.checks);
   const recent = deploymentsOf(rows);
@@ -141,29 +143,25 @@ export function OverviewScreen(props: Props) {
       </header>
       {empty ? <SetupHelp /> : <>
         <div className="ov-tiles">
-          <Stat view="apps" icon="layers" label={t("nav.apps")} value={waiting ? "…" : `${sites.ok} / ${sites.total}`} onNavigate={onNavigate}
-            tone={sites.problems > 0 ? "warn" : sites.ok > 0 ? "ok" : "muted"}
-            note={sites.problems > 0 ? t("overview.sites_problem", { count: sites.problems }) : sites.unknown > 0 ? t("overview.sites_unknown", { count: sites.unknown }) : t("overview.sites_ok")}>
+          <Stat view="apps" icon="layers" label={t("nav.apps")} value={sites.value} onNavigate={onNavigate} tone={sites.tone} note={t(sites.note, { count: sites.count })}>
             <Split parts={statusBar(rows, site.checks)} />
           </Stat>
           <Stat view="traffic" icon="activity" label={t("overview.traffic")} value={traffic ? formatCount(traffic.total, language) : "—"} onNavigate={onNavigate}
-            note={t(traffic ? "overview.traffic_note" : ready.length > 0 ? "resource.loading" : "overview.traffic_signin")}>
+            note={t(!traffic ? missingTraffic(views, ready.length) : traffic.stale ? "overview.traffic_stale" : "overview.traffic_note")}>
             {traffic ? <Spark values={traffic.requests} /> : null}
           </Stat>
           <Stat view="domains" icon="clock" label={t("overview.answer")} value={answers ? formatCount(answers.median, language) : "—"} unit={answers ? "ms" : undefined} onNavigate={onNavigate}
             note={answers ? t("overview.answer_note", { time: ms(answers.slowest) }) : t(site.ready ? "overview.answer_none" : "sites.checking")}>
             {answers ? <Levels values={answers.values} /> : null}
           </Stat>
-          <Stat view="deployments" icon="deploy" label={t("nav.deployments")} value={waiting ? "…" : String(week)} unit={waiting ? undefined : t("overview.week")} onNavigate={onNavigate} tone={failed > 0 ? "warn" : "muted"}
+          <Stat view="deployments" icon="deploy" label={t("nav.deployments")} value={waiting ? "…" : String(week)} unit={waiting ? undefined : t("overview.week", { count: week })} onNavigate={onNavigate} tone={failed > 0 ? "warn" : "muted"}
             note={failed > 0 ? t("overview.deploys_failed", { count: failed }) : recent[0] ? t(week > 0 ? "overview.deploys_last" : "overview.deploys_idle", { age: relativeTime(recent[0].release.time, site.now, language) }) : t("overview.deploys_none")}>
             <Bars days={days} />
           </Stat>
           <Stat view="alarms" icon="bell" label={t("nav.alarms")} value={alarms.value} onNavigate={onNavigate} tone={alarms.tone} note={t(alarms.note, { count: alarms.count })}>
             <Split parts={[{ tone: alarms.tone, count: 1 }]} />
           </Stat>
-          <Stat view="servers" icon="server" label={t("nav.servers")} value={`${servers.ready + servers.warning} / ${servers.servers}`} onNavigate={onNavigate}
-            tone={servers.failed > 0 ? "bad" : servers.signIn > 0 ? "warn" : "ok"}
-            note={servers.failed > 0 ? t("fleet.sum_failed", { count: servers.failed }) : servers.signIn > 0 ? t("fleet.sum_sign_in", { count: servers.signIn }) : t("overview.servers_ok")}>
+          <Stat view="servers" icon="server" label={t("nav.servers")} value={servers.value} onNavigate={onNavigate} tone={servers.tone} note={t(servers.note, { count: servers.count })}>
             <Split parts={cards.map((card) => ({ tone: card.tone, count: 1 }))} />
           </Stat>
         </div>
@@ -172,7 +170,7 @@ export function OverviewScreen(props: Props) {
             <Needs items={needs} checking={stillChecking(unread, cards, rows, site.checks, site.ready)} onGo={props.onGo} />
           </Panel>
           {traffic ? (
-            <Panel title={t("overview.traffic")} icon="activity" note={t("overview.traffic_scope", { count: traffic.servers })} view="traffic" onNavigate={onNavigate}>
+            <Panel title={t("overview.traffic")} icon="activity" note={traffic.stale ? t("overview.traffic_stale") : t("overview.traffic_scope", { count: traffic.servers })} view="traffic" onNavigate={onNavigate}>
               <LiveTraffic traffic={traffic} profiles={profiles} />
             </Panel>
           ) : deployments}

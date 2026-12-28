@@ -3,7 +3,7 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
-## Unreleased
+## v0.25.0 — 2026-12-28
 
 The desktop app shows everything in one place, even when a sign-in has run out (K-179). Nothing changed on the server, and the
 protocol stays 3.
@@ -27,6 +27,10 @@ protocol stays 3.
 - The sidebar is grouped into Projects, Infrastructure and Monitoring. The console opens from a small `>_` button.
 - Vercel and Railway cards look like the server cards and name your sites.
 - An alarm list in a narrow window wraps instead of being cut off.
+
+### Fixed
+
+- A message that times out no longer closes a newer one that has just appeared.
 
 ## v0.24.0 — 2026-12-28
 

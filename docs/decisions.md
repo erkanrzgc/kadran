@@ -13685,3 +13685,9 @@ hatalarını buldu (4 yüksek, 4 orta, 3 düşük); hepsi düzeltildi.
   testi düşürür. İlk sayımda 36 düğme adsızdı ve 24'üne hiç basılmıyordu.
 - **Logolar simple-icons'tan (CC0).** Orada olmayan on bir sağlayıcı kendi renginde nötr simge taşır; logo uydurulmadı.
 - **CI:** masaüstünün mutasyonları iki betiğe, iş sekiz parçaya bölündü (K-164). v0.24.0 koşusunda en uzun parça 35 dakikaydı.
+- **Süresi dolan bildirim yenisini de kapatıyordu.** Zamanlayıcı ekranda hangi bildirim varsa onu siliyordu; hemen önce gelen hata hiç
+  görülmeyebiliyordu. Artık her bildirim yalnız kendini kapatır. Üçüncü CI koşusu bu yüzden düşmüş olabilir: belirtiye uyuyor, ama düşüş bu
+  bilgisayarda yeniden üretilemedi.
+- **CI dört koşuda yeşile döndü.** İlk üçünü düşürenler: 1024 piksellik CI ekranında açılamayan geniş pencere, duman testinin kendi
+  sunucusunda kilitlenen boru ve yukarıdaki bildirim. Son koşuda 21 iş, bütün mutasyonlarla birlikte geçti; en uzun parça 16 dakika.
+- Ölçülmedi: gerçek sunucuda yeni sayfalar, Windows 10, bir insanın gördüğü bildirim, gerçek sitelerde Vercel ve Railway işlemleri.

@@ -745,7 +745,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      KADRAN_VERSION: v0.24.0  # the release your server runs
+      KADRAN_VERSION: v0.25.0  # the release your server runs
     steps:
       - name: Download and verify kadran
         working-directory: ${{ runner.temp }}

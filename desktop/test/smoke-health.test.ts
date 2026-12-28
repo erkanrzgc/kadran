@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
-import { openHealthy, type Page } from "./smoke/journey.ts";
+import { openHealthy, type Page } from "./smoke/page.ts";
 
 test("iki yoklama arasında kaybolan Healthy gözlenir, izleyici kapanır", async () => {
   let notify: (() => void) | undefined;

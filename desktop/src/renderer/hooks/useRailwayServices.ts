@@ -7,12 +7,13 @@ import { useManagementQuery } from "./useManagementQuery.ts";
 let sequence = Date.now();
 
 /** Railway servisleri. Ekran kapanınca yalnız kendi okumasını iptal eder. */
-export function useRailwayServices() {
+export function useRailwayServices(enabled = true, revision = 0) {
   const seq = useRef(0);
   const load = useCallback(() => {
+    if (!enabled) return Promise.resolve({ services: [], incomplete: false });
     seq.current = ++sequence;
     return bridge.railwayServices(seq.current);
-  }, []);
-  useEffect(() => () => { void bridge.cancelRailway(seq.current).catch(() => {}); }, []);
+  }, [enabled, revision]);
+  useEffect(() => () => { if (seq.current) void bridge.cancelRailway(seq.current).catch(() => {}); }, [enabled]);
   return useManagementQuery(load);
 }

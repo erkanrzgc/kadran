@@ -13,8 +13,13 @@ function place(el: HTMLElement, b: Box): void {
   el.style.height = `${b.height}px`;
 }
 
-/** Kayma bir sonraki karede açılır: bu karedeki yerleşim kaymadan olur. */
+/**
+ * Kayma bir sonraki karede açılır: bu karedeki yerleşim kaymadan olur. Yerleşim
+ * burada işlenir, çünkü resize olayında istenen kare AYNI karedir; işlenmezse
+ * kayma, yeni boyutla birlikte açılır ve cam eski boyundan kayarken kabı taşırır.
+ */
 function slideFromNextFrame(el: HTMLElement): void {
+  void el.offsetWidth;
   requestAnimationFrame(() => {
     el.dataset.ready = "";
   });

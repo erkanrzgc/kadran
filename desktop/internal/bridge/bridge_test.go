@@ -17,6 +17,7 @@ import (
 // listesi. Wails dışa açık HER yöntemi açtığı için bu liste ile yapının
 // yöntemleri birebir aynı olmalı; yeni bir yöntem bilinçli eklenir.
 var Whitelist = []string{
+	"AppsOverview", "CheckSite", "ClearFleet", "FleetEnabled", "FleetSnapshot", "OpenApp", "SetFleetEnabled",
 	"AddServer", "AlarmsList", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList",
 	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "ListServers", "LoadAppearance", "OpenGitHub", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
 	"ResourceUsage", "SaveAppearance", "SessionStatus", "Status", "UpdateServer", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
@@ -30,16 +31,13 @@ func readRendererBridge() (string, error) {
 	return string(body), err
 }
 
-// K-179 ilk parça yalnız Go tarafı. Arayüz çağrıları eklendikçe Whitelist'e taşı.
-var fleetMethods = []string{"AppsOverview", "CheckSite", "ClearFleet", "FleetEnabled", "FleetSnapshot", "OpenApp", "SetFleetEnabled"}
-
 func TestExportedMethodsAreExactlyTheWhitelist(t *testing.T) {
 	typ := reflect.TypeOf(&Bridge{})
 	var got []string
 	for i := range typ.NumMethod() {
 		got = append(got, typ.Method(i).Name)
 	}
-	want := slices.Concat(Whitelist, fleetMethods)
+	want := slices.Clone(Whitelist)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Fatalf("arayüze açılan yöntemler değişti:\n got %v\nwant %v", got, want)

@@ -4,7 +4,7 @@
  * gider ve orada kaydedilir; duman bayrağı (Fixture) konsol kutusunu atlatmaz.
  */
 
-import { click, evaluate, expect, fill, noHorizontalOverflow, openServer, q, screenshot, waitFor, type Page } from "./journey.ts";
+import { click, evaluate, expect, fill, noHorizontalOverflow, openServer, q, screenshot, waitFor, type Page } from "./page.ts";
 
 /** Sahte Host'un kaydettiği onay kutusu (desktop/internal/confirm.Box). */
 export interface ConsoleBox {

@@ -4,7 +4,7 @@ export interface Notice {
   /** Sonuç metninin anahtarı. */
   result: string;
 }
-export type OperationListener = (notice?: Notice) => void;
+export type OperationListener = (notice?: Notice, key?: string) => void;
 
 /**
  * Bir platform sayfasının süren işlemleri. İşlem sayfadan bağımsızdır: sayfa kapansa da
@@ -23,7 +23,7 @@ export class Operations {
     const notice = { label, result: await run() };
     this.pending.delete(key);
     if (this.listeners.size === 0) this.unread.push(notice);
-    this.listeners.forEach((fn) => fn(notice));
+    this.listeners.forEach((fn) => fn(notice, key));
   }
 
   /** Ekran yokken biten işlemlerin sonuçları; bir kez verilir. */

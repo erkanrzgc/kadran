@@ -7,12 +7,13 @@ import { useManagementQuery } from "./useManagementQuery.ts";
 let sequence = Date.now();
 
 /** Vercel projeleri. Ekran kapanınca yalnız kendi okumasını iptal eder. */
-export function useVercelProjects() {
+export function useVercelProjects(enabled = true, revision = 0) {
   const seq = useRef(0);
   const load = useCallback(() => {
+    if (!enabled) return Promise.resolve({ projects: [], incomplete: false });
     seq.current = ++sequence;
     return bridge.vercelProjects(seq.current);
-  }, []);
-  useEffect(() => () => { void bridge.cancelVercel(seq.current).catch(() => {}); }, []);
+  }, [enabled, revision]);
+  useEffect(() => () => { if (seq.current) void bridge.cancelVercel(seq.current).catch(() => {}); }, [enabled]);
   return useManagementQuery(load);
 }

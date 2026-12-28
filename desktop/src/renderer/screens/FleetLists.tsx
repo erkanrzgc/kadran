@@ -14,37 +14,7 @@ interface ListProps {
   cards: readonly FleetCard[];
   onLogin: (name: string) => void;
   onServers: () => void;
-  onOpen: (target: string, view?: "apps" | "alarms" | "audit") => void;
-}
-
-/** Tüm uygulamalar: salt okunur. Satıra basınca o sunucunun uygulamaları açılır. */
-export function FleetApps({ cards, onOpen, onLogin, onServers }: ListProps) {
-  const t = useT();
-  const rows = cards.flatMap((card) => (card.apps?.apps ?? []).flatMap((app) => (app.spec ? [{ card, app }] : [])));
-  const { loading, unread } = coverage(cards, "apps");
-  return (
-    <div className="screen" data-testid="screen-fleet-apps">
-      <header className="stage-head"><h1 className="title">{t("nav.apps")}</h1><p className="meta">{t("fleet.apps_subtitle")}</p></header>
-      <FleetResults id="fleet-apps" icon="layers" empty="fleet.no_apps" rows={rows.length} loading={loading} unread={unread} onLogin={onLogin} onServers={onServers}>
-        <div className="table-wrap">
-          <table className="data-table" data-testid="fleet-apps">
-            <thead><tr><th scope="col">{t("fleet.col_app")}</th><th scope="col">{t("fleet.col_server")}</th><th scope="col">{t("fleet.col_domain")}</th><th scope="col">{t("fleet.col_branch")}</th><th scope="col">{t("fleet.col_releases")}</th></tr></thead>
-            <tbody>
-              {rows.map(({ card, app }) => (
-                <tr key={`${card.profile.target}:${app.spec.app_id}`} data-testid="fleet-app-row">
-                  <td><button type="button" className="row-button mono" onClick={() => onOpen(card.profile.target, "apps")}>{app.spec.app_id}</button></td>
-                  <td className="cell-dim cell-fit" title={card.profile.target}>{card.profile.name}</td>
-                  <td className="mono cell-dim">{app.spec.domain || "—"}</td>
-                  <td className="mono cell-dim">{app.spec.git_branch}</td>
-                  <td className="cell-dim">{app.release_count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </FleetResults>
-    </div>
-  );
+  onOpen: (target: string, view?: "alarms" | "audit") => void;
 }
 
 /** Tüm alarmlar: salt okunur. */

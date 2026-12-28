@@ -9,6 +9,7 @@
  */
 
 import type { Appearance, Material } from "../shared/appearance.ts";
+import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
 import { isCancelled, type Cancellable } from "../shared/management.ts";
 import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type GitHubPrompt } from "./lib/github.ts";
 import { validateManagementResult } from "./lib/management-results.ts";
@@ -51,6 +52,13 @@ export interface ConsoleState {
 export type WindowAction = "minimize" | "maximize" | "close";
 
 export interface KadranBridge {
+  appsOverview(target: string): Promise<{ apps: OverviewApp[] }>;
+  fleetEnabled(): Promise<boolean>;
+  setFleetEnabled(on: boolean): Promise<void>;
+  clearFleet(): Promise<void>;
+  fleetSnapshot(target: string): Promise<FleetSnapshot>;
+  checkSite(target: string, id: string): Promise<SiteResult>;
+  openApp(target: string, id: string): Promise<void>;
   railwayInstalled(): Promise<boolean>;
   railwayServices(seq: number): Promise<rw.ServiceList>;
   railwayDeployments(key: string): Promise<rw.Deployment[]>;
@@ -121,6 +129,13 @@ export interface KadranBridge {
 
 /** Go'daki yöntemler (desktop/internal/bridge); Wails `window.go` altına koyar. */
 interface GoBridge {
+  AppsOverview(target: string): Promise<unknown>;
+  FleetSnapshot(target: string): Promise<unknown>;
+  FleetEnabled(): Promise<unknown>;
+  SetFleetEnabled(on: boolean): Promise<unknown>;
+  ClearFleet(): Promise<unknown>;
+  CheckSite(target: string, id: string): Promise<unknown>;
+  OpenApp(target: string, id: string): Promise<void>;
   RailwayInstalled(): Promise<unknown>;
   RailwayServices(seq: number): Promise<unknown>;
   RailwayDeployments(key: string): Promise<unknown>;
@@ -226,6 +241,13 @@ function platformOf(userAgent: string): string {
 }
 
 export const bridge: KadranBridge = {
+  appsOverview: target => call(go => go.AppsOverview(target)),
+  fleetEnabled: () => call((go) => go.FleetEnabled()).then(vc.installed),
+  setFleetEnabled: (on) => call((go) => go.SetFleetEnabled(on)),
+  clearFleet: () => call((go) => go.ClearFleet()),
+  fleetSnapshot: target => call(go => go.FleetSnapshot(target)),
+  checkSite: (target, id) => call(go => go.CheckSite(target, id)),
+  openApp: (target, id) => call(go => go.OpenApp(target, id)),
   railwayInstalled: () => call((go) => go.RailwayInstalled()).then(rw.done),
   railwayServices: (seq) => call((go) => go.RailwayServices(seq)).then(rw.services),
   railwayDeployments: (key) => call((go) => go.RailwayDeployments(key)).then(rw.deployments),

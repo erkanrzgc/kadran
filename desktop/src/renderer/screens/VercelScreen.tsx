@@ -12,7 +12,7 @@ import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { errorText } from "../lib/errors.ts";
 import { Operations } from "../lib/operations.ts";
 import { PLATFORMS } from "../lib/providers.ts";
-import { failure, type Deployment, type Project } from "../lib/vercel.ts";
+import { failure, isBad, stateKey, type Deployment, type Project } from "../lib/vercel.ts";
 
 type Operation = "redeploy" | "promote" | { rollback: string };
 type Change = (name: string, op: Operation) => void;
@@ -42,17 +42,12 @@ function Problem({ message }: { message: string }) {
   </div>;
 }
 
-const states = new Map([
-  ["READY", "vc.READY"], ["ERROR", "vc.ERROR"], ["BUILDING", "vc.BUILDING"],
-  ["QUEUED", "vc.QUEUED"], ["CANCELED", "vc.CANCELED"], ["INITIALIZING", "vc.INITIALIZING"], ["PENDING", "vc.PENDING"], ["BLOCKED", "vc.BLOCKED"],
-]);
-
 function Release({ row }: { row: Deployment }) {
   const t = useT();
   const language = useLanguage();
-  const key = states.get(row.state);
+  const key = stateKey(row.state);
   const state = key ? t(key) : row.state.replaceAll("_", " ");
-  const bad = row.state === "ERROR" || row.state === "BLOCKED";
+  const bad = isBad(row.state);
   return <div>
     <div className="db-row"><strong className={bad ? "is-bad" : undefined}>{bad && <span aria-hidden="true">⚠ </span>}{state}</strong><time className="meta">{new Date(row.createdAt).toLocaleString(language)}</time></div>
     {row.commitMessage && <p className="meta" dir="auto">{row.commitMessage}</p>}

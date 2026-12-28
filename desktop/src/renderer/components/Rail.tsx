@@ -8,15 +8,22 @@ import { NavSlider } from "./NavSlider.tsx";
 
 export type FleetView = "servers" | "apps" | "databases" | Platform | "alarms" | "audit" | "settings";
 
+/** Menüdeki sayılar; bilinmeyen sayı yazılmaz. */
+export interface RailCounts {
+  apps: number | null;
+  servers: number;
+  alarms: number;
+}
+
 interface Props {
   view: FleetView | null;
   serverOpen: boolean;
-  alarmCount: number;
+  counts: RailCounts;
   version: VersionPayload | null;
   onNavigate: (view: FleetView) => void;
 }
 
-export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Props) {
+export function Rail({ view, serverOpen, counts, version, onNavigate }: Props) {
   const t = useT();
   // Platform sayfaları Servers'taki karttan açılır; menüde o satır seçili kalır.
   const onServers = serverOpen || view === "servers" || (view !== null && isPlatform(view));
@@ -29,10 +36,13 @@ export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Prop
         <BrandWordmark label={t("brand.logo")} />
       </div>
       <nav className="nav" aria-label={t("nav.label")}>
-        <NavButton icon="server" label={t("nav.servers")} {...item("servers")} active={onServers} />
-        <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} />
+        <p className="nav-group">{t("nav.group.projects")}</p>
+        <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} count={counts.apps ?? 0} />
         <NavButton icon="database" label={t("nav.databases")} {...item("databases")} />
-        <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} count={alarmCount} />
+        <p className="nav-group">{t("nav.group.infrastructure")}</p>
+        <NavButton icon="server" label={t("nav.servers")} {...item("servers")} active={onServers} count={counts.servers} />
+        <p className="nav-group">{t("nav.group.monitoring")}</p>
+        <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} count={counts.alarms} alert />
         <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} />
         <NavButton icon="settings" label={t("nav.settings")} {...item("settings")} />
       </nav>

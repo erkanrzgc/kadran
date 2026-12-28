@@ -136,7 +136,7 @@ function AppDetail({ target, appId, onBack, onDeleted }: { target: string; appId
   );
 }
 
-function AppLogs({ target, appId }: { target: string; appId: string }) {
+export function AppLogs({ target, appId }: { target: string; appId: string }) {
   const t = useT();
   const [tail, setTail] = useState("100");
   const load = useCallback(() => bridge.appLogs(target, appId, Number(tail)), [target, appId, tail]);

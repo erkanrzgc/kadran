@@ -20,17 +20,18 @@ import { useFleetFollow } from "./hooks/useFleetFollow.ts";
 import { usePlatforms } from "./hooks/usePlatforms.ts";
 import { useServer } from "./hooks/useServer.ts";
 import { errorText, serverListError } from "./lib/errors.ts";
-import { alarmCount, classifyFailure } from "./lib/fleet.ts";
+import { alarmCount, classifyFailure, summarize } from "./lib/fleet.ts";
 import { healthOf, healthReason } from "./lib/health.ts";
 import { createProfileStore } from "./lib/profile-store.ts";
-import { PLATFORM_KEYS, type Platform } from "./lib/providers.ts";
+import { PLATFORM_KEYS, isPlatform, type Platform } from "./lib/providers.ts";
 import type { VersionPayload } from "./lib/types.ts";
 import { AlarmsScreen } from "./screens/AlarmsScreen.tsx";
 import { AppsScreen } from "./screens/AppsScreen.tsx";
 import { AuditScreen } from "./screens/AuditScreen.tsx";
 import { BackupsScreen } from "./screens/BackupsScreen.tsx";
 import { GitHubScreen } from "./screens/GitHubScreen.tsx";
-import { FleetAlarms, FleetApps, FleetAudit } from "./screens/FleetLists.tsx";
+import { ApplicationsScreen } from "./screens/ApplicationsScreen.tsx";
+import { FleetAlarms, FleetAudit } from "./screens/FleetLists.tsx";
 import { RailwayScreen } from "./screens/RailwayScreen.tsx";
 import { ServersScreen } from "./screens/ServersScreen.tsx";
 import { SettingsScreen } from "./screens/SettingsScreen.tsx";
@@ -192,9 +193,15 @@ export function App() {
   const profileByName = useCallback((name: string) => profiles.find((p) => p.name === name), [profiles]);
   const [target, setTarget] = useState<ConsoleTarget>({ server: "", pending: null, running: false });
   const { installed, check: checkPlatforms } = usePlatforms();
+  const [platformTabs, setPlatformTabs] = useState<Platform[]>([]);
   const openPlatform = (platform: Platform) => {
     setDialog(null);
+    setPlatformTabs((list) => (list.includes(platform) ? list : [...list, platform]));
     navigate(platform);
+  };
+  const closePlatform = (platform: Platform) => {
+    setPlatformTabs((list) => list.filter((p) => p !== platform));
+    if (active === null && view === platform) navigate("servers");
   };
   // Hazırlanan bir komut konsolda bitince o sunucununki artar: verisi yeniden okunur.
   const [consoleRevisions, setConsoleRevisions] = useState<Record<string, number>>({});
@@ -280,24 +287,26 @@ export function App() {
   const fleetActions = { onLogin, onOpen: (target: string) => void openServer(target), onNewApp: newApp, onEdit: editServer, onAdd: () => openDialog({ kind: "add" }) };
   const listProps = { profiles, cards, onLogin, onServers: () => navigate("servers"), onOpen: (target: string, next?: ServerView) => void openServer(target, next) };
   const clientVersion = version?.version ?? null;
+  const installedPlatforms = PLATFORM_KEYS.filter((p) => installed[p]);
+  const consoleRevision = Object.values(consoleRevisions).reduce((a, b) => a + b, 0);
   const ready = active !== null && server.state.target === active && server.state.status !== null;
 
   return (
     <div className="app" data-testid="app">
       <div className="shell">
-        <Rail view={active === null ? view : null} serverOpen={active !== null} alarmCount={alarmCount(cards)} version={version} onNavigate={navigate} />
+        <Rail view={active === null ? view : null} serverOpen={active !== null} counts={{ apps: summarize(cards).apps, servers: profiles.length, alarms: alarmCount(cards) }} version={version} onNavigate={navigate} />
         <div className="main">
           <TopBar profiles={profiles} tabs={tabs} consoleOpen={consoleShown} onOpenServer={fleetActions.onOpen} onConsole={toggleConsole}>
-            <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} />
+            <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} platforms={platformTabs} activePlatform={active === null && isPlatform(view) ? view : null} onPlatform={openPlatform} onClosePlatform={closePlatform} />
           </TopBar>
           {active === null ? (
             <main className="stage">
               {view === "servers" ? (
-                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={PLATFORM_KEYS.filter((p) => installed[p])} onPlatform={openPlatform} />
+                <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <FleetApps {...listProps} />
+                <ApplicationsScreen {...listProps} revision={consoleRevision} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "databases" ? (
-                <DatabasesScreen {...listProps} revision={Object.values(consoleRevisions).reduce((a, b) => a + b, 0)} prepare={prepare} onApps={() => navigate("apps")} />
+                <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
                 <VercelScreen />
               ) : view === "railway" ? (
@@ -307,7 +316,7 @@ export function App() {
               ) : view === "audit" ? (
                 <FleetAudit {...listProps} />
               ) : (
-                <SettingsScreen missing={PLATFORM_KEYS.filter((p) => installed[p] === false).map((p) => (p === "vercel" ? "vc.install" : "rw.install"))} profiles={profiles} version={version} onRemoveProfile={(target) => void removeProfile(target)} />
+                <SettingsScreen profiles={profiles} version={version} installed={installed} onRemoveProfile={(target) => void removeProfile(target)} onPlatform={openPlatform} onOpen={listProps.onOpen} onLogin={onLogin} />
               )}
             </main>
           ) : (

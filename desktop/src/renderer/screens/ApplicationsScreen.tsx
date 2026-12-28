@@ -1,0 +1,154 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { Profile } from "../bridge.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
+import { Notices } from "../components/Notices.tsx";
+import { useApplications } from "../hooks/useApplications.ts";
+import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
+import { tone, visibleRows, type Row } from "../lib/applications.ts";
+import type { FleetCard } from "../lib/fleet.ts";
+import { relativeTime } from "../lib/format.ts";
+import { PLATFORMS, type Platform } from "../lib/providers.ts";
+import { ApplicationDetail, PlaceTile } from "./ApplicationDetail.tsx";
+
+interface Props {
+  profiles: readonly Profile[];
+  cards: readonly FleetCard[];
+  onLogin: (name: string) => void;
+  onServers: () => void;
+  onOpen: (target: string, next?: "apps") => void;
+  revision: number;
+  platforms: readonly Platform[];
+  onPlatform: (platform: Platform) => void;
+}
+type Data = ReturnType<typeof useApplications>;
+
+function Feedback({ data, onLogin }: { data: Data; onLogin: Props["onLogin"] }) {
+  const t = useT();
+  const { login, down, ops, problems } = data;
+  return <>
+    {!!login.length && <div className="fleet-note" data-testid="fleet-apps-empty" role="status">
+      <span>{t("sites.login", { names: login.map(p => p.name).join(", "), count: login.length })}</span>
+      {login.map(p => <button key={p.target} className="btn btn-ghost" data-testid={`login-${p.target}`} onClick={() => onLogin(p.name)}>
+        <LineIcon name="lock" />{t("sites.signIn", { name: p.name })}</button>)}
+    </div>}
+    {!!down.length && <p className="fleet-note" role="status">{t("sites.down", { names: down.map(p => p.name).join(", ") })}</p>}
+    {!!problems.length && <p className="fleet-note" role="status">{problems.map(k => t(k)).join(" ")}</p>}
+    {data.site.offline && <p className="fleet-note" role="status" data-testid="sites-offline">{t("sites.offline")}</p>}
+    {!!ops.notices.length && <Notices notices={ops.notices} id="sites-result" />}
+  </>;
+}
+
+function useNarrow() {
+  const [media] = useState(() => window.matchMedia("(width < 1050px)"));
+  const [narrow, setNarrow] = useState(media.matches);
+  useEffect(() => {
+    const sync = () => setNarrow(media.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [media]);
+  return narrow;
+}
+
+function List({ rows, selected, site, select }: {
+  rows: Row[]; selected?: Row; site: Data["site"]; select: (row: Row, open: boolean) => void;
+}) {
+  const t = useT();
+  const lang = useLanguage();
+  function move(event: KeyboardEvent<HTMLButtonElement>, i: number) {
+    const d = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!d) return;
+    event.preventDefault();
+    const next = rows[i + d];
+    if (!next) return;
+    select(next, false);
+    const el = d > 0 ? event.currentTarget.nextElementSibling : event.currentTarget.previousElementSibling;
+    if (el instanceof HTMLElement) el.focus();
+  }
+  return <div className="sites-list" data-testid="fleet-apps">
+    {rows.map((row, i) => {
+      const age = row.last ? relativeTime(row.last.time, site.now, lang) : "—";
+      const state = tone(row, site.checks.get(row.key));
+      return <button className="sites-row" key={row.key} data-key={row.key} data-testid="fleet-app-row"
+        data-place={row.place} data-name={row.name} aria-pressed={selected?.key === row.key}
+        onKeyDown={e => move(e, i)} onClick={() => select(row, true)}>
+        <PlaceTile row={row} />
+        <span className="sites-row-label"><strong title={row.name}>{row.name}</strong>
+          <span className="meta" title={row.label}>{row.label}</span>
+          {row.seen && <span className="meta">{t("sites.seen", { age: relativeTime(row.seen, site.now, lang) })}</span>}
+        </span>
+        <span className="sites-age meta">
+          {row.locked && <LineIcon name="lock" size={13} />}
+          <i className={"dot is-" + state} role="img" aria-label={t(`sites.${state}`)} />
+          <time title={t("sites.last")}>{age}</time>
+        </span>
+      </button>;
+    })}
+  </div>;
+}
+
+function useFilters(props: Props, data: Data) {
+  const t = useT();
+  const [search, setSearch] = useState("");
+  const [place, setPlace] = useState("");
+  const places = [
+    ...props.profiles.map(p => ({ id: "server:" + p.target, label: p.name })),
+    ...props.platforms.map(id => ({ id, label: PLATFORMS[id].name })),
+  ];
+  const active = places.some(p => p.id === place) ? place : "";
+  const rows = visibleRows(data.rows, data.site.checks, search, active);
+  const controls = <div className="sites-filters">
+    <label><LineIcon name="search" size={15} /><input type="search" className="field" data-testid="sites-search"
+      aria-label={t("sites.search")} placeholder={t("sites.search")} value={search} onChange={e => setSearch(e.target.value)} /></label>
+    <select className="sel" aria-label={t("sites.place")} data-testid="sites-place" value={active} onChange={e => setPlace(e.target.value)}>
+      <option value="">{t("sites.all")}</option>
+      {places.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
+    </select>
+  </div>;
+  return { controls, rows };
+}
+
+export function ApplicationsScreen(props: Props) {
+  const t = useT();
+  const data = useApplications(props.profiles, props.cards, props.platforms, props.revision);
+  const { controls, rows } = useFilters(props, data);
+  const [key, setKey] = useState("");
+  const [detail, setDetail] = useState(false);
+  const narrow = useNarrow();
+  const root = useRef<HTMLDivElement>(null);
+  const selected = rows.find(r => r.key === key);
+  const row = selected ?? (data.loading && key ? undefined : rows[0]);
+  const single = narrow && detail && !!selected;
+  const select = (r: Row, open: boolean) => { setKey(r.key); setDetail(narrow && open); };
+  useEffect(() => {
+    if (!selected && row) { setKey(row.key); setDetail(false); }
+  }, [selected, row?.key]);
+  useEffect(() => {
+    if (single) root.current?.querySelector<HTMLButtonElement>(".sites-back")?.focus();
+  }, [single]);
+  const back = () => {
+    setDetail(false);
+    requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus());
+  };
+  const server = row?.profile && data.servers.get(row.profile.target);
+  return <div className="screen sites" ref={root} data-testid="screen-fleet-apps">
+    <header className="stage-head resource-head">
+      {single ? <button className="btn btn-ghost sites-back" data-testid="sites-back" onClick={back}>
+        <LineIcon name="back" />{t("nav.apps")}</button> : <h1 className="title">{t("nav.apps")} <span className="meta">{rows.length}</span></h1>}
+      <button className="btn btn-ghost" data-testid="sites-refresh" ref={data.ops.refresh} onClick={data.refresh}>
+        <LineIcon name="refresh" />{t("status.refresh")}</button>
+    </header>
+    <Feedback data={data} onLogin={props.onLogin} />
+    <div className="sites-split">
+      {!single && <section className="sites-browser">
+        {controls}
+        {rows.length ? <List rows={rows} site={data.site} selected={row} select={select} /> :
+          <p className="meta" role="status">{t(data.loading ? "resource.loading" : data.rows.length ? "sites.noMatch" : "sites.empty")}</p>}
+        {!data.loading && !rows.length && <button data-testid="sites-servers" className="btn btn-ghost" onClick={props.onServers}>
+          <LineIcon name="server" />{t("nav.servers")}</button>}
+      </section>}
+      {row && (!narrow || single) && <ApplicationDetail key={JSON.stringify([row.key, data.version, row.seen, row.locked, server?.revisions?.get(row.key)])}
+        {...props} {...data.site} row={row} result={data.site.checks.get(row.key)} busy={data.ops.busy.has(row.key)}
+        links={server?.links.filter(d => d.id === row.name) ?? []} />}
+    </div>
+  </div>;
+}

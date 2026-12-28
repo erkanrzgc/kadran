@@ -1,3 +1,5 @@
+import type { CardSite, SiteTone } from "./platform-card.ts";
+
 export interface Service {
   key: string;
   name: string;
@@ -62,6 +64,21 @@ const states = new Map([
 /** Bilinmeyen durum için undefined: araç ne dediyse o gösterilir. */
 export const stateKey = (state: string): string | undefined => states.get(state);
 export const isBad = (state: string): boolean => state === "FAILED" || state === "CRASHED";
+const working = new Set(["BUILDING", "DEPLOYING", "QUEUED", "WAITING", "INITIALIZING", "REMOVING"]);
+
+function toneOf(state: string, stopped: boolean): SiteTone {
+  if (isBad(state)) return "bad";
+  if (stopped) return "muted";
+  if (state === "SUCCESS") return "ok";
+  return working.has(state) ? "warn" : "muted";
+}
+
+/** Servisin karttaki satırı. Durdurulmuş servisin son yayını başarılı olsa da çalışıyor sayılmaz. */
+export function cardSite({ name, state, stopped, deployedAt }: Service): CardSite {
+  if (state === "") return { name, state: "rw.none", tone: "muted", at: 0 };
+  const shown = stopped && !isBad(state) ? "rw.STOPPED" : (stateKey(state) ?? state.replaceAll("_", " "));
+  return { name, state: shown, tone: toneOf(state, stopped), at: deployedAt };
+}
 
 export function failure(message: string): string {
   switch (message) {

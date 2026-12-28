@@ -7,9 +7,11 @@ interface NavButtonProps {
   onClick: () => void;
   testId: string;
   count?: number;
+  /** Sayı bakılması gereken bir şeyi sayıyor (alarm). */
+  alert?: boolean;
 }
 
-export function NavButton({ icon, label, active = false, onClick, testId, count }: NavButtonProps) {
+export function NavButton({ icon, label, active = false, onClick, testId, count, alert = false }: NavButtonProps) {
   return (
     <button
       type="button"
@@ -21,7 +23,7 @@ export function NavButton({ icon, label, active = false, onClick, testId, count 
     >
       <LineIcon name={icon} />
       <span className="nav-label">{label}</span>
-      {count ? <span className="nav-count">{count}</span> : null}
+      {count ? <span className={alert ? "nav-count is-alert" : "nav-count"}>{count}</span> : null}
     </button>
   );
 }

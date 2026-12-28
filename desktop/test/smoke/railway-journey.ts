@@ -1,9 +1,11 @@
-import { click, evaluate, expect, noHorizontalOverflow, pickProvider, q, screenshot, waitFor, type Page } from "./journey.ts";
+import { click, evaluate, expect, noHorizontalOverflow, pickProvider, q, screenshot, text, waitFor, type Page } from "./page.ts";
 
 export async function railwayJourney(win: Page, theme: string) {
   // Platformlar "Add" penceresinde de var; seçilince SSH alanları kalkar.
   await click(win, '[data-testid="rail-servers"]');
-  await waitFor(win, `${q('[data-testid="card-railway"]')}?.textContent.includes("web, worker")`, "Railway card");
+  await waitFor(win, `${q('[data-testid="card-railway"]')}?.querySelectorAll(".kart-site").length === 2`, "Railway card");
+  // Çöken servis en üstte ve kartın noktası da onun renginde.
+  expect((await text(win, '[data-testid="card-railway"] .kart-site')).includes("worker") && await evaluate<boolean>(win, `${q('[data-testid="card-railway"]')}.dataset.tone === "bad"`), "the crashed service is not on top");
   await click(win, '[data-testid="server-add"]');
   await waitFor(win, q('[data-testid="target-input"]'), "add dialog");
   expect(await evaluate<boolean>(win, `document.activeElement === ${q('[data-testid="target-input"]')}`), "the address field is not focused");
@@ -44,6 +46,12 @@ export async function railwayJourney(win: Page, theme: string) {
   await click(win, '[data-testid="open-railway"]');
   await waitFor(win, `${result}?.textContent.includes("Deployment started")`, "Railway deploy");
   await waitFor(win, `${q(web)}?.textContent.includes("Building")`, "Railway list refreshed after deploy");
+  // Platformun da sekmesi var: geri döndürür, kapatınca Servers'a iner.
+  await click(win, '[data-testid="rail-servers"]');
+  await click(win, '[data-testid="tab-platform-railway"] .tab-main');
+  await waitFor(win, `${q('[data-testid="screen-railway"]')} && ${q('[data-testid="tab-platform-railway"]')}.classList.contains("is-on")`, "the tab opens Railway");
+  await click(win, '[data-testid="tab-close-platform-railway"]');
+  await waitFor(win, `${q('[data-testid="screen-servers"]')} && !${q('[data-testid="tab-platform-railway"]')}`, "closing the tab goes back to Servers");
   await click(win, '[data-testid="nav-settings"]');
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings after Railway");
 }

@@ -33,7 +33,10 @@
 @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nav-count { margin-left: auto; height: 18px; padding: 0 6px; line-height: 18px; font-size: 12px; font-weight: 600; color: var(--warn); background: rgba(251, 210, 78, 0.16); border-radius: 999px; }
+.nav-count { margin-left: auto; height: 18px; padding: 0 6px; line-height: 18px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--fg-faint); border-radius: 999px; }
+.nav-count.is-alert { font-weight: 600; color: var(--warn); background: rgba(251, 210, 78, 0.16); }
+.nav-group { margin: 12px 0 2px; padding: 0 10px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--fg-faint); }
+.nav-group:first-child { margin-top: 0; }
 .rail-foot { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 12px; color: var(--fg-dim); font-weight: 500; min-width: 0; flex: none; }
 
 /* Sağ sütun. Üst çubuk tam genişlik: kapat düğmesi pencerenin köşesinde kalır. */

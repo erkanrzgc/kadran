@@ -24,7 +24,8 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { checkWordmark, evaluate, journey, waitForRoot, type Page } from "../test/smoke/journey.ts";
+import { checkWordmark, journey } from "../test/smoke/journey.ts";
+import { evaluate, waitForRoot, type Page } from "../test/smoke/page.ts";
 import type { ConsoleBox } from "../test/smoke/console-journey.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));

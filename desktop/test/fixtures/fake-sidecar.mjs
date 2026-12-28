@@ -291,6 +291,17 @@ rl.on("line", (line) => {
     case "databases.backups":
       reply({ result: { backups: [{ name: "20261226T223000Z", size: "4096" }] } });
       return;
+    case "apps.overview": {
+      const live = { time: "2026-10-10T12:00:00Z", state: "built", commit: "bbbbbbb" };
+      const last = { time: "2026-10-11T12:00:00Z", state: "failed", commit: "eeeeeee" };
+      // Site denetimi yalnız kendi duman testinde sahte köprüyle açılır.
+      const row = { name: "hello", domain: "", repository: "site", branch: "main", replicas: 1, releaseCount: 3 };
+      reply({ result: { apps: [
+        { ...row, state: "live", live, last },
+        { ...row, name: "draft", releaseCount: 0, state: "never" },
+      ] } });
+      return;
+    }
     case "apps.list":
       if (params.target === "fake@slow") { setTimeout(() => reply({ result: { apps: [app(appSpec("old-only"))] } }), 1800); return; }
       reply({ result: { apps: [...apps.values()].map(publicApp) } });

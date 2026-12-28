@@ -1,8 +1,10 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -215,6 +217,18 @@ func TestDeleteRechecksTheSessionAfterWaiting(t *testing.T) {
 }
 
 // Aynısı gerçek sırayla: silme, uygulamanın sırasını beklerken seçenek değişir.
+// sirayaGirsin, bir istek oturum kapısını geçip uygulama sırasında bekleyene kadar durur.
+func sirayaGirsin(t *testing.T) {
+	t.Helper()
+	yigin := make([]byte, 1<<20)
+	for son := time.Now().Add(10 * time.Second); time.Now().Before(son); time.Sleep(5 * time.Millisecond) {
+		if bytes.Contains(yigin[:runtime.Stack(yigin, true)], []byte("deploy.(*Coordinator).Acquire(")) {
+			return
+		}
+	}
+	t.Fatal("istek uygulama sırasına girmedi")
+}
+
 func TestDeleteWaitingInTheQueueLosesItsOldSession(t *testing.T) {
 	d, exec, _ := canliKur(t, kadranv1.SessionPolicy_SESSION_POLICY_SEVEN_DAYS)
 	if err := d.db.ClearActiveRelease(t.Context(), "blog"); err != nil {
@@ -224,13 +238,14 @@ func TestDeleteWaitingInTheQueueLosesItsOldSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	kod := d.yeniKod() // sahte saat, istek yoldayken değişmez
 	c, eski, bitti := d.istemci(yonetici), oturumla(d.jeton), make(chan error, 1)
 	go func() {
 		_, err := c.DeleteApp(eski, &kadranv1.DeleteAppRequest{AppId: "blog"})
 		bitti <- err
 	}()
-	time.Sleep(200 * time.Millisecond) // kapıdan geçip sıraya girsin
-	d.sec(kadranv1.SessionPolicy_SESSION_POLICY_EIGHT_HOURS)
+	sirayaGirsin(t)
+	d.secKodla(kadranv1.SessionPolicy_SESSION_POLICY_EIGHT_HOURS, kod)
 	birak()
 	durumMesaj(t, <-bitti, codes.Unauthenticated, msgSessionExpired)
 	if len(exec.stopCalls) != 0 {

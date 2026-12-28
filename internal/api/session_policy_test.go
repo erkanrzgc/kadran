@@ -32,8 +32,13 @@ func haftalik(t *testing.T) *totpDuzenek {
 
 func (d *totpDuzenek) sec(p kadranv1.SessionPolicy) *kadranv1.SetSessionPolicyResponse {
 	d.t.Helper()
+	return d.secKodla(p, d.yeniKod())
+}
+
+func (d *totpDuzenek) secKodla(p kadranv1.SessionPolicy, kod string) *kadranv1.SetSessionPolicyResponse {
+	d.t.Helper()
 	r, err := d.istemci(yonetici).SetSessionPolicy(oturumla(d.jeton),
-		&kadranv1.SetSessionPolicyRequest{Policy: p, Code: d.yeniKod()})
+		&kadranv1.SetSessionPolicyRequest{Policy: p, Code: kod})
 	if err != nil {
 		d.t.Fatalf("seçenek değişmedi: %v", err)
 	}

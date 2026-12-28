@@ -28,6 +28,8 @@ export interface Appearance {
   /** Konsol paneli açık mı ve yüksekliği (px); Go'da doğrulanır (120..4000). */
   consoleOpen: boolean;
   consoleHeight: number;
+  /** Yeni alarmda Windows bildirimi. */
+  notifications: boolean;
 }
 
 /**
@@ -50,5 +52,6 @@ export function defaultAppearance(): Appearance {
     codeFont: { family: "", weight: 400 },
     consoleOpen: false,
     consoleHeight: 240,
+    notifications: true,
   };
 }

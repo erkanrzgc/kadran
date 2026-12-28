@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
+import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
 import { THEMES } from "../src/shared/appearance.ts";
 
@@ -53,6 +54,9 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
   const actions = ["deploy", "rollback", "delete"]; // OperationDialog.tsx AppAction
 
   const families: Record<string, readonly string[]> = {
+    "sites.${}": ["open", "responds", "error", "certificate_problem", "no_answer", "ok", "warn", "bad", "muted",
+      "never", "inactive", "unknown", "outside_history", "failed", "stored"],
+    "domains.${}": ["server", "elsewhere", "missing"],
     "operation.${}_title": actions,
     "operation.${}_body": actions,
     "action.${}": actions,
@@ -62,6 +66,10 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "alarm.${}": protoEnum(proto, "AlarmSeverity"),
     "release.${}": protoEnum(proto, "ReleaseStatus"),
     "apps.tab_${}": appTabs(appsSrc),
+    "settings.section.${}": SETTINGS_SECTIONS.map(({ key }) => key),
+    "search.group.${}": SEARCH_GROUPS,
+    "nav.${}": SEARCH_PAGES.map(({ view }) => view),
+    "updates.${}": ["current", "available", "dev"],
     "signin.${}": SIGN_IN_POLICIES,
     "signin.${}_risk": SIGN_IN_POLICIES,
     "theme.${}": THEMES,

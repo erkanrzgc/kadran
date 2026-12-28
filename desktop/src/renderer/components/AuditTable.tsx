@@ -69,7 +69,7 @@ export function AuditTable({ records, testId, placeholder }: { records: readonly
                 <td className="mono">{formatTime(r.ts, language)}</td>
                 <td className="mono">
                   {fp ? (
-                    <button type="button" className="fp" title={t("audit.copy")} onClick={() => void copy(fp, r.seq)}>
+                    <button type="button" className="fp" title={t("audit.copy")} onClick={() => void copy(fp, r.seq)} data-testid={`audit-copy-${r.seq}`}>
                       {copied === r.seq ? t("audit.copied") : actor}
                     </button>
                   ) : (

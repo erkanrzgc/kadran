@@ -50,7 +50,7 @@ export function OperationsTable({ operations, profiles, testId, onOpen }: Props)
             return (
               <tr key={`${server}:${record.seq}`} data-testid={`${testId}-row`}>
                 <td className="cell-strong">{appOfTarget(record.target) || "—"}</td>
-                <td className="cell-fit cell-dim" title={server}><button type="button" className="row-button is-plain" onClick={() => onOpen(server)}>{profile?.name ?? server}</button>{provider ? <span className="cell-faint"> · {provider}</span> : null}</td>
+                <td className="cell-fit cell-dim" title={server}><button type="button" className="row-button is-plain" onClick={() => onOpen(server)} data-testid="operation-server">{profile?.name ?? server}</button>{provider ? <span className="cell-faint"> · {provider}</span> : null}</td>
                 <td className="mono cell-dim">{operationKey ? t(operationKey) : record.action || "—"}</td>
                 <td><span className={`pill is-${view.tone}`}><i className="pill-dot" aria-hidden="true" /><span style={{ color: "var(--fg)" }}>{t(OUTCOME_KEY.get(record.outcome) ?? "fleet.outcome_unknown")}</span></span></td>
                 <td className="cell-dim">{relativeTime(record.ts, now, language)}</td>

@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -37,6 +38,9 @@ var assets embed.FS
 
 // userDataName, ayarların dizini: Electron'un kullandığıyla aynı (K-165).
 const userDataName = "kadran-desktop"
+
+// watchStopTimeout, kapanışta süren alarm okumasının beklendiği en uzun süre.
+const watchStopTimeout = 2 * time.Second
 
 // singleInstanceID, ikinci kopyanın tanıdığı ad: aynı listeye iki pencere
 // birden yazmasın.
@@ -86,10 +90,12 @@ func run() error {
 	defer dispatcher.Close()
 	h := &host{warn: warn, material: material, look: look}
 	runner := newConsoleRunner(userData, settings, h)
+	h.notifier = newNotifier(h.focus)
 	b := bridge.New(bridge.Deps{
 		Dispatcher: dispatcher,
 		Vercel:     newVercel(),
 		Railway:    newRailway(),
+		Release:    newReleaseReader(),
 		Host:       h,
 		Settings:   settings,
 		Material:   func() appearance.Material { return material },
@@ -97,6 +103,14 @@ func run() error {
 		Console:    runner,
 		Warn:       warn,
 	})
+
+	watching, stopWatch := context.WithCancel(context.Background())
+	defer stopWatch()
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		bridge.WatchAlarms(watching, b)
+	}()
 
 	bg := look.Background
 	return wails.Run(&options.App{
@@ -109,7 +123,16 @@ func run() error {
 		BackgroundColour: &options.RGBA{R: bg.R, G: bg.G, B: bg.B, A: bg.A},
 		AssetServer:      &assetserver.Options{Assets: front, Middleware: func(next http.Handler) http.Handler { return headers.Middleware(smokeMiddleware(next)) }},
 		OnStartup:        h.startup,
-		OnShutdown:       func(context.Context) { runner.Shutdown() },
+		OnShutdown: func(context.Context) {
+			// Süren okuma iptalle biter; biri takılırsa kapanış onu beklemez.
+			stopWatch()
+			select {
+			case <-watched:
+			case <-time.After(watchStopTimeout):
+			}
+			h.notifier.Close()
+			runner.Shutdown()
+		},
 		OnDomReady: func(ctx context.Context) {
 			h.domReady(ctx)
 			startSmoke(ctx, h)

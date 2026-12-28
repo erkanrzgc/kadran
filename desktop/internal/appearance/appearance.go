@@ -49,6 +49,8 @@ type Appearance struct {
 	// ConsoleOpen ve ConsoleHeight, konsol panelinin açık/kapalı durumu ve yüksekliği.
 	ConsoleOpen   bool `json:"consoleOpen"`
 	ConsoleHeight int  `json:"consoleHeight"`
+	// Notifications, yeni alarmda Windows bildirimi (K-179).
+	Notifications bool `json:"notifications"`
 }
 
 // Defaults, varsayılan ayarlar: İngilizce, açık tema, gömülü yazı tipleri.
@@ -62,6 +64,7 @@ func Defaults() Appearance {
 
 		ConsoleOpen:   false,
 		ConsoleHeight: DefaultConsoleHeight,
+		Notifications: true,
 	}
 }
 
@@ -138,5 +141,7 @@ func Sanitize(raw json.RawMessage) Appearance {
 
 		ConsoleOpen:   o["consoleOpen"] == true,
 		ConsoleHeight: clampConsoleHeight(o["consoleHeight"]),
+		// Alanı olmayan eski dosyada açık: yalnız açık bir "false" kapatır.
+		Notifications: o["notifications"] != false,
 	}
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useT } from "../i18n/I18nProvider.tsx";
 import { confirmationMatches } from "../lib/management.ts";
+import { LineIcon } from "./LineIcon.tsx";
 
 export type AppAction = "deploy" | "rollback" | "delete";
 
@@ -30,7 +31,7 @@ export function OperationDialog({ action, appId, branch, pending, error, onConfi
         <p className="meta" role="status">{pending ? t("operation.running") : t("operation.review_hint")}</p>
         <div className="form-actions">
           <button className="btn btn-ghost" type="button" disabled={pending} onClick={onClose} data-testid="operation-cancel">{t("action.cancel")}</button>
-          <button className={action === "delete" ? "btn btn-danger" : "btn btn-primary"} type="submit" disabled={pending || !confirmationMatches(appId, confirmation) || (action === "deploy" && !ref.trim())} data-testid="operation-submit">{pending ? t("operation.running") : t(`action.${action}`)}</button>
+          <button className={action === "delete" ? "btn btn-danger" : "btn btn-primary"} type="submit" disabled={pending || !confirmationMatches(appId, confirmation) || (action === "deploy" && !ref.trim())} data-testid="operation-submit"><LineIcon name={action === "delete" ? "trash" : action} />{pending ? t("operation.running") : t(`action.${action}`)}</button>
         </div>
       </form>
     </dialog>

@@ -46,6 +46,10 @@ type fakeSidecar struct {
 	cmd *exec.Cmd
 	in  io.WriteCloser
 
+	// writing yalnız istek satırlarını sıraya koyar. Yazarken mu tutulmaz:
+	// boru doluyken yazan bekler, yanıtı okuyan da mu'yu bekleseydi sahte
+	// sunucu ikisini birden bekletirdi.
+	writing sync.Mutex
 	mu      sync.Mutex
 	next    int64
 	pending map[int64]chan fakeReply
@@ -116,11 +120,13 @@ func (f *fakeSidecar) Dispatch(_ context.Context, method string, params json.Raw
 	f.next++
 	id := f.next
 	f.pending[id] = ch
+	f.mu.Unlock()
 	line, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params})
 	if err == nil {
+		f.writing.Lock()
 		_, err = f.in.Write(append(line, '\n'))
+		f.writing.Unlock()
 	}
-	f.mu.Unlock()
 	if err != nil {
 		return nil, fail(err.Error())
 	}

@@ -3,11 +3,13 @@ import { useEffect, useMemo, useState } from "react";
 import { AuditTable } from "../components/AuditTable.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { OutcomeBar } from "../components/OutcomeBar.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { Segmented } from "../components/Segmented.tsx";
 import { useAudit } from "../hooks/useAudit.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { auditPlaceholderKey, effectiveChoice } from "../lib/audit-view.ts";
 import { filterRecords, OUTCOME_KEYS, type OutcomeKey } from "../lib/chain.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 const RANGES = ["50", "200", "1000"] as const;
 type Range = (typeof RANGES)[number];
@@ -34,7 +36,7 @@ export function AuditScreen({ target }: { target: string | null }) {
     [audit.records, actionFilter, outcome],
   );
 
-  if (!target) return <EmptyState title={t("audit.no_target_title")} body={t("audit.no_target_body")} />;
+  if (!target) return <EmptyState icon="shield" title={t("audit.no_target_title")} body={t("audit.no_target_body")} />;
 
   const placeholderKey = auditPlaceholderKey({
     total: audit.records.length,
@@ -84,9 +86,7 @@ export function AuditScreen({ target }: { target: string | null }) {
               ))}
             </select>
           </label>
-          <button type="button" className="btn btn-ghost" onClick={() => void audit.loadNewest()}>
-            {t("status.refresh")}
-          </button>
+          <RefreshButton onClick={() => void audit.loadNewest()} testId="audit-refresh" />
         </div>
 
         <div className="well is-flush">
@@ -95,6 +95,7 @@ export function AuditScreen({ target }: { target: string | null }) {
           {audit.hasOlder ? (
             <div className="panel-foot">
               <button type="button" className="btn btn-ghost" disabled={audit.loading} onClick={() => void audit.loadOlder()} data-testid="load-older">
+                <LineIcon name="clock" />
                 {audit.loading ? t("audit.loading") : t("audit.load_older")}
               </button>
             </div>

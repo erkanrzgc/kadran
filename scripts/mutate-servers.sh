@@ -27,7 +27,9 @@ TOT=internal/cli/totp.go
 DOM=internal/cli/domain.go
 SCS=internal/sidecar/servers.go
 SDB=internal/sidecar/databases.go
-FILES=("$SRV" "$FIL" "$FLG" "$STA" "$MAIN" "$KEY" "$TOT" "$DOM" "$SCS" "$SDB")
+SOV=internal/sidecar/overview.go
+SDI=internal/sidecar/dispatcher.go
+FILES=("$SRV" "$FIL" "$FLG" "$STA" "$MAIN" "$KEY" "$TOT" "$DOM" "$SCS" "$SDB" "$SOV" "$SDI")
 
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -224,6 +226,26 @@ mutate_in "$SDB" "başka uygulamanın yanıtı kabul ediliyor" \
 
 mutate_in "$SDB" "duran veritabanı çalışıyor görünüyor" \
     "s=s.replace('if d.Running {','if true {',1)"
+
+echo "== Uygulama özeti ve kapanış (sidecar, K-179) =="
+
+mutate_in "$SOV" "canlı sürüm geçmişin dışında sanılıyor (yalnız son yayın okunuyor)" \
+    "s=s.replace('const overviewReleases = 50','const overviewReleases = 1',1)"
+
+mutate_in "$SOV" "okunamayan uygulama hiç dağıtılmamış görünüyor" \
+    "s=s.replace('rows[i] = overviewRow{Name: id, State: \"failed\"}','rows[i] = overviewRow{Name: id, State: \"never\"}',1)"
+
+mutate_in "$SOV" "aynı anda sınırsız uygulama soruluyor" \
+    "s=s.replace('slots := make(chan struct{}, 4)','slots := make(chan struct{}, 64)',1)"
+
+mutate_in "$SOV" "eski sunucuda bilinmeyen canlı sürüm \"yok\" oluyor" \
+    "s=s.replace('\\t\\ta.State = \"unknown\"','\\t\\ta.State = \"inactive\"',1)"
+
+mutate_in "$SOV" "bulunamayan canlı sürüm canlı görünüyor" \
+    "s=s.replace('\\t\\ta.State = \"outside_history\"','\\t\\ta.State = \"live\"',1)"
+
+mutate_in "$SDI" "kapanan dağıtıcı yeni ssh başlatıyor" \
+    "s=s.replace('\\td.closed = true\\n','',1)"
 
 echo
 if [[ "$fail" -ne 0 ]]; then

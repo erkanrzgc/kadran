@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { Params } from "../lib/i18n.ts";
 
@@ -18,15 +18,17 @@ type Show = (key: string, params?: Params) => void;
 interface ToastContext {
   message: ToastMessage | null;
   show: Show;
-  dismiss: () => void;
+  /** Yalnız bu bildirimi kapatır: süresi dolan eskisi, o anda gelen yenisini götürmesin. */
+  dismiss: (id: number) => void;
 }
 
 const Ctx = createContext<ToastContext | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState<ToastMessage | null>(null);
-  const show = useCallback<Show>((key, params = {}) => setMessage({ id: Date.now(), key, params }), []);
-  const dismiss = useCallback(() => setMessage(null), []);
+  const lastId = useRef(0);
+  const show = useCallback<Show>((key, params = {}) => setMessage({ id: ++lastId.current, key, params }), []);
+  const dismiss = useCallback((id: number) => setMessage((shown) => (shown?.id === id ? null : shown)), []);
   const value = useMemo(() => ({ message, show, dismiss }), [message, show, dismiss]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

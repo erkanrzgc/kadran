@@ -29,7 +29,10 @@ type fakeDispatcher struct {
 	started     chan struct{}
 }
 
-func (f *fakeDispatcher) Dispatch(_ context.Context, method string, params json.RawMessage) (any, *sidecar.Error) {
+func (f *fakeDispatcher) Dispatch(ctx context.Context, method string, params json.RawMessage) (any, *sidecar.Error) {
+	if ctx.Err() != nil {
+		return nil, &sidecar.Error{Message: ctx.Err().Error()}
+	}
 	var p map[string]any
 	_ = json.Unmarshal(params, &p)
 	f.mu.Lock()
@@ -70,6 +73,8 @@ type fakeHost struct {
 	clipboard string
 	opened    []string
 	actions   []string
+	notified  []string
+	notifyErr error
 	// onLook, SetLook çağrıldığı anda koşar (sıra testleri için).
 	onLook func()
 }
@@ -86,6 +91,10 @@ func (h *fakeHost) SetLook(l appearance.WindowLook) {
 func (h *fakeHost) SetClipboard(text string) error {
 	h.clipboard = text
 	return nil
+}
+func (h *fakeHost) Notify(title, body string) error {
+	h.notified = append(h.notified, title+"|"+body)
+	return h.notifyErr
 }
 func (h *fakeHost) OpenURL(url string) error {
 	h.opened = append(h.opened, url)

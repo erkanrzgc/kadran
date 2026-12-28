@@ -42,7 +42,7 @@ tam() {
 }
 
 echo "== Her betik tam bir parçada =="
-tam "bütün betikler" 5 "$hepsi" 5
+tam "bütün betikler" 8 "$hepsi" 8
 tam "üç betik beş parçaya" 5 "$(printf '%s\n' scripts/mutate-env.sh scripts/mutate-kasa.sh scripts/mutate-totp.sh)" 3
 tam "aynı betik iki kez" 5 "$(printf '%s\n' scripts/mutate-env.sh scripts/mutate-env.sh)" 1
 tam "ölçülmemiş betik" 2 "$(printf '%s\n' scripts/mutate-env.sh scripts/mutate-yeni.sh)" 2
@@ -55,11 +55,10 @@ if [ "$(parcala 5 "$(tr '\n' ' ' <<<"$hepsi")")" = "$(parcala 5 "$hepsi")" ]; th
 if [ "$(parcala 5 "$(LC_ALL=C sort -r <<<"$hepsi")")" = "$(parcala 5 "$hepsi")" ]; then ok "girdi sırası sonucu değiştirmiyor"; else no "girdi sırası sonucu değiştirmiyor"; fi
 
 echo "== Denge =="
-out="$(parcala 5 "$hepsi")"
-# Tablodaki en uzun beş betik (K-164) beş ayrı parçada olmalı: her birinin
-# bulunduğu satır numarası farklı. mutate-github.sh K-167 son düzeltmesinde
-# (yerel ölçüm, 333 sn) totp'u beşinci sıradan çıkardı.
-farkli="$(for b in bootstrapssh desktop domaincheck github proxywatch; do grep -n "scripts/mutate-$b\.sh" <<<"$out" | cut -d: -f1; done | sort -u | wc -l)"
+out="$(parcala 8 "$hepsi")"
+# Tablodaki en uzun beş betik ayrı parçalarda olmalı: her birinin bulunduğu
+# satır numarası farklı.
+farkli="$(for b in bootstrapssh desktop desktop-go domaincheck totp; do grep -n "scripts/mutate-$b\.sh" <<<"$out" | cut -d: -f1; done | sort -u | wc -l)"
 if [ "$farkli" -eq 5 ]; then ok "en uzun beş betik ayrı parçalarda"; else no "en uzun beş betik ayrı parçalarda"; fi
 
 # LPT sınırı: en ağır parça 4/3 · max(en ağır betik, ortalama) aşmaz.
@@ -80,7 +79,7 @@ while IFS= read -r parca; do
     toplam=$((toplam + yuk))
     [ "$yuk" -gt "$enagir" ] && enagir=$yuk
 done <<<"$out"
-alt=$(((toplam + 4) / 5))
+alt=$(((toplam + 7) / 8))
 [ "$enbuyuk" -gt "$alt" ] && alt=$enbuyuk
 if [ "$toplam" -gt 0 ] && [ $((enagir * 3)) -le $((alt * 4)) ]; then
     ok "en ağır parça ${enagir} sn, sınır $((alt * 4 / 3)) sn"

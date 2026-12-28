@@ -24,7 +24,8 @@ import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { checkWordmark, evaluate, journey, waitForRoot, type Page } from "../test/smoke/journey.ts";
+import { checkWordmark, journey } from "../test/smoke/journey.ts";
+import { evaluate, waitFor, waitForRoot, type Page } from "../test/smoke/page.ts";
 import type { ConsoleBox } from "../test/smoke/console-journey.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,9 +37,13 @@ const PREFIX = "SMOKE ";
 
 /** Go köprüsünün dışa açık yöntemleri (desktop/internal/bridge/bridge_test.go Whitelist). */
 const EXPECTED_BRIDGE = [
-  "AddServer", "AlarmsList", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList",
-  "AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "ListServers", "LoadAppearance", "OpenGitHub", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
-  "ResourceUsage", "SaveAppearance", "SessionStatus", "Status", "UpdateServer", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
+  "AddServer", "AlarmsList", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList", "AppsOverview",
+  "AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "CheckSite", "ClearFleet", "ConsoleCancel",
+  "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "FleetEnabled",
+  "FleetSnapshot", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenApp", "OpenGitHub", "OpenRailway", "OpenRelease",
+  "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
+  "ResourceUsage", "SaveAppearance", "SessionStatus", "SetFleetEnabled", "Status", "TestNotification", "UpdateServer", "VercelDeployments", "VercelInstalled",
+  "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
 ];
 
 /** Çok uzun ad ve hedef: kartta taşma olmamalı. */
@@ -154,6 +159,16 @@ async function waitForPage(session: Session): Promise<boolean> {
   return false;
 }
 
+/**
+ * Pencere uygulamanın açılış boyuna getirilir. Azami boyut verilmezse Windows
+ * pencereyi ekrana sığdırır: CI'ın 1024 px ekranında geniş düzen hiç açılmazdı.
+ */
+async function openWide(win: Page): Promise<void> {
+  await evaluate(win, "window.runtime.WindowSetMaxSize(2000, 2000)");
+  await win.resize(1280, 820);
+  await waitFor(win, "Math.abs(innerWidth - 1280) <= 1", "the opening window size");
+}
+
 async function checks(win: Page, problems: string[]): Promise<void> {
   if (!(await waitForRoot(win))) problems.push("React root did not render");
   // Arayüzün gördüğü yüzeyi arayüze sorarak doğruluyoruz.
@@ -168,7 +183,9 @@ async function checks(win: Page, problems: string[]): Promise<void> {
   const geo = await evaluate<number>(win, `new Promise((done) => { const t = setTimeout(() => done(-1), 5000); navigator.geolocation.getCurrentPosition(() => { clearTimeout(t); done(0); }, (e) => { clearTimeout(t); done(e.code); }); })`);
   if (geo !== 1) problems.push(`geolocation was not denied by the permissions policy (${geo})`);
   await checkWordmark(win);
-  if (!quick) await journey(win);
+  if (quick) return;
+  await openWide(win);
+  await journey(win);
 }
 
 async function main(): Promise<number> {
@@ -191,6 +208,8 @@ async function main(): Promise<number> {
     await checks(win, problems);
   } catch (err) {
     problems.push(`smoke: ${(err as Error).message}`);
+    // CI'da pencere görülemiyor: düştüğü andaki ekran günlüğe yazılır.
+    await evaluate<string>(win, `document.title + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 3000)`).then((seen) => console.error("on screen:", seen), () => undefined);
   }
   try {
     problems.push(...(await evaluate<string[]>(win, "window.__smokeProblems ?? ['the problem collector is missing']")));

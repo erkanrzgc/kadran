@@ -2,50 +2,37 @@ import type { ReactNode } from "react";
 
 import type { Profile } from "../bridge.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
-import { healthKey, healthTone, type Health, type HealthReason } from "../lib/health.ts";
-import { CrumbMenu } from "./CrumbMenu.tsx";
-import type { FleetView } from "./Rail.tsx";
+import { LineIcon } from "./LineIcon.tsx";
+import { ServerMenu } from "./ServerMenu.tsx";
 import { WindowButtons } from "./WindowButtons.tsx";
 
 interface Props {
-  /** Açık sunucu; yoksa filo ekranı. */
-  target: string | null;
-  health: Health;
-  /** Rozetin nedeni; ipucu ve ekran okuyucu metnine eklenir. */
-  healthReason: HealthReason;
   profiles: readonly Profile[];
+  tabs: readonly string[];
   /** Sekmeler. */
   children: ReactNode;
+  consoleOpen: boolean;
   onOpenServer: (target: string) => void;
-  onNavigate: (view: FleetView) => void;
+  onConsole: () => void;
 }
 
 /**
- * Düz üst çubuk (48 px): yol, sekmeler, pencere düğmeleri. Filo ekranında yol
- * yok: sayfa adı zaten sayfanın başlığında ve kenar çubuğunda seçili.
+ * Düz üst çubuk: sekmeler, konsol ve pencere düğmeleri. Sayfanın ya da sunucunun
+ * adı burada tekrarlanmaz: ad sekmede, sağlık sunucu menüsünün başında.
  */
-export function TopBar({ target, health, healthReason, profiles, children, onOpenServer, onNavigate }: Props) {
+export function TopBar({ profiles, tabs, children, consoleOpen, onOpenServer, onConsole }: Props) {
   const t = useT();
-  const servers = profiles.map((p) => ({ key: p.target, label: p.name, current: p.target === target, onSelect: () => onOpenServer(p.target) }));
-  const healthText = t(healthKey(health));
-  const healthLabel = healthReason === null ? healthText : `${healthText}: ${t(`health.reason.${healthReason}`)}`;
-  const name = profiles.find((p) => p.target === target)?.name ?? target ?? "";
+  const label = `${t(consoleOpen ? "console.close" : "console.open")} (Ctrl+\`)`;
   return (
     <header className="topbar">
-      {target === null ? null : (
-        <nav className="crumbs" aria-label={t("topbar.crumbs")}>
-          <button type="button" className="crumb is-quiet" onClick={() => onNavigate("servers")} data-testid="crumb-servers"><span>{t("nav.servers")}</span></button>
-          <span className="crumb-sep" aria-hidden="true">/</span>
-          <CrumbMenu label={name} items={servers} testId="switcher" />
-          <span className={`pill is-${healthTone(health)}`} data-testid="health" title={healthLabel}>
-            <i className="pill-dot" aria-hidden="true" />
-            <span style={{ color: "var(--fg)" }}>{healthText}</span>
-          </span>
-          {healthReason === null ? null : <span className="visually-hidden">{t(`health.reason.${healthReason}`)}</span>}
-        </nav>
-      )}
       {children}
-      <WindowButtons />
+      {tabs.length === 0 ? null : <ServerMenu profiles={profiles.filter((p) => !tabs.includes(p.target))} onOpen={onOpenServer} />}
+      <div className="topbar-right">
+        <button type="button" className={consoleOpen ? "bar-btn is-on" : "bar-btn"} title={label} aria-label={label} aria-pressed={consoleOpen} onClick={onConsole} data-testid="console-toggle">
+          <LineIcon name="terminal" size={16} />
+        </button>
+        <WindowButtons />
+      </div>
     </header>
   );
 }

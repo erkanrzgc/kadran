@@ -9,10 +9,12 @@ interface Props<T extends string> {
   value: T;
   onChange: (value: T) => void;
   label: string;
+  /** Değer okunana ya da yazılana kadar. */
+  disabled?: boolean;
 }
 
 /** Bölümlü seçici; ekran okuyucu için radyo grubu. */
-export function Segmented<T extends string>({ options, value, onChange, label }: Props<T>) {
+export function Segmented<T extends string>({ options, value, onChange, label, disabled = false }: Props<T>) {
   return (
     <div className="seg" role="radiogroup" aria-label={label}>
       {options.map((o) => (
@@ -20,6 +22,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
           key={o.value}
           type="button"
           role="radio"
+          disabled={disabled}
           aria-checked={o.value === value}
           className={o.value === value ? "is-on" : undefined}
           data-testid={o.testId}

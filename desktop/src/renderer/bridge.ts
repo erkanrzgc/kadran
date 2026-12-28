@@ -9,6 +9,7 @@
  */
 
 import type { Appearance, Material } from "../shared/appearance.ts";
+import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
 import { isCancelled, type Cancellable } from "../shared/management.ts";
 import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type GitHubPrompt } from "./lib/github.ts";
 import { validateManagementResult } from "./lib/management-results.ts";
@@ -25,6 +26,8 @@ export interface Profile {
   target: string;
   /** Elle seçilen sağlayıcı etiketi; kart gruplarını belirler. */
   provider?: string;
+  /** `kadran bootstrap -s <ad>` için yönetici hedefi kayıtlı mı? Hedefin kendisi arayüze gelmez. */
+  hasAdmin?: boolean;
 }
 
 export interface AppearanceBundle {
@@ -51,6 +54,14 @@ export interface ConsoleState {
 export type WindowAction = "minimize" | "maximize" | "close";
 
 export interface KadranBridge {
+  appsOverview(target: string): Promise<{ apps: OverviewApp[] }>;
+  fleetEnabled(): Promise<boolean>;
+  setFleetEnabled(on: boolean): Promise<void>;
+  clearFleet(): Promise<void>;
+  fleetSnapshot(target: string): Promise<FleetSnapshot>;
+  /** domain, ekranda yazan ad: Kadran'ın okuduğu artık başkaysa çağrı reddedilir. */
+  checkSite(target: string, id: string, domain: string): Promise<SiteResult>;
+  openApp(target: string, id: string, domain: string): Promise<void>;
   railwayInstalled(): Promise<boolean>;
   railwayServices(seq: number): Promise<rw.ServiceList>;
   railwayDeployments(key: string): Promise<rw.Deployment[]>;
@@ -69,6 +80,10 @@ export interface KadranBridge {
   cancelVercel(seq: number): Promise<void>;
   readonly platform: string;
   version(): Promise<VersionPayload>;
+  /** Son yayınlanan sürümün etiketi; yalnız kullanıcı isteyince sorulur. */
+  latestRelease(): Promise<string>;
+  testNotification(): Promise<void>;
+  openRelease(): Promise<void>;
   status(target: string): Promise<StatusPayload>;
   /** Canlı kaynak kullanımı (K-166); biçim denetlenmiş anlık görüntü. */
   resources(target: string, includeApps: boolean): Promise<ResourceSnapshot>;
@@ -121,6 +136,13 @@ export interface KadranBridge {
 
 /** Go'daki yöntemler (desktop/internal/bridge); Wails `window.go` altına koyar. */
 interface GoBridge {
+  AppsOverview(target: string): Promise<unknown>;
+  FleetSnapshot(target: string): Promise<unknown>;
+  FleetEnabled(): Promise<unknown>;
+  SetFleetEnabled(on: boolean): Promise<unknown>;
+  ClearFleet(): Promise<unknown>;
+  CheckSite(target: string, id: string, domain: string): Promise<unknown>;
+  OpenApp(target: string, id: string, domain: string): Promise<void>;
   RailwayInstalled(): Promise<unknown>;
   RailwayServices(seq: number): Promise<unknown>;
   RailwayDeployments(key: string): Promise<unknown>;
@@ -138,6 +160,9 @@ interface GoBridge {
   OpenVercel(name: string): Promise<void>;
   CancelVercel(seq: number): Promise<void>;
   Version(): Promise<unknown>;
+  LatestRelease(): Promise<string>;
+  TestNotification(): Promise<void>;
+  OpenRelease(): Promise<void>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
   AuditList(target: string, afterSeq: number, limit: number): Promise<unknown>;
@@ -226,6 +251,13 @@ function platformOf(userAgent: string): string {
 }
 
 export const bridge: KadranBridge = {
+  appsOverview: target => call(go => go.AppsOverview(target)),
+  fleetEnabled: () => call((go) => go.FleetEnabled()).then(vc.installed),
+  setFleetEnabled: (on) => call((go) => go.SetFleetEnabled(on)),
+  clearFleet: () => call((go) => go.ClearFleet()),
+  fleetSnapshot: target => call(go => go.FleetSnapshot(target)),
+  checkSite: (target, id, domain) => call(go => go.CheckSite(target, id, domain)),
+  openApp: (target, id, domain) => call(go => go.OpenApp(target, id, domain)),
   railwayInstalled: () => call((go) => go.RailwayInstalled()).then(rw.done),
   railwayServices: (seq) => call((go) => go.RailwayServices(seq)).then(rw.services),
   railwayDeployments: (key) => call((go) => go.RailwayDeployments(key)).then(rw.deployments),
@@ -244,6 +276,9 @@ export const bridge: KadranBridge = {
   vercelRollback: (name, id) => call((go) => go.VercelRollback(name, id)).then(vc.installed),
   platform: platformOf(navigator.userAgent),
   version: () => call((go) => go.Version()),
+  latestRelease: () => call((go) => go.LatestRelease()),
+  testNotification: () => call((go) => go.TestNotification()),
+  openRelease: () => call((go) => go.OpenRelease()),
   status: (target) => call((go) => go.Status(target)),
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),
   auditList: (target, afterSeq = 0, limit = 50) => call((go) => go.AuditList(target, afterSeq, limit)),

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { newAppDraft, specToDraft, validateAppDraft, type AppDraft } from "../lib/management.ts";
 import type { AppSpec } from "../lib/types.ts";
+import { LineIcon } from "./LineIcon.tsx";
 
 export function AppForm({ original, pending, error, onSave, onCancel }: { original?: AppSpec; pending: boolean; error: string | null; onSave: (draft: AppDraft) => void; onCancel?: () => void }) {
   const t = useT();
@@ -36,8 +37,8 @@ export function AppForm({ original, pending, error, onSave, onCancel }: { origin
       {submitted && validation ? <p className="operation-message is-bad" role="alert" data-testid="form-validation">{t(validation)}</p> : null}
       {error ? <p className="operation-message is-bad" role="alert" data-testid="form-error">{error}</p> : null}
       <div className="form-actions">
-        {onCancel ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancel}>{t("action.cancel")}</button> : null}
-        <button type="submit" className="btn btn-primary" disabled={pending} data-testid="app-save">{pending ? t("operation.running") : original ? t("action.save") : t("action.create")}</button>
+        {onCancel ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancel} data-testid="app-form-cancel">{t("action.cancel")}</button> : null}
+        <button type="submit" className="btn btn-primary" disabled={pending} data-testid="app-save"><LineIcon name="check" />{pending ? t("operation.running") : original ? t("action.save") : t("action.create")}</button>
       </div>
     </form>
   );

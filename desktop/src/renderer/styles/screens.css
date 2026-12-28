@@ -62,6 +62,8 @@
 .data-table td { white-space: nowrap; }
 /* Uzun değer sütunu daraltır; kısa sütunlar (işlem, durum, zaman) satır kırmaz. */
 .data-table .cell-fit { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.data-table .cell-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.cell-name .row-button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .data-table .cell-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 180px; }
 .data-table .cell-strong { font-weight: 600; }
 .data-table .cell-dim { color: var(--fg-dim); }
@@ -108,8 +110,6 @@
 .db-card { overflow-wrap: anywhere; }
 .db-card .kart-bas { padding-right: 0; }
 .db-card .kart-alt { justify-content: flex-start; }
-.db-card .db-db { background: var(--db-postgres); color: var(--db-ink); }
-.db-card .db-redis { background: var(--db-redis); color: var(--db-ink); }
 .db-warn { background: var(--warn); }
 .db-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 .db-more { position: relative; }
@@ -118,7 +118,17 @@
 .sag-ad { display: block; font-size: 12px; line-height: 16px; color: var(--fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kart-bas { display: flex; align-items: center; gap: 12px; min-width: 0; padding-right: 44px; }
 .kart-kim { display: block; min-width: 0; }
-.rozet { width: 36px; height: 36px; flex: none; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: #fff; background: #64748b; border-radius: var(--radius); box-shadow: var(--tile-shadow); text-shadow: none; }
+.rozet { width: 36px; height: 36px; flex: none; display: grid; place-items: center; color: #fff; background: #64748b; border-radius: var(--radius); box-shadow: var(--tile-shadow); text-shadow: none; }
+.rozet-sm { width: 24px; height: 24px; border-radius: var(--radius-sm); }
+.rozet-xs { width: 18px; height: 18px; border-radius: 5px; box-shadow: none; }
+.provider-now { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px 0 8px; font: inherit; font-weight: 400; color: var(--fg); text-align: left; background: var(--control); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+.provider-now:hover { background: var(--hover); }
+.provider-now > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.provider-open { display: grid; gap: 6px; }
+.provider-list { max-height: 268px; overflow: auto; padding: 4px; background: var(--flat); border: 1px solid var(--line); border-radius: var(--radius); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.provider-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 8px 4px 6px; font-weight: 400; color: var(--fg); border-radius: var(--radius-sm); cursor: pointer; }
+.provider-row[aria-selected="true"] { background: rgb(var(--ov) / 0.1); }
+.provider-kind { margin-left: auto; font-size: 12px; color: var(--fg-faint); }
 .kart { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color 110ms var(--ease-out); }
 .kart:hover { background-color: var(--control); }
 .kart-main { display: block; width: calc(100% + 8px); min-width: 0; margin: -4px; padding: 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; }
@@ -127,6 +137,10 @@
 .kart-ad { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; line-height: 20px; min-width: 0; }
 .kart-ad > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kart-acik { display: block; margin-top: 12px; color: var(--fg-faint); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kart-siteler { display: grid; gap: 7px; margin-top: 12px; font-size: 12px; line-height: 16px; }
+.kart-site { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kart-site-ad { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.kart-site-durum { flex: none; color: var(--fg-faint); }
 .kart-alt { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: auto; color: var(--fg-dim); font-size: 12px; border-top: 1px solid var(--line-soft); min-width: 0; }
 .kart-alt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Eylemler yalnız üstüne gelince ya da klavye odağındayken. */
@@ -148,7 +162,17 @@
 .fleet-note button, .kart-alt button { white-space: normal; overflow-wrap: anywhere; height: auto; min-height: 32px; }
 
 /* Ayarlar */
-.settings { width: 100%; max-width: 760px; gap: 26px; }
+.settings { width: 100%; max-width: 980px; gap: 22px; }
+.settings-body { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 28px; align-items: start; }
+.settings-nav { position: sticky; top: 0; display: grid; gap: 2px; }
+.settings-link { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; font: inherit; font-weight: 500; text-align: left; color: var(--fg-dim); background: none; border: 0; border-radius: var(--radius); cursor: pointer; text-shadow: inherit; white-space: nowrap; }
+.settings-link:hover { color: var(--fg); background: var(--flat); }
+.settings-link.is-on { color: var(--fg); background: var(--pill); box-shadow: var(--pill-shadow); }
+.settings-main { display: grid; gap: 26px; min-width: 0; }
+.set-line { display: flex; align-items: center; gap: 12px; padding: 10px 0; min-width: 0; }
+.set-line + .set-line { border-top: 1px solid var(--line-soft); }
+.set-line .set-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.set-line .btn { flex: none; }
 .settings .section-title { font-size: 16px; color: var(--fg); margin-bottom: 12px; }
 .set-row { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: center; padding: 8px 0; }
 /* Oturum seçenekleri: uzun açıklama sola, tek düğme sağa. */
@@ -171,6 +195,9 @@
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
   .tile:nth-child(odd) { border-left: 0; padding-left: 0; }
   .set-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .settings-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .settings-nav { position: static; display: flex; gap: 4px; overflow: auto hidden; scrollbar-width: none; }
+  .settings-link { flex: none; }
   .set-ctl { flex-wrap: wrap; }
   .font-row, .set-ctl .seg { max-width: 100%; }
 }

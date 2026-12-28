@@ -21,6 +21,7 @@ function LoginButtons({ servers, onLogin }: { servers: readonly UnreadServer[]; 
   const t = useT();
   return servers.map(({ target, name }) => (
     <button type="button" className="btn btn-ghost" key={target} data-testid={`login-${target}`} onClick={() => onLogin(name)}>
+      <LineIcon name="lock" />
       {t("fleet.sign_in", { name })}
     </button>
   ));
@@ -62,7 +63,7 @@ export function FleetResults({ rows, loading, unread, id, icon, empty, onLogin =
         </div>
       ) : null}
       {onServers && (state === "empty" || state === "unreachable") ? (
-        <button type="button" className="btn btn-ghost" onClick={onServers}>{t("fleet.view_servers")}</button>
+        <button type="button" className="btn btn-ghost" onClick={onServers} data-testid="fleet-view-servers"><LineIcon name="server" />{t("fleet.view_servers")}</button>
       ) : null}
     </div>
   );

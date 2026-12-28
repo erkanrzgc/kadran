@@ -4,6 +4,7 @@ import { AuditTable } from "../components/AuditTable.tsx";
 import { ChainCard } from "../components/ChainCard.tsx";
 import { KeyValues } from "../components/KeyValues.tsx";
 import type { Profile } from "../bridge.ts";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { ResourcePanel } from "../components/ResourcePanel.tsx";
 import { SignInCard } from "../components/SignInCard.tsx";
 import { Sparkline } from "../components/Sparkline.tsx";
@@ -17,6 +18,7 @@ import { diskUsedPercent } from "../lib/fleet.ts";
 import { formatTime, humanBytes, humanDuration } from "../lib/format.ts";
 import { providerView } from "../lib/providers.ts";
 import { statusMetaKeys } from "../lib/health.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 /** Coolify'daki gibi: açıkken her 10 saniyede yenile. Varsayılan kapalı. */
 const LIVE_INTERVAL_MS = 10_000;
@@ -100,6 +102,7 @@ export function StatusScreen({ server, profile, revision, onEdit, onSeeAll }: { 
             </span>
           ) : null}
           <button type="button" className="btn btn-primary" disabled={server.state.verifying} onClick={() => void server.verifyChains()} data-testid="verify">
+            <LineIcon name="shield" />
             {server.state.verifying ? t("topbar.verifying") : t("topbar.verify")}
           </button>
         </div>
@@ -134,7 +137,7 @@ export function StatusScreen({ server, profile, revision, onEdit, onSeeAll }: { 
       <section className="panel">
         <div className="panel-head">
           <h2 className="section-title">{t("status.connection")}</h2>
-          <button type="button" className="btn btn-ghost" disabled={!profile} onClick={() => onEdit(target)} data-testid="server-edit">{t("fleet.edit")}</button>
+          <button type="button" className="btn btn-ghost" disabled={!profile} onClick={() => onEdit(target)} data-testid="server-edit"><LineIcon name="edit" />{t("fleet.edit")}</button>
         </div>
         <div className="well">
           <KeyValues
@@ -159,9 +162,7 @@ export function StatusScreen({ server, profile, revision, onEdit, onSeeAll }: { 
               <i className={live ? "live-dot is-on" : "live-dot"} aria-hidden="true" />
               {t("status.live")}
             </label>
-            <button type="button" className="btn btn-ghost" disabled={refreshing} onClick={() => void reload()} data-testid="refresh">
-              {t("status.refresh")}
-            </button>
+            <RefreshButton disabled={refreshing} onClick={() => void reload()} testId="refresh" />
           </div>
         </div>
         <div className="well">

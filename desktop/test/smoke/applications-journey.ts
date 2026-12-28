@@ -1,0 +1,261 @@
+import { click, evaluate, expect, fill, noHorizontalOverflow, q, screenshot, waitFor, type Page } from "./page.ts";
+
+const id = (name: string) => `[data-testid="${name}"]`;
+const row = (place: string, name = "hello") => id("fleet-app-row") + `[data-place="${place}"][data-name="${name}"]`;
+const test = "server:fake@test";
+const locked = "server:fake@totp";
+const detail = q(id("sites-detail"));
+
+// Ağ ve tarayıcı açma yok. Yalnız bu yolculuk boyunca Wails çağrılarını kaydet.
+// Liste, geçmiş, günlük ve platform okumaları duman ikilisinden gelir.
+export async function installSites(win: Page) {
+  await evaluate(win, `(() => {
+    const go = window.go.bridge.Bridge;
+    const calls = window.siteCalls = [];
+    const original = {};
+    const stub = (name, fn) => {
+      original[name] = go[name];
+      go[name] = async (...args) => { calls.push([name, ...args]); return fn(...args); };
+    };
+    window.restoreSites = () => { Object.assign(go, original); delete window.siteCalls; delete window.restoreSites; };
+    stub("AppsOverview", async target => {
+      const result = await original.AppsOverview(target);
+      if (target === "fake@test") Object.assign(result.apps[0], { domain: "hello.example.org" }, window.siteChange);
+      return result;
+    });
+    stub("FleetSnapshot", target => {
+      if (window.siteChange && target === "fake@test") return {};
+      if (target !== "fake@totp") return original.FleetSnapshot(target);
+      const seen = new Date(Date.now() - 7260000).toISOString();
+      return { apps: { seen, rows: [{ name: "hello", domain: "old.example.org", branch: "old",
+        repository: "saved", replicas: 2, releaseCount: 0 }] },
+        databases: { seen, rows: [{ id: "hello", engine: "redis", state: "running", memory: "4194304", last: { name: "20261226T223000Z", size: "4096" } }] },
+        alarms: { seen, rows: [{ kind: "disk_low", target: "hello", severity: "ALARM_SEVERITY_CRITICAL", since_unix: "1766900000" }] } };
+    });
+    stub("CheckSite", () => window.sitesDown ? { state: "no_answer", durationMs: 5000 }
+      : { state: "open", durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });
+    for (const name of ["OpenVercel", "OpenRailway"]) stub(name, () => null);
+    stub("OpenApp", () => { if (window.noBrowser) throw new Error("no browser"); });
+    stub("AppDeploy", () => ({ cancelled: true }));
+    stub("AppRollback", () => ({ app_id: "hello", from_release_id: "r2", to_release_id: "r1", recreated: false }));
+    for (const name of ["AppLogs", "BackupsList"]) stub(name, (...args) => original[name](...args));
+    stub("AppGet", async (...args) => {
+      const value = await original.AppGet(...args);
+      if (window.holdSite && args[0] === "fake@root" && args[1] === "hello") {
+        value.releases[0].commit_sha = "f".repeat(40);
+        await new Promise(resolve => { window.releaseSite = resolve; });
+      }
+      return value;
+    });
+  })()`);
+}
+
+async function called(win: Page, ...args: (string | number)[]) {
+  await waitFor(win, `window.siteCalls.some(c => JSON.stringify(c) === ${JSON.stringify(JSON.stringify(args))})`, args.join(" "));
+}
+
+async function choose(win: Page, place: string, name = "hello") {
+  await waitFor(win, q(row(place, name)), "row " + place);
+  await click(win, row(place, name));
+  await waitFor(win, `${detail}?.dataset.place === "${place}" && ${detail}.dataset.name === "${name}"`, "selected " + place);
+}
+
+async function lateHistory(win: Page) {
+  await choose(win, test);
+  await evaluate(win, "window.holdSite = true");
+  await choose(win, "server:fake@root");
+  await waitFor(win, "window.releaseSite", "delayed history");
+  await choose(win, test);
+  const history = q(id("sites-history"));
+  await waitFor(win, `${history}?.textContent.includes("bbbbbbb")`, "current server history");
+  await evaluate(win, "(() => { window.releaseSite(); delete window.releaseSite; delete window.holdSite; })()");
+  await evaluate(win, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+  expect(await evaluate<boolean>(win, `!${history}.textContent.includes("fffffff") && ${detail}.dataset.place === "${test}"`),
+    "delayed reply replaced the current application");
+}
+
+/** Onay kutusu açıkken uygulama değişirse eski bilgiye verilmiş onay geçersizdir. */
+async function staleConfirmation(win: Page) {
+  const reread = (change: object | null) =>
+    evaluate(win, `void (window.siteCalls.length = 0, window.siteChange = ${JSON.stringify(change)}, ${q(id("sites-refresh"))}.click())`);
+  const restored = async () => {
+    await reread(null);
+    await waitFor(win, `${q(id("sites-rollback"))}?.disabled === false && ${detail}.querySelector(".sites-source")?.textContent.includes("main")`, "the application as before");
+  };
+  const newer = { time: "2026-10-12T12:00:00Z", state: "built", commit: "ccccccc" };
+  const changes: [string, object][] = [["rollback", { state: "inactive", live: null }], ["rollback", { live: newer }], ["deploy", { branch: "release" }], ["deploy", { state: "failed" }]];
+  for (const [kind, change] of changes) {
+    await click(win, id("sites-" + kind));
+    await waitFor(win, q(id("operation-dialog")), kind + " dialog");
+    await reread(change);
+    await waitFor(win, `!${q(id("operation-dialog"))} && ${q(id("sites-changed"))}`, `an old ${kind} confirmation closes: ${JSON.stringify(change)}`);
+    // Açık günlük, canlı sürüm değişince yeniden okunur.
+    if ("live" in change) await called(win, "AppLogs", "fake@test", "hello", 100);
+    await restored();
+  }
+  // Eski adresin açılamadı uyarısı yeni adreste kalmaz.
+  await evaluate(win, "window.noBrowser = true");
+  await click(win, id("sites-open"));
+  await waitFor(win, q(id("sites-open-failed")), "the browser did not open");
+  await evaluate(win, "delete window.noBrowser");
+  await reread({ domain: "new.example.org" });
+  await waitFor(win, `${detail}.textContent.includes("new.example.org") && !${q(id("sites-open-failed"))}`, "the warning goes with its address");
+  await restored();
+}
+
+async function serverActions(win: Page, theme: string) {
+  await choose(win, test);
+  await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "site answer time");
+  await called(win, "CheckSite", "fake@test", "hello", "hello.example.org");
+  await called(win, "AppGet", "fake@test", "hello");
+  await waitFor(win, `${q(id("sites-live"))}?.textContent.includes("bbbbbbb") &&
+    ${q(id("sites-last"))}?.textContent.includes("eeeeeee") && ${detail}.textContent.includes("Postgres")`, "live versus failed");
+  await noHorizontalOverflow(win, "Applications " + theme);
+  await screenshot(win, "applications-" + theme);
+  await click(win, id("sites-open"));
+  await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
+  await click(win, id("sites-logs"));
+  await called(win, "AppLogs", "fake@test", "hello", 100);
+  await waitFor(win, `${q(id("app-logs"))}?.textContent.includes("Serving traffic")`, "application logs");
+  await click(win, id("logs-refresh"));
+  await waitFor(win, 'window.siteCalls.filter(c => c[0] === "AppLogs").length === 2', "refresh logs");
+  await click(win, id("sites-deploy"));
+  await waitFor(win, q(id("operation-cancel")), "cancel deployment");
+  // Liste arkada yenilenirken açık onay kutusu ve yazılan ad kaybolmaz; geçmiş yeniden okunur.
+  await fill(win, id("operation-confirmation"), "hel");
+  await evaluate(win, `void (window.siteCalls.length = 0, ${q(id("sites-refresh"))}.click())`);
+  await called(win, "AppsOverview", "fake@test");
+  await called(win, "AppGet", "fake@test", "hello");
+  await waitFor(win, `${q(id("sites-live"))}?.textContent.includes("bbbbbbb")`, "history after a refresh");
+  expect(await evaluate<boolean>(win, `${q(id("operation-confirmation"))}?.value === "hel"`), "a refresh closed the open dialog");
+  await click(win, id("operation-cancel"));
+  expect(await evaluate<boolean>(win, '!window.siteCalls.some(c => c[0] === "AppDeploy")'), "cancel sent deployment");
+  await staleConfirmation(win);
+  for (const kind of ["deploy", "rollback"]) {
+    await click(win, id("sites-" + kind));
+    await waitFor(win, q(id("operation-confirmation")), kind + " dialog");
+    await fill(win, id("operation-confirmation"), "hello");
+    await click(win, id("operation-submit"));
+    const deploy = kind === "deploy";
+    await called(win, deploy ? "AppDeploy" : "AppRollback", "fake@test", "hello", deploy ? "main" : "hello");
+    await waitFor(win, `${q(id("sites-result"))}?.textContent.includes("${deploy ? "Cancelled" : "Rollback completed"}")`, kind);
+    await choose(win, test);
+  }
+  await click(win, id("sites-settings"));
+  await waitFor(win, `${q(id("app-tab-configuration"))}?.getAttribute("aria-current") === "page" && ${q(id("tab-fake@test"))}?.classList.contains("is-on")`, "Settings opens the settings of that application");
+  expect((await evaluate<string>(win, "document.querySelector('main').textContent")).includes("hello"), "another application opened");
+  // İstek bir kez geçerli: aynı sayfa sonra listeyle açılır.
+  await click(win, id("nav-backups"));
+  await click(win, id("nav-apps"));
+  await waitFor(win, `${q(id("app-card-hello"))} && !${q(id("app-tab-configuration"))}`, "the server's list on the next visit");
+}
+
+/** Saklanan liste silinince sayfalardaki kopyası da gider. */
+async function forgotten(win: Page) {
+  await click(win, id("nav-settings"));
+  await click(win, id("settings-security"));
+  await waitFor(win, `${q(id("stored-clear"))} && !${q(id("stored-clear"))}.disabled`, "stored list settings");
+  await click(win, id("stored-clear"));
+  await waitFor(win, `${q(id("toast"))}?.textContent.includes("stored list is deleted")`, "stored list cleared");
+  await click(win, id("rail-apps"));
+  await waitFor(win, `${q(row(test))} && !${q(row(locked))}`, "a deleted list left its rows on the page");
+  await click(win, id("rail-alarms"));
+  await waitFor(win, q(id("screen-fleet-alarms")), "alarms page");
+  expect(await evaluate<boolean>(win, `!${q(id("fleet-alarm-stored"))}`), "a deleted list left its alarms on the page");
+  await click(win, id("rail-apps"));
+  await click(win, id("sites-refresh"));
+  await waitFor(win, q(row(locked)), "stored rows after the next read");
+}
+
+async function login(win: Page, button: string) {
+  const input = id("console-input");
+  await click(win, id(button));
+  await waitFor(win, `${q(input)}?.value === "login" && ${q(id("console-prompt"))}?.textContent.includes("totp ›")`, "sign in " + button);
+  await fill(win, input, "");
+  await click(win, id("console-close"));
+}
+
+async function stored(win: Page, theme: string) {
+  await click(win, id("rail-apps"));
+  await waitFor(win, q(id("login-fake@totp")), "sign-in notice");
+  await login(win, "login-fake@totp");
+  await choose(win, locked);
+  await waitFor(win, `${detail}.textContent.includes("Seen 2 hours ago") && ${detail}.textContent.includes("Redis")`, "stored data");
+  for (const kind of ["deploy", "rollback", "logs", "settings"]) await login(win, "sites-" + kind);
+  expect(await evaluate<boolean>(win, `!window.siteCalls.some(([method, target]) => target === "fake@totp" &&
+    ["AppGet","AppDeploy","AppRollback","AppLogs"].includes(method))`), "locked actions contacted server");
+  await evaluate(win, "window.sitesDown = true");
+  await click(win, id("sites-refresh"));
+  await waitFor(win, q(id("sites-offline")), "refresh and all sites offline");
+  await evaluate(win, "window.sitesDown = false");
+  await win.resize(760, 520);
+  await waitFor(win, "Math.abs(innerWidth - 760) <= 1", "narrow applications");
+  if (await evaluate<boolean>(win, `Boolean(${q(id("sites-back"))})`)) await click(win, id("sites-back"));
+  await noHorizontalOverflow(win, "Applications list narrow");
+  await choose(win, test);
+  await noHorizontalOverflow(win, "Applications details narrow");
+  await screenshot(win, "applications-narrow-" + theme);
+  await click(win, id("sites-back"));
+  await waitFor(win, `document.activeElement === ${q(row(test))} && !${detail}`, "back to selected application");
+  await win.resize(1280, 820);
+  await waitFor(win, "innerWidth >= 1050", "wide applications");
+}
+
+async function filters(win: Page) {
+  const select = q(id("sites-place"));
+  await evaluate(win, `(() => { ${select}.value = "${test}"; ${select}.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await waitFor(win, 'document.querySelectorAll(".sites-row").length === 2', "place filter");
+  await evaluate(win, `(() => {
+    const first = document.querySelector(".sites-row");
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+  })()`);
+  await waitFor(win, `document.activeElement === document.querySelectorAll(".sites-row")[1] &&
+    ${detail}?.dataset.name === document.activeElement.dataset.name`, "keyboard selection");
+  await fill(win, id("sites-search"), "hello.example.org");
+  await waitFor(win, `document.querySelectorAll(".sites-row").length === 1 && ${q(row(test))}`, "address filter");
+  await fill(win, id("sites-search"), "no-such-site-xyz");
+  await waitFor(win, q(id("sites-servers")), "no results");
+  await click(win, id("sites-servers"));
+  await waitFor(win, q(id("screen-servers")), "servers button");
+}
+
+async function platforms(win: Page) {
+  for (const vercel of [true, false]) {
+    await click(win, id("rail-apps"));
+    await choose(win, vercel ? "vercel" : "railway", vercel ? "demo.site" : "web");
+    await click(win, id("sites-open"));
+    await called(win, vercel ? "OpenVercel" : "OpenRailway", vercel ? "demo.site" : "shop/production/web");
+    await click(win, id("sites-platform"));
+    await waitFor(win, q(id(vercel ? "vc-refresh" : "rw-refresh")), "platform page");
+  }
+}
+
+export async function applicationsJourney(win: Page, theme: string) {
+  const narrow = await evaluate<boolean>(win, "innerWidth < 1050");
+  if (narrow) {
+    await win.resize(1280, 820);
+    await waitFor(win, "innerWidth >= 1050", "wide applications");
+  }
+  await installSites(win);
+  try {
+    await click(win, id("rail-apps"));
+    // Liste açılışta okundu; sahte köprüyle yeniden okunsun.
+    await waitFor(win, q(id("sites-refresh")), "applications page");
+    await click(win, id("sites-refresh"));
+    await lateHistory(win);
+    await serverActions(win, theme);
+    await stored(win, theme);
+    await forgotten(win);
+    await filters(win);
+    await platforms(win);
+    await click(win, id("nav-settings"));
+    await waitFor(win, q(id("screen-settings")), "settings after applications");
+  } finally {
+    await evaluate(win, "(() => { window.releaseSite?.(); delete window.releaseSite; delete window.holdSite; window.restoreSites(); delete window.sitesDown; })()");
+    if (narrow) {
+      await win.resize(760, 520);
+      await waitFor(win, "Math.abs(innerWidth - 760) <= 1", "restore narrow window");
+    }
+  }
+}

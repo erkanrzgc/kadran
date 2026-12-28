@@ -78,6 +78,9 @@ type Dispatcher struct {
 	// milisaniye ekler ve GUI hissedilir biçimde yavaşlar.
 	mu    sync.Mutex
 	conns map[string]*client.Client
+	// closed: Close'dan sonra gelen çağrı yeni bir ssh süreci başlatmaz; onu
+	// kapatacak kimse kalmamıştır.
+	closed bool
 
 	// serversMu, servers.* çağrılarını sıraya koyar (servers.go).
 	serversMu sync.Mutex
@@ -96,7 +99,7 @@ type targetParams struct {
 // Dispatch, bir yöntemi çalıştırır. Sonuç JSON'a çevrilebilir bir değerdir.
 func (d *Dispatcher) Dispatch(ctx context.Context, method string, params json.RawMessage) (any, *Error) {
 	switch method {
-	case "databases.list", "databases.backups", "apps.list", "apps.get", "apps.create", "apps.update", "apps.delete", "apps.deploy", "apps.rollback", "apps.logs", "alarms.list", "backups.list", "backups.create":
+	case "apps.overview", "databases.list", "databases.backups", "apps.list", "apps.get", "apps.create", "apps.update", "apps.delete", "apps.deploy", "apps.rollback", "apps.logs", "alarms.list", "backups.list", "backups.create":
 		return d.dispatchManagement(ctx, method, params)
 	case "github.status", "github.connect", "github.disconnect":
 		return d.dispatchGitHub(ctx, method, params)
@@ -291,6 +294,9 @@ func (d *Dispatcher) connFor(ctx context.Context, rawTarget string) (*client.Cli
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	if d.closed {
+		return nil, errors.New("the app is closing")
+	}
 	if conn, ok := d.conns[key]; ok {
 		return conn, nil
 	}
@@ -339,6 +345,7 @@ func (d *Dispatcher) Close() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	d.closed = true
 	for key, conn := range d.conns {
 		_ = conn.Close()
 		delete(d.conns, key)

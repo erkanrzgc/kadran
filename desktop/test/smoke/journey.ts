@@ -12,109 +12,66 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
+import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, press, q, screenshot, text, waitFor } from "./page.ts";
+import { settingsJourney } from "./settings-journey.ts";
+import { applicationsJourney } from "./applications-journey.ts";
+import { recordClicks, unclicked } from "./button-inventory.ts";
+import { buttonsJourney } from "./buttons-journey.ts";
+import { databaseJourney } from "./databases-journey.ts";
+import { overviewJourney } from "./overview-journey.ts";
+import { searchJourney } from "./search-journey.ts";
 import { railwayJourney } from "./railway-journey.ts";
 import { vercelJourney } from "./vercel-journey.ts";
-import { consoleJourney, type ConsoleBox } from "./console-journey.ts";
-
-/** Pencereye ulaşan taraf: değerlendirme, ekran görüntüsü ve boyut. */
-export interface Page {
-  evaluate(code: string): Promise<unknown>;
-  screenshot(name: string): Promise<void>;
-  resize(width: number, height: number): Promise<void>;
-  /** Konsolun şimdiye dek istediği onay kutuları (sahte Host kaydı). */
-  boxes(): Promise<ConsoleBox[]>;
-}
-
-const ROOT_POLL_MS = 100;
-const ROOT_TIMEOUT_MS = 15_000;
+import { consoleJourney } from "./console-journey.ts";
 
 /** CLI'ın ortak listeye yazmasının taklidi: sahte sunucunun dosyasına yazar. */
-function writeSharedServers(change: (servers: unknown[]) => unknown[]): void {
+/** Windows, o an okunan dosyanın üstüne taşımayı reddeder; gerçek araç da yeniden dener. */
+async function replaceFile(from: string, to: string): Promise<void> {
+  for (let left = 20; ; left--) {
+    try {
+      return renameSync(from, to);
+    } catch (err) {
+      if (left === 0) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+}
+
+async function writeSharedServers(change: (servers: unknown[]) => unknown[]): Promise<void> {
   const file = process.env.KADRAN_FAKE_SERVERS_FILE;
   if (!file) throw new Error("KADRAN_FAKE_SERVERS_FILE is not set");
   const body = JSON.parse(readFileSync(file, "utf8")) as { version: number; servers: unknown[] };
-  writeFileSync(file, JSON.stringify({ ...body, servers: change(body.servers) }));
+  // Gerçek araç gibi: yanına yaz, üstüne taşı. Yerinde yazınca okuyan yarım dosya görebiliyordu.
+  writeFileSync(`${file}.new`, JSON.stringify({ ...body, servers: change(body.servers) }));
+  await replaceFile(`${file}.new`, file);
 }
 
-const EVALUATE_TIMEOUT_MS = 30_000;
-
-/** Sınırlı: takılan arayüz testi sonsuza dek asmaz, neyin takıldığını söyleyerek düşer. */
-export async function evaluate<T>(win: Page, code: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`renderer did not answer: ${code.slice(0, 120)}`)), EVALUATE_TIMEOUT_MS);
-  });
-  try {
-    return (await Promise.race([win.evaluate(code), timeout])) as T;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * waitForRoot: React kökü bir IPC gidiş-dönüşünden SONRA çizilebilir
- * (main.tsx görünümü yükleyip öyle render edecek), bu yüzden tek bir
- * anlık yoklama yerine sınırlı süre yoklanır.
- */
-export async function waitForRoot(win: Page): Promise<boolean> {
-  const probe = "Boolean(document.querySelector('[data-testid=\"app\"]'))";
-  const deadline = Date.now() + ROOT_TIMEOUT_MS;
-  for (;;) {
-    if (await evaluate<boolean>(win, probe)) return true;
-    if (Date.now() >= deadline) return false;
-    await new Promise((resolve) => setTimeout(resolve, ROOT_POLL_MS));
-  }
-}
-
-export const q = (selector: string): string => `document.querySelector(${JSON.stringify(selector)})`;
-
-export async function waitFor(win: Page, expr: string, label: string, timeoutMs = 15_000): Promise<void> {
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until) {
-    if (await evaluate<boolean>(win, `Boolean(${expr})`)) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`timed out waiting for ${label}`);
-}
-
-/**
- * Kullanıcı gibi tıklar: öğe görünür olmalı ve tıklama noktasında üstte o olmalı.
- * el.click() tek başına display:none düğmeye de, bildirimin altındakine de basardı.
- */
-export async function click(win: Page, selector: string): Promise<void> {
-  const result = await evaluate<string>(win, `(() => {
-    const el = ${q(selector)};
-    if (!el) return "not found";
-    el.scrollIntoView({ block: "center", inline: "center" });
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0) return "not visible";
-    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!top || !(el === top || el.contains(top) || top.contains(el))) return "covered by " + (top ? top.className || top.tagName : "nothing");
-    el.click();
-    return "";
+/** Hiç uygulama satırı yokken yenilemek bilinen sorunu gizlemez, "her şey yolunda" yazmaz. */
+async function emptyFleetRefresh(win: Page): Promise<void> {
+  const needs = q('[data-testid="overview-needs"]');
+  await evaluate(win, `(() => {
+    const go = window.go.bridge.Bridge;
+    const { AppsOverview, VercelProjects, RailwayServices } = go;
+    const held = window.heldOverviews = [];
+    window.freeOverview = () => { Object.assign(go, { AppsOverview, VercelProjects, RailwayServices }); held.forEach((done) => done()); };
+    go.VercelProjects = async () => ({ projects: [], incomplete: false });
+    go.RailwayServices = async () => ({ services: [], incomplete: false });
   })()`);
-  if (result) throw new Error(`${result}: ${selector}`);
-}
-
-async function text(win: Page, selector: string): Promise<string> {
-  return evaluate<string>(win, `${q(selector)}?.textContent ?? ""`);
-}
-
-export async function fill(win: Page, selector: string, value: string): Promise<void> {
-  const ok = await evaluate<boolean>(win, `(() => { const el = ${q(selector)}; if (!el) return false; const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, "value").set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
-  if (!ok) throw new Error(`not found: ${selector}`);
-}
-
-export async function noHorizontalOverflow(win: Page, label: string): Promise<void> {
-  const offenders = await evaluate<string[]>(win, `(() => { const nodes = [...document.querySelectorAll('.app, .main, .stage, .rail, .panel, .table-wrap, .settings, .resource-card, .kart, .operation-dialog')]; return nodes.filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1).map((el) => el.className + ':' + el.scrollWidth + '>' + el.clientWidth); })()`);
-  expect(offenders.length === 0, `${label} horizontal overflow: ${offenders.join(", ")}`);
-}
-
-/** İki çizim karesi bekler: boyut izleyicileri ve rAF işleri o karelerde çalışır. */
-async function nextFrames(win: Page): Promise<void> {
-  await evaluate(win, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+  try {
+    await click(win, '[data-testid="rail-overview"]');
+    await click(win, '[data-testid="overview-refresh"]');
+    await waitFor(win, `${q('[data-testid="overview-apps"] strong')}?.textContent === "0 / 0" && ${needs}?.textContent.includes("totp needs a sign-in")`, "a fleet without applications");
+    await evaluate(win, `void (window.go.bridge.Bridge.AppsOverview = (() => { const read = window.go.bridge.Bridge.AppsOverview;
+      return async (...args) => { await new Promise((done) => window.heldOverviews.push(done)); return read(...args); }; })())`);
+    await click(win, '[data-testid="overview-refresh"]');
+    await waitFor(win, `window.heldOverviews.length > 0 && ${q('[data-testid="overview-apps"] strong')}?.textContent === "…"`, "a refresh in progress");
+    expect(await evaluate<boolean>(win, `Boolean(${needs}?.textContent.includes("totp needs a sign-in"))`), "refreshing hides a known problem");
+  } finally {
+    await evaluate(win, "(() => { window.freeOverview(); delete window.freeOverview; delete window.heldOverviews; })()");
+  }
+  await click(win, '[data-testid="overview-refresh"]');
 }
 
 async function signInShot(win: Page, theme: string): Promise<void> {
@@ -135,12 +92,6 @@ async function signInShot(win: Page, theme: string): Promise<void> {
   await screenshot(win, "sign-in-" + theme);
   await click(win, '[data-testid="nav-settings"]');
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings after the sign-in card");
-}
-
-export async function screenshot(win: Page, name: string): Promise<void> {
-  // A DOM update can precede its compositor frame.
-  await nextFrames(win);
-  await win.screenshot(name);
 }
 
 /**
@@ -183,35 +134,6 @@ export async function checkWordmark(win: Page): Promise<void> {
   expect(mark.offPanel <= 2, `wordmark is not 16px below the panel top: ${mark.offPanel}px off`);
 }
 
-async function databaseJourney(win: Page, theme: string) {
-  const card = '[data-testid="db-fake@test-hello-db"]';
-  const input = '[data-testid="console-input"]';
-  await click(win, '[data-testid="rail-databases"]');
-  await waitFor(win, q(card), "Postgres card");
-  await noHorizontalOverflow(win, "database cards " + theme);
-  await screenshot(win, "databases-" + theme);
-  if (theme === "light") {
-    const more = card + " .db-more > button";
-    await click(win, more);
-    await waitFor(win, q(".db-menu"), "More opened");
-    await evaluate(win, `${q(more)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
-    await waitFor(win, `!${q(".db-menu")} && document.activeElement === ${q(more)}`, "Escape returns focus");
-    await click(win, '[data-testid="db-new"]');
-    await waitFor(win, `${q("dialog select:last-of-type")} && document.querySelectorAll("dialog select")[2]?.value === "redis"`, "existing engine excluded");
-    await click(win, 'dialog button[type="button"]');
-    await click(win, card + ' [data-testid="db-backups"]');
-    const restore = card + ' [data-testid="db-restore"]';
-    await waitFor(win, q(restore), "database backup");
-    await noHorizontalOverflow(win, "database backups at 760x520");
-    await click(win, restore);
-    await waitFor(win, `${q(input)}?.value === "db restore hello 20261226T223000Z" && ${q('[data-testid="console-prompt"]')}.textContent.includes("fake ›")`, "restore prepared on fake");
-    await fill(win, input, "");
-    await click(win, '[data-testid="console-close"]');
-  }
-  await click(win, '[data-testid="nav-settings"]');
-  await waitFor(win, q('[data-testid="screen-settings"]'), "settings after databases");
-}
-
 /**
  * Duman testinde yerel malzeme kapalı: cam çerçeve opak düşer. Kayıtlı eski cam
  * teması açığa döner; iki tema da ana sürece ulaşır, içerik iki temada da opak
@@ -237,6 +159,8 @@ async function themeJourney(win: Page): Promise<void> {
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow database window");
   await databaseJourney(win, "light");
+  await applicationsJourney(win, "light");
+  await overviewJourney(win, "light");
   await vercelJourney(win, "light");
   await railwayJourney(win, "light");
   await win.resize(1280, 820);
@@ -250,57 +174,24 @@ async function themeJourney(win: Page): Promise<void> {
   await waitFor(win, `${root}.dataset.focused === "true"`, "window focus is tracked");
 }
 
-async function dismissToasts(win: Page): Promise<void> {
-  await evaluate(win, `document.querySelectorAll(".toast-close").forEach((b) => b.click())`);
-}
-
 /**
- * openServer: kullanıcı gibi Sunucular ekranındaki karta basar. Ekranda değilse
- * önce oraya döner; sekmeden değil karttan açmak kart testid'lerini de sınar.
- */
-export async function openServer(win: Page, target: string): Promise<void> {
-  const card = `[data-testid="server-${target}"]`;
-  if (!(await evaluate<boolean>(win, `Boolean(${q(card)})`))) await click(win, '[data-testid="rail-servers"]');
-  await waitFor(win, q(card), `card ${target}`);
-  await click(win, card);
-}
-
-/** Önce listeye dön: önceki sekmenin rozeti sayılmasın. */
-export async function openHealthy(win: Page, target: string): Promise<void> {
-  if (!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="screen-servers"]')})`))) await click(win, '[data-testid="rail-servers"]');
-  const card = `[data-testid="server-${target}"]`;
-  await waitFor(win, q(card), `card ${target}`);
-  await evaluate(win, `(() => {
-    const watch = window.healthWatch = new MutationObserver(() => {
-      if (${q('[data-testid="health"]')}?.textContent === "Healthy") watch.seen = true;
-    });
-    watch.observe(document, { childList: true, subtree: true, characterData: true });
-  })()`);
-  try {
-    await click(win, card);
-    await waitFor(win, "window.healthWatch.seen === true", `healthy pill for ${target}`);
-  } finally {
-    await evaluate(win, "(() => { window.healthWatch.disconnect(); delete window.healthWatch; })()");
-  }
-}
-
-/**
- * Düz üst çubuk: içerik altından başlar; filo ekranında yol ve tek sekme yok
- * (sayfa adı başlıkta), pencere düğmeleri sağ köşede.
+ * Düz üst çubuk: içerik altından başlar, sayfa ve sunucu adı çubukta tekrarlanmaz
+ * (yalnız sekmede), pencere düğmeleri sağ köşede.
  */
 async function checkTopBar(win: Page): Promise<void> {
   const box = await evaluate<{ bar: number; stage: number; right: number; buttons: number }>(win, `({ bar: ${q(".topbar")}.getBoundingClientRect().bottom, stage: ${q(".stage")}.getBoundingClientRect().top, right: ${q(".topbar")}.getBoundingClientRect().right, buttons: ${q(".win-btns")}.getBoundingClientRect().right })`);
   expect(box.stage >= box.bar, `content starts under the top bar: ${box.stage} < ${box.bar}`);
   expect(Math.abs(box.right - box.buttons) <= 1, `window buttons are not in the corner: ${box.buttons} vs ${box.right}`);
-  expect(!(await evaluate<boolean>(win, `Boolean(${q(".topbar .crumbs")})`)), "fleet top bar repeats the page name");
-  const tabs = await evaluate<number>(win, `document.querySelectorAll(".topbar .tab").length`);
-  expect(tabs !== 1, "top bar shows a lone tab");
+  const outside = await evaluate<string>(win, `(() => { const bar = ${q(".topbar")}.cloneNode(true); bar.querySelectorAll(".tabs").forEach((el) => el.remove()); return bar.textContent.trim(); })()`);
+  expect(outside === "", `the top bar repeats a name: ${outside}`);
 }
 
 /** Sunucular: gerçek çağrılardan kartlar; okunamayan hiçbir şey "yok" sayılmaz. */
 async function fleetJourney(win: Page): Promise<void> {
   const card = (target: string) => q(`[data-testid="card-${target}"]`);
-  await waitFor(win, q('[data-testid="screen-servers"]'), "servers screen is the home screen");
+  await waitFor(win, q('[data-testid="screen-overview"]'), "overview is the home screen");
+  await click(win, '[data-testid="rail-servers"]');
+  await waitFor(win, q('[data-testid="screen-servers"]'), "servers from the sidebar");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="rail-dashboard"]')})`)), "the removed dashboard is back in the sidebar");
   await checkTopBar(win);
   await waitFor(win, `${card("fake@test")}?.dataset.state === "ready"`, "ready card");
@@ -332,10 +223,10 @@ async function fleetJourney(win: Page): Promise<void> {
   // Eski profil listesi açılışta ortak listeye taşındı (yukarıdaki kartlar onu
   // okudu); CLI'da eklenen sunucu pencere odağa gelince kart olarak çıkar,
   // silinen de kaybolur.
-  writeSharedServers((servers) => [...servers, { name: "from-cli", target: "fake@cli" }]);
+  await writeSharedServers((servers) => [...servers, { name: "from-cli", target: "fake@cli" }]);
   await evaluate(win, `window.dispatchEvent(new Event("focus"))`);
   await waitFor(win, card("fake@cli"), "server added from the CLI appears on focus");
-  writeSharedServers((servers) => servers.filter((s) => (s as { target: string }).target !== "fake@cli"));
+  await writeSharedServers((servers) => servers.filter((s) => (s as { target: string }).target !== "fake@cli"));
   await evaluate(win, `window.dispatchEvent(new Event("focus"))`);
   await waitFor(win, `!${card("fake@cli")}`, "server removed from the CLI disappears on focus");
 
@@ -365,21 +256,32 @@ async function fleetJourney(win: Page): Promise<void> {
   // Sağlayıcı etiketi diske gider ve kart yerini bulur.
   await click(win, '[data-testid="card-edit-fake@verifyfail"]');
   await waitFor(win, q('[data-testid="server-dialog"]'), "server settings");
-  const pickProvider = (key: string) => evaluate(win, `(() => { const el = ${q('[data-testid="server-provider"]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "${key}"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   // Listede olmayan ad elle yazılır, düzenlemede geri gelir.
-  await pickProvider("__other__");
+  await pickProvider(win, "__other__");
   await fill(win, '[data-testid="server-provider-name"]', " My Host ");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-provider="My Host"][data-testid="card-fake@verifyfail"]')}`, "typed provider after edit");
   await click(win, '[data-testid="card-edit-fake@verifyfail"]');
   await waitFor(win, `${q('[data-testid="server-provider-name"]')}?.value === "My Host"`, "typed provider kept");
-  await pickProvider("aws");
+  await pickProvider(win, "aws");
   await waitFor(win, `!${q('[data-testid="server-provider-name"]')}`, "name field hidden for a listed provider");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-provider="aws"][data-testid="card-fake@verifyfail"]')}`, "provider after edit");
 
   // Ulaşılamayan sunucu kaydedilmez; sebep kutunun içinde, bildirimde değil.
   await click(win, '[data-testid="server-add"]');
+  // Seçici klavyeyle: ara, Escape yalnız listeyi kapatır, Enter seçer ve formu göndermez.
+  await click(win, '[data-testid="server-provider"]');
+  await fill(win, '[data-testid="provider-search"]', "hetz");
+  await screenshot(win, "provider-search");
+  await press(win, "provider-search", "Escape");
+  await waitFor(win, `!${q('[data-testid="provider-search"]')} && ${q('[data-testid="server-dialog"]')} && ${q('[data-testid="server-provider"]')}?.dataset.value === ""`, "Escape closed more than the provider list");
+  await waitFor(win, `document.activeElement === ${q('[data-testid="server-provider"]')}`, "focus returns to the provider button");
+  await click(win, '[data-testid="server-provider"]');
+  await screenshot(win, "provider-list");
+  await fill(win, '[data-testid="provider-search"]', "hetz");
+  await press(win, "provider-search", "Enter");
+  await waitFor(win, `${q('[data-testid="server-provider"]')}?.dataset.value === "hetzner"`, "Enter picks the found provider");
   await fill(win, '[data-testid="target-input"]', "fake@down");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-testid="server-error"]')}?.textContent.includes("Connection refused")`, "add failure shown in the dialog");
@@ -395,7 +297,7 @@ async function fleetJourney(win: Page): Promise<void> {
 
   // İki kilitli hedef: bilinmeyen toplam, boş tablo ve taslağın korunması.
   let saved: unknown[] = [];
-  writeSharedServers((servers) => {
+  await writeSharedServers((servers) => {
     saved = servers;
     return servers.filter((s) => (s as { target: string }).target.startsWith("fake@totp"));
   });
@@ -404,6 +306,8 @@ async function fleetJourney(win: Page): Promise<void> {
     await evaluate(win, 'window.dispatchEvent(new Event("focus"))');
     await waitFor(win, `!${card("fake@test")} && ${card("fake@totp-new")}`, "only locked profiles");
     expect(!(await text(win, '[data-testid="fleet-summary"]')).includes("application"), "unknown count shown");
+    await emptyFleetRefresh(win);
+    await click(win, '[data-testid="rail-servers"]');
     await click(win, '[data-testid="login-fake@totp"]');
     await waitFor(win, `${q(input)}?.value === "login" && !${q(input)}.readOnly && ${q('[data-testid="console-prompt"]')}.textContent.includes("totp ›")`, "login prepared for totp");
     await fill(win, input, "status");
@@ -420,19 +324,34 @@ async function fleetJourney(win: Page): Promise<void> {
     await waitFor(win, q('[data-testid="ops-failed"] [data-testid="login-fake@totp"]'), "audit retains login reason");
     await click(win, '[data-testid="rail-servers"]');
   } finally {
-    writeSharedServers(() => saved);
+    await writeSharedServers(() => saved);
     await evaluate(win, 'window.dispatchEvent(new Event("focus"))');
   }
   await waitFor(win, card("fake@flaky2"), "profiles restored");
 
   // Açık sunucuya dönüş eski değeri "Sağlıklı" bırakmaz: sunucu düştüyse sekme kapanır.
   await openHealthy(win, "fake@flaky2");
-  expect(!(await evaluate<boolean>(win, `Boolean(${q(".topbar .tabs")})`)), "one open server shows a tab strip");
+  // Tek sunucu da sekmesiyle görünür; adı ve sağlığı sunucu menüsünün başında.
+  expect((await evaluate<number>(win, `document.querySelectorAll(".topbar .tab").length`)) === 1, "one open server has no tab");
+  expect((await text(win, ".server-head")).startsWith("flaky2"), "the server menu does not name the server");
+  // Artı düğmesi açık olmayan sunucuyu açar, açık olanı saymaz.
+  await click(win, '[data-testid="switcher"]');
+  await waitFor(win, `${q('[data-testid="switch-fake@test"]')} && !${q('[data-testid="switch-fake@flaky2"]')}`, "the menu lists the servers without a tab");
+  await click(win, '[data-testid="switch-fake@test"]');
+  await waitFor(win, `${q('[data-testid="tab-fake@test"]')}?.classList.contains("is-on")`, "the menu opens a server");
+  await click(win, '[data-testid="tab-close-fake@test"]');
+  await waitFor(win, `!${q('[data-testid="tab-fake@test"]')}`, "the tab closes");
   await click(win, '[data-testid="rail-servers"]');
   await openServer(win, "fake@flaky2");
   await waitFor(win, `!${q('[data-testid="tab-fake@flaky2"]')} && ${q('[data-testid="screen-servers"]')}`, "reopened dead server left the old values");
   await waitFor(win, q('[data-testid="toast"]'), "reason for the closed tab");
   await dismissToasts(win);
+}
+
+/** Ekran kilitliyken Windows panoyu hiçbir programa açmaz. CI'da atlama yok: orada kilit de olmaz. */
+function clipboardLocked(): boolean {
+  if (process.env["CI"]) return false;
+  return execFileSync("tasklist", ["/FI", "IMAGENAME eq LogonUI.exe", "/NH"], { encoding: "utf8" }).includes("LogonUI.exe");
 }
 
 /** Windows panosunun düz metni; Copy düğmesinin gerçekten yazdığını görmek için. */
@@ -458,7 +377,9 @@ async function githubJourney(win: Page): Promise<void> {
   // korunmaz).
   // Baglanmadan ONCE okunur: PowerShell'in acilmasi saniyeler surebiliyor, kod
   // ekrani ise sahte sunucunun ikinci yoklamasinda (~6 sn) kapaniyor.
-  const before = readClipboard();
+  const locked = clipboardLocked();
+  if (locked) console.log("SKIPPED: clipboard check, the screen is locked");
+  const before = locked ? null : readClipboard();
   await click(win, '[data-testid="github-connect"]');
   await waitFor(win, `${q('[data-testid="github-code"] .tile-value')}?.textContent === "WDJB-MJHT"`, "GitHub user code");
   expect((await text(win, '[data-testid="github-open-device"]')).includes("github.com/login/device"), "device page button is missing");
@@ -466,7 +387,7 @@ async function githubJourney(win: Page): Promise<void> {
   await waitFor(win, `${q('[data-testid="github-remaining"]')}?.textContent.includes("Code expires in 1")`, "GitHub code countdown");
   await noHorizontalOverflow(win, "github code at 760x520");
   await screenshot(win, "github-code-760x520");
-  try {
+  if (before !== null) try {
     await click(win, '[data-testid="github-copy"]');
     await waitFor(win, `${q('[data-testid="github-copy"]')}?.textContent === "Copied"`, "GitHub code copied");
     expect(readClipboard() === "WDJB-MJHT", "Copy did not put the code on the clipboard");
@@ -556,8 +477,7 @@ async function managementJourney(win: Page): Promise<void> {
   // ölçülür (K-163); gizli pencerede o kare genişlik değişiminden sonra gelir.
   await nextFrames(win);
   // Dar düzende ikinci menü panelin üstüne geçer; logo yine en üstteki panele
-  // göre ölçülmeli. Windows CI'da pencere 1280 px açılmıyor: oradaki 50 px
-  // fark tam dar düzenin farkıydı (ikinci menü 42 px + 8 px boşluk).
+  // göre ölçülmeli.
   await checkWordmark(win);
   await noHorizontalOverflow(win, "configuration at 760x520");
   await evaluate(win, `${q('[data-testid="app-form"]')}.scrollIntoView({block:'start'})`);
@@ -708,10 +628,6 @@ async function rowSeqs(win: Page, tableId: string): Promise<string[]> {
   return evaluate<string[]>(win, `[...document.querySelectorAll('[data-testid="${tableId}"] [data-testid="audit-row"]')].map((r) => r.dataset.seq)`);
 }
 
-export function expect(cond: boolean, message: string): void {
-  if (!cond) throw new Error(message);
-}
-
 /**
  * journey, sahte sidecar'a (test/fixtures/fake-sidecar.mjs) karşı bir
  * kullanıcının yaptıklarını yapar ve ekranı ölçer. Konsol hataları (CSP
@@ -724,6 +640,7 @@ export async function journey(win: Page): Promise<void> {
   const fonts = await evaluate<number>(win, "window.queryLocalFonts ? queryLocalFonts().then((l) => l.length) : -1");
   expect(fonts > 0, `font list is empty or missing (${fonts}); the local-fonts permission may be denied`);
 
+  await recordClicks(win);
   await fleetJourney(win);
   await openServer(win, "fake@test");
   await waitFor(win, `${q('[data-testid="health"]')}?.textContent === "Attention required"`, "health pill");
@@ -799,11 +716,14 @@ export async function journey(win: Page): Promise<void> {
 
   await click(win, '[data-testid="nav-settings"]');
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings screen");
+  await settingsJourney(win, "light");
   await themeJourney(win);
   await databaseJourney(win, "dark");
   await signInShot(win, "dark");
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow Vercel window");
+  await applicationsJourney(win, "dark");
+  await overviewJourney(win, "dark");
   await vercelJourney(win, "dark");
   await railwayJourney(win, "dark");
   await win.resize(1280, 820);
@@ -815,11 +735,25 @@ export async function journey(win: Page): Promise<void> {
 
   // İnceleme odağı 5: Türkçe arayüzde İngilizce sunucu hatası tam ve düz metin.
   // Önceki hata bildirimleri ekranda kalmış olabilir; TÜM bildirimler aranır.
+  await evaluate(win, `void (window.realTimeout = window.setTimeout, window.toastTimers = [], window.setTimeout = (run, ms, ...rest) => { if (ms === 9000) window.toastTimers.push(run); return window.realTimeout.call(window, run, ms, ...rest); })`);
   await openServer(win, "fake@down");
   const downToast = `[...document.querySelectorAll('[data-testid="toast"] .toast-text')].find((el) => el.textContent.includes("Connection refused"))`;
   await waitFor(win, downToast, "error toast");
   const toast = await evaluate<string>(win, `${downToast}.textContent`);
   expect(toast.startsWith("Bağlanılamadı: could not connect: ssh: connect to host down"), `toast text: ${toast}`);
   expect(toast.includes("authorized_keys"), "toast text was cut");
+  // Süresi dolan eski bildirim, o anda gelen yenisini götürmez.
+  const armed = await evaluate<number>(win, "window.toastTimers.length");
+  await openServer(win, "fake@down");
+  await waitFor(win, `window.toastTimers.length > ${armed} && ${downToast}`, "a second error toast");
+  await evaluate(win, `window.toastTimers[${armed - 1}]()`);
+  await nextFrames(win);
+  expect(await evaluate<boolean>(win, `Boolean(${downToast})`), "an expired toast took the newer one with it");
+  await evaluate(win, "void (window.setTimeout = window.realTimeout, delete window.realTimeout, delete window.toastTimers)");
+  await dismissToasts(win);
+  await buttonsJourney(win);
+  await searchJourney(win);
+  const missed = await unclicked(win);
+  expect(missed.length === 0, `buttons no step has pressed: ${missed.join(", ")}`);
 }
 

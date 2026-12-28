@@ -3,24 +3,35 @@ import { railVersion, versionLabel } from "../lib/format.ts";
 import { isPlatform, type Platform } from "../lib/providers.ts";
 import type { VersionPayload } from "../lib/types.ts";
 import { BrandWordmark } from "./BrandWordmark.tsx";
+import { LineIcon } from "./LineIcon.tsx";
 import { NavButton } from "./NavButton.tsx";
 import { NavSlider } from "./NavSlider.tsx";
 
-export type FleetView = "servers" | "apps" | "databases" | Platform | "alarms" | "audit" | "settings";
+export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "alarms" | "audit" | "settings";
+
+/** Menüdeki sayılar; bilinmeyen sayı yazılmaz. */
+export interface RailCounts {
+  apps: number | null;
+  databases: number;
+  domains: number;
+  servers: number;
+  alarms: number;
+}
 
 interface Props {
   view: FleetView | null;
   serverOpen: boolean;
-  alarmCount: number;
+  counts: RailCounts;
   version: VersionPayload | null;
   onNavigate: (view: FleetView) => void;
+  onSearch: () => void;
 }
 
-export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Props) {
+export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }: Props) {
   const t = useT();
   // Platform sayfaları Servers'taki karttan açılır; menüde o satır seçili kalır.
   const onServers = serverOpen || view === "servers" || (view !== null && isPlatform(view));
-  const item = (name: FleetView) => ({ active: !serverOpen && view === name, onClick: () => onNavigate(name), testId: name === "settings" ? "nav-settings" : `rail-${name}` });
+  const item = (name: FleetView) => ({ active: !serverOpen && view === name, onClick: () => onNavigate(name) });
 
   return (
     <aside className="rail">
@@ -28,13 +39,24 @@ export function Rail({ view, serverOpen, alarmCount, version, onNavigate }: Prop
       <div className="rail-brand">
         <BrandWordmark label={t("brand.logo")} />
       </div>
+      <button type="button" className="rail-search" title={t("search.hint")} onClick={onSearch} data-testid="search-open">
+        <LineIcon name="search" size={14} />
+        <span>{t("search.open")}</span>
+      </button>
       <nav className="nav" aria-label={t("nav.label")}>
-        <NavButton icon="server" label={t("nav.servers")} {...item("servers")} active={onServers} />
-        <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} />
-        <NavButton icon="database" label={t("nav.databases")} {...item("databases")} />
-        <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} count={alarmCount} />
-        <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} />
-        <NavButton icon="settings" label={t("nav.settings")} {...item("settings")} />
+        <NavButton icon="overview" label={t("nav.overview")} {...item("overview")} testId="rail-overview" />
+        <p className="nav-group">{t("nav.group.projects")}</p>
+        <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} testId="rail-apps" count={counts.apps ?? 0} />
+        <NavButton icon="database" label={t("nav.databases")} {...item("databases")} testId="rail-databases" count={counts.databases} />
+        <NavButton icon="deploy" label={t("nav.deployments")} {...item("deployments")} testId="rail-deployments" />
+        <NavButton icon="globe" label={t("nav.domains")} {...item("domains")} testId="rail-domains" count={counts.domains} />
+        <p className="nav-group">{t("nav.group.infrastructure")}</p>
+        <NavButton icon="server" label={t("nav.servers")} {...item("servers")} testId="rail-servers" active={onServers} count={counts.servers} />
+        <NavButton icon="archive" label={t("nav.backups")} {...item("backups")} testId="rail-backups" />
+        <p className="nav-group">{t("nav.group.monitoring")}</p>
+        <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} testId="rail-alarms" count={counts.alarms} alert />
+        <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} testId="rail-audit" />
+        <NavButton icon="settings" label={t("nav.settings")} {...item("settings")} testId="nav-settings" />
       </nav>
 
       <div className="rail-foot">

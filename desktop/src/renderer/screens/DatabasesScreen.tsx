@@ -1,12 +1,15 @@
 import { useMemo, useState } from "react";
 import { bridge, type Profile } from "../bridge.ts";
-import { DatabaseCard, DatabaseDialog } from "../components/DatabaseCard.tsx";
+import { DatabaseCard, DatabaseDialog, StoredDatabaseCard } from "../components/DatabaseCard.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
+import { useInventory } from "../hooks/useInventory.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { databaseReader, engines, type AppRow, type Prepare } from "../lib/databases.ts";
 import { errorText } from "../lib/errors.ts";
 import { classifyFailure, type UnreadServer } from "../lib/fleet.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -51,29 +54,36 @@ export function DatabasesScreen(props: Props) {
   const t = useT();
   const [adding, setAdding] = useState(false);
   const { data, apps, loading, reload, cards, failed, unsupported, available } = useDatabases(props);
+  const { servers: known } = useInventory();
+  // Şu an okunamayan sunucudan son bilinenler; neden okunamadığı listenin üstünde yazar.
+  const stored = (data?.unread ?? []).flatMap((server) => {
+    const saved = known.get(server.target)?.saved.databases;
+    return saved ? saved.rows.map((database) => ({ server, database, seen: saved.seen })) : [];
+  });
   const attention = cards.filter(({ state }) => state !== "running").length;
-  const servers = new Set(cards.map(({ app }) => app.target)).size;
+  const servers = new Set([...cards.map(({ app }) => app.target), ...stored.map(({ server }) => server.target)]).size;
   const issues = failed.length + unsupported.size;
   const empty = !apps.length && props.profiles.length ? "db.no_apps" : "db.empty";
   return (
     <div className="screen">
       <header className="resource-head">
         <div><h1 className="title">{t("nav.databases")}</h1>
-          {cards.length > 0 && <p className="meta">{t("db.count", { count: cards.length })} {t("db.servers", { count: servers })} {attention > 0 && t("db.attention", { count: attention })}</p>}
+          {cards.length + stored.length > 0 && <p className="meta">{t("db.count", { count: cards.length + stored.length })} {t("db.servers", { count: servers })} {attention > 0 && t("db.attention", { count: attention })}</p>}
         </div>
         <div className="head-actions">
-          <button className="btn btn-ghost" disabled={loading} onClick={() => { setAdding(false); void reload(); }}>{t("status.refresh")}</button>
-          <button className="btn btn-primary" data-testid="db-new" disabled={!available.length} onClick={() => setAdding(true)}>{t("db.new")}</button>
+          <RefreshButton disabled={loading} onClick={() => { setAdding(false); void reload(); }} testId="db-refresh" />
+          <button className="btn btn-primary" data-testid="db-new" disabled={!available.length} onClick={() => setAdding(true)}><LineIcon name="plus" />{t("db.new")}</button>
         </div>
       </header>
       {failed.map(({ app, engine }) => <p className="fleet-note" key={app.target + ":" + app.id + engine}>{t("db.failed", { server: app.server, app: app.id, engine: t(`db.${engine}`) })}</p>)}
       {[...unsupported].map(([key, { app, engine }]) => <p className="fleet-note" key={key}>{t("db.old", { server: app.server, engine: t(`db.${engine}`), version: engine === "db" ? "v0.17.0" : "v0.18.0" })}</p>)}
-      <FleetResults id="databases" icon="database" empty={empty} rows={cards.length + issues} loading={loading} unread={data?.unread ?? []} onLogin={props.onLogin} onServers={props.onServers}>
+      <FleetResults id="databases" icon="database" empty={empty} rows={cards.length + stored.length + issues} loading={loading} unread={data?.unread ?? []} onLogin={props.onLogin} onServers={props.onServers}>
         <div className="izgara db-grid">
           {cards.map(({ app, engine }) => <DatabaseCard key={app.target + ":" + app.id + ":" + engine} app={app} engine={engine} prepare={props.prepare} />)}
+          {stored.map(({ server, database, seen }) => <StoredDatabaseCard key={server.target + ":" + database.id + ":" + database.engine} database={database} server={server.name} target={server.target} seen={seen} onLogin={server.reason === "totp" ? () => props.onLogin(server.name) : undefined} />)}
         </div>
       </FleetResults>
-      {data && !apps.length && !data.unread.length && props.profiles.length > 0 && <div><button className="btn btn-ghost" onClick={props.onApps}>{t("db.apps")}</button></div>}
+      {data && !apps.length && !data.unread.length && props.profiles.length > 0 && <div><button className="btn btn-ghost" onClick={props.onApps} data-testid="db-apps"><LineIcon name="layers" />{t("db.apps")}</button></div>}
       <p className="meta">{t("db.hint")}</p>
       {adding && available.length > 0 && <DatabaseDialog apps={available} prepare={props.prepare} close={() => setAdding(false)} />}
     </div>

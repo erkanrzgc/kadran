@@ -59,3 +59,13 @@ func TestSessionIsReloadedOnEveryCall(t *testing.T) {
 		t.Fatalf("uyarılar: %q", warnings)
 	}
 }
+
+// Kapanışta süren bir okuma, Close'dan sonra yeni ssh süreci başlatmaz.
+func TestClosedDispatcherDoesNotConnect(t *testing.T) {
+	d := New(Deps{CallTimeout: 5 * time.Second})
+	d.conns["kadran-client@srv.example"] = client.NewWithRPC(nil)
+	d.Close()
+	if _, err := d.connFor(context.Background(), "srv.example"); err == nil || err.Error() != "the app is closing" || len(d.conns) != 0 {
+		t.Fatalf("bağlantı: %v, %d", err, len(d.conns))
+	}
+}

@@ -5,6 +5,7 @@ import { useFleetResources } from "../hooks/useFleetResources.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { summarize, type FleetCard } from "../lib/fleet.ts";
 import type { Platform } from "../lib/providers.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -49,7 +50,7 @@ export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp
           <h1 className="title">{t("nav.servers")}</h1>
           <p className="meta" data-testid="fleet-summary">{summary}</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add">{t("fleet.add")}</button>
+        <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add"><LineIcon name="plus" />{t("fleet.add")}</button>
       </header>
       <section data-testid="servers-section">
         {profiles.length === 0 ? <SetupHelp /> : null}

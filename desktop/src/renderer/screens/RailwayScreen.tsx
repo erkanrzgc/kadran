@@ -1,17 +1,20 @@
 import { useCallback, useState } from "react";
 
 import { bridge } from "../bridge.ts";
+import { BrandTile } from "../components/BrandTile.tsx";
 import { CommandLine } from "../components/CommandLine.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
+import { useInventory } from "../hooks/useInventory.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useOperations } from "../hooks/useOperations.ts";
-import { useRailwayServices } from "../hooks/useRailwayServices.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { errorText } from "../lib/errors.ts";
 import { Operations } from "../lib/operations.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { failure, isBad, operationFailure, stateKey, type Service } from "../lib/railway.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 type Change = "deploy" | "restart";
 type Panel = "deployments" | "logs";
@@ -75,7 +78,7 @@ function Logs({ id }: { id: string }) {
     <pre className="rw-logs mono" tabIndex={0} aria-label={t("rw.logs")} data-testid="rw-logs">
       {data.map((line, i) => <span key={i}><time>{new Date(line.at).toLocaleTimeString(language)}</time> {line.message}{"\n"}</span>)}
     </pre>
-    <button type="button" className="btn btn-ghost" onClick={() => void reload()}>{t("rw.reloadLogs")}</button>
+    <button type="button" className="btn btn-ghost" onClick={() => void reload()} data-testid="rw-reload-logs"><LineIcon name="refresh" />{t("rw.reloadLogs")}</button>
   </section>;
 }
 
@@ -87,21 +90,21 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
   const toggle = (next: Panel) => setPanel(panel === next ? null : next);
   return <article className="kart db-card" data-service={service.name} aria-busy={busy}>
     <div className="kart-bas">
-      <span className="rozet" style={{ background: PLATFORMS.railway.color }} aria-hidden="true">{[...service.name][0]?.toUpperCase()}</span>
+      <BrandTile icon="railway" color={PLATFORMS.railway.color} />
       <div className="kart-kim">
         <div className="kart-ad"><span title={service.name}>{service.name}</span></div>
         <span className="sag-ad">{service.project} · {service.environment}</span>
       </div>
     </div>
-    {service.address && <button type="button" className="vc-address" title={service.address} onClick={open}>{service.address}</button>}
+    {service.address && <button type="button" className="vc-address" title={service.address} onClick={open} data-testid="rw-address">{service.address}</button>}
     {service.deployedAt > 0 ? <State state={service.stopped ? "STOPPED" : service.state} at={service.deployedAt} /> : <p className="meta">{t("rw.none")}</p>}
     {failed && <p role="alert">{t("vc.openError")}</p>}
     <div className="kart-alt head-actions">
-      <button type="button" className="btn btn-ghost" disabled={!service.address} onClick={open}>{t("vc.open")}</button>
-      <button type="button" className="btn btn-ghost" data-testid="rw-history" aria-expanded={panel === "deployments"} onClick={() => toggle("deployments")}>{t("vc.history")}</button>
-      <button type="button" className="btn btn-ghost" data-testid="rw-open-logs" aria-expanded={panel === "logs"} onClick={() => toggle("logs")}>{t("rw.logs")}</button>
-      <button type="button" className="btn btn-ghost" data-testid="rw-deploy" aria-disabled={busy} onClick={() => change(service, "deploy")}>{t(busy ? "vc.working" : "rw.deploy")}</button>
-      {service.deployedAt > 0 && <button type="button" className="btn btn-ghost" data-testid="rw-restart" aria-disabled={busy} onClick={() => change(service, "restart")}>{t("rw.restart")}</button>}
+      <button type="button" className="btn btn-ghost" disabled={!service.address} onClick={open} data-testid="rw-open"><LineIcon name="external" />{t("vc.open")}</button>
+      <button type="button" className="btn btn-ghost" data-testid="rw-history" aria-expanded={panel === "deployments"} onClick={() => toggle("deployments")}><LineIcon name="clock" />{t("vc.history")}</button>
+      <button type="button" className="btn btn-ghost" data-testid="rw-open-logs" aria-expanded={panel === "logs"} onClick={() => toggle("logs")}><LineIcon name="list" />{t("rw.logs")}</button>
+      <button type="button" className="btn btn-ghost" data-testid="rw-deploy" aria-disabled={busy} onClick={() => change(service, "deploy")}><LineIcon name="deploy" />{t(busy ? "vc.working" : "rw.deploy")}</button>
+      {service.deployedAt > 0 && <button type="button" className="btn btn-ghost" data-testid="rw-restart" aria-disabled={busy} onClick={() => change(service, "restart")}><LineIcon name="refresh" />{t("rw.restart")}</button>}
     </div>
     {panel === "deployments" && <Deployments id={service.key} />}
     {panel === "logs" && <Logs id={service.key} />}
@@ -110,12 +113,12 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
 
 export function RailwayScreen() {
   const t = useT();
-  const { data, error, loading, reload } = useRailwayServices();
+  const { data, error, loading, reload } = useInventory().railway;
   const { refresh, busy, notices, clearNotices } = useOperations(operations, reload);
   return <div className="screen" data-testid="screen-railway">
     <header className="resource-head">
       <div><h1 className="title">{PLATFORMS.railway.name}</h1><p className="meta">{t("rw.note")}</p></div>
-      <button type="button" className="btn btn-ghost" ref={refresh} data-testid="rw-refresh" onClick={() => { clearNotices(); void reload(); }}>{t("status.refresh")}</button>
+      <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="rw-refresh" />
     </header>
     {notices.length > 0 && <Notices notices={notices} id="rw-result" />}
     {data?.incomplete && data.services.length > 0 && <p className="fleet-note" role="status">{t("rw.partial")}</p>}

@@ -1,3 +1,5 @@
+import type { CardSite, SiteTone } from "./platform-card.ts";
+
 export interface Deployment {
   id: string;
   state: string;
@@ -47,6 +49,27 @@ export function deployments(v: unknown): Deployment[] {
 
 export function installed(v: unknown): boolean {
   return typeof v === "boolean" ? v : invalid();
+}
+
+const states = new Map([
+  ["READY", "vc.READY"], ["ERROR", "vc.ERROR"], ["BUILDING", "vc.BUILDING"],
+  ["QUEUED", "vc.QUEUED"], ["CANCELED", "vc.CANCELED"], ["INITIALIZING", "vc.INITIALIZING"], ["PENDING", "vc.PENDING"], ["BLOCKED", "vc.BLOCKED"],
+]);
+/** Bilinmeyen durum için undefined: araç ne dediyse o gösterilir. */
+export const stateKey = (state: string): string | undefined => states.get(state);
+export const isBad = (state: string): boolean => state === "ERROR" || state === "BLOCKED";
+const working = new Set(["BUILDING", "QUEUED", "INITIALIZING", "PENDING"]);
+
+function toneOf(state: string): SiteTone {
+  if (isBad(state)) return "bad";
+  if (state === "READY") return "ok";
+  return working.has(state) ? "warn" : "muted";
+}
+
+/** Projenin karttaki satırı: canlı yayının durumu. */
+export function cardSite({ name, production }: Project): CardSite {
+  if (!production) return { name, state: "vc.none", tone: "muted", at: 0 };
+  return { name, state: stateKey(production.state) ?? production.state.replaceAll("_", " "), tone: toneOf(production.state), at: production.createdAt };
 }
 
 /** Servers sayfasındaki kartın tek satırı: proje adları ya da neden görünmedikleri. */

@@ -6,14 +6,6 @@
  * --series-1 (iki temada da doğrulanmış mavi).
  */
 
-.console-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 28px; flex: none; margin: 0 var(--frame-gap) var(--frame-gap) 0; padding: 0 12px;
-  font: inherit; font-weight: 500; color: var(--fg-dim); text-align: left; cursor: pointer; text-shadow: inherit;
-  background: var(--sheet); border: 1px solid var(--sheet-edge); border-radius: var(--sheet-radius);
-}
-.console-bar:hover { color: var(--fg); }
-.console kbd, .console-bar kbd { font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); color: var(--fg-faint); }
-
 .console {
   position: relative; flex: none; display: flex; flex-direction: column; min-height: 0; margin: 0 var(--frame-gap) var(--frame-gap) 0;
   background: var(--sheet); border: 1px solid var(--sheet-edge); border-radius: var(--sheet-radius); box-shadow: var(--sheet-shadow);
@@ -24,7 +16,7 @@
 .console-grip:hover, .console-grip:focus-visible { background: var(--flat-on); }
 
 .console-head { display: flex; align-items: center; justify-content: space-between; height: 28px; flex: none; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line-soft); color: var(--fg-dim); }
-.console-close { height: 20px; padding: 0 6px; }
+.console-title { display: inline-flex; align-items: center; gap: 8px; }
 
 .console-output {
   flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; background: var(--code-bg); border-radius: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent;

@@ -47,12 +47,15 @@ type Host interface {
 	// Confirm, yerel onay kutusunu gösterir; true: eylem onaylandı.
 	// Varsayılan düğme Cancel olmalı.
 	Confirm(box confirm.Box) (bool, error)
+	// Notify, Windows bildirimi gösterir.
+	Notify(title, body string) error
 }
 
 // Deps, köprünün dışarıdan aldıkları.
 type Deps struct {
 	Vercel     VercelReader
 	Railway    RailwayClient
+	Release    ReleaseReader
 	Dispatcher Dispatcher
 	Host       Host
 	Settings   appearance.Store
@@ -71,9 +74,11 @@ type Deps struct {
 
 // Bridge, arayüzün çağırabildiği yöntemler.
 type Bridge struct {
+	fleet    fleetPage
 	deps     Deps
 	sites    sitePage
 	services servicePage
+	release  releasePage
 
 	gateMu sync.Mutex
 	active map[string]bool
@@ -90,7 +95,7 @@ type Bridge struct {
 
 // New, köprüyü kurar.
 func New(deps Deps) *Bridge {
-	return &Bridge{deps: deps, active: map[string]bool{}}
+	return &Bridge{fleet: newFleet(deps.Settings.Dir), deps: deps, active: map[string]bool{}}
 }
 
 func (b *Bridge) warn(message string) {
@@ -103,11 +108,15 @@ func (b *Bridge) warn(message string) {
 // dağıtıcının kendisinde (yöntem başına): kapı, sunucudaki iş bitmeden ya
 // da dağıtıcı vazgeçmeden serbest kalmaz.
 func (b *Bridge) dispatch(method string, params map[string]any) (any, error) {
+	return b.dispatchContext(context.Background(), method, params)
+}
+
+func (b *Bridge) dispatchContext(ctx context.Context, method string, params map[string]any) (any, error) {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return nil, errors.New("could not encode the call parameters")
 	}
-	result, failure := b.deps.Dispatcher.Dispatch(context.Background(), method, raw)
+	result, failure := b.deps.Dispatcher.Dispatch(ctx, method, raw)
 	if failure != nil {
 		return nil, errors.New(redact.Text(failure.Message, failure.Data))
 	}

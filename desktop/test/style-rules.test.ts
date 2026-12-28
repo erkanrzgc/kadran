@@ -9,6 +9,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROVIDERS } from "../src/renderer/lib/providers.ts";
+import { SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererDir = join(here, "..", "src", "renderer");
@@ -42,7 +43,7 @@ test("üst çubuk düz: zemin, gölge, yüzme yok; düğmeler sağ köşede", as
   assert.match(brand, /padding: 48px 16px 0;/);
   assert.match(brand, /align-items: flex-start;/);
   assert.doesNotMatch(layout, /\.is-mac \.rail-brand/);
-  assert.match(layout, /\.win-btns \{[^}]*margin-left: auto/);
+  assert.match(layout, /\.topbar-right \{[^}]*margin-left: auto/);
   assert.doesNotMatch(layout, /\.lens|--bar-/);
   assert.doesNotMatch(await read("tokens.css"), /--bar-/);
 });
@@ -192,7 +193,7 @@ test("yüzen yüzey opak: menü, kutu, bildirim", async () => {
   const tokens = await read("tokens.css");
   // Saydamlık payı ("/ %") olmayan renk: menü camın üstünde de okunur.
   for (const selector of THEME_BLOCKS) assert.match(block(tokens, selector), /--menu:\s*(oklch|rgb)\([^/)]*\);/, selector);
-  assert.match(await read("layout.css"), /\.crumb-menu \{[^}]*background: var\(--menu\)/);
+  assert.match(await read("layout.css"), /\.server-menu \{[^}]*background: var\(--menu\)/);
   assert.match(await read("management.css"), /\.operation-dialog \{[^}]*background: var\(--menu\)/);
   assert.match(await read("controls.css"), /\.toast \{[^}]*background: var\(--menu\)/);
 });
@@ -200,7 +201,7 @@ test("yüzen yüzey opak: menü, kutu, bildirim", async () => {
 test("sürükleme bölgesi düğmeleri ve açılan menüyü yutmaz", async () => {
   const layout = await read("layout.css");
   assert.match(layout, /\.rail-brand, \.topbar \{ --wails-draggable: drag; \}/);
-  assert.match(layout, /button, input, select, a, summary, \.crumb-menu, \.operation-dialog, \.toast \{ --wails-draggable: no-drag; \}/);
+  assert.match(layout, /button, input, select, a, summary, \.server-menu, \.operation-dialog, \.toast \{ --wails-draggable: no-drag; \}/);
 });
 
 test("Geist iki alt kümeyle gömülü: ş, ğ, İ dosyada", async () => {
@@ -238,17 +239,19 @@ test("Taksimat logosunda altı harf, iki çizgisiz Λ ve onaylı aralıklar koru
 
 test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm altta", async () => {
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
-  assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName|nav-section|soon|search/);
+  assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName|soon/);
   assert.match(rail, /className="rail-foot"[\s\S]*Kadran[\s\S]*data-testid="rail-version"/);
   assert.doesNotMatch(rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf('<nav ')), /rail-version/);
 });
 
-test("pano yok: uygulama Sunucular ekranında açılır", async () => {
-  const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
-  assert.doesNotMatch(rail, /dashboard/);
+test("uygulama Overview'da açılır; her menü satırının bir ekranı var", async () => {
   const app = await readFile(join(rendererDir, "App.tsx"), "utf8");
-  assert.match(app, /useState<FleetView>\("servers"\)/);
-  assert.doesNotMatch(app, /Dashboard|"dashboard"/);
+  assert.match(app, /useState<FleetView>\("overview"\)/);
+  const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
+  const views = [...rail.matchAll(/\{\.\.\.item\("(\w+)"\)\}/g)].map((m) => m[1]);
+  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "alarms", "audit", "settings"]);
+  // Settings son dal: koşulsuz else.
+  for (const view of views.slice(0, -1)) assert.ok(app.includes(`view === "${view}" ? (`), view);
 });
 
 test("metin karakteri simge yok", async () => {
@@ -289,7 +292,7 @@ test("odak: birincil düğmede beyaz halka, kabarık düğme gölgesini korur, k
   assert.match(await read("console.css"), /\.console-prompt:focus-within \{ border-top-color: var\(--focus\); \}/);
 });
 
-test("sağlayıcı harfi rozetinde en az 4,5:1 okunur", async () => {
+test("sağlayıcı simgesi rozetinde en az 4,5:1 okunur", async () => {
   const lum = (hex: string): number => {
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
@@ -303,12 +306,13 @@ test("sağlayıcı harfi rozetinde en az 4,5:1 okunur", async () => {
   assert.ok(neutral && contrast(neutral, "#ffffff") >= 4.5, `nötr: ${neutral}`);
 });
 
-test("ayarlar tek formda, beş grupta", async () => {
+test("ayarlar tek formda; her bölüm kendi dosyasında ve menüde", async () => {
   const s = await readFile(join(rendererDir, "screens/SettingsScreen.tsx"), "utf8");
   assert.match(s, /<form /);
-  assert.equal(s.match(/<section/g)?.length, 5);
+  assert.match(s, /SETTINGS_SECTIONS\.map\(/);
+  const listed = SETTINGS_SECTIONS.map(({ key }) => key);
+  for (const key of listed) assert.match(s, new RegExp(`section === "${key}" \\? <\\w+Settings`), key);
   assert.doesNotMatch(s, /className="(panel|well)"/);
-  assert.match(await read("screens.css"), /\.settings \{[^}]*max-width: 760px/);
 });
 
 test("sunucular sayfasında tek kat kart ve kart içinde sağlayıcı", async () => {

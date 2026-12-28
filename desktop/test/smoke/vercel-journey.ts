@@ -1,4 +1,4 @@
-import { click, evaluate, expect, noHorizontalOverflow, q, screenshot, waitFor, type Page } from "./journey.ts";
+import { click, evaluate, expect, noHorizontalOverflow, q, screenshot, waitFor, type Page } from "./page.ts";
 
 export async function vercelJourney(win: Page, theme: string) {
   // Vercel sayfasının tek girişi Servers'taki karttır.

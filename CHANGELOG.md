@@ -5,10 +5,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
-## v0.28.0 — 2026-12-29
-
-A new layout for the desktop app (K-186) with a new console (K-184), and packages for the command-line client (K-187). The servers do
-not need an upgrade.
+Alerts by Gmail as well as Telegram, a page to connect them, and a Help page. Upgrade the servers to use the alert channels.
 
 ### Added
 
@@ -16,18 +13,28 @@ not need an upgrade.
   went wrong and when the last alert went out. The buttons write the command into the console, so your keys go straight to the server.
 - **Alerts by Gmail as well as Telegram (K-185).** `kadran notify telegram|gmail root@server` asks for the keys at a hidden prompt, sends a
   test message and only then saves them. `kadran notify test` and `off` do what they say. Gmail needs a Google app password, not your
-  account password. If one channel fails, the other still gets every alert. Upgrade the servers first.
+  account password. If one channel fails, the other still gets every alert.
 - `kadran status` shows the state of each alert channel (K-185).
 - The console hides what you type when a command asks for a secret.
-- **Install the CLI with Homebrew** on macOS and Linux (K-187): `brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran`, then
-  `brew install erkanrzgc/kadran/kadran`.
-- **A container image of the CLI** for amd64 and arm64, built from the release files (K-187).
-
 - **A Help page** at the bottom of the sidebar: guides, keyboard shortcuts, and where to report a problem.
 
 ### Changed
 
 - The version now sits under the KADRAN logo, and the selected tab is a soft pill without an underline.
+
+## v0.28.0 — 2026-12-29
+
+A new layout for the desktop app (K-186) with a new console (K-184), and packages for the command-line client (K-187). The servers do
+not need an upgrade.
+
+### Added
+
+- **Install the CLI with Homebrew** on macOS and Linux (K-187): `brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran`, then
+  `brew install erkanrzgc/kadran/kadran`.
+- **A container image of the CLI** for amd64 and arm64, built from the release files (K-187).
+
+### Changed
+
 - **A new desktop console (K-184).** It floats over the page instead of pushing it. Every command is its own block with its server,
   duration and result, and you can copy, fold or stop it. Commands are suggested as you type; typing alone never connects to a server.
 - Vercel, Railway, database, backup and application cards use the same two-layer look as the server cards.

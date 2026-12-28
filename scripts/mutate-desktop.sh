@@ -90,6 +90,20 @@ FILES=(
     src/renderer/lib/github.ts
     src/renderer/lib/github-poll.ts
     src/renderer/hooks/useGitHub.ts
+    internal/fleet/model.go
+    internal/fleet/store.go
+    internal/bridge/fleet.go
+    internal/site/site.go
+    internal/updates/updates.go
+    internal/bridge/updates.go
+    internal/notify/notify.go
+    internal/notify/text.go
+    internal/bridge/notify.go
+    src/renderer/lib/applications.ts
+    src/renderer/lib/overview.ts
+    src/renderer/lib/search.ts
+    src/renderer/lib/updates.ts
+    src/renderer/components/settings/UpdateSettings.tsx
 )
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -239,7 +253,7 @@ mutate_in src/renderer/lib/fleet.ts "okunamayan sunucu toplu listede gizleniyor"
 mutate_in src/renderer/lib/fleet.ts "adında totp geçen sunucu giriş istiyor sanılıyor" \
     "s=s.replace('message.includes(\"kadran login\")','/totp|kadran login/i.test(message)',1)"
 mutate_in src/renderer/lib/providers.ts "__proto__ sağlayıcı nesneye düşüyor" \
-    "s=s.replace('const known = PROVIDERS.get(provider);','const known = (Object.fromEntries(PROVIDERS) as Record<string, { name: string; color: string; ink?: string }>)[provider];',1)"
+    "s=s.replace('return PROVIDERS.get(provider) ??','return (Object.fromEntries(PROVIDERS) as Record<string, ProviderView | undefined>)[provider] ??',1)"
 mutate_in src/renderer/lib/consoleTarget.ts "giriş düğmesi geçmişin altındaki taslağı siliyor" \
     "s=s.replace('[state.line, state.draft]','[state.line]',1)"
 
@@ -594,6 +608,124 @@ mutate_go internal/bridge/github.go "OpenGitHub ayni adresi ayirmiyor (cift tikl
     "s=s.replace('if u == b.lastOpenURL {','if false {',1)"
 mutate_go internal/bridge/github.go "OpenGitHub farkli adres tabani yok (sekme yagmuru)" \
     "s=s.replace('gap := openGitHubMinGap','gap := time.Duration(0)',1)"
+
+echo "== Son görülen listeler (K-179) =="
+mutate_go internal/fleet/model.go "yarım kalan yanıt saklanıyor" \
+    "s=s.replace('json.Unmarshal(raw, &header) != nil || header.Incomplete','json.Unmarshal(raw, &header) != nil',1)"
+mutate_go internal/fleet/model.go "eksik liste boş liste sayılıyor" \
+    "s=s.replace('json.Unmarshal(raw, &v) != nil || v.Alarms == nil','json.Unmarshal(raw, &v) != nil',1)"
+mutate_go internal/fleet/store.go "31 günlük kayıt silinmiyor" \
+    "s=s.replace('cutoff := now.Add(-30 * 24 * time.Hour)','cutoff := now.Add(-300 * 24 * time.Hour)',1)"
+mutate_go internal/fleet/store.go "eski veritabanı listesi silinmiyor" \
+    "s=s.replace('v.Databases.Seen.Before(cutoff)','v.Databases.Seen.Before(time.Time{})',1)"
+mutate_go internal/fleet/store.go "kaldırılan sunucu geri yazılıyor" \
+    "s=s.replace('!v.project(method, b, now) || !listed()','!v.project(method, b, now) || listed == nil',1)"
+mutate_go internal/fleet/store.go "kapatınca dosya duruyor" \
+    "s=s.replace('\\treturn remove(s.path)\\n}\\n\\nfunc (s *Store) Clear()','\\treturn nil\\n}\\n\\nfunc (s *Store) Clear()',1)"
+mutate_go internal/fleet/store.go "fazladan alan taşıyan dosya kabul ediliyor" \
+    "s=s.replace('e != nil || !bytes.Equal(b, canonical)','e != nil || bytes.Equal(nil, canonical)',1)"
+mutate_go internal/bridge/fleet.go "temizlenirken yoldaki yanıt saklanıyor" \
+    "s=s.replace('\\tclear(p.pending)\\n\\tif p.store.Clear()','\\tif p.store.Clear()',1)"
+mutate_go internal/bridge/fleet.go "kapalıyken istenen liste saklanıyor" \
+    "s=s.replace('\\tclear(p.pending)\\n\\tif p.store.Enable(on)','\\tif p.store.Enable(on)',1)"
+mutate_go internal/bridge/fleet.go "listede olmayan sunucunun kaydı okunuyor" \
+    "s=s.replace('\\tif !b.listed(t) {\\n\\t\\treturn fleet.Snapshot{}, nil','\\tif false {\\n\\t\\treturn fleet.Snapshot{}, nil',1)"
+mutate_go internal/bridge/fleet.go "ekrandakinden başka site açılıyor" \
+    "s=s.replace('\\tif host != shown {','\\tif shown == \"\" {',1)"
+mutate_go internal/bridge/servers.go "yönetici hedefi olmayan sunucu var sanılıyor" \
+    "s=s.replace('HasAdmin: s.Admin != \"\"','HasAdmin: true',1)"
+
+echo "== Site ölçümü (K-179) =="
+mutate_go internal/site/site.go "özel adrese bağlanılıyor" \
+    "s=s.replace('\\t\\t\\tif !public(ip) {\\n\\t\\t\\t\\tcontinue','\\t\\t\\tif false {\\n\\t\\t\\t\\tcontinue',1)"
+mutate_go internal/site/site.go "eşlenmiş IPv4 özel adres sayılmıyor" \
+    "s=s.replace('\\tip = ip.Unmap()\\n\\tif !ip.IsGlobalUnicast()','\\tif !ip.IsGlobalUnicast()',1)"
+mutate_go internal/site/site.go "443 dışında kapıya bağlanılıyor" \
+    "s=s.replace('err != nil || p != \"443\" || !Valid(h)','err != nil || !Valid(h)',1)"
+mutate_go internal/site/site.go "yanıtsız adres ikincisine süre bırakmıyor" \
+    "s=s.replace('const dialTimeout = 2 * time.Second','const dialTimeout = 60 * time.Second',1)"
+mutate_go internal/site/site.go "yarım kalan TLS bağlantısı açık kalıyor" \
+    "s=s.replace('if deadline, ok := ctx.Deadline(); ok {','if deadline, ok := ctx.Deadline(); ok && deadline.IsZero() {',1)"
+mutate_go internal/site/site.go "sorulamayan DNS \"kayıt yok\" oluyor" \
+    "s=s.replace('errors.As(err, &dns) && dns.IsNotFound','errors.As(err, &dns)',1)"
+mutate_go internal/site/site.go "sertifika hatası yanıt yok görünüyor" \
+    "s=s.replace('\\t\\t\\tr.State = \"certificate_problem\"\\n','',1)"
+
+echo "== Güncelleme denetimi (K-179) =="
+mutate_go internal/updates/updates.go "başka deponun etiketi kabul ediliyor" \
+    "s=s.replace('\`^https://github\\\\.com/erkanrzgc/kadran/releases/tag/(v','\`/releases/tag/(v',1)"
+mutate_go internal/updates/updates.go "yönlendirme olmayan yanıt sürüm sayılıyor" \
+    "s=s.replace('resp.StatusCode/100 != 3 || page == nil','page == nil',1)"
+mutate_go internal/updates/updates.go "denetim dakikalarca bekletiyor" \
+    "s=s.replace('const timeout = 10 * time.Second','const timeout = 300 * time.Second',1)"
+mutate_go internal/bridge/updates.go "düşen okuma bilinen sayfayı değiştiriyor" \
+    "s=s.replace('\\tif err != nil {\\n\\t\\treturn \"\", err\\n\\t}\\n\\tp.tag = tag','\\tp.tag = tag\\n\\tif err != nil {\\n\\t\\treturn \"\", err\\n\\t}',1)"
+
+echo "== Alarm bildirimi (K-179) =="
+mutate_go internal/notify/notify.go "açılıştaki alarmlar bildiriliyor" \
+    "s=s.replace('if known && !before[key]','if (known || !known) && !before[key]',1)"
+mutate_go internal/notify/notify.go "yeniden açılan alarm bildirilmiyor" \
+    "s=s.replace('key := opening{a.ID, a.Since}','key := opening{a.ID, \"\"}',1)"
+mutate_go internal/notify/notify.go "düşen okuma bilinen alarmları siliyor" \
+    "s=s.replace('\\t\\tif r.err != nil {\\n\\t\\t\\tcontinue\\n\\t\\t}\\n\\t\\tbefore','\\t\\tbefore',1)"
+mutate_go internal/notify/notify.go "kapalıyken biriken alarmlar bildiriliyor" \
+    "s=s.replace('\\t\\tclear(w.seen)\\n','',1)"
+mutate_go internal/notify/notify.go "okuma sürerken kapatılınca yine bildiriliyor" \
+    "s=s.replace('ctx.Err() != nil || !w.deps.Enabled()','ctx.Err() != nil',1)"
+mutate_go internal/notify/text.go "parmak izi kilit ekranına yazılıyor" \
+    "s=s.replace('\\tif appKinds[a.Kind] {','\\tif a.Target != \"\" {',1)"
+mutate_go internal/notify/text.go "sunucudan gelen ad arıtılmıyor" \
+    "s=s.replace('strings.Fields(redact.Text(raw, \"\"))','strings.Fields(raw + redact.Text(\"\", \"\"))',1)"
+mutate_go internal/bridge/notify.go "alarm alanı olmayan yanıt \"alarm yok\" sayılıyor" \
+    "s=s.replace('\\tif list.Alarms == nil {','\\tif false {',1)"
+mutate_go internal/bridge/notify.go "kapanışta okuma iptal edilmiyor" \
+    "s=s.replace('b.readFleetContext(ctx, target, \"alarms.list\")','b.readFleetContext(context.WithoutCancel(ctx), target, \"alarms.list\")',1)"
+mutate_go internal/appearance/appearance.go "kapatılan bildirim geri açılıyor" \
+    "s=s.replace('o[\"notifications\"] != false','o[\"notifications\"] != nil || true',1)"
+
+echo "== Uygulamalar, Overview ve arama (K-179) =="
+mutate_in src/renderer/lib/applications.ts "geç gelen yanıt yenisinin üstüne yazıyor" \
+    "s=s.replace('      if (requests.get(target) !== ticket) return;\\n','',1)"
+mutate_in src/renderer/lib/applications.ts "biten okuma bekliyor sayılıyor" \
+    "s=s.replace('      requests.delete(target);\\n      publish(value);','      publish(value);',1)"
+mutate_in src/renderer/lib/applications.ts "alan adı değişen site eski sonucu gösteriyor" \
+    "s=s.replace('return last?.domain === domain ?','return last ?',1)"
+mutate_in src/renderer/lib/applications.ts "saklanan satır canlı gibi yeşil" \
+    "s=s.replace('  if (row.locked || row.seen) return \"muted\";\\n','',1)"
+mutate_in src/renderer/lib/applications.ts "okunamayan satırın sitesi ölçülüyor" \
+    "s=s.replace('!!app?.domain && (!current || !!fresh)','!!app?.domain',1)"
+mutate_in src/renderer/lib/fleet.ts "durum okunamayınca uygulama listesi atılıyor" \
+    "s=s.replace('apps.status === \"fulfilled\" ? { apps: apps.value }','apps.status === \"fulfilled\" && status.status === \"fulfilled\" ? { apps: apps.value }',1)"
+mutate_in src/renderer/lib/fleet.ts "okunamayan durum hatasız görünüyor" \
+    "s=s.replace('{ failure: errorText(status.reason) }','{}',1)"
+mutate_in src/renderer/lib/overview.ts "okunamayan alarm listesi \"alarm yok\" oluyor" \
+    "s=s.replace('if (unread.length > 0) return','if (unread.length > 99) return',1)"
+mutate_in src/renderer/lib/overview.ts "okunamayan alarm listesi bakılacaklarda yok" \
+    "s=s.replace('if (card.alarmsFailure) return','if (card.alarmsFailure === \"\") return',1)"
+mutate_in src/renderer/lib/overview.ts "ilk okuma bitmeden \"her şey yolunda\"" \
+    "s=s.replace('cards.some((c) => c.state === \"loading\") || (!ready','(!ready',1)"
+mutate_in src/renderer/lib/overview.ts "biten sertifika yalnız sarı" \
+    "s=s.replace('days < 0 ? \"bad\" :','days < -999 ? \"bad\" :',1)"
+mutate_in src/renderer/lib/overview.ts "internet yokken her site ayrı sorun" \
+    "s=s.replace('  const sites: Attention[] = offline\\n','  const sites: Attention[] = offline && now < 0\\n',1)"
+mutate_in src/renderer/lib/overview.ts "sarılar kırmızılardan önce" \
+    "s=s.replace('return [...all.filter((x) => x.tone === \"bad\"), ...all.filter((x) => x.tone === \"warn\")];','return all;',1)"
+mutate_in src/renderer/lib/management-results.ts "Date sınırını aşan zaman ekranı düşürüyor" \
+    "s=s.replace('u64(v) && Number(v) <= 8.64e12','u64(v)',1)"
+mutate_in src/renderer/lib/search.ts "aramada Türkçe ı ile i ayrı" \
+    "s=s.replace('.replaceAll(\"ı\", \"i\")','',1)"
+mutate_in src/renderer/lib/search.ts "aşağı ok sonda takılıyor" \
+    "s=s.replace('return (index + 1) % length;','return Math.min(index + 1, length - 1);',1)"
+mutate_in src/renderer/lib/updates.ts "tipografik tırnaklı ad kabukta bölünüyor" \
+    "s=s.replace('value.replace(/[\\'‘’‚‛]/g, \"\$&\$&\")','value.replaceAll(\"\\'\", \"\\'\\'\")',1)"
+mutate_in src/renderer/lib/updates.ts "yönetici hedefi yokken -s öneriliyor" \
+    "s=s.replace('return hasAdmin ?','return name ?',1)"
+
+echo "== Düğmeler (K-179) =="
+mutate_in src/renderer/components/settings/UpdateSettings.tsx "adsız düğme test edilmeden giriyor" \
+    "s=s.replace(' data-testid=\"update-open\"','',1)"
+mutate_in src/renderer/components/settings/UpdateSettings.tsx "düğmenin simgesi yok" \
+    "s=s.replace('<LineIcon name=\"external\" />{t(\"updates.open\")}','{t(\"updates.open\")}',1)"
 
 restore
 if [ "$fail" -ne 0 ]; then

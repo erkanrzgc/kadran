@@ -79,6 +79,7 @@ export interface KadranBridge {
   version(): Promise<VersionPayload>;
   /** Son yayınlanan sürümün etiketi; yalnız kullanıcı isteyince sorulur. */
   latestRelease(): Promise<string>;
+  testNotification(): Promise<void>;
   openRelease(): Promise<void>;
   status(target: string): Promise<StatusPayload>;
   /** Canlı kaynak kullanımı (K-166); biçim denetlenmiş anlık görüntü. */
@@ -157,6 +158,7 @@ interface GoBridge {
   CancelVercel(seq: number): Promise<void>;
   Version(): Promise<unknown>;
   LatestRelease(): Promise<string>;
+  TestNotification(): Promise<void>;
   OpenRelease(): Promise<void>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
@@ -272,6 +274,7 @@ export const bridge: KadranBridge = {
   platform: platformOf(navigator.userAgent),
   version: () => call((go) => go.Version()),
   latestRelease: () => call((go) => go.LatestRelease()),
+  testNotification: () => call((go) => go.TestNotification()),
   openRelease: () => call((go) => go.OpenRelease()),
   status: (target) => call((go) => go.Status(target)),
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),

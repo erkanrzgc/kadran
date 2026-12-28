@@ -27,6 +27,8 @@ type host struct {
 
 	// boxes, aynı anda tek yerel kutu kapısı (GUI, konsol, konsol ayarı).
 	boxes confirm.OneBox
+	// notifier, bildirimleri gösterir (duman ikilisinde yalnız kaydeder).
+	notifier notifier
 	// showBox, yerel kutuyu gösterir; nil ise win.Confirm (testler değiştirir).
 	showBox func(windows.HWND, win.Box) (bool, error)
 }
@@ -151,7 +153,16 @@ func (h *host) Confirm(box confirm.Box) (bool, error) {
 	})
 }
 
-// focus, ikinci kopya açılmak istenince var olan pencereyi öne getirir.
+// notifier, Windows bildiriminin arkası.
+type notifier interface {
+	Show(title, body string) error
+	Close()
+}
+
+func (h *host) Notify(title, body string) error { return h.notifier.Show(title, body) }
+
+// focus, var olan pencereyi öne getirir: ikinci kopya açılmak istenince ya
+// da bildirime basılınca.
 func (h *host) focus() {
 	ctx := h.context()
 	if ctx == nil {

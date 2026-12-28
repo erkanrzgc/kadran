@@ -141,11 +141,18 @@ async function settings(win: Page) {
   await waitFor(win, checked("console-admin-on"), "administrator commands on");
   await click(win, id("console-admin-off"));
   await waitFor(win, checked("console-admin-off"), "administrator commands off again");
+  await click(win, id("settings-notifications"));
+  await click(win, id("notifications-off"));
+  await waitFor(win, checked("notifications-off"), "notifications off before reset");
   await click(win, id("settings-appearance"));
   await click(win, id("theme-dark"));
   await waitFor(win, `document.documentElement.dataset.theme === "dark"`, "dark before reset");
   await click(win, id("reset"));
   await waitFor(win, `document.documentElement.dataset.theme === "light"`, "Reset brings the default theme back");
+  await click(win, id("settings-notifications"));
+  await waitFor(win, checked("notifications-off"), "Reset does not turn notifications back on");
+  await click(win, id("notifications-on"));
+  await click(win, id("settings-appearance"));
   await click(win, id("lang-en"));
   await waitFor(win, `${q(id("nav-settings"))}?.textContent === "Settings"`, "English after reset");
 }

@@ -47,6 +47,8 @@ type Host interface {
 	// Confirm, yerel onay kutusunu gösterir; true: eylem onaylandı.
 	// Varsayılan düğme Cancel olmalı.
 	Confirm(box confirm.Box) (bool, error)
+	// Notify, Windows bildirimi gösterir.
+	Notify(title, body string) error
 }
 
 // Deps, köprünün dışarıdan aldıkları.

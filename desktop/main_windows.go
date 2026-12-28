@@ -86,6 +86,7 @@ func run() error {
 	defer dispatcher.Close()
 	h := &host{warn: warn, material: material, look: look}
 	runner := newConsoleRunner(userData, settings, h)
+	h.notifier = newNotifier(h.focus)
 	b := bridge.New(bridge.Deps{
 		Dispatcher: dispatcher,
 		Vercel:     newVercel(),
@@ -99,6 +100,10 @@ func run() error {
 		Warn:       warn,
 	})
 
+	watching, stopWatch := context.WithCancel(context.Background())
+	defer stopWatch()
+	go bridge.WatchAlarms(watching, b)
+
 	bg := look.Background
 	return wails.Run(&options.App{
 		Title:            "KΛDRΛN",
@@ -110,7 +115,11 @@ func run() error {
 		BackgroundColour: &options.RGBA{R: bg.R, G: bg.G, B: bg.B, A: bg.A},
 		AssetServer:      &assetserver.Options{Assets: front, Middleware: func(next http.Handler) http.Handler { return headers.Middleware(smokeMiddleware(next)) }},
 		OnStartup:        h.startup,
-		OnShutdown:       func(context.Context) { runner.Shutdown() },
+		OnShutdown: func(context.Context) {
+			stopWatch()
+			h.notifier.Close()
+			runner.Shutdown()
+		},
 		OnDomReady: func(ctx context.Context) {
 			h.domReady(ctx)
 			startSmoke(ctx, h)

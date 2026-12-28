@@ -138,7 +138,8 @@ export function AppearanceProvider({ initial, children }: { initial: AppearanceB
     [save],
   );
 
-  const reset = useCallback(() => update({ ...initial.defaults }), [update, initial.defaults]);
+  // Sıfırlama görünüm içindir; kapatılmış bildirimleri geri açmaz.
+  const reset = useCallback(() => update({ ...initial.defaults, notifications: latest.current.notifications }), [update, initial.defaults]);
 
   const value = useMemo<AppearanceApi>(
     () => ({ appearance, defaults: initial.defaults, theme, glassAvailable: initial.material !== "none", families, fontsListed, update, reset }),

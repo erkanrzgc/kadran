@@ -3,6 +3,7 @@ import { LineIcon } from "../components/LineIcon.tsx";
 import { AppearanceSettings } from "../components/settings/AppearanceSettings.tsx";
 import { ConnectionSettings } from "../components/settings/ConnectionSettings.tsx";
 import { ConsoleSettings } from "../components/settings/ConsoleSettings.tsx";
+import { NotificationSettings } from "../components/settings/NotificationSettings.tsx";
 import { SecuritySettings } from "../components/settings/SecuritySettings.tsx";
 import { ServerSettings } from "../components/settings/ServerSettings.tsx";
 import { UpdateSettings } from "../components/settings/UpdateSettings.tsx";
@@ -50,6 +51,7 @@ export function SettingsScreen({ section, onSection, profiles, version, cards, i
           {section === "security" ? <SecuritySettings profiles={profiles} onOpen={(target) => onOpen(target, "status")} onLogin={onLogin} /> : null}
           {section === "connections" ? <ConnectionSettings profiles={profiles} installed={installed} onPlatform={onPlatform} onGitHub={(target) => onOpen(target, "github")} /> : null}
           {section === "servers" ? <ServerSettings profiles={profiles} onRemove={onRemoveProfile} /> : null}
+          {section === "notifications" ? <NotificationSettings /> : null}
           {section === "console" ? <ConsoleSettings /> : null}
           {section === "updates" ? <UpdateSettings version={version} cards={cards} /> : null}
         </div>

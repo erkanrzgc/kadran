@@ -10,6 +10,7 @@ export const SETTINGS_SECTIONS = [
   { key: "security", icon: "lock" },
   { key: "connections", icon: "link" },
   { key: "servers", icon: "server" },
+  { key: "notifications", icon: "bell" },
   { key: "console", icon: "terminal" },
   { key: "updates", icon: "refresh" },
 ] as const satisfies readonly { key: string; icon: LineIconName }[];

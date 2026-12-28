@@ -28,6 +28,37 @@ async function updates(win: Page, theme: string) {
   await screenshot(win, `settings-updates-${theme}`);
 }
 
+/** Bildirimler: seçim kaydedilir, deneme gerçekten gönderilir, düşerse sebebi görünür. */
+async function notifications(win: Page, theme: string) {
+  await open(win, "notifications");
+  const chosen = (value: string) => `${q(id(`notifications-${value}`))}?.getAttribute("aria-checked") === "true"`;
+  // waitFor bir Promise'i doğru sayardı; dosyadaki değer burada beklenerek okunur.
+  const saved = async (value: boolean) => {
+    for (let left = 50; left > 0; left--) {
+      if ((await evaluate<boolean>(win, "window.go.bridge.Bridge.LoadAppearance().then((b) => b.appearance.notifications)")) === value) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(`the notification choice was not saved as ${value}`);
+  };
+  await waitFor(win, chosen("on"), "notifications start on");
+  await click(win, id("notifications-off"));
+  await waitFor(win, chosen("off"), "notifications off");
+  await saved(false);
+  await click(win, id("notifications-on"));
+  await saved(true);
+  await withStubs(win, `{ TestNotification: (real) => async () => { if (window.noTray) throw new Error("windows did not accept the notification"); return real(); } }`, async () => {
+    await clickCalls(win, id("notifications-test"), "TestNotification");
+    await waitFor(win, `${q(id("toast"))}?.textContent.includes("Sent to Windows")`, "the test is sent");
+    await evaluate(win, "void (window.noTray = true)");
+    await click(win, id("notifications-test"));
+    await waitFor(win, `${q(id("toast"))}?.textContent.includes("windows did not accept the notification")`, "a failed test says why");
+    await evaluate(win, "void (delete window.noTray)");
+  });
+  await dismissToasts(win);
+  await noHorizontalOverflow(win, `settings notifications ${theme}`);
+  await screenshot(win, `settings-notifications-${theme}`);
+}
+
 /** Ayarların bölümleri: her düğme beklenen işi yapıyor mu? */
 export async function settingsJourney(win: Page, theme: string): Promise<void> {
   await click(win, id("nav-settings"));
@@ -65,6 +96,7 @@ export async function settingsJourney(win: Page, theme: string): Promise<void> {
 
   await click(win, id("nav-settings"));
   await updates(win, theme);
+  await notifications(win, theme);
   await open(win, "appearance");
   expect(await evaluate<boolean>(win, `Boolean(${q(id("theme-light"))})`), "appearance section is empty");
   await dismissToasts(win);

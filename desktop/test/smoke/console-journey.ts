@@ -232,7 +232,7 @@ export async function consoleJourney(win: Page): Promise<void> {
 async function consoleSteps(win: Page): Promise<void> {
   await win.resize(1280, 820);
   await openServer(win, "fake@test");
-  if (!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="console"]')})`))) await click(win, '[data-testid="console-open"]');
+  if (!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="console"]')})`))) await click(win, '[data-testid="console-toggle"]');
   await waitFor(win, q('[data-testid="console"]'), "the console panel");
 
   await commandScenarios(win, "light-1280x820");

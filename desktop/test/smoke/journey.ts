@@ -293,16 +293,15 @@ export async function openHealthy(win: Page, target: string): Promise<void> {
 }
 
 /**
- * Düz üst çubuk: içerik altından başlar; filo ekranında yol ve tek sekme yok
- * (sayfa adı başlıkta), pencere düğmeleri sağ köşede.
+ * Düz üst çubuk: içerik altından başlar, sayfa ve sunucu adı çubukta tekrarlanmaz
+ * (yalnız sekmede), pencere düğmeleri sağ köşede.
  */
 async function checkTopBar(win: Page): Promise<void> {
   const box = await evaluate<{ bar: number; stage: number; right: number; buttons: number }>(win, `({ bar: ${q(".topbar")}.getBoundingClientRect().bottom, stage: ${q(".stage")}.getBoundingClientRect().top, right: ${q(".topbar")}.getBoundingClientRect().right, buttons: ${q(".win-btns")}.getBoundingClientRect().right })`);
   expect(box.stage >= box.bar, `content starts under the top bar: ${box.stage} < ${box.bar}`);
   expect(Math.abs(box.right - box.buttons) <= 1, `window buttons are not in the corner: ${box.buttons} vs ${box.right}`);
-  expect(!(await evaluate<boolean>(win, `Boolean(${q(".topbar .crumbs")})`)), "fleet top bar repeats the page name");
-  const tabs = await evaluate<number>(win, `document.querySelectorAll(".topbar .tab").length`);
-  expect(tabs !== 1, "top bar shows a lone tab");
+  const outside = await evaluate<string>(win, `(() => { const bar = ${q(".topbar")}.cloneNode(true); bar.querySelectorAll(".tabs").forEach((el) => el.remove()); return bar.textContent.trim(); })()`);
+  expect(outside === "", `the top bar repeats a name: ${outside}`);
 }
 
 /** Sunucular: gerçek çağrılardan kartlar; okunamayan hiçbir şey "yok" sayılmaz. */
@@ -445,7 +444,16 @@ async function fleetJourney(win: Page): Promise<void> {
 
   // Açık sunucuya dönüş eski değeri "Sağlıklı" bırakmaz: sunucu düştüyse sekme kapanır.
   await openHealthy(win, "fake@flaky2");
-  expect(!(await evaluate<boolean>(win, `Boolean(${q(".topbar .tabs")})`)), "one open server shows a tab strip");
+  // Tek sunucu da sekmesiyle görünür; adı ve sağlığı sunucu menüsünün başında.
+  expect((await evaluate<number>(win, `document.querySelectorAll(".topbar .tab").length`)) === 1, "one open server has no tab");
+  expect((await text(win, ".server-head")).startsWith("flaky2"), "the server menu does not name the server");
+  // Artı düğmesi açık olmayan sunucuyu açar, açık olanı saymaz.
+  await click(win, '[data-testid="switcher"]');
+  await waitFor(win, `${q('[data-testid="switch-fake@test"]')} && !${q('[data-testid="switch-fake@flaky2"]')}`, "the menu lists the servers without a tab");
+  await click(win, '[data-testid="switch-fake@test"]');
+  await waitFor(win, `${q('[data-testid="tab-fake@test"]')}?.classList.contains("is-on")`, "the menu opens a server");
+  await click(win, '[data-testid="tab-close-fake@test"]');
+  await waitFor(win, `!${q('[data-testid="tab-fake@test"]')}`, "the tab closes");
   await click(win, '[data-testid="rail-servers"]');
   await openServer(win, "fake@flaky2");
   await waitFor(win, `!${q('[data-testid="tab-fake@flaky2"]')} && ${q('[data-testid="screen-servers"]')}`, "reopened dead server left the old values");

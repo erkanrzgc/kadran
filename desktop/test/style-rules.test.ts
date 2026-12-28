@@ -42,7 +42,7 @@ test("üst çubuk düz: zemin, gölge, yüzme yok; düğmeler sağ köşede", as
   assert.match(brand, /padding: 48px 16px 0;/);
   assert.match(brand, /align-items: flex-start;/);
   assert.doesNotMatch(layout, /\.is-mac \.rail-brand/);
-  assert.match(layout, /\.win-btns \{[^}]*margin-left: auto/);
+  assert.match(layout, /\.topbar-right \{[^}]*margin-left: auto/);
   assert.doesNotMatch(layout, /\.lens|--bar-/);
   assert.doesNotMatch(await read("tokens.css"), /--bar-/);
 });
@@ -192,7 +192,7 @@ test("yüzen yüzey opak: menü, kutu, bildirim", async () => {
   const tokens = await read("tokens.css");
   // Saydamlık payı ("/ %") olmayan renk: menü camın üstünde de okunur.
   for (const selector of THEME_BLOCKS) assert.match(block(tokens, selector), /--menu:\s*(oklch|rgb)\([^/)]*\);/, selector);
-  assert.match(await read("layout.css"), /\.crumb-menu \{[^}]*background: var\(--menu\)/);
+  assert.match(await read("layout.css"), /\.server-menu \{[^}]*background: var\(--menu\)/);
   assert.match(await read("management.css"), /\.operation-dialog \{[^}]*background: var\(--menu\)/);
   assert.match(await read("controls.css"), /\.toast \{[^}]*background: var\(--menu\)/);
 });
@@ -200,7 +200,7 @@ test("yüzen yüzey opak: menü, kutu, bildirim", async () => {
 test("sürükleme bölgesi düğmeleri ve açılan menüyü yutmaz", async () => {
   const layout = await read("layout.css");
   assert.match(layout, /\.rail-brand, \.topbar \{ --wails-draggable: drag; \}/);
-  assert.match(layout, /button, input, select, a, summary, \.crumb-menu, \.operation-dialog, \.toast \{ --wails-draggable: no-drag; \}/);
+  assert.match(layout, /button, input, select, a, summary, \.server-menu, \.operation-dialog, \.toast \{ --wails-draggable: no-drag; \}/);
 });
 
 test("Geist iki alt kümeyle gömülü: ş, ğ, İ dosyada", async () => {

@@ -36,6 +36,8 @@ export async function railwayJourney(win: Page, theme: string) {
   const result = q('[data-testid="rw-result"]');
   await click(win, `${web} [data-testid="rw-restart"]`);
   await waitFor(win, `${result}?.textContent === "web · shop · production · Restart requested"`, "Railway restart");
+  // Yeniden başlatma bitince liste yeniden okunur; düğme o sırada yok.
+  await waitFor(win, q(web + ' [data-testid="rw-deploy"][aria-disabled="false"]'), "Railway list after the restart");
   // Sonuç, işlem bitmeden sayfadan çıkılsa da dönüşte görünür.
   await evaluate(win, `(${q(web + ' [data-testid="rw-deploy"]')}.click(), ${q('[data-testid="rail-servers"]')}.click())`);
   await waitFor(win, q('[data-testid="card-railway"]'), "Servers during the deploy");

@@ -4,6 +4,7 @@ import { useT } from "../../i18n/I18nProvider.tsx";
 import type { ConsoleApi } from "../../hooks/useConsole.ts";
 import { shouldFocusPrompt } from "../../lib/consoleKeys.ts";
 import { clampHeight } from "../../lib/consoleLayout.ts";
+import { LineIcon } from "../LineIcon.tsx";
 import { ConsoleOutput } from "./ConsoleOutput.tsx";
 import { ConsolePrompt } from "./ConsolePrompt.tsx";
 import { SecretCard } from "./SecretCard.tsx";
@@ -36,7 +37,7 @@ function useWindowHeight(): number {
   return value;
 }
 
-/** Sunucu ekranının altındaki konsol paneli: kapalıyken ince bir çubuk. */
+/** Ekranın altındaki konsol paneli. Kapalıyken yer kaplamaz; üst çubuktaki düğme ya da Ctrl+` açar. */
 export function ConsolePanel({ promptFocus, api, open, height, onToggle, onHeight }: Props) {
   const t = useT();
   const windowHeight = useWindowHeight();
@@ -49,14 +50,7 @@ export function ConsolePanel({ promptFocus, api, open, height, onToggle, onHeigh
     if (shouldFocusPrompt(open)) input.current?.focus();
   }, [open, promptFocus, api.busy, api.awaitingInput, api.held]);
 
-  if (!open) {
-    return (
-      <button type="button" className="console-bar" onClick={onToggle} data-testid="console-open">
-        <span>{t("console.title")}</span>
-        <kbd>{SHORTCUT}</kbd>
-      </button>
-    );
-  }
+  if (!open) return null;
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -94,10 +88,8 @@ export function ConsolePanel({ promptFocus, api, open, height, onToggle, onHeigh
         data-testid="console-grip"
       />
       <header className="console-head">
-        <strong>{t("console.title")}</strong>
-        <button type="button" className="btn btn-ghost console-close" onClick={onToggle} aria-label={t("console.close")} data-testid="console-close">
-          <kbd>{SHORTCUT}</kbd>
-        </button>
+        <span className="console-title"><LineIcon name="terminal" size={14} /><strong>{t("console.title")}</strong></span>
+        <button type="button" className="bar-btn" onClick={onToggle} title={`${t("console.close")} (${SHORTCUT})`} aria-label={t("console.close")} data-testid="console-close"><LineIcon name="close" size={12} /></button>
       </header>
       <ConsoleOutput lines={api.session.buffer.lines} onBlankClick={() => input.current?.focus()} />
       <ConsolePrompt

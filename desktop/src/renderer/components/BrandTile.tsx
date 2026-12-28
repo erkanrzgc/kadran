@@ -7,10 +7,10 @@ interface Props {
   /** Zemin; null ise nötr rozet. */
   color?: string | null;
   ink?: string | undefined;
-  size?: "sm" | "md";
+  size?: "xs" | "sm" | "md";
 }
 
-const SIZES = { sm: { className: "rozet rozet-sm", glyph: 13 }, md: { className: "rozet", glyph: 20 } } as const;
+const SIZES = { xs: { className: "rozet rozet-xs", glyph: 11 }, sm: { className: "rozet rozet-sm", glyph: 13 }, md: { className: "rozet", glyph: 20 } } as const;
 
 function isBrand(icon: string): icon is keyof typeof BRANDS {
   return Object.hasOwn(BRANDS, icon);

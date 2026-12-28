@@ -287,7 +287,7 @@ export function App() {
       <div className="shell">
         <Rail view={active === null ? view : null} serverOpen={active !== null} alarmCount={alarmCount(cards)} version={version} onNavigate={navigate} />
         <div className="main">
-          <TopBar target={active} health={health} healthReason={reason} profiles={profiles} onOpenServer={fleetActions.onOpen} onNavigate={navigate}>
+          <TopBar profiles={profiles} tabs={tabs} consoleOpen={consoleShown} onOpenServer={fleetActions.onOpen} onConsole={toggleConsole}>
             <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} />
           </TopBar>
           {active === null ? (
@@ -313,7 +313,7 @@ export function App() {
           ) : (
             <ConsoleCommandContext.Provider value={runInConsole}>
             <div className="page-host">
-              <ServerSubnav view={serverView} onNavigate={setServerView} />
+              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={setServerView} />
               <main className="stage">
                 {/* Bağlantı kurulmadan ekran veri istemez: bağlanamayan sunucuda tek bildirim çıksın. */}
                 {!ready ? (

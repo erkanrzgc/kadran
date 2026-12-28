@@ -12,6 +12,15 @@ const PATHS = {
   close: "M6 6l12 12M18 6 6 18",
   home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   terminal: "M5 7l5 5-5 5M13 17h6",
+  external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  deploy: "M12 16V4M7 9l5-5 5 5M4 16v4h16v-4",
+  rollback: "M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3",
+  refresh: "M20 11a8 8 0 0 0-14.5-4L3 9.5M3 4v5.5h5.5M4 13a8 8 0 0 0 14.5 4l2.5-2.5M21 20v-5.5h-5.5",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  branch: "M7 4v11M7 15a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM17 4a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM17 9c0 5-10 3-10 6",
+  back: "M15 5l-7 7 7 7",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
 } as const;
 

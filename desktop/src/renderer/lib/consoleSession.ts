@@ -22,7 +22,7 @@
 
 import { SIGN_IN_POLICIES, type SignInPolicy } from "./sign-in.ts";
 import type { ConsoleEvent } from "../bridge.ts";
-import { append, emptyBuffer, endLine, finish, type BufferState } from "./consoleBuffer.ts";
+import { append, appendCommand, emptyBuffer, endLine, finish, markStopped, type BufferState } from "./consoleBuffer.ts";
 
 /** Bitmiş çalışma kimlikleri: gecikmiş olay yeni çalışma sanılmasın. */
 const FINISHED_KEPT = 8;
@@ -162,13 +162,14 @@ export function maskSecretWords(line: string): string {
 }
 
 /**
+ * `at` alan işlevler saati dışarıdan alır (epoch ms); süre bloğun başlığında durur.
  * Satır gönderilirken: yazılan satır yankılanır, çalışma başlıyor sayılır.
  * Kart açıkken (R17) hiçbir şey değişmez; çağıran canRun ile köprüye de gitmez.
  */
-export function begin(s: ConsoleSession, server: string, line: string): ConsoleSession {
+export function begin(s: ConsoleSession, server: string, line: string, at: number): ConsoleSession {
   if (s.card !== null) return s;
   const name = server === "" ? "–" : server;
-  const buffer = append(s.buffer, "echo", `${name} › ${maskSecretWords(line)}\n`);
+  const buffer = appendCommand(s.buffer, name, maskSecretWords(line), at);
   return {
     ...s,
     buffer,
@@ -189,11 +190,11 @@ export function started(s: ConsoleSession, runId: string): ConsoleSession {
 }
 
 /** consoleRun reddedildi (köprü hatası): kilit açılır, sebep stderr olarak görünür. */
-export function startFailed(s: ConsoleSession, message: string): ConsoleSession {
+export function startFailed(s: ConsoleSession, message: string, at: number): ConsoleSession {
   const buffer = append(s.buffer, "err", `${message}\n`);
   return {
     ...s,
-    buffer: s.echoLine === null ? buffer : finish(buffer, s.echoLine, 1),
+    buffer: s.echoLine === null ? buffer : finish(buffer, s.echoLine, 1, at),
     echoLine: null,
     starting: false,
     run: null,
@@ -208,14 +209,14 @@ function claim(s: ConsoleSession, id: string): ConsoleSession | null {
   return null;
 }
 
-function finishRun(s: ConsoleSession, id: string, exit: number): ConsoleSession {
+function finishRun(s: ConsoleSession, id: string, exit: number, at: number): ConsoleSession {
   // R14: sıfırla biten komutta kart açık kalır (totp enable kurtarma kodlarını
   // en son basar); sıfır dışında hemen kapanır. R17: yalnız kartı üreten
   // çalışmanın bitişi; başka çalışmanın hatası kartı silmez.
   const closes = exit !== 0 && s.cardRun === id;
   return {
     ...s,
-    buffer: s.echoLine === null ? endLine(s.buffer) : finish(s.buffer, s.echoLine, exit),
+    buffer: s.echoLine === null ? endLine(s.buffer) : finish(s.buffer, s.echoLine, exit, at),
     echoLine: null,
     run: null,
     input: false,
@@ -226,7 +227,7 @@ function finishRun(s: ConsoleSession, id: string, exit: number): ConsoleSession 
 }
 
 /** Go'dan gelen konsol olayı. `console:use` arayüzün işidir (kenar çubuğu), burada yok sayılır. */
-export function applyEvent(s: ConsoleSession, event: ConsoleEvent, secretNote: string): ConsoleSession {
+export function applyEvent(s: ConsoleSession, event: ConsoleEvent, secretNote: string, at: number): ConsoleSession {
   switch (event.name) {
     case "console:clear":
       return clearOutput(s);
@@ -251,11 +252,16 @@ export function applyEvent(s: ConsoleSession, event: ConsoleEvent, secretNote: s
     }
     case "console:done": {
       const owner = claim(s, event.data.run);
-      return owner ? finishRun(owner, event.data.run, event.data.exit) : s;
+      return owner ? finishRun(owner, event.data.run, event.data.exit, at) : s;
     }
     default:
       return s;
   }
+}
+
+/** Kullanıcı çalışan komutu durdurdu (Ctrl+C ya da düğme). Kilit bitiş olayıyla açılır. */
+export function stopping(s: ConsoleSession): ConsoleSession {
+  return s.echoLine === null ? s : { ...s, buffer: markStopped(s.buffer, s.echoLine) };
 }
 
 /** Kullanıcı istemi yanıtladı: istem satırı yerinde biter, yazılan metin hiçbir yere girmez. */
@@ -282,9 +288,4 @@ export function closePanel(s: ConsoleSession): ConsoleSession {
 export function clearOutput(s: ConsoleSession): ConsoleSession {
   // Kimlikler tekrar kullanılmaz (React anahtarı); çalışan komutun yankı satırı gitti, işaret kimseye yazılmaz.
   return { ...s, buffer: { ...emptyBuffer(), next: s.buffer.next }, echoLine: null };
-}
-
-/** Konsolun kendi notu (tamamlama adayları). */
-export function addNote(s: ConsoleSession, text: string): ConsoleSession {
-  return { ...s, buffer: append(s.buffer, "note", `${text}\n`) };
 }

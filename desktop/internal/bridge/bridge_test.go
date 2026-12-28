@@ -76,7 +76,7 @@ func TestWindowControlAndCopy(t *testing.T) {
 	if strings.Join(hs.h.actions, ",") != "minimise,maximise,close" {
 		t.Errorf("%v", hs.h.actions)
 	}
-	if err := hs.b.CopyText(strings.Repeat("x", 1025)); err == nil || hs.h.clipboard != "" {
+	if err := hs.b.CopyText(strings.Repeat("x", 65537)); err == nil || hs.h.clipboard != "" {
 		t.Error("uzun metin panoya yazıldı")
 	}
 	if err := hs.b.CopyText("SHA256:abc"); err != nil || hs.h.clipboard != "SHA256:abc" {

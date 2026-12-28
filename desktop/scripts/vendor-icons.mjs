@@ -17,7 +17,7 @@ const VERSION = "2.1.1";
 const ICONS = {
   overview: "squares-four-fill", layers: "stack-fill", database: "database-fill", deploy: "rocket-launch-fill", globe: "globe-hemisphere-west-fill",
   server: "hard-drives-fill", archive: "archive-fill", activity: "pulse-fill", bell: "bell-fill", shield: "shield-check-fill", settings: "gear-six-fill",
-  clock: "clock-fill", lock: "lock-key-fill", alert: "warning-fill", info: "info-fill", play: "play-fill", palette: "palette-fill", home: "house-fill",
+  clock: "clock-fill", lock: "lock-key-fill", alert: "warning-fill", info: "info-fill", play: "play-fill", stop: "stop-fill", palette: "palette-fill", home: "house-fill",
   plus: "plus-bold", close: "x-bold", check: "check-bold", chevron: "caret-down-bold", back: "caret-left-bold", next: "caret-right-bold", more: "dots-three-bold",
   search: "magnifying-glass-bold", refresh: "arrows-clockwise-bold", rollback: "arrow-u-up-left-bold", external: "arrow-square-out-bold", copy: "copy-bold",
   trash: "trash-bold", edit: "pencil-simple-bold", link: "link-bold", branch: "git-branch-bold", list: "list-bullets-bold", machine: "plugs-connected-bold",

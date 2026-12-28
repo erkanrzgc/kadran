@@ -33,7 +33,7 @@
 .rail-foot { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 12px; color: var(--fg-dim); font-weight: 500; min-width: 0; flex: none; }
 
 /* Sağ sütun. Üst çubuk tam genişlik: kapat düğmesi pencerenin köşesinde kalır. */
-.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* İçerik paneli camın içinde, sağda ve altta boşlukla yüzer. */
 .main > .stage, .main > .page-host { margin: 0 var(--frame-gap) var(--frame-gap) 0; }
 

@@ -55,7 +55,7 @@ textarea.field { height: auto; padding: 8px 12px; }
 
 /* Uzun sunucu hatası da tam görünmeli ve satır kırmalı. Yüzen yüzey opak. */
 .toast {
-  position: absolute; right: 18px; bottom: 18px; max-width: min(416px, calc(100% - 36px)); padding: 12px 14px; display: flex; align-items: flex-start; gap: 12px; z-index: 10;
+  position: absolute; right: 18px; bottom: calc(18px + var(--console-space, 0px)); max-width: min(416px, calc(100% - 36px)); padding: 12px 14px; display: flex; align-items: flex-start; gap: 12px; z-index: 10;
   background: var(--menu); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-menu); text-shadow: none;
 }
 .toast-text { margin: 0; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }

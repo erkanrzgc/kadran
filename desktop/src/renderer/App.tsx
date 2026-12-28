@@ -421,7 +421,7 @@ export function App() {
             </div>
             </ConsoleCommandContext.Provider>
           )}
-          <ConsolePanel promptFocus={promptFocus} api={consoleApi} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />
+          <ConsolePanel promptFocus={promptFocus} api={consoleApi} profiles={profiles} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />
         </div>
       </div>
       {searching ? <SearchDialog items={searchItems({ rows: inventory.rows, profiles, platforms: installedPlatforms, dark: appearance.theme === "dark", consoleOpen: consoleShown }, t)} onChoose={openFound} onClose={() => setSearching(false)} /> : null}

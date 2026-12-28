@@ -11,9 +11,9 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { bridge } from "../bridge.ts";
 import { errorText } from "../lib/errors.ts";
 import { applyCompletion } from "../lib/consoleKeys.ts";
+import { choose as chooseWord } from "../lib/consoleSuggest.ts";
 import { createHistory, current, edit, loaded, move, prepared, retarget, type HistoryState, type Prepared } from "../lib/consoleHistory.ts";
 import {
-  addNote,
   answer,
   applyEvent,
   begin,
@@ -26,8 +26,10 @@ import {
   promptServer,
   started,
   startFailed,
+  stopping,
   type ConsoleSession,
 } from "../lib/consoleSession.ts";
+import { useSuggestions } from "./useSuggestions.ts";
 
 type Update = (s: ConsoleSession) => ConsoleSession;
 const apply = (s: ConsoleSession, update: Update): ConsoleSession => update(s);
@@ -53,6 +55,8 @@ export interface ConsoleApi {
   cancel: () => void;
   clear: () => void;
   complete: (cursor: number) => Promise<{ line: string; cursor: number } | null>;
+  suggestions: readonly string[];
+  choose: (word: string) => void;
   closeCard: () => void;
   /** Panel kapanırken: gizli kart kapanır, komut sürer. */
   setPanelOpen: (open: boolean) => void;
@@ -88,7 +92,8 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
           if (event.name === "console:done" && isBusy(live.current.session)) {
             live.current.onFinish?.(runInfo.current.line, runInfo.current.server, event.data.exit, runInfo.current.database);
           }
-          update((s) => applyEvent(s, event, live.current.secretNote));
+          const at = Date.now();
+          update((s) => applyEvent(s, event, live.current.secretNote, at));
         }
       }),
     [],
@@ -114,6 +119,11 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     };
   }, [server, target, busy]);
 
+  const fail = useCallback((err: unknown) => {
+    const at = Date.now();
+    update((x) => startFailed(x, errorText(err), at));
+  }, []);
+
   const run = useCallback(() => {
     const { session: s, server: name, target: at } = live.current;
     const text = current(history);
@@ -123,26 +133,32 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     if (history.server !== name || history.target !== at) return;
     const fromDraft = history.cursor === history.entries.length;
     runInfo.current = { line: text, server: name, database: (fromDraft && history.prepared?.database) || false };
-    update((x) => begin(x, promptServer(x, name), text));
+    const startedAt = Date.now();
+    update((x) => begin(x, promptServer(x, name), text, startedAt));
     setHistory((h) => edit(h, ""));
     bridge.consoleRun(name, text).then(
       (id) => update((x) => started(x, id)),
-      (err: unknown) => update((x) => startFailed(x, errorText(err))),
+      (err: unknown) => fail(err),
     );
-  }, [history]);
+  }, [history, fail]);
 
   const submitInput = useCallback((text: string) => {
     const { run: id } = live.current.session;
     if (id === null) return;
     // Yanıt yankılanmaz ve saklanmaz: istem satırı yerinde biter, metin köprüye gider.
     update(answer);
-    bridge.consoleInput(id, text).catch((err: unknown) => update((x) => startFailed(x, errorText(err))));
-  }, []);
+    bridge.consoleInput(id, text).catch(fail);
+  }, [fail]);
 
   const cancel = useCallback(() => {
     const { run: id } = live.current.session;
-    if (id !== null) void bridge.consoleCancel(id).catch(() => {});
+    if (id === null) return;
+    update(stopping);
+    void bridge.consoleCancel(id).catch(() => {});
   }, []);
+
+  const line = current(history);
+  const { list: suggestions, pin } = useSuggestions({ open: session.panelOpen, line, busy, held: !busy && !canRun(session), awaitingInput: session.input }, server);
 
   const complete = useCallback(
     async (cursor: number) => {
@@ -154,13 +170,14 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
         return null;
       }
       const done = applyCompletion(text, cursor, candidates);
-      if (done.candidates.length > 0) update((s) => addNote(s, done.candidates.join("  ")));
+      if (done.candidates.length > 0) pin(done.line, done.candidates);
       setHistory((h) => h === history ? edit(h, done.line) : h);
       return { line: done.line, cursor: done.cursor };
     },
-    [history],
+    [history, pin],
   );
 
+  const choose = useCallback((word: string) => setHistory((h) => edit(h, chooseWord(current(h), word))), []);
   const clear = useCallback(() => update(clearOutput), []);
   const dismissCard = useCallback(() => update(closeCard), []);
   const panelOpen = useCallback((open: boolean) => update((s) => setPanelOpen(s, open)), []);
@@ -173,7 +190,7 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     busy,
     held: !busy && !canRun(session),
     awaitingInput: session.input,
-    line: current(history),
+    line,
     draft: history.draft,
     prepared: history.prepared?.line,
     prepare: (line) => setHistory((h) => prepared(h, line)),
@@ -184,6 +201,8 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     cancel,
     clear,
     complete,
+    suggestions,
+    choose,
     closeCard: dismissCard,
     setPanelOpen: panelOpen,
   };

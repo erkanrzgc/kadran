@@ -13824,3 +13824,23 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
   yazıdan komut üretilmez. Kurulu sunucu için eski tek alan ikinci sekmede durur.
 - Duman testinin bir koşusu CPU ölçerini beklerken düştü, aynı kod sonraki koşuda geçti. Neden kanıtlanmadı; üstü örtülen pencerede
   yoklamalar durduğu için zaman aşımı iletisi artık pencerenin gizli olup olmadığını söyler.
+
+## K-184 — Yüzen konsol: komut blokları ve öneriler (2026-12-28)
+
+Kullanıcı `>_` düğmesini beğendi, açılan paneli beğenmedi. Davranış ve gizli değer kuralları K-169'daki gibi kaldı; değişen görünüş ve üç
+yeni düğme.
+
+- **Panel sayfanın üstünde yüzer, sayfayı itmez.** Sayfanın sonuna panelin yüksekliği kadar boşluk eklenir: altta kalan satırlar
+  kaydırılıp görülür. Bildirim panelin üstüne çıkar.
+- **Cam, K-163'ün bilinçli istisnası.** İçerik opak kalır; yalnız konsol kartı arkasını bulanık gösterir. Koyuluğu en az %80, saydamlık
+  istemeyen sistemde opak. Açılırken saydamlık değişmez, yalnız konum: denendi, solarken bulanıklık düşüp yazılar üst üste biniyordu.
+- **Her komut bir blok:** sunucunun logosu ve adı, arıtılmış komut, süre, sonuç (Done / Exit n / Stopped), kopyala, katla. Blok ayrı bir
+  kayıt değildir, tamponun yankı satırlarından türetilir; gizli kart yine ayrı durur. Son komut açık, altı satırdan uzun eskiler kapalı
+  gelir; kullanıcının seçimi kalır.
+- **Durdurulan komut hata sayılmaz.** Kullanıcının durdurduğu blok kırmızı değil "Stopped" yazar; sıfırla bittiyse "Done".
+- **Yazarken öneri yerelden gelir.** Go'ya sunucu adı boş gider: uygulama adı için ssh açan yol (`appNames`) böyle hiç çalışmaz. Her
+  tuşta ssh açmak hem yavaş olurdu hem düşen girişlerle fail2ban'i tetikleyebilirdi. Uygulama adlarını yalnız Tab ister. Komut bir kod
+  beklerken öneri sorulmaz: yazılan metin köprüye yalnız yanıt olarak gider.
+- **Kopya sınırı 1.024'ten 65.536 karaktere çıktı** (`guard.MaxCopy`). Daha uzun çıktının sonu, satır başından kopyalanır.
+- Varsayılan yükseklik 240'tan 340'a çıktı; kayıtta tam 240 duran değer hiç seçilmemiş sayılır. En küçük pencerede (520 px) panel 308'e
+  iner ki gizli kart üstüne sığsın.

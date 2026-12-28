@@ -11,7 +11,6 @@
  *   denetimleri color-scheme ile temaya bağlıyor (tokens.css).
  */
 
-import { execFileSync } from "node:child_process";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
@@ -25,6 +24,7 @@ import { trafficJourney } from "./traffic-journey.ts";
 import { searchJourney } from "./search-journey.ts";
 import { railwayJourney } from "./railway-journey.ts";
 import { vercelJourney } from "./vercel-journey.ts";
+import { clipboardLocked, readClipboard, writeClipboard } from "./clipboard.ts";
 import { consoleJourney } from "./console-journey.ts";
 
 /** CLI'ın ortak listeye yazmasının taklidi: sahte sunucunun dosyasına yazar. */
@@ -344,21 +344,6 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `!${q('[data-testid="tab-fake@flaky2"]')} && ${q('[data-testid="screen-servers"]')}`, "reopened dead server left the old values");
   await waitFor(win, q('[data-testid="toast"]'), "reason for the closed tab");
   await dismissToasts(win);
-}
-
-/** Ekran kilitliyken Windows panoyu hiçbir programa açmaz. CI'da atlama yok: orada kilit de olmaz. */
-function clipboardLocked(): boolean {
-  if (process.env["CI"]) return false;
-  return execFileSync("tasklist", ["/FI", "IMAGENAME eq LogonUI.exe", "/NH"], { encoding: "utf8" }).includes("LogonUI.exe");
-}
-
-/** Windows panosunun düz metni; Copy düğmesinin gerçekten yazdığını görmek için. */
-function readClipboard(): string {
-  return execFileSync("powershell", ["-NoProfile", "-Command", "Get-Clipboard"], { encoding: "utf8" }).replace(/\r?\n$/, "");
-}
-
-function writeClipboard(value: string): void {
-  execFileSync("powershell", ["-NoProfile", "-Command", "$input | Set-Clipboard"], { input: value });
 }
 
 /**

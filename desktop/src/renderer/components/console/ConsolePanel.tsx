@@ -1,24 +1,23 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
+import type { Profile } from "../../bridge.ts";
 import { useT } from "../../i18n/I18nProvider.tsx";
 import type { ConsoleApi } from "../../hooks/useConsole.ts";
 import { shouldFocusPrompt } from "../../lib/consoleKeys.ts";
-import { clampHeight } from "../../lib/consoleLayout.ts";
+import { CARD_GAP_PX, CARD_MIN_PX, clampHeight, FLOAT_PX } from "../../lib/consoleLayout.ts";
 import { LineIcon } from "../LineIcon.tsx";
 import { ConsoleOutput } from "./ConsoleOutput.tsx";
 import { ConsolePrompt } from "./ConsolePrompt.tsx";
+import { ConsoleSuggestions } from "./ConsoleSuggestions.tsx";
 import { SecretCard } from "./SecretCard.tsx";
 
 /** Tutamaç okla bu kadar piksel oynar. */
 const KEY_STEP_PX = 24;
 const SHORTCUT = "Ctrl+`";
-/** Kartın üstünde ve altında bırakılan boşluk (panel kenar boşluğu, 8 px ara, pencere kenarı). */
-const CARD_GAP_PX = 40;
-/** Çok küçük pencerede bile kartın başlığı, bir parça gövdesi ve düğmesi görünür. */
-const CARD_MIN_PX = 160;
 
 interface Props {
   api: ConsoleApi;
+  profiles: readonly Profile[];
   promptFocus: number;
   open: boolean;
   /** Kayıtlı yükseklik; sürüklerken yerel tutulur, bırakınca onHeight ile kaydedilir. */
@@ -37,8 +36,12 @@ function useWindowHeight(): number {
   return value;
 }
 
-/** Ekranın altındaki konsol paneli. Kapalıyken yer kaplamaz; üst çubuktaki düğme ya da Ctrl+` açar. */
-export function ConsolePanel({ promptFocus, api, open, height, onToggle, onHeight }: Props) {
+/**
+ * Sayfanın üstünde yüzen konsol; sayfayı itmez. Kapalıyken yer kaplamaz; üst
+ * çubuktaki düğme ya da Ctrl+` açar. Altında kalan satırlar kaydırılıp
+ * görülebilsin diye sayfanın sonuna panelin yüksekliği kadar boşluk eklenir.
+ */
+export function ConsolePanel({ promptFocus, api, profiles, open, height, onToggle, onHeight }: Props) {
   const t = useT();
   const windowHeight = useWindowHeight();
   const [drag, setDrag] = useState<{ startY: number; startHeight: number; height: number } | null>(null);
@@ -50,7 +53,17 @@ export function ConsolePanel({ promptFocus, api, open, height, onToggle, onHeigh
     if (shouldFocusPrompt(open)) input.current?.focus();
   }, [open, promptFocus, api.busy, api.awaitingInput, api.held]);
 
+  useLayoutEffect(() => {
+    const page = document.documentElement.style;
+    if (open) page.setProperty("--console-space", `${shown + FLOAT_PX}px`);
+    return () => void page.removeProperty("--console-space");
+  }, [open, shown]);
+
   if (!open) return null;
+  const write = (act: () => void) => {
+    act();
+    input.current?.focus();
+  };
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -89,9 +102,11 @@ export function ConsolePanel({ promptFocus, api, open, height, onToggle, onHeigh
       />
       <header className="console-head">
         <span className="console-title"><LineIcon name="terminal" size={14} /><strong>{t("console.title")}</strong></span>
+        <button type="button" className="bar-btn" onClick={() => write(api.clear)} title={`${t("console.clear")} (Ctrl+L)`} aria-label={t("console.clear")} data-testid="console-clear"><LineIcon name="trash" size={13} /></button>
         <button type="button" className="bar-btn" onClick={onToggle} title={`${t("console.close")} (${SHORTCUT})`} aria-label={t("console.close")} data-testid="console-close"><LineIcon name="close" size={12} /></button>
       </header>
-      <ConsoleOutput lines={api.session.buffer.lines} onBlankClick={() => input.current?.focus()} />
+      <ConsoleOutput lines={api.session.buffer.lines} profiles={profiles} onBlankClick={() => input.current?.focus()} onStop={api.cancel} onStarter={(line) => write(() => api.edit(line))} />
+      <ConsoleSuggestions words={api.suggestions} onChoose={(word) => write(() => api.choose(word))} />
       <ConsolePrompt
         ref={input}
         promptName={api.promptName}

@@ -17,6 +17,7 @@ import {
   percentNumber,
   relativeTime,
   railVersion,
+  runTime,
   shortFingerprint,
   versionLabel,
 } from "../src/renderer/lib/format.ts";
@@ -124,4 +125,14 @@ test("sunucu zamanı: aralık dışı ya da bozuk değer arayüzü düşürmez",
   assert.equal(formatUnix("9".repeat(30), "en"), "—");
   assert.equal(formatUnix("abc", "en"), "—");
   assert.notEqual(formatUnix("1791633600", "en"), "—");
+});
+
+test("runTime: milisaniye, saniye, dakika", () => {
+  assert.equal(runTime(0, "en"), "0 ms");
+  assert.equal(runTime(999, "en"), "999 ms");
+  assert.equal(runTime(1000, "en"), "1 sec");
+  assert.match(runTime(1260, "tr"), /^1,2 sn\.?$/);
+  assert.equal(runTime(59_999, "en"), "59.9 sec");
+  assert.equal(runTime(60_000, "en"), "1:00");
+  assert.equal(runTime(125_900, "tr"), "2:05");
 });

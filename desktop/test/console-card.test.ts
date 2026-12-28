@@ -28,15 +28,16 @@ import {
 const NOTE = "secret output shown in a separate card";
 const RUN = "0123456789abcdef";
 const OTHER = "fedcba9876543210";
+const T0 = 1_000_000;
 
 const out = (run: string, data: string, stream: "out" | "err" = "out"): ConsoleEvent => ({ name: "console:output", data: { run, stream, data } });
 const secret = (run: string, data: string): ConsoleEvent => ({ name: "console:secret", data: { run, data } });
 const done = (run: string, exit: number): ConsoleEvent => ({ name: "console:done", data: { run, exit } });
 const input = (run: string, prompt: string): ConsoleEvent => ({ name: "console:input", data: { run, prompt } });
-const apply = (s: ConsoleSession, e: ConsoleEvent): ConsoleSession => applyEvent(s, e, NOTE);
+const apply = (s: ConsoleSession, e: ConsoleEvent): ConsoleSession => applyEvent(s, e, NOTE, T0);
 const allText = (s: ConsoleSession): string => s.buffer.lines.map((l) => l.text).join("\n");
 
-const running = (server = "hetzner", line = "status"): ConsoleSession => started(begin(setPanelOpen(initialSession(), true), server, line), RUN);
+const running = (server = "hetzner", line = "status"): ConsoleSession => started(begin(setPanelOpen(initialSession(), true), server, line, T0), RUN);
 
 test("panel close keeps run, closes card", () => {
   let s = apply(running(), secret(RUN, "KOD-1234"));
@@ -60,11 +61,11 @@ test("secret arriving while the panel is closed never enters state", () => {
   // Yeniden açınca kısmi kart çıkmaz.
   assert.equal(setPanelOpen(s, true).card, null);
   // Oturum kapalı başlar: açılış senkronundan önce gelen sır da düşer.
-  assert.equal(apply(started(begin(initialSession(), "h", "totp enable"), RUN), secret(RUN, "X1")).card, null);
+  assert.equal(apply(started(begin(initialSession(), "h", "totp enable", T0), RUN), secret(RUN, "X1")).card, null);
 });
 
 test("server change keeps running prompt", () => {
-  let s = begin(initialSession(), "hetzner", "deploy web");
+  let s = begin(initialSession(), "hetzner", "deploy web", T0);
   // Başlarken (consoleRun daha dönmedi) de kilitli.
   assert.equal(promptServer(s, "gcp"), "hetzner");
   s = started(s, RUN);
@@ -138,7 +139,7 @@ test("a new line is refused while the card is open (R17)", () => {
   const a = cardOpenAfterExit0();
   assert.equal(canRun(a), false);
   // begin kartı korur: yankı yok, başlamıyor, kart aynı.
-  const b = begin(a, "hetzner", "totp enable");
+  const b = begin(a, "hetzner", "totp enable", T0);
   assert.equal(b, a);
   assert.equal(isBusy(b), false);
   assert.equal(b.card, "recovery-1\n");
@@ -153,7 +154,7 @@ test("after I saved it a new line runs (R17)", () => {
   const saved = closeCard(cardOpenAfterExit0());
   assert.equal(saved.card, null);
   assert.equal(canRun(saved), true);
-  const next = started(begin(saved, "hetzner", "status"), OTHER);
+  const next = started(begin(saved, "hetzner", "status", T0), OTHER);
   assert.equal(next.run, OTHER);
   assert.ok(allText(next).includes("hetzner › status"));
   // Kapanan kartın kimliği de gitti: yeni çalışmanın sırrı yeni kart açar.
@@ -177,7 +178,7 @@ test("the card still closes when its own run ends non-zero (R17)", () => {
 });
 
 test("events before consoleRun resolves are not dropped", () => {
-  let s = begin(initialSession(), "hetzner", "status");
+  let s = begin(initialSession(), "hetzner", "status", T0);
   s = apply(s, out(RUN, "ilk\n"));
   s = apply(s, input(RUN, "kod: "));
   assert.equal(s.run, RUN);
@@ -189,7 +190,7 @@ test("events before consoleRun resolves are not dropped", () => {
 });
 
 test("a run that finishes before consoleRun resolves does not relock the prompt", () => {
-  let s = begin(initialSession(), "hetzner", "status");
+  let s = begin(initialSession(), "hetzner", "status", T0);
   s = apply(s, out(RUN, "tamam\n"));
   s = apply(s, done(RUN, 0));
   assert.equal(isBusy(s), true, "consoleRun henüz dönmedi");
@@ -210,7 +211,7 @@ test("output after done is appended without reopening or relocking", () => {
   assert.equal(s.run, null);
   assert.ok(allText(s).includes("sonradan"));
   // Eski çalışmanın done'u yeni çalışmayı açmaz.
-  const next = started(begin(s, "hetzner", "status"), OTHER);
+  const next = started(begin(s, "hetzner", "status", T0), OTHER);
   assert.equal(apply(next, done(RUN, 0)).run, OTHER);
   assert.equal(apply(next, out(RUN, "eski\n")).run, OTHER);
 });
@@ -235,7 +236,7 @@ test("a stray input event for another run is ignored", () => {
 });
 
 test("begin echoes the line; done marks the echo line, not the output", () => {
-  let s = begin(initialSession(), "hetzner", "status");
+  let s = begin(initialSession(), "hetzner", "status", T0);
   assert.equal(s.buffer.lines[0]!.text, "hetzner › status");
   assert.equal(s.buffer.lines[0]!.stream, "echo");
   s = apply(started(s, RUN), out(RUN, "ok\n"));
@@ -245,7 +246,7 @@ test("begin echoes the line; done marks the echo line, not the output", () => {
 });
 
 test("startFailed unlocks and shows the error", () => {
-  const s = startFailed(begin(initialSession(), "hetzner", "status"), "busy");
+  const s = startFailed(begin(initialSession(), "hetzner", "status", T0), "busy", T0);
   assert.equal(isBusy(s), false);
   assert.equal(s.buffer.lines.at(-1)!.text, "busy");
   assert.equal(s.buffer.lines.at(-1)!.stream, "err");
@@ -265,12 +266,12 @@ test("the prompt shows # only while a root-class line runs", () => {
   assert.equal(isRootLine("totp reset"), true);
   assert.equal(isRootLine("totp status"), false);
   assert.equal(isRootLine("status"), false);
-  assert.equal(begin(initialSession(), "hetzner", "key list").root, true);
-  assert.equal(begin(initialSession(), "hetzner", "status").root, false);
+  assert.equal(begin(initialSession(), "hetzner", "key list", T0).root, true);
+  assert.equal(begin(initialSession(), "hetzner", "status", T0).root, false);
 });
 
 test("clear during run never marks output", () => {
-  let s = begin(initialSession(), "hetzner", "logs -f web");
+  let s = begin(initialSession(), "hetzner", "logs -f web", T0);
   s = apply(started(s, RUN), out(RUN, "a\nb\n"));
   s = clearOutput(s);
   s = apply(s, out(RUN, "c\nd\n"));
@@ -279,7 +280,7 @@ test("clear during run never marks output", () => {
 });
 
 test("line ids stay unique across a clear", () => {
-  let s = begin(initialSession(), "hetzner", "status");
+  let s = begin(initialSession(), "hetzner", "status", T0);
   s = apply(started(s, RUN), out(RUN, "a\nb\n"));
   const before = s.buffer.lines.map((l) => l.id);
   s = apply(clearOutput(s), out(RUN, "c\nd\n"));
@@ -328,12 +329,12 @@ test("begin masks positional secrets after login and totp in the echo line", () 
     ["login", "hetzner › login\n"],
   ];
   for (const [line, want] of cases) {
-    assert.equal(begin(initialSession(), "hetzner", line).buffer.lines[0]!.text, want.trimEnd(), line);
+    assert.equal(begin(initialSession(), "hetzner", line, T0).buffer.lines[0]!.text, want.trimEnd(), line);
   }
 });
 
 test("startFailed ends the echo line as failed and clears the echo id", () => {
-  const s = startFailed(begin(initialSession(), "hetzner", "status"), "bridge down");
+  const s = startFailed(begin(initialSession(), "hetzner", "status", T0), "bridge down", T0);
   assert.equal(s.echoLine, null);
   assert.equal(s.buffer.lines[0]!.stream, "echo");
   assert.notEqual(s.buffer.lines[0]!.exit, undefined);

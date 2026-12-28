@@ -23,9 +23,12 @@ const MaxFontFamily = 200
 // Konsol paneli yüksekliği (px): varsayılan ve doğrulama sınırları. Pencerenin
 // %70'i sınırı arayüzde uygulanır; burada yalnız kaba üst sınır var.
 const (
-	DefaultConsoleHeight = 240
-	MinConsoleHeight     = 120
-	MaxConsoleHeight     = 4000
+	DefaultConsoleHeight = 340
+	// oldConsoleHeight, v0.27.0 ve öncesinin varsayılanı. Kayıtta aynen duruyorsa
+	// kullanıcı paneli hiç boyutlandırmamıştır; yeni varsayılan geçer.
+	oldConsoleHeight = 240
+	MinConsoleHeight = 120
+	MaxConsoleHeight = 4000
 )
 
 var (
@@ -96,10 +99,10 @@ func clampWeight(v any, fallback int) int {
 	return int(math.Min(900, math.Max(100, r)))
 }
 
-// clampConsoleHeight: sayı değilse varsayılan; yuvarlanır, 120–4000 arasına sıkıştırılır.
+// clampConsoleHeight: sayı değilse ya da eski varsayılansa varsayılan; yuvarlanır, 120–4000 arasına sıkıştırılır.
 func clampConsoleHeight(v any) int {
 	f, ok := v.(float64)
-	if !ok || math.IsNaN(f) || math.IsInf(f, 0) {
+	if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f == oldConsoleHeight {
 		return DefaultConsoleHeight
 	}
 	return int(math.Min(MaxConsoleHeight, math.Max(MinConsoleHeight, math.Floor(f+0.5))))

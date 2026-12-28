@@ -278,12 +278,30 @@ test("derinlik: kart ve düğme gölgeyle kabarır, çizgiyle çevrilmez (K-174)
   assert.match(block(await read("controls.css"), ".btn-ghost"), /background: var\(--raise\); box-shadow: var\(--raise-shadow\)/);
 });
 
+test("yüzen konsol: cam yalnız kartında, saydamlık istemeyen sistemde opak, sayfayı itmez (K-184)", async () => {
+  for (const [name, css] of await styles()) if (name !== "console.css") assert.doesNotMatch(css, /backdrop-filter/, name);
+  const css = await read("console.css");
+  assert.match(block(css, ".console"), /position: absolute;[^}]*background: var\(--console-glass\); backdrop-filter: blur/);
+  assert.equal(css.match(/backdrop-filter/g)?.length, 2);
+  assert.match(css, /@media \(prefers-reduced-transparency: reduce\) \{ \.console \{ background: var\(--menu\); backdrop-filter: none; \} \}/);
+  const tokens = await read("tokens.css");
+  for (const selector of THEME_BLOCKS) {
+    // Yazı bulanık sayfanın üstünde okunur kalsın: cam en az %80 koyulukta.
+    const alpha = /--console-glass: rgb\(\d+ \d+ \d+ \/ (\d+)%\)/.exec(block(tokens, selector))?.[1];
+    assert.ok(Number(alpha) >= 80, `${selector}: ${alpha}`);
+  }
+  // Panelin altındaki boşluk iki yerde yazılı.
+  const panel = await readFile(join(rendererDir, "lib", "consoleLayout.ts"), "utf8");
+  const float = /const FLOAT_PX = (\d+);/.exec(panel)![1];
+  assert.match(block(css, ".console"), new RegExp(`bottom: ${float}px;`));
+});
+
 test("odak: birincil düğmede beyaz halka, kabarık düğme gölgesini korur, konsol satırı kilitliyken de belli", async () => {
   const focus = await read("focus.css");
   assert.match(focus, /\.btn-primary:focus-visible \{ outline-color: #ffffff; \}/);
   assert.match(focus, /box-shadow: inset 0 0 0 5px [^;]+, var\(--lift, 0 0 transparent\);/);
   assert.match(block(await read("controls.css"), ".btn-ghost"), /--lift: var\(--raise-shadow\)/);
-  assert.match(await read("console.css"), /\.console-prompt:focus-within \{ border-top-color: var\(--focus\); \}/);
+  assert.match(await read("console.css"), /\.console-prompt:focus-within \{ box-shadow: 0 0 0 1px color-mix\(in srgb, var\(--focus\) 55%, transparent\)/);
 });
 
 test("sağlayıcı simgesi rozetinde en az 4,5:1 okunur", async () => {

@@ -110,6 +110,11 @@ FILES=(
     src/renderer/components/settings/UpdateSettings.tsx
     src/renderer/lib/auto-deploy.ts
     src/renderer/lib/consoleSession.ts
+    src/renderer/lib/consoleBuffer.ts
+    src/renderer/lib/consoleBlocks.ts
+    src/renderer/lib/consoleSuggest.ts
+    src/renderer/lib/consoleLayout.ts
+    src/renderer/hooks/useSuggestions.ts
 )
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -790,6 +795,30 @@ mutate_in src/renderer/lib/auto-deploy.ts "el değiştiren depo açıklanmıyor"
     "s=s.replace('if (error === REPLACED) return t(\"auto.repository\");','',1)"
 mutate_in src/renderer/lib/consoleSession.ts "dal adı kod sanılıp gizleniyor" \
     "s=s.replace('command === \"app update\" && UPDATE','command === \"\" && UPDATE',1)"
+
+echo "== Konsol blokları ve öneriler (K-184) =="
+mutate_in src/renderer/lib/consoleBlocks.ts "kopyaya konsolun kendi notu giriyor" \
+    "s=s.replace('block.lines.filter(isOutput).map','block.lines.map',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "uzun çıktının başı kopyalanıyor" \
+    "s=s.replace('text.slice(-COPY_MAX)','text.slice(0, COPY_MAX)',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "kullanıcının açtığı eski blok kapalı kalıyor" \
+    "s=s.replace('chosen.get(block.id) ?? (latest','(latest',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "durdurulan komut hata görünüyor" \
+    "s=s.replace('block.head.head?.stopped ? \"stopped\" : \"bad\"','\"bad\"',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "büyüyen satır yeniden çizilmiyor" \
+    "s=s.replace(' && a.lines.at(-1) === b.lines.at(-1)','',1)"
+mutate_in src/renderer/lib/consoleBuffer.ts "biten komutun süresi işlemeye devam ediyor" \
+    "s=s.replace('{ ...l.head, endedAt: at }','{ ...l.head }',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "kod sorulurken yazılan öneriye gidiyor" \
+    "s=s.replace(' && !p.awaitingInput','',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "kart açıkken öneri soruluyor" \
+    "s=s.replace(' && !p.held','',1)"
+mutate_in src/renderer/hooks/useSuggestions.ts "her tuşta sunucuya bağlanılıyor" \
+    "s=s.replace('consoleComplete(\"\", line','consoleComplete(\"hetzner\", line',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "bir sunucunun uygulama adları öbüründe görünüyor" \
+    "s=s.replace('[server, line]','[line]',1)"
+mutate_in src/renderer/lib/consoleLayout.ts "küçük pencerede gizli kart pencereden taşıyor" \
+    "s=s.replace('Math.min(Math.floor(windowHeight * MAX_RATIO), windowHeight - CARD_GAP_PX - CARD_MIN_PX)','Math.floor(windowHeight * MAX_RATIO)',1)"
 
 echo "== Canlı trafik (K-180) =="
 mutate_in src/renderer/lib/traffic.ts "bozuk sayı 0 gösteriliyor" \

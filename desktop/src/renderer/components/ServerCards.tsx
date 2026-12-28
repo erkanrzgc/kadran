@@ -3,6 +3,7 @@ import { useT } from "../i18n/I18nProvider.tsx";
 import { diskUsedPercent, isBrokenInstall, orderByProvider, updateAvailable, type FleetCard } from "../lib/fleet.ts";
 import { versionLabel } from "../lib/format.ts";
 import { providerView, type Platform } from "../lib/providers.ts";
+import { BrandTile } from "./BrandTile.tsx";
 import { LineIcon } from "./LineIcon.tsx";
 import { RailwayCard } from "./RailwayCard.tsx";
 import { ResourceMeters } from "./ResourceMeters.tsx";
@@ -69,7 +70,7 @@ function Card({ card, clientVersion, meter, onOpen, onNewApp, onLogin, onEdit }:
     <article className="kart" data-provider={card.profile.provider ?? ""} data-testid={`card-${target}`} data-state={card.state} data-tone={card.tone}>
       <button type="button" className="kart-main" title={card.failure ?? target} onClick={() => onOpen(target)} data-testid={`server-${target}`}>
         <span className="kart-bas">
-          <span className="rozet" style={provider.color ? { background: provider.color, color: provider.ink } : undefined} aria-hidden="true">{provider.letter}</span>
+          <BrandTile icon={provider.icon} color={provider.color} ink={provider.ink} />
           <span className="kart-kim">
             <span className="kart-ad"><span>{name}</span><span className={`dot is-${card.tone}`} aria-hidden="true" /></span>
             <span className="sag-ad" lang="en">{provider.name || t("fleet.no_provider")}</span>

@@ -97,12 +97,10 @@ test("aynı sağlayıcı yan yana, ilk görülme sırasında, etiketsizler sonda
 
 test("bilinmeyen sağlayıcı etiketi metin olarak kalır, renk uydurulmaz", () => {
   assert.equal(providerView("hetzner").color, "#d50c2d");
-  assert.equal(providerView("hetzner").letter, "H");
+  assert.equal(providerView("hetzner").icon, "hetzner");
   assert.equal(providerView("kendi-sunucum").name, "kendi-sunucum");
-  assert.equal(providerView("kendi-sunucum").letter, "K");
+  assert.equal(providerView("kendi-sunucum").icon, "server");
   assert.equal(providerView("kendi-sunucum").color, null);
-  assert.equal(providerView("").letter, "?");
-  assert.equal(providerView("🚀 host").letter, "🚀");
 });
 
 test("elle bozulmuş sağlayıcı adı uygulamayı düşürmez", () => {

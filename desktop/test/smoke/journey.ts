@@ -265,6 +265,14 @@ export async function openServer(win: Page, target: string): Promise<void> {
   await click(win, card);
 }
 
+/** Logolu sağlayıcı listesinden seçer. */
+export async function pickProvider(win: Page, key: string) {
+  await click(win, '[data-testid="server-provider"]');
+  await click(win, `[data-testid="provider-${key}"]`);
+}
+
+const press = (win: Page, testId: string, key: string) => evaluate(win, `${q(`[data-testid="${testId}"]`)}.dispatchEvent(new KeyboardEvent("keydown", { key: "${key}", bubbles: true, cancelable: true }))`);
+
 /** Önce listeye dön: önceki sekmenin rozeti sayılmasın. */
 export async function openHealthy(win: Page, target: string): Promise<void> {
   if (!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="screen-servers"]')})`))) await click(win, '[data-testid="rail-servers"]');
@@ -365,21 +373,31 @@ async function fleetJourney(win: Page): Promise<void> {
   // Sağlayıcı etiketi diske gider ve kart yerini bulur.
   await click(win, '[data-testid="card-edit-fake@verifyfail"]');
   await waitFor(win, q('[data-testid="server-dialog"]'), "server settings");
-  const pickProvider = (key: string) => evaluate(win, `(() => { const el = ${q('[data-testid="server-provider"]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "${key}"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   // Listede olmayan ad elle yazılır, düzenlemede geri gelir.
-  await pickProvider("__other__");
+  await pickProvider(win, "__other__");
   await fill(win, '[data-testid="server-provider-name"]', " My Host ");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-provider="My Host"][data-testid="card-fake@verifyfail"]')}`, "typed provider after edit");
   await click(win, '[data-testid="card-edit-fake@verifyfail"]');
   await waitFor(win, `${q('[data-testid="server-provider-name"]')}?.value === "My Host"`, "typed provider kept");
-  await pickProvider("aws");
+  await pickProvider(win, "aws");
   await waitFor(win, `!${q('[data-testid="server-provider-name"]')}`, "name field hidden for a listed provider");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-provider="aws"][data-testid="card-fake@verifyfail"]')}`, "provider after edit");
 
   // Ulaşılamayan sunucu kaydedilmez; sebep kutunun içinde, bildirimde değil.
   await click(win, '[data-testid="server-add"]');
+  // Seçici klavyeyle: ara, Escape yalnız listeyi kapatır, Enter seçer ve formu göndermez.
+  await click(win, '[data-testid="server-provider"]');
+  await fill(win, '[data-testid="provider-search"]', "hetz");
+  await screenshot(win, "provider-search");
+  await press(win, "provider-search", "Escape");
+  await waitFor(win, `!${q('[data-testid="provider-search"]')} && ${q('[data-testid="server-dialog"]')} && ${q('[data-testid="server-provider"]')}?.dataset.value === ""`, "Escape closed more than the provider list");
+  await click(win, '[data-testid="server-provider"]');
+  await screenshot(win, "provider-list");
+  await fill(win, '[data-testid="provider-search"]', "hetz");
+  await press(win, "provider-search", "Enter");
+  await waitFor(win, `${q('[data-testid="server-provider"]')}?.dataset.value === "hetzner"`, "Enter picks the found provider");
   await fill(win, '[data-testid="target-input"]', "fake@down");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-testid="server-error"]')}?.textContent.includes("Connection refused")`, "add failure shown in the dialog");
@@ -435,6 +453,12 @@ async function fleetJourney(win: Page): Promise<void> {
   await dismissToasts(win);
 }
 
+/** Ekran kilitliyken Windows panoyu hiçbir programa açmaz. CI'da atlama yok: orada kilit de olmaz. */
+function clipboardLocked(): boolean {
+  if (process.env["CI"]) return false;
+  return execFileSync("tasklist", ["/FI", "IMAGENAME eq LogonUI.exe", "/NH"], { encoding: "utf8" }).includes("LogonUI.exe");
+}
+
 /** Windows panosunun düz metni; Copy düğmesinin gerçekten yazdığını görmek için. */
 function readClipboard(): string {
   return execFileSync("powershell", ["-NoProfile", "-Command", "Get-Clipboard"], { encoding: "utf8" }).replace(/\r?\n$/, "");
@@ -458,7 +482,9 @@ async function githubJourney(win: Page): Promise<void> {
   // korunmaz).
   // Baglanmadan ONCE okunur: PowerShell'in acilmasi saniyeler surebiliyor, kod
   // ekrani ise sahte sunucunun ikinci yoklamasinda (~6 sn) kapaniyor.
-  const before = readClipboard();
+  const locked = clipboardLocked();
+  if (locked) console.log("SKIPPED: clipboard check, the screen is locked");
+  const before = locked ? null : readClipboard();
   await click(win, '[data-testid="github-connect"]');
   await waitFor(win, `${q('[data-testid="github-code"] .tile-value')}?.textContent === "WDJB-MJHT"`, "GitHub user code");
   expect((await text(win, '[data-testid="github-open-device"]')).includes("github.com/login/device"), "device page button is missing");
@@ -466,7 +492,7 @@ async function githubJourney(win: Page): Promise<void> {
   await waitFor(win, `${q('[data-testid="github-remaining"]')}?.textContent.includes("Code expires in 1")`, "GitHub code countdown");
   await noHorizontalOverflow(win, "github code at 760x520");
   await screenshot(win, "github-code-760x520");
-  try {
+  if (before !== null) try {
     await click(win, '[data-testid="github-copy"]');
     await waitFor(win, `${q('[data-testid="github-copy"]')}?.textContent === "Copied"`, "GitHub code copied");
     expect(readClipboard() === "WDJB-MJHT", "Copy did not put the code on the clipboard");

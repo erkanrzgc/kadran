@@ -3,11 +3,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Profile } from "../bridge.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import type { Installed } from "../hooks/usePlatforms.ts";
-import { PLATFORM_KEYS, PLATFORMS, PROVIDERS, isPlatform, type Platform } from "../lib/providers.ts";
+import { PROVIDERS, isPlatform, type Platform } from "../lib/providers.ts";
 import { PlatformSetup } from "./PlatformSetup.tsx";
+import { OTHER, ProviderPicker } from "./ProviderPicker.tsx";
 
-/** Seçim kutusunun "başka" değeri; kaydedilmez. */
-const OTHER = "__other__";
 /** Go tarafındaki sınırla aynı (guard.MaxProvider). */
 const MAX_PROVIDER = 64;
 
@@ -66,20 +65,9 @@ export function ServerDialog({ profile, pending, error, onSubmit, onClose, insta
       <form onSubmit={submit}>
         <h2 id="server-dialog-title" className="title">{profile ? t("fleet.edit_title") : t("fleet.add_title")}</h2>
         {platform ? null : <p className="meta">{profile ? t("fleet.edit_body") : t("rail.hint")}</p>}
-        <label className="form-field">{t("fleet.provider")}
-          <select className="sel" value={custom ? OTHER : provider} disabled={pending} onChange={(e) => pickProvider(e.target.value)} data-testid="server-provider">
-            <option value="">{t("fleet.no_provider")}</option>
-            <optgroup label={t("platform.servers")}>
-              {[...PROVIDERS].map(([key, view]) => <option value={key} key={key}>{view.name}</option>)}
-              <option value={OTHER}>{t("fleet.other_provider")}</option>
-            </optgroup>
-            {profile ? null : (
-              <optgroup label={t("platform.platforms")}>
-                {PLATFORM_KEYS.map((key) => <option value={key} key={key}>{PLATFORMS[key].name}</option>)}
-              </optgroup>
-            )}
-          </select>
-        </label>
+        <div className="form-field">{t("fleet.provider")}
+          <ProviderPicker value={custom ? OTHER : provider} disabled={pending} platforms={profile === null} onPick={pickProvider} />
+        </div>
         {custom ? (
           <label className="form-field">{t("fleet.provider_name")}
             <input className="field" value={provider} disabled={pending} onChange={(e) => setProvider(e.target.value)} maxLength={MAX_PROVIDER} spellCheck={false} autoComplete="off" data-testid="server-provider-name" />

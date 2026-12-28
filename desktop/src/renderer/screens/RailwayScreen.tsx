@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { bridge } from "../bridge.ts";
+import { BrandTile } from "../components/BrandTile.tsx";
 import { CommandLine } from "../components/CommandLine.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
@@ -87,7 +88,7 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
   const toggle = (next: Panel) => setPanel(panel === next ? null : next);
   return <article className="kart db-card" data-service={service.name} aria-busy={busy}>
     <div className="kart-bas">
-      <span className="rozet" style={{ background: PLATFORMS.railway.color }} aria-hidden="true">{[...service.name][0]?.toUpperCase()}</span>
+      <BrandTile icon="railway" color={PLATFORMS.railway.color} />
       <div className="kart-kim">
         <div className="kart-ad"><span title={service.name}>{service.name}</span></div>
         <span className="sag-ad">{service.project} · {service.environment}</span>

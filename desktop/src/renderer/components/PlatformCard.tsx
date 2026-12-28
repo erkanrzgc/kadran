@@ -1,4 +1,5 @@
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
+import { BrandTile } from "./BrandTile.tsx";
 
 interface Props {
   platform: Platform;
@@ -10,12 +11,12 @@ interface Props {
 
 /** Servers sayfasındaki platform kartı: sunucu değildir, platformun kendi sayfasını açar. */
 export function PlatformCard({ platform, subtitle, note, footer, onOpen }: Props) {
-  const { name, color } = PLATFORMS[platform];
+  const { name, icon, color } = PLATFORMS[platform];
   return (
     <article className="kart" data-testid={`card-${platform}`}>
       <button type="button" className="kart-main" title={note} onClick={onOpen} data-testid={`open-${platform}`}>
         <span className="kart-bas">
-          <span className="rozet" style={{ background: color }} aria-hidden="true">{name[0]}</span>
+          <BrandTile icon={icon} color={color} />
           <span className="kart-kim">
             <span className="kart-ad"><span>{name}</span></span>
             <span className="sag-ad">{subtitle}</span>

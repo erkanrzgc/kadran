@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { bridge } from "../bridge.ts";
+import { BrandTile } from "../components/BrandTile.tsx";
 import { CommandLine } from "../components/CommandLine.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
@@ -80,7 +81,7 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
   const open = () => bridge.openVercel(site.name).then(() => setFailed(false), () => setFailed(true));
   return <article className="kart db-card" data-site={site.name} aria-busy={busy}>
     <div className="kart-bas">
-      <span className="rozet" aria-hidden="true">{site.name[0]?.toUpperCase()}</span>
+      <BrandTile icon="vercel" color={PLATFORMS.vercel.color} />
       <div className="kart-kim">
         <div className="kart-ad"><span title={site.name}>{site.name}</span></div>
         {site.address && <button className="vc-address" title={site.address} onClick={open}>{site.address}</button>}

@@ -5,6 +5,7 @@ import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { backupDate, databaseLine, engines, type Action, type AppRow, type Backup, type Engine, type Prepare } from "../lib/databases.ts";
 import { humanBytes } from "../lib/format.ts";
 import { createSingleFlight } from "../lib/single-flight.ts";
+import { BrandTile } from "./BrandTile.tsx";
 
 type Command = (action: Action, name?: string) => void;
 
@@ -55,7 +56,7 @@ export function DatabaseCard({ app, engine, prepare }: { app: AppRow; engine: En
   return (
     <article className="kart db-card" data-testid={`db-${app.target}-${app.id}-${engine}`}>
       <div className="kart-bas">
-        <span className={"rozet db-" + engine} aria-hidden="true">{t(`db.${engine}`)[0]}</span>
+        <BrandTile icon={engine === "db" ? "postgresql" : "redis"} color={`var(--db-${engine === "db" ? "postgres" : "redis"})`} ink="var(--db-ink)" />
         <div className="kart-kim">
           <div className="kart-ad"><span>{app.id}</span><span className={state === "running" ? "live-dot is-on" : "live-dot db-warn"} /></div>
           <span className="sag-ad">{t(`db.${engine}`)} · {app.server}</span>

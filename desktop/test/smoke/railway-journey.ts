@@ -1,6 +1,4 @@
-import { click, evaluate, expect, noHorizontalOverflow, q, screenshot, waitFor, type Page } from "./journey.ts";
-
-const pick = (win: Page, key: string) => evaluate(win, `(() => { const el = ${q('[data-testid="server-provider"]')}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "${key}"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+import { click, evaluate, expect, noHorizontalOverflow, pickProvider, q, screenshot, waitFor, type Page } from "./journey.ts";
 
 export async function railwayJourney(win: Page, theme: string) {
   // Platformlar "Add" penceresinde de var; seçilince SSH alanları kalkar.
@@ -9,15 +7,15 @@ export async function railwayJourney(win: Page, theme: string) {
   await click(win, '[data-testid="server-add"]');
   await waitFor(win, q('[data-testid="target-input"]'), "add dialog");
   expect(await evaluate<boolean>(win, `document.activeElement === ${q('[data-testid="target-input"]')}`), "the address field is not focused");
-  await pick(win, "vercel");
+  await pickProvider(win, "vercel");
   await waitFor(win, `${q('[data-testid="setup-vercel"]')}?.textContent.includes("vercel login")`, "Vercel setup");
-  await pick(win, "railway");
+  await pickProvider(win, "railway");
   await waitFor(win, `${q('[data-testid="setup-railway"]')}?.textContent.includes("railway login")`, "Railway setup");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="target-input"]')})`)), "SSH fields stay for a platform");
   await screenshot(win, "add-railway-" + theme);
-  await pick(win, "hetzner");
+  await pickProvider(win, "hetzner");
   await waitFor(win, q('[data-testid="target-input"]'), "SSH fields back");
-  await pick(win, "railway");
+  await pickProvider(win, "railway");
   await click(win, '[data-testid="platform-open"]');
 
   const web = '[data-service="web"]';

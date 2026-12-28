@@ -161,7 +161,7 @@ mutate "tek tırnak kaçırılmıyor" \
     "s=s.replace('strings.ReplaceAll(s, '+chr(34)+chr(39)+chr(34)+',','strings.ReplaceAll(s, '+chr(34)+'YOK'+chr(34)+',',1)"
 
 mutate "kadran-client ile kurulum kabul ediliyor" \
-    "s=s.replace('ok && user == clientUser {','ok && user == \"hiç\" {',1)"
+    "s=s.replace('targetUser(host) == clientUser {','targetUser(host) == \"hiç\" {',1)"
 
 echo "== Kaldığı yerden devam eden yükleme (K-127) =="
 

@@ -13772,7 +13772,17 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
   `interrupted` olur ve tur durur. İki durumda da `success`, `drain_failed` ve `proxy_pending` korunur.
   SQLite dosyasını kapatıp açan testte sürüm kimliği korundu, sonuç `interrupted` oldu ve aynı uç için derleyici çağrılmadı.
 - GitHub hız sınırında bekleme süresi gRPC `RetryInfo` ile taşınır. Döngü en çok bir saat, süre yoksa beş dakika bekler.
-  Yerel testlerde sahte Git ve executor kullanıldı. Gerçek kurulum denemesi bekliyor.
+- Gerçek kurulumda denendi (28 Aralık, atılacak bir Debian makinesi, tek uygulama; dal ucunu ve hataları veren bir GitHub taklidi,
+  kaynak kodu gerçek GitHub'dan):
+  - Yeni commit 25 sn sonra görüldü, 66. saniyede yayındaydı; o sırada siteye giden 949 isteğin hepsi yanıt aldı.
+  - Bozuk derlemede, derleme sırasında kadrand yeniden başlatılınca ve `kill -9` ile öldürülünce eski sürüm yayında kaldı, aynı commit
+    bir daha denenmedi.
+  - Hız sınırında bekleme bitene dek yeni istek gitmedi. Başka depoyu gösteren ad dağıtılmadı ve alarm açtı; kapatıp açınca sürdü.
+  - Elle dağıtım kilidi tutarken 80 saniyede hiç sorgu gitmedi; bu arada gelip geri alınan commit hiç dağıtılmadı.
+  - Süre sınırı 75 saniyeye indirilmiş derlemeyle ölçüldü: hiç bitmeyen kaynak indirmesi `timed_out` ve alarmla kapandı, hemen ardından
+    elle dağıtım 43 saniyede bitti. İndiren git sürecinin iptalden sonra ne kadar yaşadığı ölçülmedi.
+  - `kill -9` ya da elektrik kesintisinde yarım kalan sürüm listede "building" kalır. Bu elle dağıtımda da böyledir ve bu kararla
+    değişmedi; yayını etkilemez.
 - Masaüstünde Applications satırındaki işaret filo yoklamasından, ayrıntı ve geçmiş aynı `AppGet` yanıtından gelir.
   Eski sunucuda alan yoksa durum bilinmiyor olarak gösterilir. Düğmeler seçili sunucunun konsoluna komutu yazar.
   Kullanıcı çalıştırınca mevcut onay ve kod denetimleri uygulanır.
@@ -13800,6 +13810,10 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
 - **Sunucu menüsü** sayıları, yükü (CPU, bellek, disk) ve künyeyi gösterir; GitHub satırında GitHub'ın kendi logosu var. Oturum yoksa
   ölçerlerin yerinde giriş düğmesi durur.
 - Kırmızı durum etiketi kendi zemininde 4,48, satırın üstüne gelince 4,03 karşıtlıktaydı; yazı rengine yaklaştırıldı, en az 4,86.
+- Dağıtım karosu da aynı kurala uyar: bir yer okunamadıysa ve bu hafta bilinen dağıtım yoksa "0" değil "—" yazar; "Needs attention"
+  o durumda "her şey yolunda" yerine kaç yerin okunamadığını söyler.
+- Konsolda biten komuttan sonra uygulama sayfası dalı yeniden okur, açık form korunur. Okuma düşerse Deploy kapalı kalır, yanında Retry
+  durur: eski dalla dağıtım penceresi açılmaz.
 - Dar pencerede sunucu menüsünün ölçerleri gizlidir ve artık sorulmaz. Durum sayfası açıkken menü kendi okumasını sürdürür (5 saniyede
   bir, uygulamasız); aynı sayıyı iki yer okur, bilerek bırakıldı.
 - **"Add server" yerine "Connect machine", içinde iki yol.** Yeni sunucuda adres yazılır, kurulum satırı ondan üretilir (`root` ise

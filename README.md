@@ -706,6 +706,7 @@ An admin can run `kadran app auto-deploy on site kadran-client@your-server` or p
 
 Enabling records the current tip without deploying it. Kadran checks roughly once a minute and may skip intermediate pushes.
 It skips commits with an existing release for this app, including failed builds. After an interruption, check the live release and deploy manually.
+An automatic deploy is stopped after 45 minutes, and nothing is deployed if the repository name starts to point to another GitHub repository.
 To watch a different branch, run `on` again after changing it. Use `off` even if GitHub is disconnected.
 
 ### Deploy from GitHub Actions

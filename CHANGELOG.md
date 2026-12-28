@@ -19,6 +19,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - New icons (Phosphor, MIT), a dark theme with a slight violet tone, and a soft highlight that fades instead of sliding.
 - A server's own menu shows counts, CPU, memory and disk, and the server's details. GitHub has its own logo.
 - "Add server" is now "Connect machine". Type the address of a new server and copy the exact install command for it.
+- The desktop console also hides a recovery code that was typed without its dash, and codes typed after `app update`.
 
 ## v0.26.0 — 2026-12-28
 

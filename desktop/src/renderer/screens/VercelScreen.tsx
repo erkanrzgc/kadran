@@ -5,9 +5,9 @@ import { BrandTile } from "../components/BrandTile.tsx";
 import { CommandLine } from "../components/CommandLine.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
+import { useInventory } from "../hooks/useInventory.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useOperations } from "../hooks/useOperations.ts";
-import { useVercelProjects } from "../hooks/useVercelProjects.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { errorText } from "../lib/errors.ts";
 import { Operations } from "../lib/operations.ts";
@@ -101,7 +101,7 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
 
 export function VercelScreen() {
   const t = useT();
-  const { data, error, loading, reload } = useVercelProjects();
+  const { data, error, loading, reload } = useInventory().vercel;
   const { refresh, busy, notices, clearNotices } = useOperations(operations, reload);
   return <div className="screen">
     <header className="resource-head">

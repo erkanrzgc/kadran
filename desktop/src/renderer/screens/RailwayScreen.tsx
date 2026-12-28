@@ -5,9 +5,9 @@ import { BrandTile } from "../components/BrandTile.tsx";
 import { CommandLine } from "../components/CommandLine.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
+import { useInventory } from "../hooks/useInventory.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useOperations } from "../hooks/useOperations.ts";
-import { useRailwayServices } from "../hooks/useRailwayServices.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { errorText } from "../lib/errors.ts";
 import { Operations } from "../lib/operations.ts";
@@ -111,7 +111,7 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
 
 export function RailwayScreen() {
   const t = useT();
-  const { data, error, loading, reload } = useRailwayServices();
+  const { data, error, loading, reload } = useInventory().railway;
   const { refresh, busy, notices, clearNotices } = useOperations(operations, reload);
   return <div className="screen" data-testid="screen-railway">
     <header className="resource-head">

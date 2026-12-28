@@ -178,6 +178,9 @@ export async function applicationsJourney(win: Page, theme: string) {
   await install(win);
   try {
     await click(win, id("rail-apps"));
+    // Liste açılışta okundu; sahte köprüyle yeniden okunsun.
+    await waitFor(win, q(id("sites-refresh")), "applications page");
+    await click(win, id("sites-refresh"));
     await lateHistory(win);
     await serverActions(win, theme);
     await stored(win, theme);

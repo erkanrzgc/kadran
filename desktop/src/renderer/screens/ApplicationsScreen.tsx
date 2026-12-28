@@ -2,25 +2,23 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Profile } from "../bridge.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { Notices } from "../components/Notices.tsx";
-import { useApplications } from "../hooks/useApplications.ts";
+import type { Inventory } from "../hooks/useApplications.ts";
+import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { tone, visibleRows, type Row } from "../lib/applications.ts";
-import type { FleetCard } from "../lib/fleet.ts";
 import { relativeTime } from "../lib/format.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { ApplicationDetail, PlaceTile } from "./ApplicationDetail.tsx";
 
 interface Props {
   profiles: readonly Profile[];
-  cards: readonly FleetCard[];
   onLogin: (name: string) => void;
   onServers: () => void;
   onOpen: (target: string, next?: "apps") => void;
-  revision: number;
   platforms: readonly Platform[];
   onPlatform: (platform: Platform) => void;
 }
-type Data = ReturnType<typeof useApplications>;
+type Data = Inventory;
 
 function Feedback({ data, onLogin }: { data: Data; onLogin: Props["onLogin"] }) {
   const t = useT();
@@ -109,7 +107,7 @@ function useFilters(props: Props, data: Data) {
 
 export function ApplicationsScreen(props: Props) {
   const t = useT();
-  const data = useApplications(props.profiles, props.cards, props.platforms, props.revision);
+  const data = useInventory();
   const { controls, rows } = useFilters(props, data);
   const [key, setKey] = useState("");
   const [detail, setDetail] = useState(false);

@@ -54,6 +54,13 @@ test("mixed list sorts trouble first then name and filters by place and address"
   assert.deepEqual(api.visibleRows(rows, checks, "web", "railway"), []);
 });
 
+test("a site keeps its last answer until its address changes or it leaves the list", () => {
+  const site = { key: "web", target: "one", name: "web", domain: "a.org" };
+  const checked = new Map([["web", { domain: "a.org", result: open }], ["gone", { domain: "b.org", result: down }]]);
+  assert.deepEqual([...api.knownChecks([site], checked)], [["web", open]]);
+  assert.deepEqual([...api.knownChecks([{ ...site, domain: "new.org" }], checked)], []);
+});
+
 test("offline warning needs checked sites and only no-answer results", () => {
   assert.equal(api.offline([]), false);
   assert.equal(api.offline([down, down]), true);

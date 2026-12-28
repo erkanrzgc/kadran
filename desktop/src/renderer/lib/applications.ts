@@ -131,6 +131,18 @@ export function visibleRows(rows: readonly Row[], checks: ReadonlyMap<string, Si
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || a.label.localeCompare(b.label));
 }
 
+/** Ölçülecek site ve son ölçülen sonucu. */
+export interface Site { key: string; target: string; name: string; domain: string }
+export interface Checked { domain: string; result: SiteResult }
+
+/** Alan adı değişmeyen sitenin son sonucu yeni tur bitene dek geçerli kalır. */
+export function knownChecks(sites: readonly Site[], checked: ReadonlyMap<string, Checked>): Map<string, SiteResult> {
+  return new Map(sites.flatMap(({ key, domain }) => {
+    const last = checked.get(key);
+    return last?.domain === domain ? [[key, last.result] as const] : [];
+  }));
+}
+
 export function offline(results: SiteResult[]) {
   return results.length > 0 && results.every(r => r.state === "no_answer");
 }

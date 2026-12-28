@@ -15,12 +15,14 @@ import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
 import { bump, isLoginLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { useApplications } from "./hooks/useApplications.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
+import { InventoryContext } from "./hooks/useInventory.ts";
 import { usePlatforms } from "./hooks/usePlatforms.ts";
 import { useServer } from "./hooks/useServer.ts";
 import { errorText, serverListError } from "./lib/errors.ts";
-import { alarmCount, classifyFailure, summarize } from "./lib/fleet.ts";
+import { alarmCount, classifyFailure } from "./lib/fleet.ts";
 import { healthOf, healthReason } from "./lib/health.ts";
 import { createProfileStore } from "./lib/profile-store.ts";
 import { PLATFORM_KEYS, isPlatform, type Platform } from "./lib/providers.ts";
@@ -289,12 +291,15 @@ export function App() {
   const clientVersion = version?.version ?? null;
   const installedPlatforms = PLATFORM_KEYS.filter((p) => installed[p]);
   const consoleRevision = Object.values(consoleRevisions).reduce((a, b) => a + b, 0);
+  const shownView = active === null ? view : null;
+  const inventory = useApplications({ profiles, cards, platforms: installedPlatforms, revision: consoleRevision, view: shownView, watchSites: shownView === "apps" });
   const ready = active !== null && server.state.target === active && server.state.status !== null;
 
   return (
+    <InventoryContext.Provider value={inventory}>
     <div className="app" data-testid="app">
       <div className="shell">
-        <Rail view={active === null ? view : null} serverOpen={active !== null} counts={{ apps: summarize(cards).apps, servers: profiles.length, alarms: alarmCount(cards) }} version={version} onNavigate={navigate} />
+        <Rail view={shownView} serverOpen={active !== null} counts={{ apps: inventory.loading && inventory.rows.length === 0 ? null : inventory.rows.length, servers: profiles.length, alarms: alarmCount(cards) }} version={version} onNavigate={navigate} />
         <div className="main">
           <TopBar profiles={profiles} tabs={tabs} consoleOpen={consoleShown} onOpenServer={fleetActions.onOpen} onConsole={toggleConsole}>
             <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} platforms={platformTabs} activePlatform={active === null && isPlatform(view) ? view : null} onPlatform={openPlatform} onClosePlatform={closePlatform} />
@@ -304,7 +309,7 @@ export function App() {
               {view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <ApplicationsScreen {...listProps} revision={consoleRevision} platforms={installedPlatforms} onPlatform={openPlatform} />
+                <ApplicationsScreen {...listProps} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
@@ -349,5 +354,6 @@ export function App() {
       </div>
       {dialog ? <ServerDialog profile={dialog.kind === "edit" ? dialog.profile : null} pending={dialogPending} error={dialogError} onSubmit={(draft) => void submitDialog(draft)} onClose={() => setDialog(null)} installed={installed} onCheckPlatforms={checkPlatforms} onPlatform={openPlatform} /> : null}
     </div>
+    </InventoryContext.Provider>
   );
 }

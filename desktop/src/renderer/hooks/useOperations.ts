@@ -18,7 +18,11 @@ export function useOperations(operations: Operations, reload: (key?: string) => 
     operations.listeners.add(update);
     setBusy(new Set(operations.pending));
     const unread = operations.takeUnread();
-    if (unread.length > 0) setNotices(unread);
+    // Sayfa kapalıyken biten işlem: ortak liste o sırada yenilenmedi.
+    if (unread.length > 0) {
+      setNotices(unread);
+      void reload();
+    }
     return () => { operations.listeners.delete(update); };
   }, [operations, reload]);
   return { refresh, busy, notices, clearNotices: () => setNotices([]) };

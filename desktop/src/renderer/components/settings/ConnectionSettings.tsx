@@ -1,10 +1,9 @@
 import { useCallback } from "react";
 
 import { bridge, type Profile } from "../../bridge.ts";
+import { useInventory } from "../../hooks/useInventory.ts";
 import { useManagementQuery } from "../../hooks/useManagementQuery.ts";
 import type { Installed } from "../../hooks/usePlatforms.ts";
-import { useRailwayServices } from "../../hooks/useRailwayServices.ts";
-import { useVercelProjects } from "../../hooks/useVercelProjects.ts";
 import { useT } from "../../i18n/I18nProvider.tsx";
 import { classifyFailure } from "../../lib/fleet.ts";
 import { PLATFORMS, type Platform } from "../../lib/providers.ts";
@@ -42,7 +41,7 @@ function PlatformLine({ platform, state, command, onOpen }: LineProps) {
 
 function Vercel({ onOpen }: { onOpen: () => void }) {
   const t = useT();
-  const { data, error } = useVercelProjects();
+  const { last: data, error } = useInventory().vercel;
   const key = error === null ? null : vercelFailure(error);
   const state = key ? t(key) : data ? t("vc.count", { count: data.projects.length }) : t("resource.loading");
   return <PlatformLine platform="vercel" state={state} command={key === "vc.login" ? PLATFORMS.vercel.login : null} onOpen={onOpen} />;
@@ -50,7 +49,7 @@ function Vercel({ onOpen }: { onOpen: () => void }) {
 
 function Railway({ onOpen }: { onOpen: () => void }) {
   const t = useT();
-  const { data, error } = useRailwayServices();
+  const { last: data, error } = useInventory().railway;
   const key = error === null ? null : railwayFailure(error);
   const state = key ? t(key) : data ? t("rw.count", { count: data.services.length }) : t("resource.loading");
   return <PlatformLine platform="railway" state={state} command={key === "vc.login" ? PLATFORMS.railway.login : null} onOpen={onOpen} />;

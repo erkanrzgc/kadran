@@ -856,6 +856,9 @@ jobs:
           # zorunlu tutuluyor.
           gate_missing=0
           for s in "${scripts[@]}"; do
+            # İşi başka betiğe devreden (mutate-desktop-go.sh) kapılarını onda taşır.
+            devredilen=$(sed -n 's|.*exec bash "$(dirname "$0")/\(mutate-[a-z-]*\.sh\)"$|scripts/\1|p' "$s")
+            s=${devredilen:-$s}
             if ! grep -q "MUTANT DERLENM" "$s"; then
               echo "::error::$s derleme kapısı taşımıyor — derlenmeyen mutantlar sahte 'yakalandı' üretir (bkz. K-096)" >&2
               gate_missing=1

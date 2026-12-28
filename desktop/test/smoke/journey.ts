@@ -477,8 +477,7 @@ async function managementJourney(win: Page): Promise<void> {
   // ölçülür (K-163); gizli pencerede o kare genişlik değişiminden sonra gelir.
   await nextFrames(win);
   // Dar düzende ikinci menü panelin üstüne geçer; logo yine en üstteki panele
-  // göre ölçülmeli. Windows CI'da pencere 1280 px açılmıyor: oradaki 50 px
-  // fark tam dar düzenin farkıydı (ikinci menü 42 px + 8 px boşluk).
+  // göre ölçülmeli.
   await checkWordmark(win);
   await noHorizontalOverflow(win, "configuration at 760x520");
   await evaluate(win, `${q('[data-testid="app-form"]')}.scrollIntoView({block:'start'})`);

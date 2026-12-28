@@ -25,7 +25,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { checkWordmark, journey } from "../test/smoke/journey.ts";
-import { evaluate, waitForRoot, type Page } from "../test/smoke/page.ts";
+import { evaluate, waitFor, waitForRoot, type Page } from "../test/smoke/page.ts";
 import type { ConsoleBox } from "../test/smoke/console-journey.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -159,6 +159,16 @@ async function waitForPage(session: Session): Promise<boolean> {
   return false;
 }
 
+/**
+ * Pencere uygulamanın açılış boyuna getirilir. Azami boyut verilmezse Windows
+ * pencereyi ekrana sığdırır: CI'ın 1024 px ekranında geniş düzen hiç açılmazdı.
+ */
+async function openWide(win: Page): Promise<void> {
+  await evaluate(win, "window.runtime.WindowSetMaxSize(2000, 2000)");
+  await win.resize(1280, 820);
+  await waitFor(win, "Math.abs(innerWidth - 1280) <= 1", "the opening window size");
+}
+
 async function checks(win: Page, problems: string[]): Promise<void> {
   if (!(await waitForRoot(win))) problems.push("React root did not render");
   // Arayüzün gördüğü yüzeyi arayüze sorarak doğruluyoruz.
@@ -173,7 +183,9 @@ async function checks(win: Page, problems: string[]): Promise<void> {
   const geo = await evaluate<number>(win, `new Promise((done) => { const t = setTimeout(() => done(-1), 5000); navigator.geolocation.getCurrentPosition(() => { clearTimeout(t); done(0); }, (e) => { clearTimeout(t); done(e.code); }); })`);
   if (geo !== 1) problems.push(`geolocation was not denied by the permissions policy (${geo})`);
   await checkWordmark(win);
-  if (!quick) await journey(win);
+  if (quick) return;
+  await openWide(win);
+  await journey(win);
 }
 
 async function main(): Promise<number> {

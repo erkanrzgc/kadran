@@ -13824,3 +13824,35 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
   yazıdan komut üretilmez. Kurulu sunucu için eski tek alan ikinci sekmede durur.
 - Duman testinin bir koşusu CPU ölçerini beklerken düştü, aynı kod sonraki koşuda geçti. Neden kanıtlanmadı; üstü örtülen pencerede
   yoklamalar durduğu için zaman aşımı iletisi artık pencerenin gizli olup olmadığını söyler.
+
+## K-185 — Integrations: bildirim kanalları, Gmail ve durum dosyası (2026-12-28)
+
+**İstek (kullanıcı):** dış hizmetler tek sayfada olsun; e-posta yerine Gmail; Vercel ve Railway bu sayfada durmasın. Tasarım
+`docs/specs/2026-12-28-integrations-design.md`, kullanıcı aynı gün onayladı. Bu kayıt birinci parçayı, göndericiyi anlatıyor; CLI komutları ve
+sayfa henüz yok.
+
+**Kararlar:**
+- **Anahtarlar yönetici SSH'ıyla yazılacak**, kadrand onları görmeyecek (K-108'in kararı sürüyor) **(kullanıcı)**.
+- **Her kanalın kendi imleci, servis imleci ve servis durumu var.** Kanal kendi alt kabuğunda koşar: Gmail'in parolası iptal edilince
+  Telegram alarmı bir kez alır, Gmail düzelince kaçırdığını alır. Telegram'ın dosyaları eski yerinde; yükseltme bekleyen alarmı yutmaz.
+- **Nabız (K-109) en az bir kanal çalışıyorsa atılır.** Bütün kanallar şart olsaydı bozuk bir Gmail parolası "sunucu öldü" derdi.
+- **Bozuk yapılandırma yalnız kendi kanalını durdurur.** Eskiden bozuk Telegram anahtarı bütün koşuyu durduruyordu. Koşu yine başarısız
+  biter ve sebebi journal'a yazar.
+- **Gönderici her sunucuya kurulur**, zamanlayıcısı kapalı. Eskiden yalnız elle kurulmuş sunucuda vardı (GCP'de yoktu); kanalı bağlayan
+  komut onu orada bulamazdı. K-138'in kuralı sürüyor: kurulum zamanlayıcıyı ne açar ne kapatır.
+- **Gmail'in değerleri dar biçimle denetlenir** (16 küçük harf, düz e-posta adresi): curl'ün yapılandırmasına tırnak içinde giriyorlar,
+  tırnak ya da satır sonu yeni bir curl seçeneği eklerdi. Hiçbiri argümana yazılmaz.
+
+**Ölçülenler (28 Aralık):**
+
+| Soru | Sonuç |
+|---|---|
+| Gmail'e hangi kapıdan çıkılıyor | Hetzner'de 25 ve 465 zaman aşımı, 587 açık; GCP'de 465 ve 587 açık. İkisinde 587'de TLS 1.3 |
+| `RuntimeDirectory` ile durum dosyası (systemd 255) | Olmadı: `DynamicUser` ile `/run/private` (0700) altında, başka kullanıcı "Permission denied" aldı |
+| `StandardOutput=file:/run/…` | Dosyayı systemd açıyor (root, 0644); başka kullanıcı okuyor, betik adıyla açıp yazamıyor. Koşular arasında kesilmiyor, bu yüzden satır hep 512 bayt |
+| Gerçek birim, bütün kısıtlarıyla, sahte anahtarlar | Telegram 401, Gmail "Login denied" (curl 67); durum `telegram:auth gmail:auth`; journal'da parola ve anahtar 0 kez |
+
+**Ölçülmedi:** gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor); kadrand'nin kendi kısıtları altından durum dosyası;
+GCP ve Hetzner'de yeni gönderici.
+
+**Testler:** `scripts/check-notify-channels.sh` (sahte curl ve journal, gerçek kod) ve `scripts/mutate-notifychannels.sh`.

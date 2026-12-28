@@ -150,7 +150,10 @@ mutate_in "$INST" "yükseltme seçimli birimleri yenilemiyor (v0.4.1'in canlı h
     "s=s.replace('else\n    secimli_guncelle\nfi\n','fi\n',1)"
 
 mutate_in "$GOC" "kurulu olmayan seçimli birim de kuruluyor" \
-    "s=s.replace('        [ -e \"\$z\" ] || continue\n','',1)"
+    "s=s.replace('        [ -e \"\$z\" ] || [ \"\$s\" = notify ] || continue\n','',1)"
+
+mutate_in "$GOC" "bildirim dosyaları taze sunucuya kurulmuyor (K-185)" \
+    "s=s.replace(' || [ \"\$s\" = notify ] || continue\n',' || continue\n',1)"
 
 mutate_in "$GOC" "maskelenmiş birimin üstüne yazılıyor" \
     "s=s.replace('        if [ \"\$(readlink \"\$z\")\" = /dev/null ]; then','        if false; then',1)"

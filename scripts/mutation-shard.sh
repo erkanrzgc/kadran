@@ -23,7 +23,7 @@ VARSAYILAN=60
 # Tahmin: mutate-desktop.sh ile mutate-desktop-go.sh. O koşuda tek betikti ve
 # 1556 sn sürdü (arayüz 751, Go 805); ikiye bölününce her biri kendi tabanını
 # koşuyor (45 sn eklendi). Sonraki tam koşu yerini alır.
-# mutate-autodeploy.sh süresi ilk CI ölçümüne kadar tahmin.
+# mutate-autodeploy.sh ile mutate-notifychannels.sh süreleri ilk CI ölçümüne kadar tahmin.
 SURELER='
 scripts/mutate-alarm.sh 76
 scripts/mutate-anchor.sh 45
@@ -52,6 +52,7 @@ scripts/mutate-logrot.sh 14
 scripts/mutate-mutation-select.sh 101
 scripts/mutate-mutation-shard.sh 8
 scripts/mutate-netpool.sh 8
+scripts/mutate-notifychannels.sh 60
 scripts/mutate-notifycontract.sh 5
 scripts/mutate-proxyadmin.sh 7
 scripts/mutate-proxyguard.sh 18

@@ -1,10 +1,10 @@
-# Alarm delivery (Telegram)
+# Alarm delivery (Telegram, Gmail)
 
 kadrand detects alarms but cannot send them anywhere: it runs with
 `IPAddressDeny=any`, on purpose. This unit reads the alarms from kadrand's
-journal and forwards them to Telegram. It also reports when a core service
+journal and forwards them to Telegram, Gmail or both. It also reports when a core service
 (kadrand, kadran-exec, kadran-caddy) crashes or stops. Details and
-measurements: `docs/decisions.md`, K-108 and K-110.
+measurements: `docs/decisions.md`, K-108, K-110 and K-185.
 
 ## What gets sent
 
@@ -18,6 +18,9 @@ measurements: `docs/decisions.md`, K-108 and K-110.
 | 🔴 CRASH LOOP | still crashing at the next check; no new message while the loop lasts |
 | 🔴 NOT RUNNING | no process for two checks in a row (`exit 0`, `stop`, gave up) |
 | ✅ RECOVERED / RUNNING AGAIN | the crash or the stop is over |
+
+The channels do not wait for each other: if one fails, the other still gets the
+event, and the failed one gets it later.
 
 Delay is at most ~1 minute. If sending fails, the event is NOT lost; the
 next run tries again.
@@ -37,6 +40,10 @@ message, is not sent to Telegram.
 - The token file is `0600 root:root`. systemd reads it as root and hands it
   only to this unit (`LoadCredential`). **kadrand cannot read the token**;
   even a compromised kadrand cannot send messages in your name.
+- The same holds for the Gmail app password. The mail goes to
+  `smtp.gmail.com:587`, always encrypted.
+- `/run/kadran-notify.status` shows the time of the last run and, per channel,
+  the result and the last delivery. It holds no address, chat id or secret.
 - Network: outbound only. The local network is closed, with the DNS resolver
   as the only exception (K-107).
 - ⚠ The sender can read the whole system journal (`systemd-journal` group).
@@ -63,7 +70,18 @@ TELEGRAM_TOKEN=123456789:ABC…
 TELEGRAM_CHAT_ID=
 ```
 
-### 3. Find the chat id
+For Gmail, add these lines (with or without the Telegram ones). Google shows
+the 16-letter app password only once and only for accounts with 2-Step
+Verification: <https://myaccount.google.com/apppasswords>. Never put your
+account password here.
+
+```ini
+GMAIL_USER=you@gmail.com
+GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
+GMAIL_TO=you@gmail.com
+```
+
+### 3. Find the chat id (Telegram)
 
 ```bash
 sudo /usr/local/lib/kadran/notify/kadran-notify.sh sohbet-bul
@@ -77,7 +95,7 @@ Put the number from `chat id: 123456789` on the `TELEGRAM_CHAT_ID=` line.
 sudo systemctl start kadran-notify-failure@test.service
 ```
 
-A "UNIT FAILED — test" message should arrive in Telegram. This is an
+A "UNIT FAILED — test" message should arrive in every channel you set up. This is an
 end-to-end test under the real unit's restrictions (temporary user,
 credential, network).
 
@@ -102,6 +120,6 @@ sent.
 - Stopping a core service for maintenance for more than two minutes also
   produces a "🔴 NOT RUNNING" message. That is correct: the service really is
   not running.
-- `kadran bootstrap` does not set this up (like the off-site backup). Once it
-  is installed, `bootstrap` (since v0.5.0) refreshes the script and the units
-  on every upgrade and leaves the timer's enabled/disabled state alone (K-138).
+- `kadran bootstrap` installs the script and the units on every server and
+  refreshes them on every upgrade, but never turns the timer on or off
+  (K-138, K-185). Older versions installed them only where they already were.

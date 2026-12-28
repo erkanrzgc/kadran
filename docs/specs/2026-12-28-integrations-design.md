@@ -1,6 +1,6 @@
 # Integrations sayfası, birinci parça: GitHub, Telegram, Gmail
 
-**Durum:** taslak, kullanıcı onayı bekliyor. 28 Aralık 2026.
+**Durum:** kullanıcı onayladı (28 Aralık 2026, yaklaşım A).
 
 ## Neden
 
@@ -50,8 +50,13 @@ hâline döner; yarım kurulum kalmaz.
   **Ölçüldü (28 Aralık):** Hetzner'den 25 ve 465 zaman aşımı, 587 açık; GCP'den 465 ve 587 açık. İki sunucuda da 587'de TLS 1.3 kuruldu,
   sunucu `AUTH PLAIN` önerdi.
 - **Her kanalın kendi imleci olur.** Bugünkü tek imleçle Gmail düşünce Telegram aynı alarmı her dakika yeniden alırdı.
-- Durum: gönderici `/run/kadran-notify/durum` dosyasına kanal adını, son başarılı gönderimi ve son hatanın türünü yazar; adres, sohbet
-  kimliği ve anahtar yazmaz. kadrand bu dosyayı okuyup sayfaya verir.
+- Durum: gönderici koşunun zamanını, kanal adını, sonucun türünü ve son başarılı gönderimi tek satırda yazar; adres, sohbet kimliği ve
+  anahtar yazmaz. Dosyayı (`/run/kadran-notify.status`) systemd root olarak açar. kadrand onu okuyup sayfaya verir; satır yoksa ya da
+  eskiyse sayfa "bilinmiyor" der, "çalışıyor" ya da "kapalı" demez.
+- Gönderici dosyaları bugün yalnız elle kurulmuş sunucularda var. `bootstrap` onları her sunucuya koyar; zamanlayıcı, kanal bağlanana
+  kadar kapalı kalır.
+- CLI bağlamadan önce sunucudaki göndericiye tanıdığı kanalları sorar (`kanallar`). v0.27 ve öncesi Gmail'i tanımıyor ama deneme
+  komutuna Telegram'dan yanıt verirdi: sahte başarı.
 
 ## Parçalar
 
@@ -63,8 +68,10 @@ Sonraki tasarımlar: Discord, webhook, Cloudflare DNS, GitLab, S3 / R2 yedek.
 
 ## Kodlamadan önce ölçülecekler
 
-- `DynamicUser` biriminin `RuntimeDirectory`si koşular arasında kalıyor mu (`RuntimeDirectoryPreserve=yes`) ve `kadran` okuyabiliyor mu.
-- Birimin `SystemCallFilter` ve ağ kısıtı altında 587 çalışıyor mu (yukarıdaki ölçüm birimin dışında yapıldı).
+- ~~`RuntimeDirectory` kadrand'ye açılabiliyor mu~~: hayır, `/run/private` altında kalıyor, başka kullanıcı okuyamadı. Yerine
+  `StandardOutput=file:` (K-185).
+- ~~Birimin kısıtları altında 587 çalışıyor mu~~: evet, giriş isteği Gmail'e ulaştı ve reddedildi (uydurma hesap, K-185).
+- kadrand'nin gerçek kısıtları altından durum dosyası okunuyor mu (şimdiye kadar yalnız `nobody` ile okundu).
 - Gerçek bir uygulama parolasıyla gönderim: kullanıcının hesabı gerekir, parolayı kendisi yazar.
 
 ## Kapsam dışı

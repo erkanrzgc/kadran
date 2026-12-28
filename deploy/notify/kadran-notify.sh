@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Kadran alarm GÖNDERİCİSİ — alarmları Telegram'a iletir.
+# Kadran alarm GÖNDERİCİSİ — alarmları Telegram'a ve Gmail'e iletir.
 #
 # ── Neden AYRI bir süreç (K-108) ─────────────────────────────────────
 #
@@ -20,7 +20,7 @@
 # çalışıyor mu — kadrand kendi ölümünü bildiremez (K-110, `servisler`).
 # Bunun kararı burada, kalıcı durumu bu birimin durum dizininde.
 #
-# ── Telegram anahtarı kadrand'den SAKLI ──────────────────────────────
+# ── Anahtarlar kadrand'den SAKLI ─────────────────────────────────────
 #
 # Birim `DynamicUser=yes` ve `LoadCredential=` ile koşuyor. Anahtar
 # dosyası `/etc/kadran/notify.conf` 0600 root:root olabilir; systemd onu
@@ -28,11 +28,18 @@
 # dosyayı okuyamıyor (ölçüldü). Ele geçirilen bir kadrand sahte alarm
 # yazabilir (zaten yazabiliyordu) ama sizin adınıza mesaj ATAMAZ.
 #
+# ── Kanallar birbirini durdurmaz (K-185) ─────────────────────────────
+#
+# Her kanal kendi alt kabuğunda, kendi imleçleri ve servis durumuyla
+# koşar. Gmail'in parolası iptal edilince Telegram aynı alarmı yeniden
+# almaz, Gmail de düzelince kaçırdığını alır.
+#
 # Kipler:
 #   izle          yeni ALARM satırlarını ve çekirdek servis durumunu
 #                 gönder (zamanlayıcı bunu koşar)
 #   hata <birim>  bir birimin başarısız olduğunu bildir (OnFailure=)
-#   dene          deneme mesajı gönder
+#   dene [kanal]  deneme mesajı gönder
+#   kanallar      bu göndericinin tanıdığı kanalları yaz
 #   sohbet-bul    bota yazan sohbetlerin kimliklerini listele (root)
 set -uo pipefail
 
@@ -52,11 +59,20 @@ if [[ -n "${JOURNAL_STREAM:-}" ]]; then
 else
     ONEK_NOTICE=""; ONEK_HATA=""
 fi
-log() { echo "${ONEK_NOTICE}kadran-notify: $*"; }
+# Günlük stderr'e: birimin stdout'u durum dosyasıdır (`durum_yaz`).
+log() { echo "${ONEK_NOTICE}kadran-notify: $*" >&2; }
 die() { echo "${ONEK_HATA}kadran-notify: ERROR: $*" >&2; exit 1; }
+
+TANINAN_KANALLAR=(telegram gmail)
+KANALLAR=()         # yapılandırılmış olanlar
+declare -A BOZUK=() # yapılandırması bozuk olanlar
+KANAL=telegram      # şu an koşan
 
 TOKEN=""
 CHAT_ID=""
+GMAIL_KIM=""
+GMAIL_PAROLA=""
+GMAIL_ALICI=""
 NABIZ_URL=""
 NABIZ_ANAHTAR=""
 
@@ -96,14 +112,35 @@ yapilandirma_oku() {
         case "$anahtar" in
             TELEGRAM_TOKEN) TOKEN="$deger" ;;
             TELEGRAM_CHAT_ID) CHAT_ID="$deger" ;;
+            GMAIL_USER) GMAIL_KIM="$deger" ;;
+            # Google parolayı dörtlü gruplar hâlinde gösteriyor.
+            GMAIL_APP_PASSWORD) GMAIL_PAROLA="${deger// /}" ;;
+            GMAIL_TO) GMAIL_ALICI="$deger" ;;
             HEARTBEAT_URL) NABIZ_URL="$deger" ;;
             HEARTBEAT_TOKEN) NABIZ_ANAHTAR="$deger" ;;
         esac
     done < "$conf"
 
-    # Biçim denetimi. Anahtar ASLA yazdırılmıyor — hata iletisinde bile.
-    [[ "$TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] ||
-        die "TELEGRAM_TOKEN missing or malformed (expected the 123456:ABC… form BotFather gives)"
+    # Biçim denetimi. Değer ASLA yazdırılmıyor — hata iletisinde bile.
+    # Bozuk bir kanal yalnızca kendini durdurur. Gmail'in değerleri curl'ün
+    # yapılandırmasına tırnak içinde giriyor: tırnak ya da satır sonu yeni
+    # bir curl seçeneği eklerdi, bu yüzden biçim dar.
+    local eposta='^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'
+    if [[ -n "$TOKEN" ]]; then
+        KANALLAR+=(telegram)
+        [[ "$TOKEN" =~ ^[0-9]+:[A-Za-z0-9_-]+$ ]] ||
+            bozuk telegram "TELEGRAM_TOKEN is malformed (expected the 123456:ABC… form BotFather gives)"
+    fi
+    if [[ -n "$GMAIL_KIM$GMAIL_PAROLA$GMAIL_ALICI" ]]; then
+        KANALLAR+=(gmail)
+        if ! [[ "$GMAIL_KIM" =~ $eposta && "$GMAIL_ALICI" =~ $eposta ]]; then
+            bozuk gmail "GMAIL_USER and GMAIL_TO must be e-mail addresses"
+        elif ! [[ "$GMAIL_PAROLA" =~ ^[a-z]{16}$ ]]; then
+            bozuk gmail "GMAIL_APP_PASSWORD must be the 16-letter app password from Google, not the account password"
+        fi
+    fi
+    (( ${#KANALLAR[@]} )) ||
+        die "no channel is set up: TELEGRAM_TOKEN or GMAIL_USER is missing"
 
     # Nabız isteğe bağlı, ama YARIM kurulmuşsa sessiz kalınmıyor: yalnızca
     # biri tanımlıysa dış kontrol hiç nabız almaz ve kullanıcı bunun
@@ -114,6 +151,18 @@ yapilandirma_oku() {
         [[ "$NABIZ_ANAHTAR" =~ ^[A-Za-z0-9]{32,}$ ]] ||
             die "HEARTBEAT_TOKEN must be at least 32 letters/digits (openssl rand -hex 32)"
     fi
+}
+
+bozuk() {
+    BOZUK[$1]=1
+    echo "${ONEK_HATA}kadran-notify: ERROR: $2" >&2
+}
+
+# kanal_dizini — koşan kanalın kalıcı durumu. Telegram'ınki K-108'den beri
+# kökte: yerinde kalınca yükseltme de geri dönüş de imleci sıfırlamıyor.
+kanal_dizini() {
+    local kok="${STATE_DIRECTORY:-/var/lib/kadran-notify}"
+    if [[ "$KANAL" == telegram ]]; then printf '%s' "$kok"; else printf '%s/%s' "$kok" "$KANAL"; fi
 }
 
 # telegram <yöntem> [curl --data-urlencode argümanları…]
@@ -128,19 +177,60 @@ telegram() {
             2>"$TMP/curl.err"
 }
 
-# gonder <metin-dosyası>
+# gonder <metin-dosyası> — koşan kanala. Başarısızlığın türü (auth, network,
+# config, other) "$TMP/tur"da kalır: sayfada görünen yalnızca o.
 gonder() {
-    [[ "$CHAT_ID" =~ ^-?[0-9]+$ ]] ||
+    "gonder_$KANAL" "$1" || return 1
+    [[ -z "${STATE_DIRECTORY:-}" ]] || date +%s > "$(kanal_dizini)/son-gonderim"
+}
+
+# gonderilemedi <tür> <kod> [yanıt] — curl'ün hatası URL'yi ve parolayı basmaz (-sS).
+gonderilemedi() {
+    echo "$1" > "$TMP/tur"
+    echo "${ONEK_HATA}kadran-notify: $KANAL: send failed ($2): ${3:-} $(head -1 "$TMP/curl.err" 2>/dev/null)" >&2
+    return 1
+}
+
+gonder_telegram() {
+    [[ "$CHAT_ID" =~ ^-?[0-9]+$ ]] || {
+        echo config > "$TMP/tur"
         die "TELEGRAM_CHAT_ID missing or not a number (to find it: $0 sohbet-bul)"
-    local kod
+    }
+    local kod tur
     kod="$(telegram sendMessage --data-urlencode "chat_id=$CHAT_ID" \
             --data-urlencode "text@$1")"
-    if [[ "$kod" != 200 ]]; then
-        # Telegram'ın hata gövdesi anahtarı İÇERMEZ; curl'ün hatası
-        # da URL'yi basmaz (-sS). Yine de ilk satırla sınırlı.
-        echo "${ONEK_HATA}kadran-notify: send failed (http=${kod:-none}): $(head -c 200 "$TMP/yanit" 2>/dev/null) $(head -1 "$TMP/curl.err")" >&2
-        return 1
-    fi
+    case "$kod" in
+        200) return 0 ;;
+        401 | 404) tur=auth ;;
+        "" | 000) tur=network ;;
+        *) tur=other ;;
+    esac
+    # Telegram'ın hata gövdesi anahtarı İÇERMEZ.
+    gonderilemedi "$tur" "http=${kod:-none}" "$(head -c 200 "$TMP/yanit" 2>/dev/null)"
+}
+
+# 587 ve zorunlu STARTTLS: 465 Hetzner'de kapalı (ölçüldü, K-185). Başlıklar
+# ASCII, gövde base64: mesajlar emoji taşıyor.
+gonder_gmail() {
+    local kod tur
+    {
+        printf 'From: Kadran <%s>\nTo: <%s>\nSubject: Kadran: %s\nDate: %s\n' \
+            "$GMAIL_KIM" "$GMAIL_ALICI" "${SUNUCU//[^A-Za-z0-9._-]/}" "$(LC_ALL=C date -R)"
+        printf 'MIME-Version: 1.0\nContent-Type: text/plain; charset=utf-8\n'
+        printf 'Content-Transfer-Encoding: base64\n\n'
+        base64 < "$1"
+    } > "$TMP/eposta"
+    printf 'url = "smtp://smtp.gmail.com:587"\nssl-reqd\nuser = "%s:%s"\nmail-from = "<%s>"\nmail-rcpt = "<%s>"\n' \
+        "$GMAIL_KIM" "$GMAIL_PAROLA" "$GMAIL_KIM" "$GMAIL_ALICI" |
+        curl -sS --max-time 20 --crlf -K - -T "$TMP/eposta" 2>"$TMP/curl.err"
+    kod=$?
+    case "$kod" in
+        0) return 0 ;;
+        67) tur=auth ;;
+        5 | 6 | 7 | 28 | 35 | 52 | 56) tur=network ;;
+        *) tur=other ;;
+    esac
+    gonderilemedi "$tur" "curl=$kod"
 }
 
 # alan <satır> <anahtar> — slog metin biçiminden bir alanı çıkarır.
@@ -203,7 +293,7 @@ imlec_koy() {
 # başarılıysa kalıcı imlecin yerine konuyor. Başarısız bir gönderim bir
 # sonraki koşuda tekrarlanır.
 izle() {
-    local durum_dizini="${STATE_DIRECTORY:-/var/lib/kadran-notify}"
+    local durum_dizini; durum_dizini="$(kanal_dizini)"
     local imlec="$durum_dizini/imlec"
     local gecici="$TMP/imlec"
 
@@ -257,9 +347,10 @@ izle() {
 # ── nabız ────────────────────────────────────────────────────────────
 #
 # Dış kontrol (deploy/nabiz, Cloudflare Worker, K-109) bu nabzı
-# bekliyor; 15 dakika gelmezse Telegram'a yazıyor. Nabız `izle` ve
-# `servisler` BAŞARIYLA bittikten sonra atılıyor: böylece yalnızca
-# "sunucu açık" değil, "alarm göndericisi çalışıyor" da kanıtlanıyor.
+# bekliyor; 15 dakika gelmezse Telegram'a yazıyor. Nabız EN AZ BİR kanal
+# başarıyla bittikten sonra atılıyor: böylece yalnızca "sunucu açık"
+# değil, "alarm göndericisi çalışıyor" da kanıtlanıyor. Bütün kanallar
+# şart olsaydı, iptal edilen bir Gmail parolası "sunucu öldü" derdi.
 #
 # Seyreltme: gönderici dakikada bir koşuyor, ama Worker'ın KV'si günde
 # 1000 yazmaya izin veriyor. 4 dakikadan taze bir nabız varsa
@@ -417,7 +508,7 @@ servis_olaylari_oku() {
 # EN AZ BİR KEZ teslim, `izle` ile aynı desen: imleç de durum da ancak
 # gönderim başarılıysa ilerliyor.
 servisler() {
-    local durum_dizini="${STATE_DIRECTORY:-/var/lib/kadran-notify}"
+    local durum_dizini; durum_dizini="$(kanal_dizini)"
     local imlec="$durum_dizini/servis-imlec" durum_dosyasi="$durum_dizini/servisler"
     [[ -d "$CGROUP_KOK" ]] || die "cgroup v2 bekleniyordu, $CGROUP_KOK yok"
     servis_olaylari_oku "$imlec" "$TMP/servis-imlec"
@@ -475,6 +566,7 @@ dene() {
 # bulmak için. Yalnızca kimlik ve ad basılır; anahtar basılmaz.
 sohbet_bul() {
     local kod sohbetler
+    [[ -n "$TOKEN" && -z "${BOZUK[telegram]:-}" ]] || die "TELEGRAM_TOKEN is not set up"
     kod="$(telegram getUpdates)"
     [[ "$kod" == 200 ]] || die "getUpdates failed (http=${kod:-none}) — is the token right?"
     sohbetler="$(grep -o '"chat":{"id":-\?[0-9]*[^}]*' "$TMP/yanit" | sort -u |
@@ -484,19 +576,78 @@ sohbet_bul() {
     printf '%s\n' "$sohbetler"
 }
 
-# Kaynak olarak yüklenirse (biçimlendirici testi) yalnızca fonksiyonlar
-# tanımlanır; hiçbir şey okunmaz ve gönderilmez.
+# ── Kanalları koşturma (K-185) ───────────────────────────────────────
+
+# her_kanala <komut…> — sağlam kanalların her birinde koşar; biri düşerse 1.
+her_kanala() {
+    local kanal dustu=0
+    for kanal in "${KANALLAR[@]}"; do
+        [[ -z "${BOZUK[$kanal]:-}" ]] && ( KANAL="$kanal"; "$@" ) || dustu=1
+    done
+    return "$dustu"
+}
+
+# tur — bir kanalın dakikalık işi. `die` yalnızca kanalın alt kabuğunu bitirir.
+tur() {
+    mkdir -p "$(kanal_dizini)" || die "cannot create the state directory of $KANAL"
+    izle
+    servisler
+}
+
+# kosu — bütün kanallar, sonra durum satırı ve nabız.
+#
+# Durum satırı birimin stdout'una gider; systemd onu root olarak açtığı
+# /run/kadran-notify.status'a yazar. Dosya koşular arasında kesilmiyor,
+# baştan yazılıyor: satır bu yüzden hep 512 bayt. İçinde yalnızca kanal,
+# sonuç ve zaman var — adres, sohbet kimliği ve anahtar yok.
+kosu() {
+    local kanal hal son dustu=0 calisti=0 satir
+    satir="v1 $(date +%s)"
+    for kanal in "${KANALLAR[@]}"; do
+        rm -f "$TMP/tur"
+        if [[ -n "${BOZUK[$kanal]:-}" ]]; then
+            hal=config
+        elif ( KANAL="$kanal"; tur ); then
+            hal=ok; calisti=1
+        else
+            hal="$(cat "$TMP/tur" 2>/dev/null)"; hal="${hal:-other}"
+        fi
+        [[ "$hal" == ok ]] || dustu=1
+        son="$(KANAL="$kanal"; cat "$(kanal_dizini)/son-gonderim" 2>/dev/null)"
+        satir+=" $kanal:$hal:${son:-0}"
+    done
+    printf '%-511s\n' "$satir" >&3
+    if (( calisti )); then nabiz_at; fi
+    return "$dustu"
+}
+
+main() {
+    local kip="${1:-izle}"
+    # Yapılandırma istemiyor: CLI, sunucudaki göndericinin Gmail'i tanıyıp
+    # tanımadığını buradan öğrenir.
+    if [[ "$kip" == kanallar ]]; then echo "${TANINAN_KANALLAR[*]}"; return 0; fi
+
+    yapilandirma_oku
+    TMP="$(mktemp -d)"
+    trap 'rm -rf "$TMP"' EXIT
+    SUNUCU="$(hostname)"
+
+    case "$kip" in
+        # Beklenmedik bir çıktı durum dosyasına düşmesin diye ayrı tanımlayıcı.
+        izle)       exec 3>&1 1>&2; kosu ;;
+        hata)       her_kanala hata "${2:-}" ;;
+        dene)
+            if [[ -n "${2:-}" ]]; then
+                [[ " ${KANALLAR[*]} " == *" $2 "* ]] || die "channel is not set up: $2"
+                KANALLAR=("$2")
+            fi
+            her_kanala dene ;;
+        sohbet-bul) sohbet_bul ;;
+        *)          die "unknown mode: $kip (izle | hata <unit> | dene [channel] | kanallar | sohbet-bul)" ;;
+    esac
+}
+
+# Kaynak olarak yüklenirse (testler) yalnızca fonksiyonlar tanımlanır;
+# hiçbir şey okunmaz ve gönderilmez.
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
-
-yapilandirma_oku
-TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
-SUNUCU="$(hostname)"
-
-case "${1:-izle}" in
-    izle)       izle; servisler; nabiz_at ;;
-    hata)       hata "${2:-}" ;;
-    dene)       dene ;;
-    sohbet-bul) sohbet_bul ;;
-    *)          die "unknown mode: $1 (izle | hata <unit> | dene | sohbet-bul)" ;;
-esac
+main "$@"

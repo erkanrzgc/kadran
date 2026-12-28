@@ -299,7 +299,7 @@ backup_checks() {
         --tmpfs /data:size=100k,uid=999,gid=999 -e KADRAN_DB_MODE=backup \
         -e "KADRAN_DB_ADMIN_PASSWORD=$admin_password" -e "KADRAN_DB_JOB_TOKEN=$token" \
         -e KADRAN_DB_BACKUP_NAME=20260102T000000Z "$NAME" 2>&1 || true)"
-    ! finished "$out" && grep -q "short write" <<<"$out" && ok "dolu diskte başarısız" || bad "dolu disk: '$out'"
+    ! finished "$out" && grep -qE "short write|No space left on device" <<<"$out" && ok "dolu diskte başarısız" || bad "dolu disk: '$out'"
 
     # Birlikte artan iki sayaç: yedek tek bir ana aitse eşittirler.
     docker exec -d -e "REDISCLI_AUTH=$app_password" "$NAME-yedek" bash -c '

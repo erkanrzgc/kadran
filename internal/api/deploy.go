@@ -61,14 +61,18 @@ func (s *Server) Deploy(
 	req *kadranv1.DeployRequest,
 	stream grpc.ServerStreamingServer[kadranv1.DeployResponse],
 ) error {
+	return s.deployCommit(stream.Context(), req.GetAppId(), req.GetCommitSha(), stream.Send)
+}
+
+// deployCommit, Deploy'un akıştan bağımsız çekirdeği. send her olayı alır;
+// hatası dağıtımı durdurur (alıcı gitmiştir).
+func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(*kadranv1.DeployResponse) error) error {
 	const action = "app.deploy"
 
-	ctx := stream.Context()
-	appID := req.GetAppId()
 	tgt := appTarget(appID)
-	params := map[string]string{"commit_sha": req.GetCommitSha()}
+	params := map[string]string{"commit_sha": sha}
 
-	if err := validateCommitSHA(req.GetCommitSha()); err != nil {
+	if err := validateCommitSHA(sha); err != nil {
 		return s.denied(ctx, action, tgt, params, err)
 	}
 	release, err := s.acquireApp(ctx, appID)
@@ -86,14 +90,14 @@ func (s *Server) Deploy(
 		return appError(err)
 	}
 	params["source"] = app.GitHost + "/" + app.GitOwner + "/" + app.GitRepo
-	if err := s.refuseDatabaseCommit(ctx, appID, req.GetCommitSha()); err != nil {
+	if err := s.refuseDatabaseCommit(ctx, appID, sha); err != nil {
 		return s.completed(ctx, action, tgt, params, err)
 	}
 
 	// Sürüm kaydı derleme BAŞLAMADAN açılır: istemci düşse bile sürüm
 	// veritabanında adreslenebilir kalmalı ve hostta oluşabilecek bir
 	// imajın karşılığı bulunmalı.
-	rel, err := s.store.StartRelease(ctx, appID, req.GetCommitSha())
+	rel, err := s.store.StartRelease(ctx, appID, sha)
 	if err != nil {
 		_ = s.recordAction(ctx, action, tgt, params, auditFailure, "could not open a release")
 		return appError(err)
@@ -101,20 +105,20 @@ func (s *Server) Deploy(
 	params["release_id"] = rel.ID
 	tgt = releaseTarget(appID, rel.ID)
 
-	if err := stream.Send(&kadranv1.DeployResponse{
+	if err := send(&kadranv1.DeployResponse{
 		Event: &kadranv1.DeployResponse_Accepted{Accepted: &kadranv1.DeployAccepted{
 			ReleaseId: rel.ID,
 			AppId:     appID,
-			CommitSha: req.GetCommitSha(),
+			CommitSha: sha,
 		}},
 	}); err != nil {
 		s.sealFailed(ctx, rel, "could not send the release to the client")
 		return s.completed(ctx, action, tgt, params, err)
 	}
 
-	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, req.GetCommitSha()),
+	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, sha),
 		func(data []byte, isStderr bool) error {
-			return stream.Send(&kadranv1.DeployResponse{
+			return send(&kadranv1.DeployResponse{
 				Event: &kadranv1.DeployResponse_Output{Output: &kadranv1.BuildOutput{
 					Data:     data,
 					IsStderr: isStderr,
@@ -143,7 +147,7 @@ func (s *Server) Deploy(
 	// üretildi ve bu, dağıtımın devamı başarısız olsa bile doğru.
 	// Başarısızlık hâlinde değişmeyen şey TRAFİK — eski sürüm canlıda
 	// kalır ve istemci hata alır.
-	rel.CommitSHA = req.GetCommitSha()
+	rel.CommitSHA = sha
 	if err := s.rollout.Run(ctx, app, rel); err != nil {
 		skipped, warningOnly := unrelatedSkippedRoutes(err, app.ID)
 		if !warningOnly {
@@ -157,7 +161,7 @@ func (s *Server) Deploy(
 		params["skipped_routes"] = skipped.Error()
 	}
 
-	if err := stream.Send(&kadranv1.DeployResponse{
+	if err := send(&kadranv1.DeployResponse{
 		Event: &kadranv1.DeployResponse_Succeeded{Succeeded: &kadranv1.DeploySucceeded{
 			ReleaseId: rel.ID,
 			ImageId:   imageID,

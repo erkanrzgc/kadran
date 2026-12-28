@@ -272,6 +272,14 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `!${q('[data-testid="provider-search"]')} && ${q('[data-testid="server-dialog"]')} && ${q('[data-testid="server-provider"]')}?.dataset.value === ""`, "Escape closed more than the provider list");
   await waitFor(win, `document.activeElement === ${q('[data-testid="server-provider"]')}`, "focus returns to the provider button");
   await click(win, '[data-testid="server-provider"]');
+  // Pencere arka plana geçince de odak kaybı olayı gelir ama odak yerindedir: liste kapanmaz.
+  await evaluate(win, `${q('[data-testid="provider-search"]')}.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }))`);
+  await nextFrames(win);
+  expect(await evaluate<boolean>(win, `Boolean(${q('[data-testid="provider-search"]')})`), "the provider list closed when only the window lost focus");
+  // Pencere öndeyse blur() olayı kendi gönderir, arkadaysa göndermez: test ikisinde de aynı.
+  await evaluate(win, `(() => { const el = ${q('[data-testid="provider-search"]')}; el.blur(); el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null })); })()`);
+  await waitFor(win, `!${q('[data-testid="provider-search"]')}`, "leaving the search closes the provider list");
+  await click(win, '[data-testid="server-provider"]');
   await screenshot(win, "provider-list");
   await fill(win, '[data-testid="provider-search"]', "hetz");
   await press(win, "provider-search", "Enter");

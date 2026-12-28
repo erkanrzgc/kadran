@@ -13,8 +13,9 @@ on:
 
 permissions: {}
 
+# Etiket başına: tek grupta bekleyen bir yayın, araya giren üçüncü koşuyla düşerdi.
 concurrency:
-  group: packages
+  group: packages-${{ github.event.release.tag_name || inputs.tag }}
   cancel-in-progress: false
 
 env:
@@ -23,6 +24,7 @@ env:
 jobs:
   cli-image:
     name: ghcr.io/erkanrzgc/kadran
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:

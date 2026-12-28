@@ -254,6 +254,7 @@ export function App() {
       if (profile) void openServer(profile.target);
     },
     secretNote: t("console.secret_shown"),
+    answerNote: t("console.answer_invalid"),
     onFinish: (line, name, exit, prepared) => {
       if (prepared) setConsoleRevisions((all) => bump(all, name));
       if (isSignInLine(line)) setSignInRevisions((all) => bump(all, name));

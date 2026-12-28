@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { useT } from "../i18n/I18nProvider.tsx";
+import { focusLeft } from "../lib/focus.ts";
 import { searchProviders, type TileIcon } from "../lib/providers.ts";
 import { BrandTile } from "./BrandTile.tsx";
 import { LineIcon } from "./LineIcon.tsx";
@@ -91,7 +92,7 @@ export function ProviderPicker({ value, disabled, platforms, onPick }: Props) {
     );
   }
   return (
-    <div className="provider-open" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+    <div className="provider-open" onBlur={(event) => { if (focusLeft(event)) setOpen(false); }}>
       <input autoFocus className="field" role="combobox" aria-expanded aria-controls={`${id}-list`} aria-activedescendant={`${id}-${active}`} aria-label={t("fleet.provider_search")} placeholder={t("fleet.provider_search")} value={query} onChange={(e) => { setQuery(e.target.value); setCursor(0); }} onKeyDown={onKey} spellCheck={false} autoComplete="off" data-testid="provider-search" />
       <div className="provider-list" role="listbox" id={`${id}-list`} aria-label={t("fleet.provider")} ref={list} tabIndex={-1}>
         {rows.map((row, i) => (

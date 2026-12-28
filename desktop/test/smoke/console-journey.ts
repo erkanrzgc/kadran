@@ -103,6 +103,17 @@ async function expectCardVisible(win: Page, label: string): Promise<void> {
   const where = `${label}: card ${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)} in ${b.vw}x${b.vh}`;
   expect(b.top >= 0 && b.left >= 0 && b.right <= b.vw + 1 && b.bottom <= b.vh + 1, `the secret card is outside the window (${where})`);
   expect(b.topHit && b.bottomHit, `something covers or clips the secret card (${where})`);
+  // Kart açıkken gelen bildirim ne kartı örter ne de altında kaybolur.
+  const toast = await evaluate<{ top: number; bottom: number }>(win, `(() => {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = "deneme";
+    ${q("#root")}.append(el);
+    const { top, bottom } = el.getBoundingClientRect();
+    el.remove();
+    return { top, bottom };
+  })()`);
+  expect(toast.top >= b.bottom && toast.bottom <= b.vh, `a notification meets the secret card (${where}, notification ${Math.round(toast.top)} to ${Math.round(toast.bottom)})`);
 }
 
 /** Sır kart dışında hiçbir yerde yok: gövdenin görünen metnindeki sayı kartınkine eşit. */
@@ -132,6 +143,10 @@ async function totpScenario(win: Page, label: string): Promise<void> {
   await waitFor(win, q(CARD), "the secret card");
   await expectSecretOnlyInCard(win);
   await waitFor(win, awaiting(), "the 6-digit code prompt");
+  // Görünmez karakterli kod gönderilmez; komut beklemeyi sürdürür ve kod geçmişe düşmez.
+  await typeLine(win, `12${String.fromCharCode(0x200b)}3456`);
+  await waitForText(win, "The answer was not sent");
+  await waitFor(win, awaiting(), "the prompt stays open after an answer that cannot be sent");
   await typeLine(win, "123456");
   await waitFor(win, held(), "totp enable finished; the prompt waits for the card (R17)");
 

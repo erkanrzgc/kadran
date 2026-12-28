@@ -11,10 +11,12 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { bridge } from "../bridge.ts";
 import { errorText } from "../lib/errors.ts";
 import { applyCompletion } from "../lib/consoleKeys.ts";
+import { hasSecret } from "../lib/consoleRedact.ts";
 import { choose as chooseWord } from "../lib/consoleSuggest.ts";
 import { createHistory, current, edit, loaded, move, prepared, retarget, type HistoryState, type Prepared } from "../lib/consoleHistory.ts";
 import {
   answer,
+  answerFailed,
   applyEvent,
   begin,
   canRun,
@@ -22,12 +24,12 @@ import {
   closeCard,
   setPanelOpen,
   initialSession,
-  inputRejected,
   isBusy,
   promptServer,
   started,
   startFailed,
   stopping,
+  validAnswer,
   type ConsoleSession,
 } from "../lib/consoleSession.ts";
 import { useSuggestions } from "./useSuggestions.ts";
@@ -55,7 +57,8 @@ export interface ConsoleApi {
   submitInput: (text: string) => void;
   cancel: () => void;
   clear: () => void;
-  complete: (cursor: number) => Promise<{ line: string; cursor: number } | null>;
+  /** `still` yanıt gelince imleç hâlâ yerinde mi diye sorar. */
+  complete: (cursor: number, still: () => boolean) => Promise<{ line: string; cursor: number } | null>;
   suggestions: readonly string[];
   /** Seçilen aday satıra girer; imlecin yeni yeri döner. */
   choose: (word: string) => number;
@@ -73,16 +76,18 @@ interface Options {
   onUse: (name: string) => void;
   /** "Gizli çıktı ayrı kartta gösterildi" satırı (çevrilmiş). */
   secretNote: string;
+  /** Gönderilmeden reddedilen yanıtın nedeni. */
+  answerNote: string;
   /** Çalışma bitti: satır, başladığı sunucu ve çıkış kodu. */
   onFinish?: (line: string, server: string, exit: number, database: boolean) => void;
 }
 
-export function useConsole({ server, target, onUse, secretNote, onFinish }: Options): ConsoleApi {
+export function useConsole({ server, target, onUse, secretNote, answerNote, onFinish }: Options): ConsoleApi {
   const [session, update] = useReducer(apply, undefined, initialSession);
   const [history, setHistory] = useState<HistoryState>(() => createHistory([]));
   const runInfo = useRef({ line: "", server: "", database: false });
-  const live = useRef({ session, history, server, target, onUse, secretNote, onFinish });
-  live.current = { session, history, server, target, onUse, secretNote, onFinish };
+  const live = useRef({ session, history, server, target, onUse, secretNote, answerNote, onFinish });
+  live.current = { session, history, server, target, onUse, secretNote, answerNote, onFinish };
   const busy = isBusy(session);
 
   // Olaylar consoleRun dönmeden önce de gelir: abonelik panelden bağımsız, hep açık.
@@ -147,9 +152,13 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
   const submitInput = useCallback((text: string) => {
     const { run: id } = live.current.session;
     if (id === null) return;
+    if (!validAnswer(text)) {
+      update((s) => answerFailed(s, id, live.current.answerNote));
+      return;
+    }
     // Yanıt yankılanmaz ve saklanmaz: istem satırı yerinde biter, metin köprüye gider.
     update(answer);
-    bridge.consoleInput(id, text).catch((err: unknown) => update((s) => inputRejected(s, id, errorText(err))));
+    bridge.consoleInput(id, text).catch((err: unknown) => update((s) => answerFailed(s, id, errorText(err))));
   }, []);
 
   const cancel = useCallback(() => {
@@ -163,16 +172,18 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
   const { list: suggestions, at: suggestedAt, pin } = useSuggestions({ open: session.panelOpen, line, busy, held: !busy && !canRun(session), awaitingInput: session.input }, server);
 
   const complete = useCallback(
-    async (cursor: number) => {
+    async (cursor: number, still: () => boolean) => {
       const text = current(history);
+      // Gizli değer yazılmış satır, Enter'a basılana kadar yerinde kalır.
+      if (hasSecret(text)) return null;
       let candidates: string[];
       try {
         candidates = await bridge.consoleComplete(live.current.server, text, cursor);
       } catch {
         return null;
       }
-      // Yanıt gelene kadar satır değiştiyse adaylar ona ait değil.
-      if (live.current.history !== history) return null;
+      // Yanıt gelene kadar satır ya da imleç değiştiyse adaylar ona ait değil.
+      if (live.current.history !== history || !still()) return null;
       const done = applyCompletion(text, cursor, candidates);
       if (done.candidates.length > 0) pin(done.line, done.cursor, done.candidates);
       setHistory((h) => h === history ? edit(h, done.line) : h);

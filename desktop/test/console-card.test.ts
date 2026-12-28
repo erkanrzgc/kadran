@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import type { ConsoleEvent } from "../src/renderer/bridge.ts";
 import {
   answer,
+  answerFailed,
   applyEvent,
   begin,
   canRun,
@@ -16,13 +17,13 @@ import {
   closeCard,
   closePanel,
   initialSession,
-  inputRejected,
   isBusy,
   isRootLine,
   promptServer,
   setPanelOpen,
   started,
   startFailed,
+  validAnswer,
   type ConsoleSession,
 } from "../src/renderer/lib/consoleSession.ts";
 import { toBlocks } from "../src/renderer/lib/consoleBlocks.ts";
@@ -343,36 +344,28 @@ test("startFailed ends the echo line as failed and clears the echo id", () => {
   assert.notEqual(s.buffer.lines[0]!.exit, 0);
 });
 
-test("-env ve -build-arg değerleri konsolda görünmez (Go'daki Redact ile aynı)", () => {
-  const shown = (line: string) => begin(initialSession(), "hetzner", line, T0).buffer.lines.at(-1)!.head!.command;
-  const cases: Record<string, string> = {
-    "app update -env TOKEN=sir web": "app update -env TOKEN=*** web",
-    "app update --env=TOKEN=sir web": "app update --env=TOKEN=*** web",
-    'app update -env "TOKEN=iki sir" web': "app update -env TOKEN=*** web",
-    "app update -env 'TOKEN=iki sir' web": "app update -env TOKEN=*** web",
-    'app update -env TOKEN="iki sir" web': "app update -env TOKEN=*** web",
-    'app update -env "TOKEN=a\\" sir" web': "app update -env TOKEN=*** web",
-    'app update -env "TOKEN=acik kalan sir': "app update -env TOKEN=***",
-    "app create -build-arg A=1 -build-arg B=sir web": "app create -build-arg A=*** -build-arg B=*** web",
-    "app update -env sir web": "app update -env *** web",
-    'app update -env "A=x 123456" web': "app update -env A=*** web",
-    "app update -env-rm TOKEN web": "app update -env-rm TOKEN web",
-    "app update -env": "app update -env",
-    "app list": "app list",
-  };
-  for (const [line, want] of Object.entries(cases)) assert.equal(shown(line), want, line);
+test("blok başlığı arıtılmış komutu taşır", () => {
+  const shown = begin(initialSession(), "hetzner", 'app update "-env" TOKEN=sir web', T0).buffer.lines.at(-1)!;
+  assert.equal(shown.head!.command, "app update -env TOKEN=*** web");
+  assert.equal(shown.text.includes("sir"), false);
 });
 
-test("reddedilen yanıt komutu bırakmaz: istem yeniden açılır, çalışma sürer", () => {
-  let s = apply(running("hetzner", "login"), input(RUN, "TOTP code: "));
-  s = inputRejected(answer(s), RUN, "console input must not contain control or invisible characters");
-  assert.equal(s.run, RUN);
-  assert.equal(s.input, true);
-  assert.equal(isBusy(s), true);
+test("reddedilen yanıt komutu bırakmaz: çalışma sürer, istem olduğu gibi kalır", () => {
+  const waiting = apply(running("hetzner", "login"), input(RUN, "TOTP code: "));
+  // Gönderilmeden reddedildi: istem açık kalır, yeniden yazılan kod yeni komut olmaz.
+  let s = answerFailed(waiting, RUN, "neden");
+  assert.deepEqual([s.run, s.input, isBusy(s)], [RUN, true, true]);
   assert.equal(s.buffer.lines.at(-1)!.stream, "err");
-  // Komut bu arada bittiyse istem açılmaz.
+  // Go artık yanıt beklemiyordu: istem kapalı kalır, bitişi Go bildirir.
+  s = answerFailed(answer(waiting), RUN, "neden");
+  assert.deepEqual([s.run, s.input, isBusy(s)], [RUN, false, true]);
   const over = apply(s, done(RUN, 1));
-  assert.equal(inputRejected(over, RUN, "geç"), over);
+  assert.equal(answerFailed(over, RUN, "geç"), over);
+});
+
+test("yanıt Go'nun kuralıyla gönderilmeden denetlenir", () => {
+  for (const ok of ["", "123456", "x".repeat(256), "ş".repeat(128), "iki söz"]) assert.equal(validAnswer(ok), true, JSON.stringify(ok));
+  for (const bad of ["x".repeat(257), "ş".repeat(129), "12" + String.fromCharCode(0x200b) + "3456", "a\tb"]) assert.equal(validAnswer(bad), false, JSON.stringify(bad));
 });
 
 test("gecikmiş çıktı yeni komutun bloğuna değil kendi bloğuna girer", () => {
@@ -388,4 +381,13 @@ test("gecikmiş çıktı yeni komutun bloğuna değil kendi bloğuna girer", () 
   // Ekran temizlendiyse eski komutun kuyruğu geri gelmez.
   s = started(begin(clearOutput(s), "hetzner", "status", T0), "00000000000000aa");
   assert.deepEqual(apply(s, out(RUN, "çok geç\n")).buffer.lines, s.buffer.lines);
+});
+
+test("sekiz komut önceki çıktı da yeni çalışma sanılmaz", () => {
+  let s = initialSession();
+  const id = (n: number) => n.toString(16).padStart(16, "0");
+  for (let n = 1; n <= 10; n++) s = apply(apply(started(begin(s, "hetzner", `cmd${n}`, T0), id(n)), out(id(n), `o${n}\n`)), done(id(n), 0));
+  s = apply(begin(s, "hetzner", "status", T0), out(id(1), "geç\n"));
+  assert.equal(s.run, null, "eski kimlik yeni çalışma sayılmadı");
+  assert.deepEqual(toBlocks(s.buffer.lines)[0]!.lines.map((l) => l.text), ["o1", "geç"]);
 });

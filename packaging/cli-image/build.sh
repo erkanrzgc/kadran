@@ -40,7 +40,10 @@ test)
 push)
     # `latest` yalnız en yeni sürümde: eski bir etiket elle koşulunca geri gitmesin.
     etiketler=(--tag "$IMAGE:${V#v}")
-    if [ "$V" = "$(gh release view --repo erkanrzgc/kadran --json tagName --jq .tagName)" ]; then
+    # Ayrı atama: koşulun içinde gh'nin hatası yutulur, `latest` sessizce geride kalırdı.
+    en_yeni="$(gh release view --repo erkanrzgc/kadran --json tagName --jq .tagName)"
+    [ -n "$en_yeni" ] || die "en yeni sürüm okunamadı"
+    if [ "$V" = "$en_yeni" ]; then
         etiketler+=(--tag "$IMAGE:latest")
     fi
     derle --platform linux/amd64,linux/arm64 "${etiketler[@]}" --push

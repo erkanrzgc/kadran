@@ -13851,14 +13851,19 @@ yeni düğme.
   iner ki gizli kart üstüne sığsın.
 
 **İnceleme (Codex, 28 Aralık), düzeltilenler:**
-- `-env` ve `-build-arg` değerleri blok başlığında açık yazılıyordu (geçmişte zaten gizliydi). Artık Go'daki `Redact` gibi `ANAHTAR=***`.
-  Gizlenecek bir değer yazılmışsa satır öneri için de gönderilmez.
+- `-env` ve `-build-arg` değerleri blok başlığında açık yazılıyordu (geçmişte zaten gizliydi). İlk düzeltme düzenli ifadeydi ve tırnaklı
+  bayrağı (`"-env"`) kaçırdı (ikinci inceleme). Şimdi arayüz satırı Go gibi böler (`consoleRedact.ts`); iki taraf aynı örnek dosyasını
+  koşar (`internal/console/testdata/redact.json`). Go'nun reddedeceği denetim karakterli satırın o karakterden sonrası hiç gösterilmez.
+- Gizlenecek bir değer yazılmışsa satır ne yazarken ne Tab'la öneri için gönderilir; bu satırda tamamlama çalışmaz.
 - Go yanıtı reddedince (görünmez karakter gibi) konsol komutu unutuyordu: yeniden yazılan kod yeni komut sanılır, geçmişe düşerdi. Artık
-  komut sürüyor sayılır ve istem yeniden açılır.
-- Bitmiş komutun gecikmiş çıktısı yeni komutun bloğuna, dolayısıyla onun kopyasına giriyordu. Kendi bloğuna giriyor.
+  böyle bir yanıt gönderilmeden reddedilir, istem açık kalır; Go'nun reddettiği yanıtta da komut sürüyor sayılır.
+- Bitmiş komutun gecikmiş çıktısı yeni komutun bloğuna, dolayısıyla onun kopyasına giriyordu. Kendi bloğuna giriyor. Bloğun başlığı
+  5.000 satır sınırıyla düşmüşse gecikmiş çıktı atılır (bilinen sınır).
 - Başlığı 5.000 satır sınırıyla düşen blok katlanınca açacak düğmesi kalmıyordu; hep açık.
-- Satırın ortasında istenen Tab adayı satırın sonuna giriyordu; geç gelen yanıt değişmiş satıra uygulanabiliyordu.
-- Gizli kart açıkken gelen bildirim kartın üstüne düşüyordu; kart açıkken bildirim yukarıda durur.
+- Satırın ortasında istenen Tab adayı satırın sonuna giriyordu; geç gelen yanıt değişmiş satıra ya da taşınmış imlece uygulanabiliyordu.
+- Gizli kart açıkken gelen bildirim kartın üstüne düşüyordu; kart açıkken bildirim konsolun içinde durur (duman testi ölçer).
+- Pencere arka plana geçince sağlayıcı listesi ve veritabanı menüsü kapanıyordu (duman testi tam o anda düştü; olay taklit edilip
+  doğrulandı). Artık yalnız odak gerçekten çıkınca kapanır.
 - Bugün seçilen 240 px kayıtta "hiç seçilmemiş" sayılıyordu; Save 241 yazar.
 
 ## K-186 — Nötr renkler, yeni sayfa düzeni ve Reicon simgeleri (2026-12-28)
@@ -13902,13 +13907,14 @@ ikilileri v0.27.0 yayınında zaten var; eksik olan bilinen bir kurulum yoluydu.
 - **Hiçbir paket yeniden derlemez.** Üçü de yayındaki dosyaları kullanır ve `SHA256SUMS` ile doğrular: paketteki ikili yayındakiyle aynı
   bayttır. Özeti olmayan, iki özetli ya da tutmayan dosya reddedilir (`scripts/check-packages.sh`, sahte bir yayınla, ağsız).
 - **Homebrew formülü bu depoda** (`Formula/kadran.rb`), ayrı bir tap deposu yok. Formülü `scripts/homebrew-formula.sh` yazar; her
-  yayından sonra yeniden üretilip main'e konur. Elle değiştirilirse denetim kırmızı olur.
+  yayından sonra yeniden üretilip main'e konur. Özetler dışında elle değiştirilirse denetim kırmızı olur; yanlış özeti brew kurarken reddeder.
 - **İmaj yalnız CLI'dır** (`packaging/cli-image`): Alpine, OpenSSH istemcisi, ikili ve lisanslar. Sunucu parçaları konmadı: onlar
   systemd birimleriyle ayrıcalık ayırır, tek konteynere girince docker.sock ve geniş yetki isterdi.
 - **İmaj root ile koşmaz** (uid 1000). Denemesi ağsız, bütün yetenekleri düşürülmüş ve salt okunur koşar.
 - **`packages.yml` yayın çıkınca koşar**, elle de eski bir etiketle koşabilir. `packages: write` yalnız o işte; etiket kabuğa ortamdan
-  girer ve biçimi sınanır. `latest` yalnız en yeni yayında ilerler. `packages` ortamını kullandığı için Deployments bölümü de dolar.
+  girer ve biçimi sınanır. `latest` yalnız en yeni yayında ilerler; en yeni sürüm okunamazsa iş kırmızı olur. `packages` ortamını kullandığı için Deployments bölümü de dolar.
 - **winget tanımları üretilir, gönderilmez.** Microsoft'un deposuna PR ve sözleşme kullanıcının hesabıyla olur.
 
 Ölçülen: v0.27.0'ın gerçek dosyalarıyla iki mimaride imaj derlendi ve `kadran v0.27.0` yazdı, yaklaşık 40 MB. `winget validate` iki
-tanımı da kabul etti; sonradan yalnız en düşük Windows sürümü değişti. Ölçülmeyen: gerçek `brew install`, ghcr.io'ya gönderme.
+tanımı da kabul etti; sonradan yalnız en düşük Windows sürümü değişti. `brew install`, `brew test` ve
+`brew audit` Linux'ta (Homebrew 4.6.20, konteyner) geçti. Ölçülmeyen: Mac'te kurulum, ghcr.io'ya gönderme.

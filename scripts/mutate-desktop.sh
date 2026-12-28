@@ -118,11 +118,13 @@ FILES=(
     src/renderer/components/settings/UpdateSettings.tsx
     src/renderer/lib/auto-deploy.ts
     src/renderer/lib/consoleSession.ts
+    src/renderer/lib/consoleRedact.ts
     src/renderer/lib/consoleBuffer.ts
     src/renderer/lib/consoleBlocks.ts
     src/renderer/lib/consoleSuggest.ts
     src/renderer/lib/consoleLayout.ts
     src/renderer/hooks/useSuggestions.ts
+    src/renderer/hooks/useConsole.ts
 )
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -800,11 +802,11 @@ mutate_in src/renderer/lib/auto-deploy.ts "izlenen dal yerine uygulamanın dalı
     "s=s.replace('\"unknown\" : \"on\", branch: a.branch','\"unknown\" : \"on\", branch',1)"
 mutate_in src/renderer/lib/auto-deploy.ts "süresi dolan dağıtım sorunsuz görünüyor" \
     "s=s.replace('  [\"Stopped after 45 minutes. Check the release and deploy manually.\", \"timed_out\"],\n','',1)"
-mutate_in src/renderer/lib/consoleSession.ts "tiresiz kurtarma kodu konsolda görünüyor" \
+mutate_in src/renderer/lib/consoleRedact.ts "tiresiz kurtarma kodu konsolda görünüyor" \
     "s=s.replace('{5}-?[A-Za','{5}-[A-Za',1)"
 mutate_in src/renderer/lib/auto-deploy.ts "el değiştiren depo açıklanmıyor" \
     "s=s.replace('if (error === REPLACED) return t(\"auto.repository\");','',1)"
-mutate_in src/renderer/lib/consoleSession.ts "dal adı kod sanılıp gizleniyor" \
+mutate_in src/renderer/lib/consoleRedact.ts "dal adı kod sanılıp gizleniyor" \
     "s=s.replace('command === \"app update\" && UPDATE','command === \"\" && UPDATE',1)"
 
 echo "== Konsol blokları ve öneriler (K-184) =="
@@ -828,16 +830,20 @@ mutate_in src/renderer/hooks/useSuggestions.ts "her tuşta sunucuya bağlanılı
     "s=s.replace('consoleComplete(\"\", line','consoleComplete(\"hetzner\", line',1)"
 mutate_in src/renderer/lib/consoleSuggest.ts "bir sunucunun uygulama adları öbüründe görünüyor" \
     "s=s.replace('[server, line]','[line]',1)"
-mutate_in src/renderer/lib/consoleSession.ts "-env değeri konsolda görünüyor" \
-    "s=s.replace('const line = maskEnvValues(typed);','const line = typed;',1)"
-mutate_in src/renderer/lib/consoleSession.ts "reddedilen yanıttan sonra istem kapalı kalıyor" \
-    "s=s.replace('{ ...s, input: true, buffer: append','{ ...s, buffer: append',1)"
+mutate_in src/renderer/lib/consoleRedact.ts "-env değeri konsolda görünüyor" \
+    "s=s.replace('maskFlagValues(maskPositionals(words))','maskPositionals(words)',1)"
+mutate_in src/renderer/lib/consoleRedact.ts "sekmeli satırda değer görünüyor" \
+    "s=s.replace('if (control >= 0) return','if (control < -1) return',1)"
+mutate_in src/renderer/hooks/useConsole.ts "gizli değerli satır Tab ile gönderiliyor" \
+    "s=s.replace('if (hasSecret(text)) return null;','',1)"
+mutate_in src/renderer/lib/consoleSession.ts "reddedilen yanıt komutu unutturuyor" \
+    "s=s.replace('{ ...s, buffer: append(s.buffer, \"err\"','{ ...s, run: null, buffer: append(s.buffer, \"err\"',1)"
 mutate_in src/renderer/lib/consoleSession.ts "gecikmiş çıktı yeni komutun bloğuna giriyor" \
     "s=s.replace('appendTo(s.buffer, late?.line ?? null, stream','append(s.buffer, stream',1)"
 mutate_in src/renderer/lib/consoleBlocks.ts "başlığı düşen blok kapanıp açılamıyor" \
     "s=s.replace('block.head === null || (','(',1)"
 mutate_in src/renderer/lib/consoleSuggest.ts "yazılan sır öneri için gönderiliyor" \
-    "s=s.replace(' && maskSecretWords(p.line) === p.line','',1)"
+    "s=s.replace(' && !hasSecret(p.line)','',1)"
 mutate_in src/renderer/lib/consoleSuggest.ts "ortada istenen Tab adayı satırın sonuna giriyor" \
     "s=s.replace('const before = line.slice(0, at);','const before = line;',1)"
 mutate_in src/renderer/lib/consoleLayout.ts "küçük pencerede gizli kart pencereden taşıyor" \

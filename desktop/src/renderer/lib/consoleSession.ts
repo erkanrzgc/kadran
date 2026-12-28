@@ -20,11 +20,12 @@
  * altında kalır.
  */
 
-import { SIGN_IN_POLICIES, type SignInPolicy } from "./sign-in.ts";
 import type { ConsoleEvent } from "../bridge.ts";
 import { append, appendCommand, appendTo, emptyBuffer, endLine, finish, markStopped, type BufferState } from "./consoleBuffer.ts";
+import { CONTROL, maskSecretWords, splitWords } from "./consoleRedact.ts";
 
-const FINISHED_KEPT = 8;
+const FINISHED_KEPT = 64;
+const ANSWER_MAX_BYTES = 256;
 
 /** Bitmiş çalışma ve yankı satırı: gecikmiş olay yeni çalışma sanılmasın, çıktısı kendi bloğuna girsin. */
 interface FinishedRun {
@@ -83,99 +84,10 @@ export function promptServer(s: ConsoleSession, selected: string): string {
  * sınıflandırma Go'dadır (gate.go); burası yanılsa yalnız istemin rengi şaşar.
  */
 export function isRootLine(line: string): boolean {
-  const words = line.trim().split(/\s+/);
+  const words = splitWords(line);
   if (words[0] === "kadran") words.shift();
   if (words[0] === "key") return ["list", "add", "remove"].includes(words[1] ?? "");
   return words[0] === "totp" && words[1] === "reset";
-}
-
-/** Taze kod istenebilen komutlar ve düz kalan konum değeri sayısı; Go'daki codeCommands ile aynı. */
-const CODE_COMMANDS: Record<string, number> = {
-  "app auto-deploy": 2, "app update": 1,
-  "app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
-  "db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
-  "redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
-};
-const CODE_SHAPE = /^["']?([0-9]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})["']?$/;
-
-const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
-/** Bütün komutlarda değer alan bayraklar; Go'daki commonValue ile aynı. */
-const COMMON_VALUE = /^--?(s|timeout)$/;
-/** `app update`in değer alan bayrakları; değerleri kod değildir. Go'daki updateValue ile aynı. */
-const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|volume|volume-rm)$/;
-const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
-
-function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): string {
-  const command = `${words[at]?.[0]} ${words[at + 1]?.[0]}`;
-  let plain = CODE_COMMANDS[command];
-  if (plain === undefined) return line;
-  const takesValue = (flag: string) => COMMON_VALUE.test(flag) || (command === "app update" && UPDATE_VALUE.test(flag));
-  let out = "";
-  let from = 0;
-  let first = plain > 0;
-  let previous = "";
-  for (const m of words.slice(at + 2)) {
-    const w = m[0];
-    const eq = w.indexOf("=");
-    if (takesValue(previous) || takesValue(eq < 0 ? w : w.slice(0, eq))) {
-      previous = takesValue(previous) ? "" : w;
-      continue;
-    }
-    let masked = w;
-    const isCode = CODE_SHAPE.test(w);
-    if (isCode && CODE_FLAG.test(previous)) masked = "***";
-    else if (w.startsWith("-")) {
-      // Tek karakter kod olamaz: `-www=1` olduğu gibi kalır.
-      if (eq >= 0 && w.length > eq + 2 && CODE_SHAPE.test(w.slice(eq + 1))) masked = `${w.slice(0, eq)}=***`;
-    } else if (command === "app auto-deploy" && plain === 2) {
-      if (isCode) masked = "***";
-      plain--;
-    } else if (plain > 0) {
-      if (first && isCode && !APP_NAME.test(w)) masked = "***";
-      first = false;
-      plain--;
-    } else if (isCode) masked = "***";
-    previous = w;
-    out += line.slice(from, m.index) + masked;
-    from = m.index! + w.length;
-  }
-  return out + line.slice(from);
-}
-
-/** Go'daki maskedFlags. Değer tırnaklı olabilir, kapanmamış tırnak satırın sonuna kadar gider. */
-const MASKED_VALUE = /(^|\s)(--?(?:env|build-arg))(=|\s+)((?:"(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s"'])+)/g;
-
-function maskEnvValues(line: string): string {
-  return line.replace(MASKED_VALUE, (_, before: string, flag: string, gap: string, value: string) => {
-    const eq = value.indexOf("=");
-    return `${before}${flag}${gap}${eq < 0 ? "" : `${value.slice(0, eq).replace(/["']/g, "")}=`}***`;
-  });
-}
-
-/**
- * Yankı için: -env ve -build-arg değerleri, ayrıca login, session ve totp alt komutundan sonraki tireli olmayan sözcükler
- * (kod, kurtarma kodu) *** olur; Go'daki Redact ile aynı kural. Tırnaklı
- * boşluklu değer parçalanır ve fazladan maskelenir (güvenli yön). Yalnız
- * görünüm; çalışan satır değişmez.
- */
-export function maskSecretWords(typed: string): string {
-  const line = maskEnvValues(typed);
-  const words = [...line.matchAll(/\S+/g)];
-  let at = words[0]?.[0] === "kadran" ? 1 : 0;
-  const head = words[at]?.[0];
-  if (head !== "login" && head !== "session" && head !== "totp") return maskTypedCodes(line, words, at);
-  at += head === "login" ? 1 : 2;
-  if (head === "session" && SIGN_IN_POLICIES.includes(words[at]?.[0] as SignInPolicy)) at++;
-  let out = line;
-  for (const m of words.slice(at).reverse()) {
-    const w = m[0];
-    const eq = w.indexOf("=");
-    let masked = w;
-    if (!w.startsWith("-")) masked = "***";
-    else if (eq >= 0) masked = `${w.slice(0, eq)}=***`;
-    out = out.slice(0, m.index) + masked + out.slice(m.index! + w.length);
-  }
-  return out;
 }
 
 /**
@@ -291,9 +203,18 @@ export function answer(s: ConsoleSession): ConsoleSession {
   return { ...s, input: false, buffer: endLine(s.buffer) };
 }
 
-/** Yanıt komuta ulaşmadı (Go reddetti): komut hâlâ bekliyor, istem yeniden açılır. */
-export function inputRejected(s: ConsoleSession, runId: string, message: string): ConsoleSession {
-  return s.run === runId ? { ...s, input: true, buffer: append(s.buffer, "err", `${message}\n`) } : s;
+/** Go'nun kabul edeceği yanıt mı: en çok 256 bayt, denetim ya da görünmez karakter yok (guard.ConsoleInput). */
+export function validAnswer(text: string): boolean {
+  return !CONTROL.test(text) && new TextEncoder().encode(text).length <= ANSWER_MAX_BYTES;
+}
+
+/**
+ * Yanıt komuta ulaşmadı. Komut sürüyor sayılır: unutulursa yeniden yazılan kod
+ * yeni komut olur ve geçmişe düşer. İstem değişmez: gönderilmeden reddedilen
+ * yanıtta açık kalır, Go'nun reddettiğinde (komut artık beklemiyor) kapalıdır.
+ */
+export function answerFailed(s: ConsoleSession, runId: string, message: string): ConsoleSession {
+  return s.run === runId ? { ...s, buffer: append(s.buffer, "err", `${message}\n`) } : s;
 }
 
 /** "Kaydettim": kart kapanır, içerik ve sahibi durumdan gider. */

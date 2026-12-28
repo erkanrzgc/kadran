@@ -54,8 +54,10 @@ test("Tab satırın ortasında istendiyse seçilen aday oraya girer, gerisi duru
 test("geç gelen Tab yanıtı değişmiş satıra uygulanmaz", async () => {
   const hook = await readFile(new URL("../src/renderer/hooks/useConsole.ts", import.meta.url), "utf8");
   const body = /const complete = useCallback\(([\s\S]*?)\n  \);/.exec(hook)![1]!;
-  const guard = body.indexOf("if (live.current.history !== history) return null;");
+  const guard = body.indexOf("if (live.current.history !== history || !still()) return null;");
   assert.ok(guard > 0 && guard < body.indexOf("pin(") && guard < body.indexOf("setHistory("), "yanıt uygulanmadan önce satır denetlenir");
+  const secret = body.indexOf("if (hasSecret(text)) return null;");
+  assert.ok(secret > 0 && secret < body.indexOf("bridge.consoleComplete("), "gizli değerli satır Tab ile de gönderilmez");
 });
 
 test("yazarken sunucuya bağlanılmaz: öneri sunucu adı olmadan sorulur", async () => {

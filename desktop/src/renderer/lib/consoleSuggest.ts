@@ -3,7 +3,7 @@
  * zaman sorulacağı, hangilerinin gösterileceği ve seçimin satıra etkisi var.
  */
 
-import { maskSecretWords } from "./consoleSession.ts";
+import { hasSecret } from "./consoleRedact.ts";
 
 export interface PromptState {
   open: boolean;
@@ -20,7 +20,7 @@ export const STARTERS = ["/help", "status", "app list", "audit list"] as const;
 
 /** Konsolda gizlenecek bir değer (-env, kod) yazılmışsa satır öneri için de gönderilmez. */
 export function wantsSuggestions(p: PromptState): boolean {
-  return p.open && !p.busy && !p.held && !p.awaitingInput && p.line.trim() !== "" && maskSecretWords(p.line) === p.line;
+  return p.open && !p.busy && !p.held && !p.awaitingInput && p.line.trim() !== "" && !hasSecret(p.line);
 }
 
 /** Adayların ait olduğu yer: sunucu ya da satır değişince eskileri gösterilmez. */

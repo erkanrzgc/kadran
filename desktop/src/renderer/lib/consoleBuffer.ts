@@ -14,7 +14,7 @@ export type ConsoleStream = "out" | "err" | "echo" | "note";
 /** Komut bloğunun başlığı; yalnız yankı satırında. Zamanlar epoch ms. */
 export interface CommandHead {
   readonly server: string;
-  /** Arıtılmış komut (consoleSession.ts maskSecretWords). */
+  /** Arıtılmış komut (consoleRedact.ts maskSecretWords). */
   readonly command: string;
   readonly startedAt: number;
   readonly endedAt: number | null;

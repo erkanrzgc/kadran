@@ -13641,3 +13641,8 @@ Tasarım: [2026-12-27-oturum-secenekleri-design.md](specs/2026-12-27-oturum-sece
   kod ise kilide sayılırdı.
 - **Codex'in bulduğu açıklar:** `backup create 123456` gibi satırdaki kod geçmişe düşüyordu; destek sorusu zaman aşımına uğrarsa TOTP
   yarım açılabiliyordu; vazgeçilen çağrı kod gelince yine yapılabiliyordu; istem Ctrl+C ile bitmiyordu. Hepsi kapandı.
+- **Canlı (28 Aralık):** v0.24.0 yayında, CI 18/18, iki ayrı temiz derleme bayt bayt aynı. Hetzner 37, GCP 66 saniyede v0.22.1'den yükseldi;
+  anahtarlar, izinli depolar ve konteynerler aynı, `caddy` yeniden başlamadı. Hetzner'ın sitesi iki yerden 345 istekte hep yanıt verdi. GCP'nin sitesi
+  Hetzner'dan 148 istekte hep yanıt verdi; PC'den 101 isteğin 5'i 3 saniyede yanıt almadı. Aynı saniyelerde öteki uçtan yanıt geldiği
+  için PC ile GCP arasındaki yol sayıldı, kanıtlanmadı. PC'de v0.23.0'ın üstüne kuruldu ve açıldı.
+- Ölçülmedi: gerçek sunucuda `session policy`; seçimi kullanıcı yapacak.

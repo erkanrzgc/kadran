@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import {
   alarmCount,
   appOfTarget,
+  cardData,
   cardOf,
   classifyFailure,
   coverage,
@@ -181,4 +182,15 @@ test("denetim hatası hedef ve sebebiyle kalır", () => {
   ]);
   assert.deepEqual(results.failed, [{ target: "b", message: "kadran login" }]);
   assert.equal(results.servers[0]?.target, "a");
+});
+
+test("üç okumadan biri düşünce ötekilerin sonucu kalır", () => {
+  const ok = <T>(value: T): PromiseSettledResult<T> => ({ status: "fulfilled", value });
+  const no = (message: string): PromiseRejectedResult => ({ status: "rejected", reason: new Error(message) });
+  const half = cardData(no("timeout"), ok(apps(2)), ok(alarms(1)));
+  assert.equal(half.failure, "timeout");
+  assert.equal(cardOf(profile("a"), half).appCount, 2);
+  assert.equal(cardOf(profile("a"), half).alarmCount, 1);
+  const other = cardData(ok(status()), no("apps"), no("alarms"));
+  assert.deepEqual([other.failure, other.appsFailure, other.alarmsFailure], [undefined, "apps", "alarms"]);
 });

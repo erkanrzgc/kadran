@@ -43,8 +43,8 @@ func newAlarmWatcher(b *Bridge) *notify.Watcher {
 	})
 }
 
-func (b *Bridge) openAlarms(_ context.Context, target string) ([]notify.Alarm, error) {
-	result, err := b.AlarmsList(target)
+func (b *Bridge) openAlarms(ctx context.Context, target string) ([]notify.Alarm, error) {
+	result, err := b.readFleetContext(ctx, target, "alarms.list")
 	if err != nil {
 		return nil, err
 	}

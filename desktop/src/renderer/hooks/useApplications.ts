@@ -35,6 +35,8 @@ async function readServer(target: string): Promise<Server> {
 
 function cardFailure(card: FleetCard): Failure | undefined {
   if (card.appsFailure) return classifyFailure(card.appsFailure);
+  // Uygulama listesi okunduysa yalnız durum ya da alarm okunamamıştır.
+  if (card.apps) return undefined;
   if (card.state === "totp" || card.state === "unreachable") return card.state;
 }
 
@@ -56,6 +58,12 @@ function useServerBatch(profiles: readonly Profile[], revision: string) {
     const [, target] = JSON.parse(key) as string[];
     if (target && scope.targets.includes(target)) await load(target, key);
   }, [scope, load]);
+  // Saklanan liste silindi ya da kapatıldı: bellekteki kopyası da gider. Eski
+  // listeyi okumuş olabilecek bekleyen istekler yeniden başlatılır.
+  const forget = useCallback(() => {
+    setData(d => ({ ...d, servers: new Map([...d.servers].map(([target, server]) => [target, { ...server, saved: {}, links: server.links.filter(link => !link.seen) }])) }));
+    for (const target of scope.batch.waiting()) void load(target);
+  }, [scope, load]);
   const ops = useOperations(operations, reload);
   useEffect(() => {
     // Yenilenirken eski satırlar kalır; listeden çıkan sunucununkiler gider.
@@ -63,11 +71,11 @@ function useServerBatch(profiles: readonly Profile[], revision: string) {
     for (const target of scope.targets) void load(target);
     return scope.batch.stop;
   }, [scope, load]);
-  return { data, setData, scope, ops, load };
+  return { data, setData, scope, ops, load, forget };
 }
 
 function useServers(profiles: readonly Profile[], cards: readonly FleetCard[], revision: string) {
-  const { data, setData, scope, ops, load } = useServerBatch(profiles, revision);
+  const { data, setData, scope, ops, load, forget } = useServerBatch(profiles, revision);
   const previous = useRef(cards);
   // Filo yoklaması yeni bir kesinti bildirebilir. Başarılı overview, tek başına
   // status okunamadı diye atılmaz. Yoklama yalnız düşen sunucu geri gelince
@@ -95,7 +103,7 @@ function useServers(profiles: readonly Profile[], cards: readonly FleetCard[], r
       });
     }
   }, [cards, scope, setData, load]);
-  return { ops, servers: data.servers, loading: data.scope !== scope || data.pending.size > 0 };
+  return { ops, forget, servers: data.servers, loading: data.scope !== scope || data.pending.size > 0 };
 }
 
 /** Yenilenirken son başarılı liste; hata gelince boş (sebep ayrıca yazılır). */
@@ -127,7 +135,7 @@ interface Scope {
 export function useApplications({ profiles, cards, platforms, revision, view, watchSites }: Scope) {
   const [refresh, setRefresh] = useState(0);
   const version = [revision, refresh].join(":");
-  const { ops, servers, loading } = useServers(profiles, cards, version);
+  const { ops, forget, servers, loading } = useServers(profiles, cards, version);
   const vercel = useVercelProjects(platforms.includes("vercel"), refresh);
   const railway = useRailwayServices(platforms.includes("railway"), refresh);
   const projects = useLast(vercel);
@@ -152,7 +160,7 @@ export function useApplications({ profiles, cards, platforms, revision, view, wa
   if (projects?.incomplete) problems.push("vc.partial");
   if (services?.incomplete) problems.push("rw.partial");
   const failed = (reason: Failure) => profiles.filter(p => servers.get(p.target)?.failure === reason);
-  return { rows, site, servers, ops, loading: loading || vercel.loading || railway.loading, version, problems, login: failed("totp"), down: failed("unreachable"),
+  return { rows, site, servers, ops, forget, loading: loading || vercel.loading || railway.loading, version, problems, login: failed("totp"), down: failed("unreachable"),
     vercel: { ...vercel, last: projects }, railway: { ...railway, last: services },
     refresh: () => { ops.clearNotices(); setRefresh(n => n + 1); } };
 }

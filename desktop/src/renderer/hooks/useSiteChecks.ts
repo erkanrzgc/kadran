@@ -43,7 +43,7 @@ export function useSiteChecks(rows: readonly Row[], revision: string, watch: boo
       const publish = (key: string, result: SiteResult) => setData((d) => ({
         scope, complete: false, checked: new Map(d.checked).set(key, { domain: domains.get(key)!, result }),
       }));
-      const results = await enqueue(current, () => checkRound(scope, visibleKeys(), current, (site) => bridge.checkSite(site.target, site.name), publish));
+      const results = await enqueue(current, () => checkRound(scope, visibleKeys(), current, (site) => bridge.checkSite(site.target, site.name, site.domain), publish));
       busy = false;
       // Bu turda ölçülemeyen sitenin eski sonucu da silinir.
       if (current() && results) setData({ scope, complete: true, checked: new Map([...results].map(([key, result]) => [key, { domain: domains.get(key)!, result }])) });

@@ -109,6 +109,7 @@ test("superseded and removed server replies are ignored independently", async ()
   const old = batch.read("one", () => first.promise, publish);
   const late = batch.read("two", () => removed.promise, publish);
   await batch.read("one", async () => "new", publish);
+  assert.deepEqual(batch.waiting(), ["two"]);
   first.resolve("old");
   await old;
   batch.stop();

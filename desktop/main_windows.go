@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -37,6 +38,9 @@ var assets embed.FS
 
 // userDataName, ayarların dizini: Electron'un kullandığıyla aynı (K-165).
 const userDataName = "kadran-desktop"
+
+// watchStopTimeout, kapanışta süren alarm okumasının beklendiği en uzun süre.
+const watchStopTimeout = 2 * time.Second
 
 // singleInstanceID, ikinci kopyanın tanıdığı ad: aynı listeye iki pencere
 // birden yazmasın.
@@ -102,7 +106,11 @@ func run() error {
 
 	watching, stopWatch := context.WithCancel(context.Background())
 	defer stopWatch()
-	go bridge.WatchAlarms(watching, b)
+	watched := make(chan struct{})
+	go func() {
+		defer close(watched)
+		bridge.WatchAlarms(watching, b)
+	}()
 
 	bg := look.Background
 	return wails.Run(&options.App{
@@ -116,7 +124,12 @@ func run() error {
 		AssetServer:      &assetserver.Options{Assets: front, Middleware: func(next http.Handler) http.Handler { return headers.Middleware(smokeMiddleware(next)) }},
 		OnStartup:        h.startup,
 		OnShutdown: func(context.Context) {
+			// Süren okuma iptalle biter; biri takılırsa kapanış onu beklemez.
 			stopWatch()
+			select {
+			case <-watched:
+			case <-time.After(watchStopTimeout):
+			}
 			h.notifier.Close()
 			runner.Shutdown()
 		},

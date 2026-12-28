@@ -108,11 +108,15 @@ func (b *Bridge) warn(message string) {
 // dağıtıcının kendisinde (yöntem başına): kapı, sunucudaki iş bitmeden ya
 // da dağıtıcı vazgeçmeden serbest kalmaz.
 func (b *Bridge) dispatch(method string, params map[string]any) (any, error) {
+	return b.dispatchContext(context.Background(), method, params)
+}
+
+func (b *Bridge) dispatchContext(ctx context.Context, method string, params map[string]any) (any, error) {
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return nil, errors.New("could not encode the call parameters")
 	}
-	result, failure := b.deps.Dispatcher.Dispatch(context.Background(), method, raw)
+	result, failure := b.deps.Dispatcher.Dispatch(ctx, method, raw)
 	if failure != nil {
 		return nil, errors.New(redact.Text(failure.Message, failure.Data))
 	}

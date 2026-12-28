@@ -203,3 +203,54 @@ func TestPointsTo(t *testing.T) {
 		t.Fatal("yanıtsız sitede de DNS bilgisi olmalı", r)
 	}
 }
+
+// TCP'yi kabul edip TLS'e hiç yanıt vermeyen site: ölçüm bitince bağlantı da kapanır.
+func TestStalledHandshakeIsClosed(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	closed := make(chan error, 1)
+	go func() {
+		c, err := l.Accept()
+		if err != nil {
+			closed <- err
+			return
+		}
+		defer c.Close()
+		_ = c.SetReadDeadline(time.Now().Add(3 * time.Second))
+		for buf := make([]byte, 4096); err == nil; {
+			_, err = c.Read(buf)
+		}
+		closed <- err
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	var r Result
+	r.State = "no_answer"
+	r.measure(ctx, "example.org", newTransport(ctx, func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, l.Addr().String())
+	}))
+	var timeout net.Error
+	if err := <-closed; errors.As(err, &timeout) && timeout.Timeout() || r.State != "no_answer" {
+		t.Fatal("bağlantı açık kaldı:", err, r)
+	}
+}
+
+func TestDialRules(t *testing.T) {
+	dialed := 0
+	d := safeDial(func(context.Context, string, string) ([]netip.Addr, error) {
+		return []netip.Addr{netip.MustParseAddr("8.8.8.8")}, nil
+	}, func(context.Context, string, string) (net.Conn, error) { dialed++; return nil, errors.New("stop") })
+	for _, address := range []string{"example.org:80", "example.org:22", "localhost:443", "8.8.8.8:443"} {
+		_, _ = d(context.Background(), "tcp", address)
+	}
+	if dialed != 0 {
+		t.Fatal(dialed)
+	}
+	// Yanıt vermeyen ilk adresten sonra ikincisine süre kalır.
+	if 2*dialTimeout >= checkTimeout {
+		t.Fatal(dialTimeout)
+	}
+}

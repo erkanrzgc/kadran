@@ -1,7 +1,7 @@
 /** Overview, Deployments ve Domains sayfalarının ortak hesapları. Saf: DOM ve köprü yok. */
 
 import { tone, type Release, type Row, type SiteResult } from "./applications.ts";
-import type { FleetCard } from "./fleet.ts";
+import { alarmCount, coverage, type FleetCard } from "./fleet.ts";
 
 const DAY_MS = 86_400_000;
 /** Caddy sertifikayı bitmeden yaklaşık 30 gün önce yeniler; bu kadar kaldıysa yenileme aksamıştır. */
@@ -81,11 +81,32 @@ function serverTrouble(card: FleetCard): Attention[] {
   const { target, name } = card.profile;
   const params = { name };
   if (card.state === "totp") return [{ key: `login:${target}`, tone: "warn", text: "attention.login", params, go: { to: "login", name } }];
-  if (card.state === "unreachable") return [{ key: `down:${target}`, tone: "bad", text: "attention.unreachable", params, go: null }];
-  return (card.alarms?.alarms ?? []).map((alarm) => ({
+  const alarms: Attention[] = (card.alarms?.alarms ?? []).map((alarm) => ({
     key: `alarm:${target}:${alarm.id}`, tone: alarm.severity === "ALARM_SEVERITY_CRITICAL" ? "bad" : "warn", text: "attention.alarm",
     params: { ...params, kind: alarm.kind, target: alarm.target }, go: { to: "server", target, view: "alarms" },
   }));
+  if (card.state === "unreachable") return [{ key: `down:${target}`, tone: "bad", text: "attention.unreachable", params, go: null }, ...alarms];
+  // Okunamayan alarm listesi "alarm yok" demek değildir.
+  if (card.alarmsFailure) return [{ key: `unread:${target}`, tone: "warn", text: "attention.alarms_unread", params, go: { to: "server", target, view: "status" } }];
+  return alarms;
+}
+
+/** Alarm karosu: okunamayan ya da beklenen sunucu varken "hiç alarm yok" denmez. */
+export function alarmTile(cards: readonly FleetCard[]): { value: string; note: string; tone: "ok" | "warn" | "bad" | "muted"; count: number } {
+  const count = alarmCount(cards);
+  const { loading, unread } = coverage(cards, "alarms");
+  if (count > 0) {
+    const critical = cards.some((c) => c.alarms?.alarms.some((a) => a.severity === "ALARM_SEVERITY_CRITICAL"));
+    return { value: String(count), note: critical ? "overview.alarms_critical" : "overview.alarms_open", tone: critical ? "bad" : "warn", count };
+  }
+  if (loading) return { value: "…", note: "resource.loading", tone: "muted", count };
+  if (unread.length > 0) return { value: "—", note: "overview.alarms_unread", tone: "muted", count: unread.length };
+  return { value: "0", note: "overview.alarms_none", tone: "ok", count };
+}
+
+/** İlk okumalar bitmeden "her şey yolunda" denmez. */
+export function stillChecking(cards: readonly FleetCard[], rows: readonly Row[], checks: ReadonlyMap<string, SiteResult>, ready: boolean): boolean {
+  return cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => row.checkable && !checks.has(row.key)));
 }
 
 interface Input {

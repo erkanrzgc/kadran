@@ -32,11 +32,11 @@ export async function installSites(win: Page) {
         alarms: { seen, rows: [{ kind: "disk_low", target: "hello", severity: "ALARM_SEVERITY_CRITICAL", since_unix: "1766900000" }] } };
     });
     stub("CheckSite", () => window.sitesDown ? { state: "no_answer", durationMs: 5000 }
-      : { state: "open", code: 200, durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });
+      : { state: "open", durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });
     for (const name of ["OpenApp", "OpenVercel", "OpenRailway"]) stub(name, () => null);
     stub("AppDeploy", () => ({ cancelled: true }));
     stub("AppRollback", () => ({ app_id: "hello", from_release_id: "r2", to_release_id: "r1", recreated: false }));
-    stub("AppLogs", (...args) => original.AppLogs(...args));
+    for (const name of ["AppLogs", "BackupsList"]) stub(name, (...args) => original[name](...args));
     stub("AppGet", async (...args) => {
       const value = await original.AppGet(...args);
       if (window.holdSite && args[0] === "fake@root" && args[1] === "hello") {
@@ -75,14 +75,14 @@ async function lateHistory(win: Page) {
 async function serverActions(win: Page, theme: string) {
   await choose(win, test);
   await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "site answer time");
-  await called(win, "CheckSite", "fake@test", "hello");
+  await called(win, "CheckSite", "fake@test", "hello", "hello.example.org");
   await called(win, "AppGet", "fake@test", "hello");
   await waitFor(win, `${q(id("sites-live"))}?.textContent.includes("bbbbbbb") &&
     ${q(id("sites-last"))}?.textContent.includes("eeeeeee") && ${detail}.textContent.includes("Postgres")`, "live versus failed");
   await noHorizontalOverflow(win, "Applications " + theme);
   await screenshot(win, "applications-" + theme);
   await click(win, id("sites-open"));
-  await called(win, "OpenApp", "fake@test", "hello");
+  await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await click(win, id("sites-logs"));
   await called(win, "AppLogs", "fake@test", "hello", 100);
   await waitFor(win, `${q(id("app-logs"))}?.textContent.includes("Serving traffic")`, "application logs");
@@ -103,7 +103,29 @@ async function serverActions(win: Page, theme: string) {
     await choose(win, test);
   }
   await click(win, id("sites-settings"));
-  await waitFor(win, `${q(id("screen-apps"))} && ${q(id("tab-fake@test"))}?.classList.contains("is-on")`, "server apps");
+  await waitFor(win, `${q(id("app-tab-configuration"))}?.getAttribute("aria-current") === "page" && ${q(id("tab-fake@test"))}?.classList.contains("is-on")`, "Settings opens the settings of that application");
+  expect((await evaluate<string>(win, "document.querySelector('main').textContent")).includes("hello"), "another application opened");
+  // İstek bir kez geçerli: aynı sayfa sonra listeyle açılır.
+  await click(win, id("nav-backups"));
+  await click(win, id("nav-apps"));
+  await waitFor(win, `${q(id("app-card-hello"))} && !${q(id("app-tab-configuration"))}`, "the server's list on the next visit");
+}
+
+/** Saklanan liste silinince sayfalardaki kopyası da gider. */
+async function forgotten(win: Page) {
+  await click(win, id("nav-settings"));
+  await click(win, id("settings-security"));
+  await waitFor(win, `${q(id("stored-clear"))} && !${q(id("stored-clear"))}.disabled`, "stored list settings");
+  await click(win, id("stored-clear"));
+  await waitFor(win, `${q(id("toast"))}?.textContent.includes("stored list is deleted")`, "stored list cleared");
+  await click(win, id("rail-apps"));
+  await waitFor(win, `${q(row(test))} && !${q(row(locked))}`, "a deleted list left its rows on the page");
+  await click(win, id("rail-alarms"));
+  await waitFor(win, q(id("screen-fleet-alarms")), "alarms page");
+  expect(await evaluate<boolean>(win, `!${q(id("fleet-alarm-stored"))}`), "a deleted list left its alarms on the page");
+  await click(win, id("rail-apps"));
+  await click(win, id("sites-refresh"));
+  await waitFor(win, q(row(locked)), "stored rows after the next read");
 }
 
 async function login(win: Page, button: string) {
@@ -185,6 +207,7 @@ export async function applicationsJourney(win: Page, theme: string) {
     await lateHistory(win);
     await serverActions(win, theme);
     await stored(win, theme);
+    await forgotten(win);
     await filters(win);
     await platforms(win);
     await click(win, id("nav-settings"));

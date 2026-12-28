@@ -29,7 +29,10 @@ type fakeDispatcher struct {
 	started     chan struct{}
 }
 
-func (f *fakeDispatcher) Dispatch(_ context.Context, method string, params json.RawMessage) (any, *sidecar.Error) {
+func (f *fakeDispatcher) Dispatch(ctx context.Context, method string, params json.RawMessage) (any, *sidecar.Error) {
+	if ctx.Err() != nil {
+		return nil, &sidecar.Error{Message: ctx.Err().Error()}
+	}
 	var p map[string]any
 	_ = json.Unmarshal(params, &p)
 	f.mu.Lock()

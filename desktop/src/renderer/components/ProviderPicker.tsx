@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { useT } from "../i18n/I18nProvider.tsx";
 import { searchProviders, type TileIcon } from "../lib/providers.ts";
@@ -53,9 +53,16 @@ export function ProviderPicker({ value, disabled, platforms, onPick }: Props) {
     setCursor(Math.max(0, [none, ...searchProviders("", false), other, ...searchProviders("", platforms).filter((p) => p.platform)].findIndex((row) => row.key === value)));
     setOpen(true);
   };
-  const close = () => {
-    setOpen(false);
+  // Düğme liste kapanınca yeniden çizilir; odak ancak ondan sonra verilebilir.
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (open || !refocus.current) return;
+    refocus.current = false;
     trigger.current?.focus();
+  }, [open]);
+  const close = () => {
+    refocus.current = true;
+    setOpen(false);
   };
   const pick = (row: Row | undefined) => {
     if (!row) return;
@@ -63,6 +70,8 @@ export function ProviderPicker({ value, disabled, platforms, onPick }: Props) {
     onPick(row.key);
   };
   const onKey = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Harf birleştiren klavyede Enter ve oklar yazıya aittir.
+    if (event.nativeEvent.isComposing) return;
     const step = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (step === 0 && event.key !== "Enter" && event.key !== "Escape") return;
     // Escape yalnız listeyi kapatır, Enter formu göndermez.

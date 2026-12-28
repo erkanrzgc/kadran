@@ -23,7 +23,7 @@ interface Props {
   result?: SiteResult;
   busy: boolean;
   onLogin: (name: string) => void;
-  onOpen: (target: string, view: "apps") => void;
+  onSettings: (target: string, app: string) => void;
   onPlatform: (platform: Platform) => void;
 }
 
@@ -39,14 +39,14 @@ function SiteStatus({ row, result, ready }: Pick<Props, "row" | "result" | "read
   const color = result.state === "open" ? "ok" : result.state === "responds" ? "warn" : "bad";
   return <span className="pill" data-testid="sites-status">
     <i className={`dot is-${color}`} />{t(`sites.${result.state}`, { code: result.code ?? "" })}
-    {result.code != null && <span className="meta">{t("topbar.rtt", { ms: result.durationMs })}</span>}
+    {result.state !== "no_answer" && <span className="meta">{t("topbar.rtt", { ms: result.durationMs })}</span>}
   </span>;
 }
 
 function open(row: Row) {
   if (row.platform === "vercel") return bridge.openVercel(row.name);
   if (row.platform === "railway") return bridge.openRailway(row.service!);
-  return bridge.openApp(row.profile!.target, row.name);
+  return bridge.openApp(row.profile!.target, row.name, row.domain);
 }
 
 type Action = "deploy" | "rollback";
@@ -64,7 +64,7 @@ function run(row: Row, action: Action, ref: string, confirmation: string) {
   });
 }
 
-function Actions({ row, busy, onLogin, onOpen, onPlatform }: Props) {
+function Actions({ row, busy, onLogin, onSettings, onPlatform }: Props) {
   const t = useT();
   const [error, setError] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
@@ -86,7 +86,7 @@ function Actions({ row, busy, onLogin, onOpen, onPlatform }: Props) {
         <button className="btn btn-ghost" data-testid="sites-logs" aria-expanded={logs} disabled={!row.locked && blocked}
           onClick={() => act(() => setLogs(!logs))}>
           <LineIcon name={row.locked ? "lock" : "list"} />{t("apps.tab_logs")}</button>
-        <button className="btn btn-ghost" data-testid="sites-settings" onClick={() => act(() => onOpen(row.profile!.target, "apps"))}>
+        <button className="btn btn-ghost" data-testid="sites-settings" onClick={() => act(() => onSettings(row.profile!.target, row.name))}>
           <LineIcon name={row.locked ? "lock" : "settings"} />{t("nav.settings")}</button>
       </>}
     </div>

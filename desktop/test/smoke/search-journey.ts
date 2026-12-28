@@ -27,6 +27,15 @@ export async function searchJourney(win: Page): Promise<void> {
   await press(win, "Enter");
   await waitFor(win, `!${isOpen} && ${q(id("rail-apps"))}?.getAttribute("aria-current") === "page" && document.querySelector(".sites-detail h2, [data-testid='sites-detail'] h2, main h2")?.textContent === "demo.site"`, "Enter opens the application");
 
+  // Sayfa açıkken başka sunucudaki aynı adlı uygulama: ayrıntı da o sunucuya geçer.
+  for (const place of ["fake@test", "fake@root"]) {
+    await search(win, "hello");
+    const found = `[...document.querySelectorAll(".search-option")].find((el) => el.dataset.testid === ${JSON.stringify(`search-app:["server","${place}","hello"]`)})`;
+    await waitFor(win, found, `hello on ${place} in the results`);
+    await evaluate(win, `void ${found}.click()`);
+    await waitFor(win, `!${isOpen} && ${q(id("sites-detail"))}?.dataset.place === "server:${place}"`, `the found application of ${place} is selected`);
+  }
+
   // Sunucu: ok tuşuyla seçim değişir, fareyle açılır.
   await search(win, "fake");
   const first = await evaluate<string>(win, `${chosen}.id`);

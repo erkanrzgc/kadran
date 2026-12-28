@@ -38,6 +38,9 @@ func TestPlatform(t *testing.T) {
 	if e = s.Enable(false); e != nil || New(dir).Enabled() {
 		t.Fatal(e)
 	}
+	if _, e = os.Stat(filepath.Join(dir, "fleet.json")); !os.IsNotExist(e) {
+		t.Fatal("kapatılınca dosya kaldı", e)
+	}
 }
 
 func TestSnapshot(t *testing.T) {
@@ -101,5 +104,54 @@ func TestSnapshot(t *testing.T) {
 	save("alarms.list", `{"alarms":[]}`)
 	if _, e := os.Stat(path); !os.IsNotExist(e) {
 		t.Fatal(e)
+	}
+}
+
+// Her liste kendi yaşıyla silinir: 30 günü geçen gider, geçmeyen kalır.
+func TestThirtyDays(t *testing.T) {
+	s := New(t.TempDir())
+	identity := func(b []byte) ([]byte, error) { return b, nil }
+	s.seal, s.open = identity, identity
+	day := 24 * time.Hour
+	for _, c := range []struct {
+		age  time.Duration
+		kept bool
+	}{{29 * day, true}, {31 * day, false}} {
+		seen := time.Now().UTC().Add(-c.age)
+		d := disk{1, map[string]Snapshot{key("a"): {
+			Apps:      &List[App]{seen, []App{}},
+			Databases: &List[Database]{seen, []Database{}},
+			Alarms:    &List[Alarm]{seen, []Alarm{}},
+		}}}
+		if e := s.write(d); e != nil {
+			t.Fatal(e)
+		}
+		v := s.Read("a")
+		if (v.Apps != nil) != c.kept || (v.Databases != nil) != c.kept || (v.Alarms != nil) != c.kept {
+			t.Fatal(c.age, v)
+		}
+		if _, e := os.Stat(s.path); (e == nil) != c.kept {
+			t.Fatal(c.age, e)
+		}
+	}
+}
+
+func TestUnknownFieldIsRejected(t *testing.T) {
+	s := New(t.TempDir())
+	identity := func(b []byte) ([]byte, error) { return b, nil }
+	s.seal, s.open = identity, identity
+	for raw, valid := range map[string]bool{
+		`{"version":1,"servers":{}}`:                      true,
+		`{"version":1,"servers":{},"extra":1}`:            false,
+		`{"version":1,"servers":{},"servers":{}}`:         false,
+		`{"version":1,"servers":{"x":{}}}`:                false,
+		`{"version":1,"servers":{}, "servers2":"SECRET"}`: false,
+	} {
+		if e := os.WriteFile(s.path, []byte(raw), 0600); e != nil {
+			t.Fatal(e)
+		}
+		if _, _, e := s.load(time.Now()); (e == nil) != valid {
+			t.Fatal(raw, e)
+		}
 	}
 }

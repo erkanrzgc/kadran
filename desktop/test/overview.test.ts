@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Row, SiteResult } from "../src/renderer/lib/applications.ts";
-import { attention, byDay, certificate, deploymentsOf, siteSummary, type Deployment } from "../src/renderer/lib/overview.ts";
+import { alarmTile, attention, byDay, certificate, deploymentsOf, siteSummary, stillChecking, type Deployment } from "../src/renderer/lib/overview.ts";
 import { cardOf } from "../src/renderer/lib/fleet.ts";
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
@@ -11,7 +11,7 @@ const site = (over: Partial<Row>): Row => ({
   key: over.name ?? "web", place: "server:root@one", label: "hetzner", name: "web", domain: "web.org", state: "live", profile, checkable: true,
   last: { time: "2026-12-27T12:00:00Z", state: "built", commit: "abc1234" }, ...over,
 });
-const open: SiteResult = { state: "open", code: 200, durationMs: 40 };
+const open: SiteResult = { state: "open", durationMs: 40 };
 const down: SiteResult = { state: "no_answer", durationMs: 5000 };
 
 test("the site count separates working, broken and unknown", () => {
@@ -72,4 +72,35 @@ test("attention lists what needs a hand, worst first, and says where to go", () 
 test("an offline computer is one line, not every site broken", () => {
   const items = attention({ rows: [site({}), site({ name: "api" })], checks: new Map([["web", down], ["api", down]]), cards: [], offline: true, now: NOW });
   assert.deepEqual(items.map((i) => i.text), ["attention.offline"]);
+});
+
+const status = { host: {}, executor_reachable: true, running_as_user: "kadrand" } as never;
+const alarmList = (...severities: string[]) => ({ alarms: severities.map((severity, i) => ({ id: String(i), kind: "disk_low", target: "host", severity, since_unix: "1", detail: "" })), delivery_is_local_only: true });
+
+test("no alarms is only said when every server's list was read", () => {
+  const read = cardOf(profile, { status, alarms: alarmList() });
+  const unread = cardOf({ name: "gcp", target: "root@two" }, { status, alarmsFailure: "internal error" });
+  const waiting = cardOf({ name: "new", target: "root@three" }, {});
+  assert.deepEqual(alarmTile([read]), { value: "0", note: "overview.alarms_none", tone: "ok", count: 0 });
+  assert.deepEqual(alarmTile([read, unread]), { value: "—", note: "overview.alarms_unread", tone: "muted", count: 1 });
+  assert.deepEqual(alarmTile([unread, waiting]), { value: "…", note: "resource.loading", tone: "muted", count: 0 });
+  // Bilinen bir alarm, okunamayan sunucu yüzünden gizlenmez.
+  assert.deepEqual(alarmTile([unread, cardOf(profile, { status, alarms: alarmList("ALARM_SEVERITY_WARNING") })]), { value: "1", note: "overview.alarms_open", tone: "warn", count: 1 });
+  assert.equal(alarmTile([cardOf(profile, { status, alarms: alarmList("ALARM_SEVERITY_WARNING", "ALARM_SEVERITY_CRITICAL") })]).tone, "bad");
+});
+
+test("an unreadable alarm list needs a look; alarms of a half-readable server stay", () => {
+  const needs = (data: Parameters<typeof cardOf>[1]) => attention({ rows: [], checks: new Map(), cards: [cardOf(profile, data)], offline: false, now: NOW }).map((x) => x.text);
+  assert.deepEqual(needs({ status, alarmsFailure: "internal error" }), ["attention.alarms_unread"]);
+  assert.deepEqual(needs({ failure: "timeout", alarms: alarmList("ALARM_SEVERITY_WARNING") }), ["attention.unreachable", "attention.alarm"]);
+  assert.deepEqual(needs({ status, alarms: alarmList() }), []);
+});
+
+test("nothing is called fine before the first reads end", () => {
+  const ready = cardOf(profile, { status, alarms: alarmList() });
+  assert.equal(stillChecking([ready, cardOf({ name: "new", target: "root@three" }, {})], [], new Map(), true), true);
+  assert.equal(stillChecking([ready], [site({})], new Map(), false), true);
+  assert.equal(stillChecking([ready], [site({})], new Map([["web", open]]), false), false);
+  assert.equal(stillChecking([ready], [site({})], new Map(), true), false);
+  assert.equal(stillChecking([ready], [site({ checkable: false })], new Map(), false), false);
 });

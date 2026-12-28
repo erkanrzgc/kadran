@@ -1,3 +1,4 @@
+import type { Profile } from "../bridge.ts";
 import { updateAvailable } from "./fleet.ts";
 
 const numbered = /^v?\d+\.\d+\.\d+/;
@@ -8,8 +9,14 @@ export function checkOutcome(installed: string, latest: string): "current" | "av
   return updateAvailable(installed, latest) ? "available" : "current";
 }
 
-/** Kullanıcının terminalde (PowerShell) çalıştıracağı yükseltme satırı; ad boşluk ya da $ taşıyabilir. */
-export function upgradeCommand(server: string): string {
-  const name = /^[A-Za-z0-9][\w.-]*$/.test(server) ? server : `'${server.replaceAll("'", "''")}'`;
-  return `kadran bootstrap -s ${name}`;
+/** PowerShell'de tek parça; tipografik tek tırnaklar da ona göre tırnaktır, hepsi çiftlenir. */
+const quoted = (value: string): string => (/^[A-Za-z0-9][\w.@:-]*$/.test(value) ? value : `'${value.replace(/['‘’‚‛]/g, "$&$&")}'`);
+
+/**
+ * Kullanıcının terminalde (PowerShell) çalıştıracağı yükseltme satırı. Yönetici
+ * hedefi kayıtlı değilse (masaüstünden eklenen sunucu) `-s` çalışmaz; satır
+ * aynı makineye root ile bağlanır.
+ */
+export function upgradeCommand({ name, target, hasAdmin }: Pick<Profile, "name" | "target" | "hasAdmin">): string {
+  return hasAdmin ? `kadran bootstrap -s ${quoted(name)}` : `kadran bootstrap ${quoted(`root@${target.slice(target.lastIndexOf("@") + 1)}`)}`;
 }

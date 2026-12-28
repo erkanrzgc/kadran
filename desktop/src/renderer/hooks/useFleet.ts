@@ -10,8 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { bridge, type Profile } from "../bridge.ts";
-import { errorText } from "../lib/errors.ts";
-import { cardOf, type CardData, type FleetCard } from "../lib/fleet.ts";
+import { cardData, cardOf, type CardData, type FleetCard } from "../lib/fleet.ts";
 import { createSingleFlight } from "../lib/single-flight.ts";
 
 const FAST_MS = 15_000;
@@ -27,14 +26,7 @@ export function useFleet(profiles: readonly Profile[], foreground: boolean): Fle
     (target: string) =>
       flight(target, async () => {
         const [status, apps, alarms] = await Promise.allSettled([bridge.status(target), bridge.appsList(target), bridge.alarmsList(target)]);
-        const next: CardData =
-          status.status === "rejected"
-            ? { failure: errorText(status.reason) }
-            : {
-                status: status.value,
-                ...(apps.status === "fulfilled" ? { apps: apps.value } : { appsFailure: errorText(apps.reason) }),
-                ...(alarms.status === "fulfilled" ? { alarms: alarms.value } : { alarmsFailure: errorText(alarms.reason) }),
-              };
+        const next = cardData(status, apps, alarms);
         setData((prev) => new Map(prev).set(target, next));
       }),
     [flight],

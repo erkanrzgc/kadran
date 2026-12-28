@@ -92,6 +92,9 @@ func safeDial(resolve resolveFunc, dial dialFunc) dialFunc {
 // Yanıtsız bir adres (ör. çalışmayan IPv6) sonrakine de süre bıraksın.
 const dialTimeout = 2 * time.Second
 
+// checkTimeout, bir ölçümün DNS'ten yanıt başlıklarına kadar bütün süresi.
+const checkTimeout = 5 * time.Second
+
 var slots = make(chan struct{}, 8)
 
 // Check, siteyi ve alan adının server'a (SSH hedefinin adresi) bakıp bakmadığını ölçer.
@@ -156,13 +159,36 @@ func check(domain, server string, resolve resolveFunc, tr http.RoundTripper) (r 
 	// Sıra beklenirken süre işlemez: yer tutan her istek en çok 5 saniye sürer.
 	slots <- struct{}{}
 	defer func() { <-slots }()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
 	defer cancel()
 	points := make(chan string, 1)
 	go func() { points <- pointsTo(ctx, resolve, domain, server) }()
 	defer func() { r.Points = <-points }()
 	r.measure(ctx, domain, tr)
 	return
+}
+
+// newTransport, bütün bağlantıyı ölçümün süresine bağlar. Transport bağlantıyı
+// istekten bağımsız kurabilir: istek bitince TLS el sıkışmasını yarım bırakan
+// bir site bağlantıyı ve goroutine'i açık tutardı. Son tarih bağlantının
+// kendisinde olduğu için TCP, TLS ve yanıt aynı anda biter.
+func newTransport(ctx context.Context, dial dialFunc) *http.Transport {
+	return &http.Transport{
+		DialContext: func(_ context.Context, network, address string) (net.Conn, error) {
+			conn, err := dial(ctx, network, address)
+			if err != nil {
+				return nil, err
+			}
+			if deadline, ok := ctx.Deadline(); ok {
+				if err := conn.SetDeadline(deadline); err != nil {
+					conn.Close()
+					return nil, err
+				}
+			}
+			return conn, nil
+		},
+		TLSHandshakeTimeout: checkTimeout, DisableKeepAlives: true, DisableCompression: true, MaxResponseHeaderBytes: 65536,
+	}
 }
 
 func (r *Result) measure(ctx context.Context, domain string, tr http.RoundTripper) {
@@ -173,12 +199,7 @@ func (r *Result) measure(ctx context.Context, domain string, tr http.RoundTrippe
 		return
 	}
 	if tr == nil {
-		// Transport bağlantıyı istekten bağımsız başlatabilir. DNS ve TCP aynı süreyi paylaşır.
-		dial := safeDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: dialTimeout}).DialContext)
-		tr = &http.Transport{
-			DialContext:       func(_ context.Context, network, address string) (net.Conn, error) { return dial(ctx, network, address) },
-			DisableKeepAlives: true, DisableCompression: true, MaxResponseHeaderBytes: 65536,
-		}
+		tr = newTransport(ctx, safeDial(net.DefaultResolver.LookupNetIP, (&net.Dialer{Timeout: dialTimeout}).DialContext))
 	}
 	resp, err := tr.RoundTrip(req)
 	if err != nil {

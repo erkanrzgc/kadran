@@ -36,8 +36,12 @@ func TestFleetIdentity(t *testing.T) {
 			}
 		}
 	}
-	if b.OpenApp(target, "blog") != nil || h.h.opened[0] != "https://one.example.org" || b.OpenApp(other, "bad") == nil {
+	if b.OpenApp(target, "blog", "one.example.org") != nil || h.h.opened[0] != "https://one.example.org" || b.OpenApp(other, "bad", "") == nil {
 		t.Fatal(h.h.opened)
+	}
+	// Ekrandaki ad eskidiyse başka site açılmaz, ölçülmez.
+	if _, e := b.CheckSite(target, "blog", "old.example.org"); e == nil || b.OpenApp(target, "blog", "old.example.org") == nil || len(h.h.opened) != 1 {
+		t.Fatal(e, h.h.opened)
 	}
 	// Aynı liste iki yerden istenir (filo turu ve Alarms sayfası): eskisi hata vermez.
 	d.results["alarms.list"] = json.RawMessage(`{"alarms":[]}`)
@@ -57,6 +61,37 @@ func TestFleetIdentity(t *testing.T) {
 	if v, _ := b.FleetSnapshot(target); v.Alarms != nil {
 		t.Fatal("temizlenen liste geç yanıtla geri geldi")
 	}
+	// Saklama kapalıyken istenen liste, açıldıktan sonra gelse de saklanmaz.
+	if e := b.SetFleetEnabled(false); e != nil {
+		t.Fatal(e)
+	}
+	d.started, d.unblock = make(chan struct{}), make(chan struct{})
+	go func() { _, e := b.AlarmsList(target); first <- e }()
+	<-d.started
+	if e := b.SetFleetEnabled(true); e != nil {
+		t.Fatal(e)
+	}
+	close(d.unblock)
+	if e := <-first; e != nil {
+		t.Fatal(e)
+	}
+	if v, _ := b.FleetSnapshot(target); v.Alarms != nil {
+		t.Fatal("kapalıyken istenen liste saklandı")
+	}
+	d.blockMethod = ""
+	if _, e := b.AlarmsList(target); e != nil {
+		t.Fatal(e)
+	}
+	if v, _ := b.FleetSnapshot(target); runtime.GOOS == "windows" && v.Alarms == nil {
+		t.Fatal("açıkken okunan liste saklanmadı")
+	}
+	// Sunucu listeden başka bir yoldan (CLI) çıktıysa saklananı okunmaz.
+	list := d.results["servers.list"]
+	d.results["servers.list"] = json.RawMessage(`{"servers":[]}`)
+	if v, e := b.FleetSnapshot(target); e != nil || v.Alarms != nil {
+		t.Fatal("listede olmayan sunucunun kaydı okundu", e)
+	}
+	d.results["servers.list"] = list
 	d.results["servers.remove"] = json.RawMessage(`{"servers":[]}`)
 	d.blockMethod = "apps.overview"
 	d.started = make(chan struct{})
@@ -70,7 +105,7 @@ func TestFleetIdentity(t *testing.T) {
 	close(d.unblock)
 	<-done
 	v, e := b.FleetSnapshot(target)
-	if e != nil || v.Apps != nil || b.OpenApp(target, "blog") == nil {
+	if e != nil || v.Apps != nil || b.OpenApp(target, "blog", "one.example.org") == nil {
 		t.Fatal(v, e)
 	}
 }

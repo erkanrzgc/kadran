@@ -17,7 +17,7 @@ interface Props {
   profiles: readonly Profile[];
   onLogin: (name: string) => void;
   onServers: () => void;
-  onOpen: (target: string, next?: "apps") => void;
+  onSettings: (target: string, app: string) => void;
   platforms: readonly Platform[];
   onPlatform: (platform: Platform) => void;
 }

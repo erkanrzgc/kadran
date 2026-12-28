@@ -19,17 +19,27 @@ import type { AppDeletePayload } from "../lib/types.ts";
 type Tab = "deployments" | "logs" | "configuration";
 interface Message { key: string; params?: Params; detail?: string; output?: string; truncated?: boolean }
 
-export function AppsScreen({ target, startCreating = false, onCreateConsumed }: { target: string | null; startCreating?: boolean; onCreateConsumed?: () => void }) {
+interface AppsProps {
+  target: string | null;
+  startCreating?: boolean;
+  /** Başka bir sayfadan ayarları için açılan uygulama. */
+  configure?: string | null;
+  /** İki istek de bir kez geçerli: sayfa yeniden açılınca yinelenmez. */
+  onStarted?: () => void;
+}
+
+export function AppsScreen({ target, startCreating = false, configure = null, onStarted }: AppsProps) {
   const t = useT();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(configure);
+  const [tab, setTab] = useState<Tab>(configure ? "configuration" : "deployments");
   const [creating, setCreating] = useState(startCreating);
   useEffect(() => {
-    if (startCreating) onCreateConsumed?.();
-  }, [startCreating, onCreateConsumed]);
+    if (startCreating || configure) onStarted?.();
+  }, [startCreating, configure, onStarted]);
   const [deleted, setDeleted] = useState<AppDeletePayload | null>(null);
   if (!target) return <EmptyState icon="layers" title={t("apps.no_target")} body={t("apps.connect_first")} />;
-  if (selected) return <AppDetail key={`${target}:${selected}`} target={target} appId={selected} onBack={() => setSelected(null)} onDeleted={(result) => { setDeleted(result); setSelected(null); }} />;
-  return <AppsList target={target} creating={creating} deleted={deleted} onCreate={setCreating} onSelect={(id) => { setCreating(false); setDeleted(null); setSelected(id); }} />;
+  if (selected) return <AppDetail key={`${target}:${selected}`} target={target} appId={selected} start={tab} onBack={() => setSelected(null)} onDeleted={(result) => { setDeleted(result); setSelected(null); }} />;
+  return <AppsList target={target} creating={creating} deleted={deleted} onCreate={setCreating} onSelect={(id) => { setCreating(false); setDeleted(null); setTab("deployments"); setSelected(id); }} />;
 }
 
 function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: string; creating: boolean; deleted: AppDeletePayload | null; onCreate: (value: boolean) => void; onSelect: (id: string) => void }) {
@@ -61,10 +71,10 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
   );
 }
 
-function AppDetail({ target, appId, onBack, onDeleted }: { target: string; appId: string; onBack: () => void; onDeleted: (result: AppDeletePayload) => void }) {
+function AppDetail({ target, appId, start, onBack, onDeleted }: { target: string; appId: string; start: Tab; onBack: () => void; onDeleted: (result: AppDeletePayload) => void }) {
   const t = useT();
   const language = useLanguage();
-  const [tab, setTab] = useState<Tab>("deployments");
+  const [tab, setTab] = useState<Tab>(start);
   const [action, setAction] = useState<AppAction | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const load = useCallback(() => bridge.appGet(target, appId), [target, appId]);

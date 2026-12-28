@@ -12,9 +12,9 @@ import { useFleetBackups } from "../hooks/useFleetBackups.ts";
 import { useFleetResources } from "../hooks/useFleetResources.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { alarmCount, summarize, type FleetCard } from "../lib/fleet.ts";
+import { summarize, type FleetCard } from "../lib/fleet.ts";
 import { formatUnix, humanBytes, relativeTime } from "../lib/format.ts";
-import { attention, certificate, deploymentsOf, siteSummary, type Destination } from "../lib/overview.ts";
+import { alarmTile, attention, certificate, deploymentsOf, siteSummary, stillChecking, type Destination } from "../lib/overview.ts";
 import type { Platform } from "../lib/providers.ts";
 import { PlaceTile } from "./ApplicationDetail.tsx";
 
@@ -73,10 +73,11 @@ function Section({ title, icon, view, onNavigate, children }: { title: string; i
 }
 
 /** Bakılması gerekenler; hiçbiri yoksa bunu söyler (boş kalmaz). */
-function Needs({ items, onGo }: { items: ReturnType<typeof attention>; onGo: (to: Destination) => void }) {
+function Needs({ items, checking, onGo }: { items: ReturnType<typeof attention>; checking: boolean; onGo: (to: Destination) => void }) {
   const t = useT();
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, NEEDS_ROWS);
+  if (items.length === 0 && checking) return <p className="meta" role="status" data-testid="overview-checking">{t("overview.checking")}</p>;
   if (items.length === 0) return <p className="ov-calm" data-testid="overview-calm"><LineIcon name="check" />{t("overview.calm")}</p>;
   return (
     <ul className="ov-needs" data-testid="overview-needs">
@@ -134,8 +135,7 @@ export function OverviewScreen(props: Props) {
   const meters = useFleetResources(cards.filter((c) => c.state === "ready").map((c) => c.profile.target), METER_POLL_MS);
   const sites = siteSummary(rows, site.checks);
   const servers = summarize(cards);
-  const alarms = alarmCount(cards);
-  const critical = cards.some((c) => c.alarms?.alarms.some((a) => a.severity === "ALARM_SEVERITY_CRITICAL"));
+  const alarms = alarmTile(cards);
   const recent = deploymentsOf(rows);
   const week = recent.filter((d) => site.now - Date.parse(d.release.time) < WEEK_MS);
   const failed = week.filter((d) => isFailedRelease(d.release.state)).length;
@@ -156,13 +156,13 @@ export function OverviewScreen(props: Props) {
             note={sites.problems > 0 ? t("overview.sites_problem", { count: sites.problems }) : sites.unknown > 0 ? t("overview.sites_unknown", { count: sites.unknown }) : t("overview.sites_ok")} />
           <Tile view="deployments" icon="deploy" label={t("nav.deployments")} value={count(week.length)} onNavigate={onNavigate} tone={failed > 0 ? "warn" : "muted"}
             note={failed > 0 ? t("overview.deploys_failed", { count: failed }) : recent[0] ? t(week.length > 0 ? "overview.deploys_last" : "overview.deploys_idle", { age: relativeTime(recent[0].release.time, site.now, language) }) : t("overview.deploys_none")} />
-          <Tile view="alarms" icon="bell" label={t("nav.alarms")} value={String(alarms)} onNavigate={onNavigate} tone={critical ? "bad" : alarms > 0 ? "warn" : "ok"}
-            note={t(critical ? "overview.alarms_critical" : alarms > 0 ? "overview.alarms_open" : "overview.alarms_none")} />
+          <Tile view="alarms" icon="bell" label={t("nav.alarms")} value={alarms.value} onNavigate={onNavigate} tone={alarms.tone}
+            note={t(alarms.note, { count: alarms.count })} />
           <Tile view="servers" icon="server" label={t("nav.servers")} value={`${servers.ready + servers.warning} / ${servers.servers}`} onNavigate={onNavigate}
             tone={servers.failed > 0 ? "bad" : servers.signIn > 0 ? "warn" : "ok"}
             note={servers.failed > 0 ? t("fleet.sum_failed", { count: servers.failed }) : servers.signIn > 0 ? t("fleet.sum_sign_in", { count: servers.signIn }) : t("overview.servers_ok")} />
         </div>
-        <Needs items={waiting ? [] : needs} onGo={props.onGo} />
+        <Needs items={waiting ? [] : needs} checking={waiting || stillChecking(cards, rows, site.checks, site.ready)} onGo={props.onGo} />
         <Section title={t("overview.infrastructure")} icon="server" view="servers" onNavigate={onNavigate}>
           <ServerCards cards={cards} clientVersion={props.clientVersion} meters={meters} onOpen={props.onOpen} onNewApp={props.onNewApp} onLogin={props.onLogin} onEdit={props.onEdit} platforms={props.platforms} onPlatform={props.onPlatform} />
         </Section>

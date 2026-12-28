@@ -5,6 +5,8 @@ const object = (v: unknown): v is ObjectValue => !!v && typeof v === "object" &&
 const text = (v: unknown): v is string => typeof v === "string";
 const uint = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
 const u64 = (v: unknown) => text(v) && /^\d+$/.test(v);
+/** Unix saniyesi; Date'in gösterebildiği aralığın dışı ekranı düşürürdü. */
+const unix = (v: unknown) => u64(v) && Number(v) <= 8.64e12;
 const time = (v: unknown) => v === null || text(v);
 const strings = (v: unknown) => Array.isArray(v) && v.every(text);
 const stringMap = (v: unknown) => object(v) && Object.values(v).every(text);
@@ -27,8 +29,8 @@ function app(v: unknown): boolean {
     && stringMap(s.env) && stringMap(s.build_args) && array(s.volumes, volume);
 }
 const release = (v: unknown) => object(v) && texts(v, ["release_id", "app_id", "commit_sha", "status", "image_id", "detail"]) && time(v.started_at) && time(v.finished_at);
-const alarm = (v: unknown) => object(v) && texts(v, ["id", "kind", "target", "severity", "detail"]) && u64(v.since_unix);
-const backup = (v: unknown) => object(v) && text(v.path) && u64(v.bytes) && u64(v.taken_unix);
+const alarm = (v: unknown) => object(v) && texts(v, ["id", "kind", "target", "severity", "detail"]) && unix(v.since_unix);
+const backup = (v: unknown) => object(v) && text(v.path) && u64(v.bytes) && unix(v.taken_unix);
 
 /**
  * Yalnız SİDECAR yanıtını doğrular. Tipli iptal burada geçmez: iptali yalnız

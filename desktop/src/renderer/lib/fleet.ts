@@ -89,6 +89,15 @@ function toneOf(state: CardState, data: CardData): Tone {
   return healthy ? "ok" : "warn";
 }
 
+/** Üç okuma birbirinden bağımsız: biri düşünce ötekilerin sonucu atılmaz. */
+export function cardData(status: PromiseSettledResult<StatusPayload>, apps: PromiseSettledResult<AppsListPayload>, alarms: PromiseSettledResult<AlarmsPayload>): CardData {
+  return {
+    ...(status.status === "fulfilled" ? { status: status.value } : { failure: errorText(status.reason) }),
+    ...(apps.status === "fulfilled" ? { apps: apps.value } : { appsFailure: errorText(apps.reason) }),
+    ...(alarms.status === "fulfilled" ? { alarms: alarms.value } : { alarmsFailure: errorText(alarms.reason) }),
+  };
+}
+
 export function cardOf(profile: Profile, data: CardData): FleetCard {
   const state: CardState = data.failure !== undefined ? classifyFailure(data.failure) : data.status ? "ready" : "loading";
   return {

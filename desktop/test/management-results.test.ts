@@ -24,3 +24,12 @@ test("empty resources and bounded textual logs have truthful valid shapes", () =
   assert.doesNotThrow(() => validateManagementResult("apps.logs", { output: "İstanbul", truncated: false }));
   assert.doesNotThrow(() => validateManagementResult("backups.list", { backups: [], keep: 7 }));
 });
+
+test("times outside the range of Date are refused, they would crash the screen", () => {
+  const backups = (taken_unix: string) => ({ backups: [{ path: "a", bytes: "123", taken_unix }], keep: 7 });
+  assert.doesNotThrow(() => validateManagementResult("backups.list", backups("1766900000")));
+  assert.throws(() => validateManagementResult("backups.list", backups("9223372036854775807")));
+  const alarms = (since_unix: string) => ({ alarms: [{ id: "a", kind: "k", target: "t", severity: "s", detail: "", since_unix }], delivery_is_local_only: true });
+  assert.doesNotThrow(() => validateManagementResult("alarms.list", alarms("1766900000")));
+  assert.throws(() => validateManagementResult("alarms.list", alarms("9223372036854775807")));
+});

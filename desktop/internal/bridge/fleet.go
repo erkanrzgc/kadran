@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"sync"
@@ -46,13 +47,17 @@ func (b *Bridge) listed(target string) bool {
 }
 
 func (b *Bridge) readFleet(t, method string) (any, error) {
+	return b.readFleetContext(context.Background(), t, method)
+}
+
+func (b *Bridge) readFleetContext(ctx context.Context, t, method string) (any, error) {
 	p := &b.fleet
 	key := fleetKey{t, method}
 	ticket := &key
 	p.Lock()
 	p.pending[key] = ticket
 	p.Unlock()
-	result, e := b.dispatch(method, map[string]any{"target": t})
+	result, e := b.dispatchContext(ctx, method, map[string]any{"target": t})
 	p.Lock()
 	defer p.Unlock()
 	current := p.pending[key] == ticket
@@ -109,9 +114,8 @@ func (b *Bridge) SetFleetEnabled(on bool) error {
 	p := &b.fleet
 	p.Lock()
 	defer p.Unlock()
-	if !on {
-		clear(p.pending)
-	}
+	// Saklama kapalıyken istenen liste, yanıtı açıldıktan sonra gelse de saklanmaz.
+	clear(p.pending)
 	if p.store.Enable(on) != nil {
 		return errors.New("could not change fleet storage")
 	}
@@ -129,7 +133,10 @@ func (b *Bridge) ClearFleet() error {
 	return nil
 }
 
-func (b *Bridge) appDomain(target, appID string) (string, error) {
+// appDomain, uygulamanın alan adını Kadran'ın kendi okuduğu listeden bulur.
+// shown, ekranda yazan ad: liste o sırada değiştiyse kullanıcının gördüğünden
+// başka bir siteye gidilmez.
+func (b *Bridge) appDomain(target, appID, shown string) (string, error) {
 	t, id, e := targetAndApp(target, appID)
 	if e != nil {
 		return "", e
@@ -152,11 +159,14 @@ func (b *Bridge) appDomain(target, appID string) (string, error) {
 	if !site.Valid(host) {
 		return "", errors.New("invalid app domain")
 	}
+	if host != shown {
+		return "", errors.New("the app's domain has changed; refresh the list")
+	}
 	return host, nil
 }
 
-func (b *Bridge) CheckSite(target, appID string) (site.Result, error) {
-	host, e := b.appDomain(target, appID)
+func (b *Bridge) CheckSite(target, appID, domain string) (site.Result, error) {
+	host, e := b.appDomain(target, appID, domain)
 	if e != nil {
 		return site.Result{}, e
 	}
@@ -165,8 +175,8 @@ func (b *Bridge) CheckSite(target, appID string) (site.Result, error) {
 	return site.Check(host, server.SSHHost), nil
 }
 
-func (b *Bridge) OpenApp(target, appID string) error {
-	host, e := b.appDomain(target, appID)
+func (b *Bridge) OpenApp(target, appID, domain string) error {
+	host, e := b.appDomain(target, appID, domain)
 	if e != nil {
 		return e
 	}

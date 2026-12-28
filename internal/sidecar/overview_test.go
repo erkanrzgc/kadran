@@ -51,10 +51,15 @@ func (f *overviewRPC) GetApp(_ context.Context, p *pb.GetAppRequest, _ ...grpc.C
 	if id == "old" {
 		r.ActiveReleaseId = nil
 	}
+	// Etkin sürüm, okunan son yayınların dışında.
+	if id == "web" {
+		live = "r0"
+	}
 	for _, key := range []string{"r2", "r1"} {
 		r.Releases = append(r.Releases, &pb.Release{AppId: id, ReleaseId: key, CommitSha: strings.Repeat("a", 40), StartedAt: timestamppb.Now(), Status: pb.ReleaseStatus_RELEASE_STATUS_BUILT, Detail: "SECRET"})
 	}
 	r.Releases[0].Status = pb.ReleaseStatus_RELEASE_STATUS_FAILED
+	r.Releases = r.Releases[:min(len(r.Releases), int(p.ReleaseLimit))]
 	return r, nil
 }
 
@@ -69,7 +74,7 @@ func TestOverview(t *testing.T) {
 	}
 	b, _ := json.Marshal(v)
 	a := v.Apps
-	if strings.Contains(string(b), "SECRET") || len(a) != 6 || f.peak.Load() > 4 || f.peak.Load() < 2 || a[0].Live.State != "built" || a[0].Last.State != "failed" || a[1].State != "failed" || a[2].State != "unknown" || a[3].State != "never" {
+	if strings.Contains(string(b), "SECRET") || len(a) != 6 || f.peak.Load() > 4 || f.peak.Load() < 2 || a[0].Live.State != "built" || a[0].Last.State != "failed" || a[1].State != "failed" || a[2].State != "unknown" || a[3].State != "never" || a[4].State != "outside_history" || a[4].Live != nil {
 		t.Fatal(string(b), f.peak.Load())
 	}
 }

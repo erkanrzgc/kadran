@@ -250,6 +250,7 @@ async function fleetJourney(win: Page): Promise<void> {
   await screenshot(win, "provider-search");
   await press(win, "provider-search", "Escape");
   await waitFor(win, `!${q('[data-testid="provider-search"]')} && ${q('[data-testid="server-dialog"]')} && ${q('[data-testid="server-provider"]')}?.dataset.value === ""`, "Escape closed more than the provider list");
+  await waitFor(win, `document.activeElement === ${q('[data-testid="server-provider"]')}`, "focus returns to the provider button");
   await click(win, '[data-testid="server-provider"]');
   await screenshot(win, "provider-list");
   await fill(win, '[data-testid="provider-search"]', "hetz");

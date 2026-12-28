@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 )
 
 type answer struct {
@@ -33,7 +34,7 @@ func TestLatestReadsTheReleaseRedirect(t *testing.T) {
 	if a.seen.Method != http.MethodHead || a.seen.URL.String() != "https://github.com/erkanrzgc/kadran/releases/latest" {
 		t.Errorf("istek %s %s", a.seen.Method, a.seen.URL)
 	}
-	if _, bounded := a.seen.Context().Deadline(); !bounded {
+	if deadline, bounded := a.seen.Context().Deadline(); !bounded || time.Until(deadline) > 15*time.Second {
 		t.Error("isteğin süre sınırı yok")
 	}
 	if Page(got) != a.location {

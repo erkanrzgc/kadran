@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { bridge, type Profile } from "../../bridge.ts";
+import { useInventory } from "../../hooks/useInventory.ts";
 import { useManagementQuery } from "../../hooks/useManagementQuery.ts";
 import { useT } from "../../i18n/I18nProvider.tsx";
 import { errorText } from "../../lib/errors.ts";
@@ -43,6 +44,7 @@ function SignInLine({ profile, onOpen, onLogin }: { profile: Profile } & Omit<Pr
 function StoredList() {
   const t = useT();
   const toast = useToast();
+  const { forget } = useInventory();
   const [on, setOn] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -50,10 +52,11 @@ function StoredList() {
     bridge.fleetEnabled().then((value) => { if (current) setOn(value); }, (err: unknown) => toast("toast.save_failed", { error: errorText(err) }));
     return () => { current = false; };
   }, [toast]);
-  const run = async (work: () => Promise<void>, done: string) => {
+  const run = async (work: () => Promise<void>, done: string, clears: boolean) => {
     setBusy(true);
     try {
       await work();
+      if (clears) forget();
       toast(done);
     } catch (err) {
       toast("toast.save_failed", { error: errorText(err) });
@@ -70,11 +73,11 @@ function StoredList() {
           value={on === false ? "off" : "on"}
           options={[{ value: "on", label: t("settings.console_on"), testId: "stored-on" }, { value: "off", label: t("settings.console_off"), testId: "stored-off" }]}
           disabled={on === null || busy}
-          onChange={(next) => void run(() => bridge.setFleetEnabled(next === "on"), next === "on" ? "security.stored_on" : "security.stored_off")}
+          onChange={(next) => void run(() => bridge.setFleetEnabled(next === "on"), next === "on" ? "security.stored_on" : "security.stored_off", next === "off")}
         />
       </SetRow>
       <SetRow title={t("security.clear")} hint={t("security.clear_hint")}>
-        <button type="button" className="btn btn-ghost" disabled={busy || on !== true} onClick={() => void run(bridge.clearFleet, "security.cleared")} data-testid="stored-clear"><LineIcon name="trash" />{t("security.clear_action")}</button>
+        <button type="button" className="btn btn-ghost" disabled={busy || on !== true} onClick={() => void run(bridge.clearFleet, "security.cleared", true)} data-testid="stored-clear"><LineIcon name="trash" />{t("security.clear_action")}</button>
       </SetRow>
     </div>
   );

@@ -17,7 +17,13 @@ const Every = 60 * time.Second
 type Server struct{ Name, Target string }
 
 // Alarm, sunucunun bildirdiği açık alarmın kullanılan alanları.
-type Alarm struct{ ID, Kind, Target string }
+type Alarm struct {
+	ID, Kind, Target string
+	// Since, açıldığı an. Düzelip yeniden açılan alarm aynı ID'yi taşır, Since'i değişir.
+	Since string `json:"since_unix"`
+}
+
+type opening struct{ id, since string }
 
 // Deps, izleyicinin dışarıdan aldıkları.
 type Deps struct {
@@ -32,11 +38,11 @@ type Deps struct {
 // Watcher, sunucu başına en son okunan açık alarmları tutar.
 type Watcher struct {
 	deps Deps
-	seen map[string]map[string]bool
+	seen map[string]map[opening]bool
 }
 
 // New, izleyiciyi kurar.
-func New(deps Deps) *Watcher { return &Watcher{deps: deps, seen: map[string]map[string]bool{}} }
+func New(deps Deps) *Watcher { return &Watcher{deps: deps, seen: map[string]map[opening]bool{}} }
 
 // Run, ctx bitene dek dakikada bir yoklar.
 func (w *Watcher) Run(ctx context.Context) {
@@ -79,10 +85,11 @@ func (w *Watcher) Round(ctx context.Context) {
 			continue
 		}
 		before, known := w.seen[r.server.Target]
-		now := make(map[string]bool, len(r.alarms))
+		now := make(map[opening]bool, len(r.alarms))
 		for _, a := range r.alarms {
-			now[a.ID] = true
-			if known && !before[a.ID] {
+			key := opening{a.ID, a.Since}
+			now[key] = true
+			if known && !before[key] {
 				fresh = append(fresh, found{server: r.server.Name, alarm: a})
 			}
 		}

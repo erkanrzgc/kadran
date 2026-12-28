@@ -48,8 +48,12 @@ export function serverBatch() {
       const ticket = Symbol();
       requests.set(target, ticket);
       const value = await load();
-      if (requests.get(target) === ticket) publish(value);
+      if (requests.get(target) !== ticket) return;
+      requests.delete(target);
+      publish(value);
     },
+    /** Yanıtı beklenen sunucular. */
+    waiting: () => [...requests.keys()],
     invalidate(target: string) { requests.delete(target); },
     stop() { requests.clear(); },
   };

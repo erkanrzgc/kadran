@@ -26,6 +26,8 @@ export interface Profile {
   target: string;
   /** Elle seçilen sağlayıcı etiketi; kart gruplarını belirler. */
   provider?: string;
+  /** `kadran bootstrap -s <ad>` için yönetici hedefi kayıtlı mı? Hedefin kendisi arayüze gelmez. */
+  hasAdmin?: boolean;
 }
 
 export interface AppearanceBundle {
@@ -57,8 +59,9 @@ export interface KadranBridge {
   setFleetEnabled(on: boolean): Promise<void>;
   clearFleet(): Promise<void>;
   fleetSnapshot(target: string): Promise<FleetSnapshot>;
-  checkSite(target: string, id: string): Promise<SiteResult>;
-  openApp(target: string, id: string): Promise<void>;
+  /** domain, ekranda yazan ad: Kadran'ın okuduğu artık başkaysa çağrı reddedilir. */
+  checkSite(target: string, id: string, domain: string): Promise<SiteResult>;
+  openApp(target: string, id: string, domain: string): Promise<void>;
   railwayInstalled(): Promise<boolean>;
   railwayServices(seq: number): Promise<rw.ServiceList>;
   railwayDeployments(key: string): Promise<rw.Deployment[]>;
@@ -138,8 +141,8 @@ interface GoBridge {
   FleetEnabled(): Promise<unknown>;
   SetFleetEnabled(on: boolean): Promise<unknown>;
   ClearFleet(): Promise<unknown>;
-  CheckSite(target: string, id: string): Promise<unknown>;
-  OpenApp(target: string, id: string): Promise<void>;
+  CheckSite(target: string, id: string, domain: string): Promise<unknown>;
+  OpenApp(target: string, id: string, domain: string): Promise<void>;
   RailwayInstalled(): Promise<unknown>;
   RailwayServices(seq: number): Promise<unknown>;
   RailwayDeployments(key: string): Promise<unknown>;
@@ -253,8 +256,8 @@ export const bridge: KadranBridge = {
   setFleetEnabled: (on) => call((go) => go.SetFleetEnabled(on)),
   clearFleet: () => call((go) => go.ClearFleet()),
   fleetSnapshot: target => call(go => go.FleetSnapshot(target)),
-  checkSite: (target, id) => call(go => go.CheckSite(target, id)),
-  openApp: (target, id) => call(go => go.OpenApp(target, id)),
+  checkSite: (target, id, domain) => call(go => go.CheckSite(target, id, domain)),
+  openApp: (target, id, domain) => call(go => go.OpenApp(target, id, domain)),
   railwayInstalled: () => call((go) => go.RailwayInstalled()).then(rw.done),
   railwayServices: (seq) => call((go) => go.RailwayServices(seq)).then(rw.services),
   railwayDeployments: (key) => call((go) => go.RailwayDeployments(key)).then(rw.deployments),

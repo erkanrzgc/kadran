@@ -17,11 +17,13 @@ import (
 // Kayıt bir SIR DEĞİLDİR: yalnızca `kadran-client@1.2.3.4` gibi bir hedef
 // dizesi. Anahtar malzemesi ssh-agent'ta kalır ve bu uygulamaya hiç girmez.
 
-// Profile, arayüzün gördüğü kayıt: yönetici hedefi ve sudo dosyada kalır.
+// Profile, arayüzün gördüğü kayıt: yönetici hedefi ve sudo dosyada kalır,
+// arayüz yalnız var olup olmadığını bilir.
 type Profile struct {
 	Name     string `json:"name"`
 	Target   string `json:"target"`
 	Provider string `json:"provider,omitempty"`
+	HasAdmin bool   `json:"hasAdmin,omitempty"`
 }
 
 // reasons, dağıtıcının çevrilebilir sebepleri (internal/sidecar/servers.go).
@@ -57,6 +59,7 @@ func toProfiles(result any) ([]Profile, error) {
 			Name     *string `json:"name"`
 			Target   *string `json:"target"`
 			Provider string  `json:"provider"`
+			Admin    string  `json:"admin"`
 		} `json:"servers"`
 	}
 	if err := json.Unmarshal(body, &list); err != nil || list.Servers == nil {
@@ -67,7 +70,7 @@ func toProfiles(result any) ([]Profile, error) {
 		if s.Name == nil || s.Target == nil {
 			return nil, invalid
 		}
-		out = append(out, Profile{Name: *s.Name, Target: *s.Target, Provider: s.Provider})
+		out = append(out, Profile{Name: *s.Name, Target: *s.Target, Provider: s.Provider, HasAdmin: s.Admin != ""})
 	}
 	return out, nil
 }

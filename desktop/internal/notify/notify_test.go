@@ -47,7 +47,7 @@ func (f *fixture) watcher() *Watcher {
 }
 
 var (
-	disk  = Alarm{ID: "disk_low:host", Kind: "disk_low", Target: "host"}
+	disk  = Alarm{ID: "disk_low:host", Kind: "disk_low", Target: "host", Since: "100"}
 	redis = Alarm{ID: "redis_down:shop", Kind: "redis_down", Target: "shop"}
 )
 
@@ -202,5 +202,20 @@ func TestEveryAlarmKindHasWords(t *testing.T) {
 	}
 	if len(english.kinds) != len(kinds) || len(turkish.kinds) != len(kinds) {
 		t.Errorf("sunucuda olmayan tür: %d, %d, sunucuda %d", len(english.kinds), len(turkish.kinds), len(kinds))
+	}
+}
+
+// Düzelip iki yoklama arasında yeniden açılan alarm aynı ID ile gelir.
+func TestReopenedAlarmIsNew(t *testing.T) {
+	f := newFixture()
+	f.alarms["a@one"] = []Alarm{disk}
+	w := f.watcher()
+	w.Round(t.Context())
+	again := disk
+	again.Since = "200"
+	f.alarms["a@one"] = []Alarm{again}
+	w.Round(t.Context())
+	if len(f.shown) != 1 {
+		t.Fatalf("gösterilen %q", f.shown)
 	}
 }

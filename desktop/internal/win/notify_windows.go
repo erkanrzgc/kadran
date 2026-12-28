@@ -276,10 +276,24 @@ func (n *Notifier) Show(title, body string) error {
 	}
 }
 
-// Close, simgeyi kaldırır ve pencereyi kapatır.
+// Close, simgeyi kaldırır ve pencereyi kapatır. İleti kuyruğu doluysa bir süre
+// yeniden dener; pencere yine de kapanmazsa Kadran'ın kapanışını tutmaz.
 func (n *Notifier) Close() {
-	procPostMessage.Call(uintptr(n.hwnd), wmClose, 0, 0) //nolint:errcheck
-	<-n.done
+	deadline := time.After(shownWithin)
+	for {
+		posted, _, _ := procPostMessage.Call(uintptr(n.hwnd), wmClose, 0, 0)
+		retry := time.After(50 * time.Millisecond)
+		if posted != 0 {
+			retry = nil
+		}
+		select {
+		case <-n.done:
+			return
+		case <-deadline:
+			return
+		case <-retry:
+		}
+	}
 }
 
 // copyText, metni sığdığı kadar yazar; son yer kapanış sıfırıdır ve bir

@@ -8,6 +8,7 @@ import { versionLabel } from "../../lib/format.ts";
 import { providerView } from "../../lib/providers.ts";
 import type { VersionPayload } from "../../lib/types.ts";
 import { checkOutcome, upgradeCommand } from "../../lib/updates.ts";
+import { useToast } from "../../toast/ToastProvider.tsx";
 import { BrandTile } from "../BrandTile.tsx";
 import { CommandLine } from "../CommandLine.tsx";
 import { LineIcon } from "../LineIcon.tsx";
@@ -17,6 +18,7 @@ type Check = { latest: string } | { error: string } | "running" | null;
 /** Bu bilgisayardaki Kadran. Denetim yalnız düğmeyle; Kadran bir şey indirip kurmaz. */
 function AppUpdate({ version }: { version: VersionPayload | null }) {
   const t = useT();
+  const toast = useToast();
   const [check, setCheck] = useState<Check>(null);
   const run = () => {
     setCheck("running");
@@ -34,7 +36,7 @@ function AppUpdate({ version }: { version: VersionPayload | null }) {
             {check === "running" ? t("updates.checking") : done && "error" in done ? done.error : outcome && done && "latest" in done ? t(`updates.${outcome}`, { version: done.latest }) : null}
           </span>
         </div>
-        {outcome && outcome !== "current" ? <button type="button" className="btn btn-primary" onClick={() => void bridge.openRelease()} data-testid="update-open"><LineIcon name="external" />{t("updates.open")}</button> : null}
+        {outcome && outcome !== "current" ? <button type="button" className="btn btn-primary" onClick={() => void bridge.openRelease().catch((err: unknown) => toast("toast.github_open_failed", { error: errorText(err) }))} data-testid="update-open"><LineIcon name="external" />{t("updates.open")}</button> : null}
         <button type="button" className="btn btn-ghost" disabled={check === "running" || !version} onClick={run} data-testid="update-check"><LineIcon name="refresh" />{t("updates.check")}</button>
       </div>
     </div>
@@ -51,7 +53,7 @@ function ServerVersion({ card, client }: { card: FleetCard; client: string | nul
   return (
     <div className="set-line" data-testid={`update-server-${target}`}>
       <BrandTile icon={view.icon} color={view.color} ink={view.ink} size="sm" />
-      <div className="set-label"><strong>{name}</strong><span>{state}</span>{old ? <CommandLine command={upgradeCommand(name)} /> : null}</div>
+      <div className="set-label"><strong>{name}</strong><span>{state}</span>{old ? <CommandLine command={upgradeCommand(card.profile)} /> : null}{old && !card.profile.hasAdmin ? <span>{t("updates.no_admin")}</span> : null}</div>
     </div>
   );
 }

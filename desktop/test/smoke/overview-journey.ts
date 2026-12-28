@@ -7,6 +7,13 @@ const count = (selector: string) => `document.querySelectorAll('${selector}').le
 const called = (win: Page, method: string, ...args: string[]) =>
   waitFor(win, `window.siteCalls.some((c) => JSON.stringify(c) === ${JSON.stringify(JSON.stringify([method, ...args]))})`, `${method} ${args.join(" ")}`);
 
+/** Yenile düğmesi gerçekten yeni bir okuma başlatır; eski içerik kanıt sayılmaz. */
+async function refreshes(win: Page, button: string, method: string) {
+  await evaluate(win, "void (window.siteCalls.length = 0)");
+  await click(win, id(button));
+  await waitFor(win, `window.siteCalls.some(([name]) => name === "${method}")`, `${button} reads again (${method})`);
+}
+
 async function home(win: Page) {
   await click(win, id("rail-overview"));
   await page(win, "overview");
@@ -26,8 +33,8 @@ async function links(win: Page) {
 
 async function overview(win: Page, theme: string) {
   await home(win);
-  await click(win, id("overview-refresh"));
-  await called(win, "CheckSite", "fake@test", "hello");
+  await refreshes(win, "overview-refresh", "AppsOverview");
+  await called(win, "CheckSite", "fake@test", "hello", "hello.example.org");
   await waitFor(win, `${q(id("overview-certificate"))}?.textContent.includes("60 days left")`, "certificate on the overview");
   await waitFor(win, `${q(id("overview-backup-fake@test"))}?.textContent.includes("KiB")`, "last backup on the overview");
   await waitFor(win, `${q(id("overview-backup-fake@totp"))}?.textContent.includes("sign-in required")`, "a locked server says why it has no backup");
@@ -39,7 +46,7 @@ async function overview(win: Page, theme: string) {
   await click(win, id("overview-needs-all"));
   await waitFor(win, `${lines} > 5`, "the whole attention list");
   const needs = await text(win, id("overview-needs"));
-  for (const line of ["the last deployment failed", "totp needs a sign-in", "down cannot be reached"]) expect(needs.includes(line), `attention list lacks "${line}": ${needs}`);
+  for (const line of ["the last deployment failed", "totp needs a sign-in", "down cannot be reached", "noalarms: its alarms could not be read"]) expect(needs.includes(line), `attention list lacks "${line}": ${needs}`);
   expect(/^\d+ \/ \d+$/.test(await text(win, `${id("overview-apps")} strong`)), "working / total is missing");
   await noHorizontalOverflow(win, `overview ${theme}`);
   // Giriş isteyen satır giriş komutunu konsola yazar, çalıştırmaz.
@@ -68,7 +75,7 @@ async function deployments(win: Page, theme: string) {
   await click(win, id("deployments-all"));
   await evaluate(win, `(() => { const el = ${q(id("deployments-place"))}; el.value = "vercel"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await waitFor(win, `${count(rows)} > 0 && [...document.querySelectorAll('${rows}')].every((el) => el.dataset.place === "vercel")`, "deployments of one place");
-  await click(win, id("deployments-refresh"));
+  await refreshes(win, "deployments-refresh", "AppsOverview");
   await waitFor(win, `${count(rows)} > 0`, "deployments after refresh");
   await click(win, rows);
   await waitFor(win, `${q(id("sites-detail"))}?.dataset.place === "vercel"`, "a deployment opens its application");
@@ -84,11 +91,11 @@ async function domains(win: Page, theme: string) {
   await fill(win, id("domains-search"), "HELLO.example");
   await waitFor(win, `${count(id("domain-row"))} === 1`, "domain search");
   await click(win, `${row} ${id("domain-open")}`);
-  await called(win, "OpenApp", "fake@test", "hello");
+  await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await fill(win, id("domains-search"), "nothing-like-this");
   await waitFor(win, `${q(id("domains-empty"))}?.textContent.includes("No matches")`, "no matching domain");
   await fill(win, id("domains-search"), "");
-  await click(win, id("domains-refresh"));
+  await refreshes(win, "domains-refresh", "AppsOverview");
   await waitFor(win, q(row), "domains after refresh");
   await click(win, `${row} ${id("domain-app")}`);
   await waitFor(win, `${q(id("sites-detail"))}?.dataset.name === "hello"`, "a domain opens its application");
@@ -104,7 +111,7 @@ async function backups(win: Page, theme: string) {
   await waitFor(win, `${q(id("console-input"))}?.value === "login"`, "sign in from the backups page");
   await fill(win, id("console-input"), "");
   await click(win, id("console-close"));
-  await click(win, id("backups-refresh"));
+  await refreshes(win, "backups-refresh", "BackupsList");
   await waitFor(win, `${q(card)}?.textContent.includes("keeps 7")`, "backups after refresh");
   await click(win, id("backups-databases-fake@test"));
   await waitFor(win, `${q(id("rail-databases"))}.getAttribute("aria-current") === "page"`, "databases from the backups page");

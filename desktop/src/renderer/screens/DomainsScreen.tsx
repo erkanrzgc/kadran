@@ -12,7 +12,7 @@ import { PLATFORMS } from "../lib/providers.ts";
 import { useToast } from "../toast/ToastProvider.tsx";
 import { PlaceTile } from "./ApplicationDetail.tsx";
 
-const openSite = (row: Row) => (row.platform === "vercel" ? bridge.openVercel(row.name) : row.platform === "railway" ? bridge.openRailway(row.service!) : bridge.openApp(row.profile!.target, row.name));
+const openSite = (row: Row) => (row.platform === "vercel" ? bridge.openVercel(row.name) : row.platform === "railway" ? bridge.openRailway(row.service!) : bridge.openApp(row.profile!.target, row.name, row.domain));
 
 /** Yalnız sitenin yanıtı: başarısız dağıtım bu sayfanın konusu değil. Platformun sitesi buradan ölçülmez. */
 function siteLevel(row: Row, result: SiteResult | undefined): Tone {
@@ -20,12 +20,18 @@ function siteLevel(row: Row, result: SiteResult | undefined): Tone {
   return result.state === "open" ? "ok" : result.state === "responds" ? "warn" : "bad";
 }
 
-function CertificateCell({ row, result, now }: { row: Row; result: SiteResult | undefined; now: number }) {
+interface CellProps { row: Row; result: SiteResult | undefined; ready: boolean }
+
+/** Sonucu olmayan sitede: ölçüm sürüyor mu, yoksa hiç ölçülemiyor mu? */
+const pending = ({ row, ready }: CellProps) => (row.checkable && !ready ? "sites.checking" : "domains.unknown");
+
+function CertificateCell({ now, ...cell }: CellProps & { now: number }) {
+  const { row, result } = cell;
   const t = useT();
   const language = useLanguage();
   if (row.platform) return <span className="cell-faint">{t("domains.managed", { platform: PLATFORMS[row.platform].name })}</span>;
   const cert = certificate(result?.certificateExpires, now);
-  if (!cert) return <span className="cell-faint">{t(result ? "domains.unknown" : "sites.checking")}</span>;
+  if (!cert) return <span className="cell-faint">{t(result ? "domains.unknown" : pending(cell))}</span>;
   return (
     <span className="cert" data-level={cert.tone} title={formatTime(result!.certificateExpires!, language)}>
       <i className={`dot is-${cert.tone}`} aria-hidden="true" />{t(cert.days < 0 ? "domains.expired" : "domains.days_left", { count: Math.max(0, cert.days) })}
@@ -33,10 +39,11 @@ function CertificateCell({ row, result, now }: { row: Row; result: SiteResult | 
   );
 }
 
-function DnsCell({ row, result }: { row: Row; result: SiteResult | undefined }) {
+function DnsCell(cell: CellProps) {
+  const { row, result } = cell;
   const t = useT();
   if (row.platform) return <span className="cell-faint">{t("domains.managed", { platform: PLATFORMS[row.platform].name })}</span>;
-  if (!result) return <span className="cell-faint">{t("sites.checking")}</span>;
+  if (!result) return <span className="cell-faint">{t(pending(cell))}</span>;
   if (!result.points) return <span className="cell-faint">{t("domains.unknown")}</span>;
   const dot = result.points === "server" ? "ok" : result.points === "missing" ? "bad" : "muted";
   return <span className="cert" data-level={dot} title={result.points === "elsewhere" ? t("domains.elsewhere_hint") : undefined}><i className={`dot is-${dot}`} aria-hidden="true" />{t(`domains.${result.points}`, { name: row.label })}</span>;
@@ -71,9 +78,9 @@ export function DomainsScreen({ onApp }: { onApp: (key: string) => void }) {
               <tr key={row.key} data-testid="domain-row" data-domain={row.domain}>
                 <td><button type="button" className="domain-cell" onClick={() => onApp(row.key)} data-testid="domain-app"><PlaceTile row={row} size="sm" /><span><strong>{row.domain}</strong><span>{row.name} · {row.label}</span></span></button></td>
                 <td><span className="cert" data-level={level}><i className={`dot is-${level}`} aria-hidden="true" />{t(result ? `sites.${result.state}` : `sites.${level}`, { code: result?.code ?? "" })}{result && result.state !== "no_answer" ? <span className="cell-faint">{t("topbar.rtt", { ms: result.durationMs })}</span> : null}</span></td>
-                <td><CertificateCell row={row} result={result} now={site.now} /></td>
-                <td><DnsCell row={row} result={result} /></td>
-                <td><button type="button" className="icon-btn" title={t("sites.openSite")} aria-label={t("domains.open", { domain: row.domain })} onClick={() => void openSite(row).catch(() => toast("vc.openError"))} data-testid="domain-open"><LineIcon name="external" /></button></td>
+                <td><CertificateCell row={row} result={result} ready={site.ready} now={site.now} /></td>
+                <td><DnsCell row={row} result={result} ready={site.ready} /></td>
+                <td><button type="button" className="icon-btn" disabled={!row.platform && !row.checkable} title={t("sites.openSite")} aria-label={t("domains.open", { domain: row.domain })} onClick={() => void openSite(row).catch(() => toast("vc.openError"))} data-testid="domain-open"><LineIcon name="external" /></button></td>
               </tr>
             );
           })}</tbody>

@@ -1,6 +1,6 @@
 # Masaüstü: girişsiz görünen, zengin Applications ve Databases — tasarım (K-179)
 
-Durum: taslak, Codex inceledi (28 Aralık 2026). Görünüm: C, solda liste, sağda ayrıntı (kullanıcı seçimi bana bıraktı).
+Durum: kodlandı (28 Aralık 2026). Görünüm: C, solda liste, sağda ayrıntı (kullanıcı seçimi bana bıraktı).
 Sıra: v0.24.0 yayınından sonra, `main`'den yeni dalda.
 
 ## Neden
@@ -107,10 +107,21 @@ Açılınca üstte sunucular gibi sekmesi olur. Kenar çubuğuna konmaz. CPU ve 
 
 Pencere testi iki temada, geniş ve 760×520. Yeni korumalar mutasyon betiğine eklenir.
 
+## Sonradan eklenenler (28 Aralık)
+
+- **Üst çubuk:** yalnız sekmeler. Ekmek kırıntısı ve durum hapı aynı bilgiyi yineliyordu, kalktı. Konsol `>_` düğmesiyle açılır.
+- **Sayfalar:** Deployments (bütün yerlerin son yayınları, güne göre), Domains (yanıt, sertifika günü, DNS yeri), Backups (sunucu başına).
+- **Overview'a üç ek:** bakılması gerekenler listesi, en yakın sertifika bitişi, son yedekler.
+- **Marka logoları:** sağlayıcı seçme listesi aranır ve klavyeyle gezilir; logo kaynağı ve ticari marka notu `scripts/notices.mjs`'te.
+- **Arama (Ctrl+K):** uygulama, sunucu, sayfa, Settings bölümü ve eylem. Sonuç var olan bir sayfayı açar; yeni yetki getirmez.
+- **Settings → Updates:** github.com'a tek `HEAD` isteği, yalnız düğmeyle. Eski sunucu için yükseltme komutu yazar.
+- **Settings → Notifications:** varsayılan açık. Kapalıyken yoklama da yapılmaz.
+- **Settings → Security, Connections:** sunucuların giriş süresi, saklanan liste, Vercel, Railway ve GitHub bağlantıları.
+
 ## Parçalar
 
 1. Saklama, site ölçümü ve `apps.overview` (Go). 2. Applications. 3. Databases ve Alarms. 4. Kenar çubuğu ve Overview.
-Sonra ayrı işler: Settings bölümleri; Deployments, Domains, Backups; push'la otomatik yayın ve yayın öncesi komut.
+Sonra ayrı işler: canlı trafik (K-180), push'la otomatik yayın ve yayın öncesi komut.
 
 ## Kapsam dışı
 

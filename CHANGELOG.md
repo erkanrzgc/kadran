@@ -5,6 +5,29 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+The desktop app shows everything in one place, even when a sign-in has run out (K-179). Nothing changed on the server, and the
+protocol stays 3.
+
+### Added
+
+- **Applications** lists every site on one page: your servers, Vercel and Railway. Pick one to see its address, whether it answers,
+  its deployments and its databases. Search and filter by place.
+- **Overview, Deployments, Domains and Backups** pages. Overview names what needs attention; Domains shows when a certificate ends and
+  whether the domain points at the server.
+- **Pages stay filled without a sign-in.** Kadran keeps the last list it read, encrypted for your Windows user, and says how old it is.
+  It keeps no environment variables, logs or tokens. Settings → Security turns it off or deletes it.
+- **Search** with Ctrl+K: applications, servers, pages and actions.
+- **Windows notifications** for new alarms while Kadran is open and signed in. Settings → Notifications turns them off.
+- **Settings** has Security, Connections, Notifications and Updates. Kadran asks github.com for the newest version only when you press
+  the button.
+- Real logos for the server providers and platforms, and an icon on every button.
+
+### Changed
+
+- The sidebar is grouped into Projects, Infrastructure and Monitoring. The console opens from a small `>_` button.
+- Vercel and Railway cards look like the server cards and name your sites.
+- An alarm list in a narrow window wraps instead of being cut off.
+
 ## v0.24.0 — 2026-12-28
 
 Choose how long a sign-in lasts on each server (K-177). Upgrade the servers to use it; upgrading alone changes nothing.

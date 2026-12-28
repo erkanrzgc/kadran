@@ -12699,6 +12699,13 @@ bir sonrakine, son betikte adımın son satırına.
 - Alt sınır artık `mutate-bootstrapssh.sh` (629 sn): parça eklemek onun altına inemez; kısaltmak için
   betiğin kendisi bölünmeli. Denenmedi.
 
+### Sekiz parça (28 Aralık)
+
+- v0.24.0'ın tam koşusunda (run 52191953360) bir parça 35 dk 27 sn sürdü, en kısası 12 dk 46 sn. Sebep `mutate-desktop.sh`: 193 mutantla
+  tek başına 1556 sn (arayüz 751, Go 805). Tablo onu hâlâ 517 sanıyordu.
+- Betik ikiye bölündü: `mutate-desktop.sh` arayüzü, `mutate-desktop-go.sh` aynı dosyadaki Go mutantlarını ölçer. Mutant listesi tek yerde kaldı.
+- Parça sayısı sekiz, tablo o koşunun süreleriyle yenilendi (toplam 5951 sn). Beklenen en ağır parça 850 sn; ölçüm sonraki tam koşuda.
+
 ## K-165 — Masaüstü Wails'e taşınıyor (2026-11-07)
 
 **Karar (kullanıcı, 7 Kasım):** "tamam wails ile devam edelim", "aynı uygulama yeterli, doğrudan başla". Masaüstü kabuğu Electron'dan Wails v2'ye (v2.17.0) geçiyor. Ekranlar ve görünüm aynı kalıyor, yalnız kabuk değişiyor.
@@ -13646,3 +13653,26 @@ Tasarım: [2026-12-27-oturum-secenekleri-design.md](specs/2026-12-27-oturum-sece
   Hetzner'dan 148 istekte hep yanıt verdi; PC'den 101 isteğin 5'i 3 saniyede yanıt almadı. Aynı saniyelerde öteki uçtan yanıt geldiği
   için PC ile GCP arasındaki yol sayıldı, kanıtlanmadı. PC'de v0.23.0'ın üstüne kuruldu ve açıldı.
 - Ölçülmedi: gerçek sunucuda `session policy`; seçimi kullanıcı yapacak.
+
+## K-179 — Masaüstü: girişsiz görünen, dolu sayfalar (2026-12-28)
+
+Tasarım: [2026-12-28-masaustu-uygulamalar-design.md](specs/2026-12-28-masaustu-uygulamalar-design.md). Kodu Claude ve Codex yazdı; her
+parçayı öteki inceledi.
+
+- **Oturum dolunca sayfa boşalmaz** (kullanıcı isteği). Sunucuda hiçbir şey açılmadı: PC son okuduğu listeyi DPAPI ile şifreli saklar ve
+  yaşını yazar. Alanlar tek tek kopyalanır; ortam değişkeni, günlük, jeton ve alarm metni dosyaya girmez. 30 gün sonra silinir.
+- **"Site açık mı" PC'den ölçülür.** Alan adı sunucudan geldiği için güvenilmez: özel ve yerel adreslere bağlanılmaz, denetim bağlanılan
+  adreste yapılır, yönlendirme izlenmez.
+- **Sertifika günü ve DNS yeri aynı ölçümden gelir.** Araya vekil giren alan adı "başka yere bakıyor" çıkar; bu hata sayılmaz.
+- **Bütün sayfalar aynı envanteri okur.** Önce her sayfa kendi okuyordu ve aynı siteyi farklı gösterebiliyordu.
+- **Yeni sürüm yalnız düğmeyle sorulur.** Kadran github.com'a kendiliğinden bağlanmaz. Son sürüm adresinin yönlendirmesi okunur, etiketi
+  dar bir kalıba uymazsa yok sayılır; indirme ve kurma tarayıcıda, kullanıcıda kalır.
+- **Bildirim bildirim alanındaki simgeyle gösterilir**, Wails'in toast'ıyla değil: o, çalışan ikilinin yolunu COM sunucusu olarak kayıt
+  defterine yazıyor ve metni kaçışsız XML'e koyuyor. Yoklama Go'da, dakikada bir; pencere küçükken de sürer.
+  - Sunucunun ilk okuması başlangıç noktasıdır, açık alarmlar bildirilmez. Düşen okuma bilineni silmez. Tur başına tek bildirim.
+  - Parmak izi ve bilinmeyen tür bildirime yazılmaz: kilit ekranında görünebilir.
+  - Ölçüldü (Windows 11, ekran kilitli): Windows üç denemede de "gösterildi" iletisini verdi, ~8 ms. Gözle bakılmadı.
+- **Her düğmenin testi var** (kullanıcı isteği). Duman testi kaynaktaki bütün düğmeleri sayar; basılmayan, adsız ya da simgesiz düğme
+  testi düşürür. İlk sayımda 36 düğme adsızdı ve 24'üne hiç basılmıyordu.
+- **Logolar simple-icons'tan (CC0).** Orada olmayan on bir sağlayıcı kendi renginde nötr simge taşır; logo uydurulmadı.
+- **CI:** masaüstünün mutasyonları iki betiğe, iş sekiz parçaya bölündü (K-164). v0.24.0 koşusunda en uzun parça 35 dakikaydı.

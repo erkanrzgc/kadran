@@ -29,6 +29,14 @@ case "$OLCUM" in
     *) echo "!! KADRAN_MUTASYON ts ya da go olmalı — ölçüm YAPILMADI"; exit 1 ;;
 esac
 
+# Mutantların yarısı: tek sıradakiler burada, çift sıradakiler -even betiklerinde.
+# Tek betik 21 dakika sürüyordu ve CI bir betiği bölemiyor (K-164).
+YARI="${KADRAN_YARI:-1}"
+case "$YARI" in
+    1 | 2) ;;
+    *) echo "!! KADRAN_YARI 1 ya da 2 olmalı — ölçüm YAPILMADI"; exit 1 ;;
+esac
+
 if [ "$OLCUM" = ts ] && [ ! -d node_modules ]; then
     echo "!! desktop/node_modules yok — önce 'npm ci'. Ölçüm YAPILMADI"
     exit 1
@@ -128,6 +136,7 @@ compiles() { npx tsc --noEmit >/dev/null 2>&1 && npx tsc --noEmit -p tsconfig.re
 tests_pass() { node --test --test-timeout=120000 "test/*.test.ts" >/dev/null 2>&1; }
 
 fail=0
+sira=0
 olculen=0
 
 go_compiles() { go vet ./internal/... >/dev/null 2>&1; }
@@ -141,6 +150,8 @@ mutate_go() { HARNESS=go mutate "$@"; }
 mutate() {
     local file="$1" name="$2" expr="$3"
     [ "$HARNESS" = "$OLCUM" ] || return 0
+    sira=$((sira + 1))
+    [ $((sira % 2)) -eq $((YARI % 2)) ] || return 0
     olculen=$((olculen + 1))
     # Listede olmayan dosya geri yüklenmez: mutasyonlar birikir ve betikten sonra da kalır.
     if [[ " ${FILES[*]} " != *" $file "* ]]; then
@@ -880,4 +891,4 @@ if [ "$olculen" -eq 0 ]; then
     echo "!! Hiç mutant ölçülmedi"
     exit 1
 fi
-echo "Bütün mutasyonlar yakalandı ($OLCUM: $olculen)."
+echo "Bütün mutasyonlar yakalandı ($OLCUM, $YARI. yarı: $sira mutantın $olculen tanesi)."

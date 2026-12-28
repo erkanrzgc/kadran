@@ -803,8 +803,8 @@ jobs:
           python-version: '3.x'
 
       # mutate-desktop.sh arayüz testlerini node ile, mutate-desktop-go.sh
-      # masaüstünün Go paketlerini go test ile koşuyor (K-165); pencere
-      # açılmıyor.
+      # masaüstünün Go paketlerini go test ile koşuyor (K-165), -even betikleri
+      # aynı listenin öbür yarısını (K-164); pencere açılmıyor.
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

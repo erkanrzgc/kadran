@@ -12705,6 +12705,10 @@ bir sonrakine, son betikte adımın son satırına.
   tek başına 1556 sn (arayüz 751, Go 805). Tablo onu hâlâ 517 sanıyordu.
 - Betik ikiye bölündü: `mutate-desktop.sh` arayüzü, `mutate-desktop-go.sh` aynı dosyadaki Go mutantlarını ölçer. Mutant listesi tek yerde kaldı.
 - Parça sayısı sekiz, tablo o koşunun süreleriyle yenilendi (toplam 5951 sn). Beklenen en ağır parça 850 sn; ölçüm sonraki tam koşuda.
+- **28 Aralık: masaüstü betikleri ikişer yarı.** Sekiz parçada en uzun iş 22 dk sürdü, mutasyon dışındaki en uzun iş 9,6 dk (run 52343718616).
+  Bekleten tek betikti: arayüz 1256 sn, Go 1026 sn. `mutate-desktop.sh` ile `mutate-desktop-go.sh` tek sıradaki, `-even` betikleri çift
+  sıradaki mutantları ölçer; liste tek yerde kaldı. Kuru koşuda yarıların birleşimi 170 + 135 mutantın tamamı, ortağı yok. Süre tablosu
+  aynı koşudan yenilendi; dört masaüstü süresi ilk CI ölçümüne kadar tahmin.
 
 ## K-165 — Masaüstü Wails'e taşınıyor (2026-11-07)
 

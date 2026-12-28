@@ -18,58 +18,59 @@ export LC_ALL=C
 
 VARSAYILAN=60
 
-# Saniye. ubuntu-latest, run 52191953360 (v0.24.0 tam koşusu, 28 Aralık), bütün
-# betikler beş parçada; süre, günlükte betiğin `▶` satırından bir sonrakine.
-# Tahmin: mutate-desktop.sh ile mutate-desktop-go.sh. O koşuda tek betikti ve
-# 1556 sn sürdü (arayüz 751, Go 805); ikiye bölününce her biri kendi tabanını
-# koşuyor (45 sn eklendi). Sonraki tam koşu yerini alır.
-# mutate-autodeploy.sh süresi ilk CI ölçümüne kadar tahmin.
+# Saniye. ubuntu-latest, run 52343718616 (v0.27 PR'ının tam koşusu, 28 Aralık),
+# bütün betikler sekiz parçada; süre, günlükte betiğin `▶` satırından bir
+# sonrakine.
+# Tahmin: dört mutate-desktop* betiği. O koşuda arayüz 1256, Go 1026 sn sürdü;
+# ikiye bölününce her yarı kendi tabanını koşuyor (45 sn eklendi).
 SURELER='
-scripts/mutate-alarm.sh 76
-scripts/mutate-anchor.sh 45
-scripts/mutate-appdelete.sh 22
-scripts/mutate-appshow.sh 48
-scripts/mutate-authz.sh 99
-scripts/mutate-autodeploy.sh 150
+scripts/mutate-alarm.sh 62
+scripts/mutate-anchor.sh 34
+scripts/mutate-appdelete.sh 49
+scripts/mutate-appshow.sh 61
+scripts/mutate-authz.sh 86
+scripts/mutate-autodeploy.sh 167
 scripts/mutate-backup.sh 12
-scripts/mutate-bootstrapssh.sh 641
-scripts/mutate-caps.sh 10
-scripts/mutate-client.sh 93
-scripts/mutate-console.sh 104
-scripts/mutate-database.sh 261
-scripts/mutate-desktop.sh 796
-scripts/mutate-desktop-go.sh 850
-scripts/mutate-domaincheck.sh 418
-scripts/mutate-env.sh 56
-scripts/mutate-get-kadran.sh 6
-scripts/mutate-github.sh 158
-scripts/mutate-goc.sh 62
-scripts/mutate-heal.sh 19
-scripts/mutate-install.sh 60
-scripts/mutate-kasa.sh 57
-scripts/mutate-keys.sh 64
-scripts/mutate-logrot.sh 14
-scripts/mutate-mutation-select.sh 101
-scripts/mutate-mutation-shard.sh 8
-scripts/mutate-netpool.sh 8
+scripts/mutate-bootstrapssh.sh 643
+scripts/mutate-caps.sh 8
+scripts/mutate-client.sh 94
+scripts/mutate-console.sh 106
+scripts/mutate-database.sh 204
+scripts/mutate-desktop.sh 650
+scripts/mutate-desktop-even.sh 650
+scripts/mutate-desktop-go.sh 535
+scripts/mutate-desktop-go-even.sh 535
+scripts/mutate-domaincheck.sh 423
+scripts/mutate-env.sh 46
+scripts/mutate-get-kadran.sh 5
+scripts/mutate-github.sh 110
+scripts/mutate-goc.sh 42
+scripts/mutate-heal.sh 35
+scripts/mutate-install.sh 69
+scripts/mutate-kasa.sh 55
+scripts/mutate-keys.sh 60
+scripts/mutate-logrot.sh 11
+scripts/mutate-mutation-select.sh 85
+scripts/mutate-mutation-shard.sh 7
+scripts/mutate-netpool.sh 6
 scripts/mutate-notifycontract.sh 5
-scripts/mutate-proxyadmin.sh 7
-scripts/mutate-proxyguard.sh 18
-scripts/mutate-proxywatch.sh 370
-scripts/mutate-prune.sh 35
-scripts/mutate-redirects.sh 90
-scripts/mutate-redis.sh 84
-scripts/mutate-release.sh 90
-scripts/mutate-resources.sh 49
-scripts/mutate-restore.sh 27
-scripts/mutate-scaledown.sh 24
-scripts/mutate-servers.sh 147
-scripts/mutate-supervisor.sh 37
-scripts/mutate-totp.sh 630
-scripts/mutate-traffic.sh 390
+scripts/mutate-proxyadmin.sh 8
+scripts/mutate-proxyguard.sh 25
+scripts/mutate-proxywatch.sh 352
+scripts/mutate-prune.sh 29
+scripts/mutate-redirects.sh 69
+scripts/mutate-redis.sh 111
+scripts/mutate-release.sh 85
+scripts/mutate-resources.sh 39
+scripts/mutate-restore.sh 29
+scripts/mutate-scaledown.sh 19
+scripts/mutate-servers.sh 178
+scripts/mutate-supervisor.sh 29
+scripts/mutate-totp.sh 742
+scripts/mutate-traffic.sh 265
 scripts/mutate-units.sh 36
-scripts/mutate-volumes.sh 68
-scripts/mutate-watchdog.sh 236
+scripts/mutate-volumes.sh 88
+scripts/mutate-watchdog.sh 227
 '
 
 # Her betik için "süre ad" satırı.

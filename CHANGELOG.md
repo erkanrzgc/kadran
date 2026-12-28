@@ -10,6 +10,21 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - **Alerts by Gmail as well as Telegram (K-185).** `kadran notify telegram|gmail root@server` asks for the keys at a hidden prompt, sends a
   test message and only then saves them. `kadran notify test` and `off` do what they say. Gmail needs a Google app password, not your
   account password. If one channel fails, the other still gets every alert. Upgrade the servers first.
+- **Install the CLI with Homebrew** on macOS and Linux (K-187): `brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran`, then
+  `brew install erkanrzgc/kadran/kadran`.
+- **A container image of the CLI** for amd64 and arm64, built from the release files (K-187).
+
+### Changed
+
+- **A new desktop console (K-184).** It floats over the page instead of pushing it. Every command is its own block with its server,
+  duration and result, and you can copy, fold or stop it. Commands are suggested as you type; typing alone never connects to a server.
+- Vercel, Railway, database, backup and application cards use the same two-layer look as the server cards.
+- **A new layout for every page (K-186).** A bar at the top shows where you are and holds the page's buttons. A server's sections are tabs
+  with icons, its CPU, memory and disk are round gauges, and a column on the right sums up the server. Cards, tables and settings share
+  one look.
+- **Neutral dark theme again.** The violet tint is gone. Everything you can select lights up the same way: background, text and icon
+  fade together.
+- New icons inside the pages (Reicon, MIT). The sidebar keeps its own.
 
 ## v0.27.0 — 2026-12-28
 

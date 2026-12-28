@@ -46,6 +46,9 @@ func (s Store) Load(warn func(string)) Appearance {
 // kötü durumda eski dosya kalır. Yazılan (temizlenmiş) değeri döner.
 func (s Store) Save(raw json.RawMessage) (Appearance, error) {
 	clean := Sanitize(raw)
+	if choseOldDefault(raw) {
+		clean.ConsoleHeight = oldConsoleHeight + 1
+	}
 	var body bytes.Buffer
 	enc := json.NewEncoder(&body)
 	enc.SetEscapeHTML(false)

@@ -4,6 +4,7 @@ import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import type { SavedDatabase } from "../lib/applications.ts";
 import { backupDate, databaseLine, engines, type Action, type AppRow, type Backup, type Engine, type Prepare } from "../lib/databases.ts";
+import { focusLeft } from "../lib/focus.ts";
 import { humanBytes, relativeTime } from "../lib/format.ts";
 import { createSingleFlight } from "../lib/single-flight.ts";
 import { BrandTile } from "./BrandTile.tsx";
@@ -60,7 +61,7 @@ function More({ command }: { command: Command }) {
   const [open, setOpen] = useState(false);
   const close = () => { setOpen(false); trigger.current?.focus(); };
   return (
-    <div className="db-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
+    <div className="db-more" onBlur={(e) => { if (focusLeft(e)) setOpen(false); }}
       onKeyDown={(e) => { if (open && e.key === "Escape") { e.preventDefault(); close(); } }}>
       <button ref={trigger} className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="db-more"><LineIcon name="more" />{t("db.more")}</button>
       {open && <div className="db-menu">
@@ -80,8 +81,10 @@ export function DatabaseCard({ app, engine, prepare }: { app: AppRow; engine: En
   return (
     <article className="kart db-card" data-testid={`db-${app.target}-${app.id}-${engine}`}>
       <Head id={app.id} server={app.server} engine={engine} state={state === "running" ? "running" : "warn"} />
-      <p className="meta">{t(`db.${state}`)}</p>
-      <Facts last={last} memory={memory} />
+      <div className="kart-ic">
+        <p className="meta">{t(`db.${state}`)}</p>
+        <Facts last={last} memory={memory} />
+      </div>
       <div className="kart-alt head-actions">
         {state === "creating" || state === "deleting" ?
           <button className="btn btn-ghost" onClick={() => command(state === "creating" ? "create" : "delete")} data-testid="db-resume"><LineIcon name="play" />{t(`db.resume_${state}`)}</button>
@@ -91,7 +94,7 @@ export function DatabaseCard({ app, engine, prepare }: { app: AppRow; engine: En
             <More command={command} />
           </>}
       </div>
-      {expanded && <Backups app={app} engine={engine} command={command} />}
+      {expanded && <div className="kart-ic is-ek"><Backups app={app} engine={engine} command={command} /></div>}
     </article>
   );
 }
@@ -113,8 +116,10 @@ export function StoredDatabaseCard({ database: { id, engine, state, memory, last
   return (
     <article className="kart db-card" data-testid={`db-stored-${target}-${id}-${engine}`}>
       <Head id={id} server={server} engine={engine} state="stored" />
-      <p className="meta">{t(`db.${state}`)} · {t("sites.seen", { age: relativeTime(seen, Date.now(), language) })}</p>
-      <Facts last={last} memory={memory} />
+      <div className="kart-ic">
+        <p className="meta">{t(`db.${state}`)} · {t("sites.seen", { age: relativeTime(seen, Date.now(), language) })}</p>
+        <Facts last={last} memory={memory} />
+      </div>
       {onLogin ? <div className="kart-alt head-actions"><button type="button" className="btn btn-ghost" onClick={onLogin} data-testid={`db-login-${target}`}><LineIcon name="lock" />{t("fleet.sign_in", { name: server })}</button></div> : null}
     </article>
   );

@@ -7,6 +7,7 @@ import { errorText } from "../lib/errors.ts";
 import { describeActor, formatTime } from "../lib/format.ts";
 import type { AuditRecord } from "../lib/types.ts";
 import { useToast } from "../toast/ToastProvider.tsx";
+import { Th } from "./Th.tsx";
 
 const COPIED_MS = 1_500;
 
@@ -43,12 +44,12 @@ export function AuditTable({ records, testId, placeholder }: { records: readonly
       <table className="audit-table" data-testid={testId}>
         <thead>
           <tr>
-            <th scope="col">{t("audit.col_seq")}</th>
-            <th scope="col">{t("audit.col_time")}</th>
-            <th scope="col">{t("audit.col_actor")}</th>
-            <th scope="col">{t("audit.col_action")}</th>
-            <th scope="col">{t("audit.col_target")}</th>
-            <th scope="col">{t("audit.col_outcome")}</th>
+            <Th icon="hash" label={t("audit.col_seq")} />
+            <Th icon="clock" label={t("audit.col_time")} />
+            <Th icon="user" label={t("audit.col_actor")} />
+            <Th icon="activity" label={t("audit.col_action")} />
+            <Th icon="layers" label={t("audit.col_target")} />
+            <Th icon="check" label={t("audit.col_outcome")} />
           </tr>
         </thead>
         <tbody>

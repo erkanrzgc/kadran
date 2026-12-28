@@ -10,6 +10,8 @@ import { useT } from "../i18n/I18nProvider.tsx";
 import { auditPlaceholderKey, effectiveChoice } from "../lib/audit-view.ts";
 import { filterRecords, OUTCOME_KEYS, type OutcomeKey } from "../lib/chain.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { HeadActions } from "../components/HeadActions.tsx";
+import { Panel } from "../components/Panel.tsx";
 
 const RANGES = ["50", "200", "1000"] as const;
 type Range = (typeof RANGES)[number];
@@ -48,26 +50,25 @@ export function AuditScreen({ target }: { target: string | null }) {
 
   return (
     <div className="screen" data-testid="screen-audit">
-      <header className="stage-head">
-        <h1 className="title">{t("audit.title")}</h1>
-        <p className="meta">{t("audit.subtitle")}</p>
-      </header>
-
-      <section className="panel">
-        <div className="panel-head">
-          <h2 className="section-title">{t("audit.outcomes")}</h2>
+      <HeadActions><RefreshButton onClick={() => void audit.loadNewest()} testId="audit-refresh" /></HeadActions>
+      <Panel
+        icon="shield"
+        title={t("audit.outcomes")}
+        note={t("audit.subtitle")}
+        actions={
           <Segmented
             label={t("audit.range")}
             value={range}
             options={RANGES.map((n) => ({ value: n, label: t("audit.last", { n }), testId: `range-${n}` }))}
             onChange={setRange}
           />
-        </div>
-        <div className="well"><OutcomeBar records={audit.records} /></div>
-      </section>
+        }
+      >
+        <OutcomeBar records={audit.records} />
+      </Panel>
 
-      <section className="panel">
-        <div className="panel-head filters">
+      <section className="audit-list">
+        <div className="filters">
           <label className="filter">
             {t("audit.filter_action")}
             <select className="sel" value={actionFilter} onChange={(e) => setAction(e.target.value)} data-testid="filter-action">
@@ -86,10 +87,9 @@ export function AuditScreen({ target }: { target: string | null }) {
               ))}
             </select>
           </label>
-          <RefreshButton onClick={() => void audit.loadNewest()} testId="audit-refresh" />
         </div>
 
-        <div className="well is-flush">
+        <div className="table-card">
           <AuditTable records={shown} testId="audit-full" placeholder={placeholder} />
 
           {audit.hasOlder ? (

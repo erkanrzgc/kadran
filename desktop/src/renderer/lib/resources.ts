@@ -238,6 +238,12 @@ export function resourceFailure(error: unknown): "unsupported" | "failed" {
   return /code = Unimplemented|unknown method GetResourceUsage/.test(errorText(error)) ? "unsupported" : "failed";
 }
 
+/** Bu yüzdenin üstü uyarı renginde: dolmak üzere. */
+export const WARN_PERCENT = 90;
+
+/** Çizilecek pay: 0 ile 100 arasında. */
+export const clampPercent = (value: number): number => Math.min(100, Math.max(0, value));
+
 /** Kullanılan yüzde (0–100); biri bilinmiyorsa null. */
 export function percentUsed(total: number | null, available: number | null): number | null {
   if (total === null || available === null || total <= 0) return null;

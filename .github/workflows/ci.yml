@@ -101,6 +101,10 @@ jobs:
       - name: Kurulum betiği yardımcıları
         run: bash scripts/check-install-sh.sh
 
+      # CLI imajı, Homebrew formülü ve winget tanımları (K-187): sahte bir yayına karşı.
+      - name: Paket betikleri
+        run: bash scripts/check-packages.sh
+
       # Göçte aracı soketi kadrand'dan ÖNCE kurulur (B2/I4).
       - name: Göç sırası (aracı soketi)
         run: bash scripts/check-install-order.sh
@@ -807,8 +811,8 @@ jobs:
           python-version: '3.x'
 
       # mutate-desktop.sh arayüz testlerini node ile, mutate-desktop-go.sh
-      # masaüstünün Go paketlerini go test ile koşuyor (K-165); pencere
-      # açılmıyor.
+      # masaüstünün Go paketlerini go test ile koşuyor (K-165), -even betikleri
+      # aynı listenin öbür yarısını (K-164); pencere açılmıyor.
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

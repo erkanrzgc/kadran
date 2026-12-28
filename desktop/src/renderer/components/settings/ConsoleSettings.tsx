@@ -2,15 +2,14 @@ import { useConsoleAdmin } from "../../hooks/useConsoleAdmin.ts";
 import { useT } from "../../i18n/I18nProvider.tsx";
 import { Segmented } from "../Segmented.tsx";
 import { SetRow } from "../SetRow.tsx";
+import { Panel } from "../Panel.tsx";
 
 /** Konsolda yönetici komutları. */
 export function ConsoleSettings() {
   const t = useT();
   const consoleAdmin = useConsoleAdmin();
   return (
-    <section>
-      <h2 className="section-title">{t("settings.console")}</h2>
-      <div className="set-card">
+    <Panel icon="terminal" title={t("settings.console")}>
         <SetRow title={t("settings.console_admin")} hint={t("settings.console_admin_hint")}>
           {/* Değeri Go döndürür; okunana kadar kapalı gösterilir ve değiştirilemez. */}
           <Segmented
@@ -24,7 +23,6 @@ export function ConsoleSettings() {
             onChange={(next) => consoleAdmin.set(next === "on")}
           />
         </SetRow>
-      </div>
-    </section>
+    </Panel>
   );
 }

@@ -11,6 +11,8 @@ body {
   font-size: 13px;
   line-height: 1.4;
   font-weight: var(--w-ui);
+  /* Geist 13 px'te bu kadar dar daha toplu duruyor (K-186); eş aralıklı yazıda sıfırlanır. */
+  letter-spacing: -0.01em;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   text-shadow: var(--text-shadow);
@@ -18,8 +20,12 @@ body {
 
 #root { height: 100%; }
 
+/* Tarayıcı form öğelerinde harf aralığını sıfırlıyor. */
+button, input, select, textarea { letter-spacing: inherit; }
+
 .mono {
   font-family: var(--font-mono);
+  letter-spacing: 0;
   font-size: 12px;
   font-weight: var(--w-mono);
   font-variant-numeric: tabular-nums;

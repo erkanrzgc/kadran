@@ -4,6 +4,7 @@ import { outcomeView } from "../lib/chain.ts";
 import { appOfTarget, type FleetOperation } from "../lib/fleet.ts";
 import { relativeTime } from "../lib/format.ts";
 import { providerView } from "../lib/providers.ts";
+import { Th } from "./Th.tsx";
 
 interface Props {
   operations: readonly FleetOperation[];
@@ -34,11 +35,11 @@ export function OperationsTable({ operations, profiles, testId, onOpen }: Props)
       <table className="data-table" data-testid={testId}>
         <thead>
           <tr>
-            <th scope="col">{t("fleet.col_app")}</th>
-            <th scope="col">{t("fleet.col_server")}</th>
-            <th scope="col">{t("fleet.col_operation")}</th>
-            <th scope="col">{t("fleet.col_status")}</th>
-            <th scope="col">{t("fleet.col_time")}</th>
+            <Th icon="layers" label={t("fleet.col_app")} />
+            <Th icon="server" label={t("fleet.col_server")} />
+            <Th icon="activity" label={t("fleet.col_operation")} />
+            <Th icon="check" label={t("fleet.col_status")} />
+            <Th icon="clock" label={t("fleet.col_time")} />
           </tr>
         </thead>
         <tbody>

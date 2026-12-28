@@ -11,6 +11,17 @@
 /** out/err: komut çıktısı; echo: yazılan satır; note: konsolun kendi notu. */
 export type ConsoleStream = "out" | "err" | "echo" | "note";
 
+/** Komut bloğunun başlığı; yalnız yankı satırında. Zamanlar epoch ms. */
+export interface CommandHead {
+  readonly server: string;
+  /** Arıtılmış komut (consoleRedact.ts maskSecretWords). */
+  readonly command: string;
+  readonly startedAt: number;
+  readonly endedAt: number | null;
+  /** Kullanıcı durdurdu: sıfır dışı bitiş hata sayılmaz. */
+  readonly stopped: boolean;
+}
+
 export interface ConsoleLine {
   readonly id: number;
   readonly text: string;
@@ -19,6 +30,7 @@ export interface ConsoleLine {
   readonly open: boolean;
   /** Komutun yankı satırında bitiş kodu; işareti belirler. Çıktı satırlarında hep null. */
   readonly exit: number | null;
+  readonly head: CommandHead | null;
   readonly truncated: boolean;
 }
 
@@ -70,10 +82,31 @@ export function append(state: BufferState, stream: ConsoleStream, text: string):
     if (continues) {
       lines[lines.length - 1] = grow(last, piece, !closed);
     } else {
-      lines.push(grow({ id: next++, text: "", stream, open: true, exit: null, truncated: false }, piece, !closed));
+      lines.push(grow({ id: next++, text: "", stream, open: true, exit: null, head: null, truncated: false }, piece, !closed));
     }
   });
   return { lines: lines.length > MAX_LINES ? lines.slice(lines.length - MAX_LINES) : lines, next };
+}
+
+/**
+ * Bitmiş bir komutun gecikmiş çıktısı: yankı satırı `echoId` olan bloğun sonuna
+ * girer. Blok ekranda yoksa (temizlendi, sınırla düştü) hiçbir yere yazılmaz.
+ */
+export function appendTo(state: BufferState, echoId: number | null, stream: ConsoleStream, text: string): BufferState {
+  const at = state.lines.findIndex((l) => l.id === echoId);
+  if (at < 0) return state;
+  const after = state.lines.findIndex((l, i) => i > at && l.stream === "echo");
+  if (after < 0) return append(state, stream, text);
+  const own = append({ lines: state.lines.slice(0, after), next: state.next }, stream, text);
+  return { lines: [...own.lines, ...state.lines.slice(after)].slice(-MAX_LINES), next: own.next };
+}
+
+/** Yeni komut: yankı satırı ve blok başlığı. `command` arıtılmış gelir. */
+export function appendCommand(state: BufferState, server: string, command: string, at: number): BufferState {
+  const next = append(state, "echo", `${server} › ${command}\n`);
+  const line = next.lines[next.lines.length - 1]!;
+  const head = { server, command: clean(command), startedAt: at, endedAt: null, stopped: false };
+  return { ...next, lines: [...next.lines.slice(0, -1), { ...line, head }] };
 }
 
 /** Açık satırı yerinde bitirir; metin eklemez (istem girdisi yazdırılmaz). */
@@ -83,15 +116,23 @@ export function endLine(state: BufferState): BufferState {
   return { ...state, lines: [...state.lines.slice(0, -1), { ...last, open: false }] };
 }
 
+function replaceLine(state: BufferState, lineId: number, change: (line: ConsoleLine) => ConsoleLine): BufferState {
+  const at = state.lines.findIndex((l) => l.id === lineId);
+  if (at < 0) return state;
+  const lines = state.lines.slice();
+  lines[at] = change(lines[at]!);
+  return { ...state, lines };
+}
+
+/** Kullanıcı komutu durdurmak istedi; bitişi yine Go bildirir. */
+export function markStopped(state: BufferState, lineId: number): BufferState {
+  return replaceLine(state, lineId, (l) => ({ ...l, head: l.head && { ...l.head, stopped: true } }));
+}
+
 /**
  * Komut bitti: açık son satır kapanır (renklenmez); çıkış kodu yalnız komutun
  * yankı satırına (lineId) yazılır. Satır 5.000 sınırıyla düştüyse kimse boyanmaz.
  */
-export function finish(state: BufferState, lineId: number, exit: number): BufferState {
-  const closed = endLine(state);
-  const at = closed.lines.findIndex((l) => l.id === lineId);
-  if (at < 0) return closed;
-  const lines = closed.lines.slice();
-  lines[at] = { ...lines[at]!, exit };
-  return { ...closed, lines };
+export function finish(state: BufferState, lineId: number, exit: number, at: number): BufferState {
+  return replaceLine(endLine(state), lineId, (l) => ({ ...l, exit, head: l.head && { ...l.head, endedAt: at } }));
 }

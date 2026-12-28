@@ -11,7 +11,6 @@
  *   denetimleri color-scheme ile temaya bağlıyor (tokens.css).
  */
 
-import { execFileSync } from "node:child_process";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
@@ -25,6 +24,7 @@ import { trafficJourney } from "./traffic-journey.ts";
 import { searchJourney } from "./search-journey.ts";
 import { railwayJourney } from "./railway-journey.ts";
 import { vercelJourney } from "./vercel-journey.ts";
+import { clipboardLocked, readClipboard, writeClipboard } from "./clipboard.ts";
 import { consoleJourney } from "./console-journey.ts";
 
 /** CLI'ın ortak listeye yazmasının taklidi: sahte sunucunun dosyasına yazar. */
@@ -96,11 +96,11 @@ async function signInShot(win: Page, theme: string): Promise<void> {
 }
 
 /** Menüde tek satır seçili ve yalnız onun zemini aydınlık (K-183). */
-async function activeRowLit(win: Page, scope: string): Promise<void> {
+async function activeRowLit(win: Page, scope: string, row = ".nav-item"): Promise<void> {
   await waitFor(
     win,
     `(() => {
-      const rows = [...document.querySelectorAll(${JSON.stringify(`${scope} .nav-item`)})];
+      const rows = [...document.querySelectorAll(${JSON.stringify(`${scope} ${row}`)})];
       const on = rows.filter((row) => row.classList.contains("is-active"));
       const lit = (row) => getComputedStyle(row).backgroundColor !== "rgba(0, 0, 0, 0)";
       return on.length === 1 && lit(on[0]) && rows.every((row) => row === on[0] || row.matches(":hover") || !lit(row));
@@ -113,9 +113,7 @@ export async function checkWordmark(win: Page): Promise<void> {
   const mark = await evaluate<{ readable: boolean; letters: number; offCenter: number; offPanel: number }>(win, `(() => {
     const el = ${q('[data-testid="brand-logo"]')};
     const rail = ${q(".rail")};
-    // En üstteki panelin üst kenarı: sunucu sayfasında dar düzende o panel
-    // ikinci menüdür, içerik paneli onun altına iner.
-    const stage = ${q(".main > .stage, .main > .page-host")};
+    const stage = ${q(".main > .stage")};
     if (!(el instanceof SVGSVGElement) || !(rail instanceof HTMLElement) || !(stage instanceof HTMLElement)) return { readable: false, letters: 0, offCenter: 0, offPanel: 0 };
     const rect = el.getBoundingClientRect();
     const offCenter = Math.abs(rect.left + rect.width / 2 - (rail.getBoundingClientRect().left + rail.clientWidth / 2));
@@ -139,7 +137,7 @@ async function themeJourney(win: Page): Promise<void> {
   const shell = `getComputedStyle(${q(".shell")}).backgroundColor`;
   const sheet = `getComputedStyle(${q(".stage")}).backgroundColor`;
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="theme-glass"]')})`)), "the removed glass theme is still offered");
-  await waitFor(win, `${root}.dataset.theme === "light" && ${shell} === "rgb(237, 237, 240)" && ${sheet} === "rgb(247, 248, 250)"`, "light is the default: solid frame, light panel");
+  await waitFor(win, `${root}.dataset.theme === "light" && ${shell} === "rgb(237, 237, 240)" && ${sheet} === "rgb(251, 252, 253)"`, "light is the default: solid frame, light panel");
   await waitFor(win, `getComputedStyle(document.documentElement).colorScheme === "light"`, "native light controls");
   const ink = await evaluate<number>(win, `(() => {
     const ctx = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
@@ -161,7 +159,7 @@ async function themeJourney(win: Page): Promise<void> {
   await railwayJourney(win, "light");
   await win.resize(1280, 820);
   await click(win, '[data-testid="theme-dark"]');
-  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(13, 12, 19)" && ${sheet} === "rgb(21, 20, 29)"`, "dark: solid frame, dark panel");
+  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(10, 10, 10)" && ${sheet} === "rgb(20, 20, 20)"`, "dark: solid frame, dark panel");
   await waitFor(win, `getComputedStyle(document.documentElement).colorScheme === "dark"`, "native dark controls");
 
   await evaluate(win, `window.dispatchEvent(new Event("blur"))`);
@@ -274,6 +272,14 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `!${q('[data-testid="provider-search"]')} && ${q('[data-testid="server-dialog"]')} && ${q('[data-testid="server-provider"]')}?.dataset.value === ""`, "Escape closed more than the provider list");
   await waitFor(win, `document.activeElement === ${q('[data-testid="server-provider"]')}`, "focus returns to the provider button");
   await click(win, '[data-testid="server-provider"]');
+  // Pencere arka plana geçince de odak kaybı olayı gelir ama odak yerindedir: liste kapanmaz.
+  await evaluate(win, `${q('[data-testid="provider-search"]')}.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null }))`);
+  await nextFrames(win);
+  expect(await evaluate<boolean>(win, `Boolean(${q('[data-testid="provider-search"]')})`), "the provider list closed when only the window lost focus");
+  // Pencere öndeyse blur() olayı kendi gönderir, arkadaysa göndermez: test ikisinde de aynı.
+  await evaluate(win, `(() => { const el = ${q('[data-testid="provider-search"]')}; el.blur(); el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: null })); })()`);
+  await waitFor(win, `!${q('[data-testid="provider-search"]')}`, "leaving the search closes the provider list");
+  await click(win, '[data-testid="server-provider"]');
   await screenshot(win, "provider-list");
   await fill(win, '[data-testid="provider-search"]', "hetz");
   await press(win, "provider-search", "Enter");
@@ -329,9 +335,9 @@ async function fleetJourney(win: Page): Promise<void> {
 
   // Açık sunucuya dönüş eski değeri "Sağlıklı" bırakmaz: sunucu düştüyse sekme kapanır.
   await openHealthy(win, "fake@flaky2");
-  // Tek sunucu da sekmesiyle görünür; adı ve sağlığı sunucu menüsünün başında.
+  // Tek sunucu da sekmesiyle görünür; adı ve sağlığı sayfanın başında.
   expect((await evaluate<number>(win, `document.querySelectorAll(".topbar .tab").length`)) === 1, "one open server has no tab");
-  expect((await text(win, ".server-head")).startsWith("flaky2"), "the server menu does not name the server");
+  expect((await text(win, ".server-head")).startsWith("flaky2"), "the server page does not name the server");
   // Artı düğmesi açık olmayan sunucuyu açar, açık olanı saymaz.
   await click(win, '[data-testid="switcher"]');
   await waitFor(win, `${q('[data-testid="switch-fake@test"]')} && !${q('[data-testid="switch-fake@flaky2"]')}`, "the menu lists the servers without a tab");
@@ -344,21 +350,6 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `!${q('[data-testid="tab-fake@flaky2"]')} && ${q('[data-testid="screen-servers"]')}`, "reopened dead server left the old values");
   await waitFor(win, q('[data-testid="toast"]'), "reason for the closed tab");
   await dismissToasts(win);
-}
-
-/** Ekran kilitliyken Windows panoyu hiçbir programa açmaz. CI'da atlama yok: orada kilit de olmaz. */
-function clipboardLocked(): boolean {
-  if (process.env["CI"]) return false;
-  return execFileSync("tasklist", ["/FI", "IMAGENAME eq LogonUI.exe", "/NH"], { encoding: "utf8" }).includes("LogonUI.exe");
-}
-
-/** Windows panosunun düz metni; Copy düğmesinin gerçekten yazdığını görmek için. */
-function readClipboard(): string {
-  return execFileSync("powershell", ["-NoProfile", "-Command", "Get-Clipboard"], { encoding: "utf8" }).replace(/\r?\n$/, "");
-}
-
-function writeClipboard(value: string): void {
-  execFileSync("powershell", ["-NoProfile", "-Command", "$input | Set-Clipboard"], { input: value });
 }
 
 /**
@@ -420,10 +411,10 @@ async function githubJourney(win: Page): Promise<void> {
 async function managementJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-apps"]');
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application cards");
-  await activeRowLit(win, ".subnav");
+  await activeRowLit(win, ".page-tabs", ".page-tab");
   await checkWordmark(win);
-  const sheetFill = await evaluate<string>(win, `getComputedStyle(${q(".page-host > .stage")}).backgroundColor`);
-  expect(sheetFill === "rgb(247, 248, 250)", `application cards are not on the opaque panel: ${sheetFill}`);
+  const sheetFill = await evaluate<string>(win, `getComputedStyle(${q(".main > .stage")}).backgroundColor`);
+  expect(sheetFill === "rgb(251, 252, 253)", `application cards are not on the opaque panel: ${sheetFill}`);
   await screenshot(win, "apps-1280x820");
   const panel = '[data-testid="auto-deploy"]';
   const toggle = '[data-testid="app-auto-deploy"]';
@@ -527,6 +518,8 @@ async function managementJourney(win: Page): Promise<void> {
   // göre ölçülmeli.
   await checkWordmark(win);
   await noHorizontalOverflow(win, "configuration at 760x520");
+  // Kimlik satırı uygulama sayfasında yok; sunucunun kötü sağlığı yine söylenmeli.
+  expect(await evaluate<boolean>(win, `${q('.page-notice [data-testid="health"]')}?.textContent.includes("Attention required") ?? false`), "the server's health is missing on the application page");
   await evaluate(win, `${q('[data-testid="app-form"]')}.scrollIntoView({block:'start'})`);
   await screenshot(win, "configuration-760x520");
   await click(win, '[data-testid="app-tab-deployments"]');
@@ -747,8 +740,9 @@ export async function journey(win: Page): Promise<void> {
   await openHealthy(win, "fake@flaky");
   await waitFor(win, q('[data-testid="screen-status"]'), "status screen for fake@flaky");
   await click(win, '[data-testid="refresh"]');
-  await waitFor(win, `${q(".stage-head .eyebrow")}?.textContent === "Connection lost"`, "stale eyebrow");
-  expect((await text(win, ".stage-head")).includes("out of date"), "stale header does not say the values may be out of date");
+  const lost = '[data-testid="status-notice"]';
+  await waitFor(win, `${q(lost)}?.textContent.includes("Connection lost")`, "stale notice");
+  expect((await text(win, lost)).includes("out of date"), "stale notice does not say the values may be out of date");
   const pill = await text(win, '[data-testid="health"]');
   expect(pill === "Attention required", `health pill while stale: ${pill}`);
   await dismissToasts(win);

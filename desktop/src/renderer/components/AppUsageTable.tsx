@@ -2,6 +2,7 @@ import { useT } from "../i18n/I18nProvider.tsx";
 import { useResourceText } from "../hooks/useResourceText.ts";
 import { humanBytes } from "../lib/format.ts";
 import { sortApps, type AppCounters, type ResourceRates } from "../lib/resources.ts";
+import { Th } from "./Th.tsx";
 
 interface Props {
   /** null: ölçülemedi (executor yanıt vermedi); boş dizi: çalışan uygulama yok. */
@@ -29,13 +30,13 @@ export function AppUsageTable({ apps, rates }: Props) {
       <table className="data-table res-table" data-testid="app-usage">
         <thead>
           <tr>
-            <th>{t("res.col_app")}</th>
-            <th className="num">{t("res.cpu")}</th>
-            <th className="num">{t("res.memory")}</th>
-            <th className="num">{t("res.col_network")}</th>
-            <th className="num">{t("res.col_disk")}</th>
-            <th className="num res-wide">{t("res.tasks")}</th>
-            <th className="num res-wide">{t("res.col_containers")}</th>
+            <Th icon="layers" label={t("res.col_app")} />
+            <Th icon="cpu" label={t("res.cpu")} className="num" />
+            <Th icon="memory" label={t("res.memory")} className="num" />
+            <Th icon="globe" label={t("res.col_network")} className="num" />
+            <Th icon="disk" label={t("res.col_disk")} className="num" />
+            <Th icon="activity" label={t("res.tasks")} className="num res-wide" />
+            <Th icon="box" label={t("res.col_containers")} className="num res-wide" />
           </tr>
         </thead>
         <tbody>

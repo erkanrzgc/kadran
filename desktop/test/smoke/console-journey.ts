@@ -4,6 +4,7 @@
  * gider ve orada kaydedilir; duman bayrağı (Fixture) konsol kutusunu atlatmaz.
  */
 
+import { clipboardLocked, readClipboard, writeClipboard } from "./clipboard.ts";
 import { click, evaluate, expect, fill, noHorizontalOverflow, openServer, q, screenshot, waitFor, type Page } from "./page.ts";
 
 /** Sahte Host'un kaydettiği onay kutusu (desktop/internal/confirm.Box). */
@@ -46,20 +47,27 @@ async function typeLine(win: Page, line: string): Promise<void> {
 
 const outputText = (win: Page): Promise<string> => evaluate<string>(win, `${q(OUTPUT)}?.textContent ?? ""`);
 
-/** Son yankı satırı çıkış işaretini taşıyor ve girdi satırı açık mı. */
+/** Son komut bloğunun durumu: running, ok, bad ya da stopped. */
+const LAST_STATE = `[...document.querySelectorAll('[data-testid="console-block"]')].at(-1)?.dataset.state`;
+const NO_BLOCKS = `!document.querySelector('[data-testid="console-block"]')`;
+
+/** Son komut beklenen sonuçla bitti ve girdi satırı açık mı. */
 const finished = (ok: boolean): string =>
-  `(() => { const l = document.querySelectorAll(".console-line.is-echo"); const last = l[l.length - 1]; const i = ${q(INPUT)}; return Boolean(last && last.classList.contains("${ok ? "is-exit-ok" : "is-exit-bad"}") && i && !i.readOnly); })()`;
+  `(() => { const i = ${q(INPUT)}; return Boolean(${LAST_STATE} === "${ok ? "ok" : "bad"}" && i && !i.readOnly); })()`;
 
 /** Komut 0 ile bitti ama gizli kart açık: istem kilitli ve nedenini söylüyor (R17). */
 const held = (): string =>
-  `(() => { const l = document.querySelectorAll(".console-line.is-echo"); const last = l[l.length - 1]; const i = ${q(INPUT)}; return Boolean(last && last.classList.contains("is-exit-ok") && i && i.readOnly && i.placeholder === ${JSON.stringify(CARD_FIRST)}); })()`;
+  `(() => { const i = ${q(INPUT)}; return Boolean(${LAST_STATE} === "ok" && i && i.readOnly && i.placeholder === ${JSON.stringify(CARD_FIRST)}); })()`;
+
+/** Akış durdurmamla bitti: `logs -f` durdurulunca 0 döner (Done), hiçbir durumda hata görünmez; istem açılır. */
+const stoppedByMe = (): string => `(() => { const i = ${q(INPUT)}; return Boolean(["ok", "stopped"].includes(${LAST_STATE}) && i && !i.readOnly); })()`;
 
 /** Komut bir istem bekliyor: girdi açık ve yer tutucu boş (ConsolePrompt). */
 const awaiting = () => `(() => { const i = ${q(INPUT)}; return Boolean(i && !i.readOnly && i.placeholder === ""); })()`;
 
 async function clearPanel(win: Page): Promise<void> {
   await press(win, { key: "l", ctrlKey: true });
-  await waitFor(win, `(${q(OUTPUT)}?.children.length ?? 1) === 0`, "console output cleared");
+  await waitFor(win, NO_BLOCKS, "console output cleared");
 }
 
 async function showsText(win: Page, text: string): Promise<boolean> {
@@ -95,6 +103,17 @@ async function expectCardVisible(win: Page, label: string): Promise<void> {
   const where = `${label}: card ${Math.round(b.left)},${Math.round(b.top)} to ${Math.round(b.right)},${Math.round(b.bottom)} in ${b.vw}x${b.vh}`;
   expect(b.top >= 0 && b.left >= 0 && b.right <= b.vw + 1 && b.bottom <= b.vh + 1, `the secret card is outside the window (${where})`);
   expect(b.topHit && b.bottomHit, `something covers or clips the secret card (${where})`);
+  // Kart açıkken gelen bildirim ne kartı örter ne de altında kaybolur.
+  const toast = await evaluate<{ top: number; bottom: number }>(win, `(() => {
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.textContent = "deneme";
+    ${q("#root")}.append(el);
+    const { top, bottom } = el.getBoundingClientRect();
+    el.remove();
+    return { top, bottom };
+  })()`);
+  expect(toast.top >= b.bottom && toast.bottom <= b.vh, `a notification meets the secret card (${where}, notification ${Math.round(toast.top)} to ${Math.round(toast.bottom)})`);
 }
 
 /** Sır kart dışında hiçbir yerde yok: gövdenin görünen metnindeki sayı kartınkine eşit. */
@@ -124,6 +143,10 @@ async function totpScenario(win: Page, label: string): Promise<void> {
   await waitFor(win, q(CARD), "the secret card");
   await expectSecretOnlyInCard(win);
   await waitFor(win, awaiting(), "the 6-digit code prompt");
+  // Görünmez karakterli kod gönderilmez; komut beklemeyi sürdürür ve kod geçmişe düşmez.
+  await typeLine(win, `12${String.fromCharCode(0x200b)}3456`);
+  await waitForText(win, "The answer was not sent");
+  await waitFor(win, awaiting(), "the prompt stays open after an answer that cannot be sent");
   await typeLine(win, "123456");
   await waitFor(win, held(), "totp enable finished; the prompt waits for the card (R17)");
 
@@ -178,7 +201,7 @@ async function commandScenarios(win: Page, label: string): Promise<void> {
   expect(await evaluate<boolean>(win, `${q(INPUT)}.readOnly`), "the prompt is not locked while a command runs");
   await expectBadgeSame(win, badge0, "while logs -f runs");
   await press(win, { key: "c", ctrlKey: true });
-  await waitFor(win, `(() => { const l = document.querySelectorAll(".console-line.is-echo"); const last = l[l.length - 1]; const i = ${q(INPUT)}; return Boolean(last && /is-exit-/.test(last.className) && i && !i.readOnly); })()`, "logs -f stopped by Ctrl+C");
+  await waitFor(win, stoppedByMe(), "logs -f stopped by Ctrl+C");
 
   // key list: yönetici komutları ayar kapalıyken reddedilir, kutu da açılmaz.
   await clearPanel(win);
@@ -206,8 +229,47 @@ async function floodScenario(win: Page): Promise<void> {
   await waitForText(win, "history line 6000");
   // Yankı satırı 5.000 sınırıyla düşer: işaret aranmaz, istemin açılması bitişi gösterir.
   await waitFor(win, `(() => { const i = ${q(INPUT)}; return Boolean(i && !i.readOnly); })()`, "the flood finished");
-  const lines = await evaluate<number>(win, `${q(OUTPUT)}.children.length`);
+  const lines = await evaluate<number>(win, `${q(OUTPUT)}.querySelectorAll(".console-line").length`);
+  expect(lines > 1000, `only ${lines} lines are in the panel after the flood`);
   expect(lines <= BUFFER_MAX, `the panel holds ${lines} lines, over the ${BUFFER_MAX} line cap`);
+}
+
+/** Blok düğmeleri ve öneriler: her biri gerçekten işini yapıyor mu. */
+async function blockScenarios(win: Page): Promise<void> {
+  await click(win, '[data-testid="console-clear"]');
+  await waitFor(win, NO_BLOCKS, "the clear button empties the console");
+  // Başlangıç komutu yazılır, çalıştırılmaz.
+  await click(win, '[data-testid="console-starter"]');
+  await waitFor(win, `${q(INPUT)}.value === "/help"`, "a starter writes its command");
+  expect(await evaluate<boolean>(win, NO_BLOCKS), "a starter ran by itself");
+
+  await fill(win, INPUT, "ap");
+  await waitFor(win, `[...document.querySelectorAll('[data-testid="console-suggestion"]')].some((b) => b.textContent === "app")`, "typing suggests app");
+  await click(win, '[data-testid="console-suggestion"]');
+  await waitFor(win, `${q(INPUT)}.value === "app "`, "a suggestion completes the word");
+  await waitFor(win, `[...document.querySelectorAll('[data-testid="console-suggestion"]')].some((b) => b.textContent === "list")`, "the next word is suggested");
+  await typeLine(win, "app list");
+  await waitFor(win, finished(true), "app list finished");
+
+  const shown = `Boolean(document.querySelector('[data-testid="console-block"] .console-lines'))`;
+  await click(win, '[data-testid="console-fold"]');
+  await waitFor(win, `!${shown}`, "the output folds");
+  await click(win, '[data-testid="console-fold"]');
+  await waitFor(win, shown, "the output unfolds");
+  const locked = clipboardLocked();
+  const before = locked ? null : readClipboard();
+  try {
+    await click(win, '[data-testid="console-copy"]');
+    await waitFor(win, `${q('[data-testid="console-copy"]')}?.title === "${locked ? "Copy failed" : "Copied"}"`, "the copy button says what happened");
+    if (!locked) expect(readClipboard().includes("github.com/demo/web"), "the output did not reach the clipboard");
+  } finally {
+    if (before !== null) writeClipboard(before);
+  }
+
+  await typeLine(win, "logs -f web");
+  await waitForText(win, "live line 1");
+  await click(win, '[data-testid="console-stop"]');
+  await waitFor(win, stoppedByMe(), "logs -f stopped by the button");
 }
 
 async function setTheme(win: Page, name: "light" | "dark"): Promise<void> {
@@ -236,6 +298,7 @@ async function consoleSteps(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="console"]'), "the console panel");
 
   await commandScenarios(win, "light-1280x820");
+  await blockScenarios(win);
   await totpScenario(win, "light-1280x820");
   await floodScenario(win);
 

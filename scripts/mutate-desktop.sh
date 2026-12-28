@@ -29,6 +29,14 @@ case "$OLCUM" in
     *) echo "!! KADRAN_MUTASYON ts ya da go olmalı — ölçüm YAPILMADI"; exit 1 ;;
 esac
 
+# Mutantların yarısı: tek sıradakiler burada, çift sıradakiler -even betiklerinde.
+# Tek betik 21 dakika sürüyordu ve CI bir betiği bölemiyor (K-164).
+YARI="${KADRAN_YARI:-1}"
+case "$YARI" in
+    1 | 2) ;;
+    *) echo "!! KADRAN_YARI 1 ya da 2 olmalı — ölçüm YAPILMADI"; exit 1 ;;
+esac
+
 if [ "$OLCUM" = ts ] && [ ! -d node_modules ]; then
     echo "!! desktop/node_modules yok — önce 'npm ci'. Ölçüm YAPILMADI"
     exit 1
@@ -110,6 +118,13 @@ FILES=(
     src/renderer/components/settings/UpdateSettings.tsx
     src/renderer/lib/auto-deploy.ts
     src/renderer/lib/consoleSession.ts
+    src/renderer/lib/consoleRedact.ts
+    src/renderer/lib/consoleBuffer.ts
+    src/renderer/lib/consoleBlocks.ts
+    src/renderer/lib/consoleSuggest.ts
+    src/renderer/lib/consoleLayout.ts
+    src/renderer/hooks/useSuggestions.ts
+    src/renderer/hooks/useConsole.ts
 )
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -123,6 +138,7 @@ compiles() { npx tsc --noEmit >/dev/null 2>&1 && npx tsc --noEmit -p tsconfig.re
 tests_pass() { node --test --test-timeout=120000 "test/*.test.ts" >/dev/null 2>&1; }
 
 fail=0
+sira=0
 olculen=0
 
 go_compiles() { go vet ./internal/... >/dev/null 2>&1; }
@@ -136,6 +152,8 @@ mutate_go() { HARNESS=go mutate "$@"; }
 mutate() {
     local file="$1" name="$2" expr="$3"
     [ "$HARNESS" = "$OLCUM" ] || return 0
+    sira=$((sira + 1))
+    [ $((sira % 2)) -eq $((YARI % 2)) ] || return 0
     olculen=$((olculen + 1))
     # Listede olmayan dosya geri yüklenmez: mutasyonlar birikir ve betikten sonra da kalır.
     if [[ " ${FILES[*]} " != *" $file "* ]]; then
@@ -214,9 +232,9 @@ mutate_in src/renderer/styles/tokens.css "malzemesiz sistemde çerçeve saydam k
 mutate_in src/renderer/styles/tokens.css "saydamlık kapalıyken çerçeve cam kalıyor" \
     "s=s.replace('  :root { --shell: var(--frame-solid); }\n','',1)"
 mutate_in src/renderer/styles/layout.css "içerik paneli saydam (masaüstü içerikte görünüyor)" \
-    "s=s.replace('.page-host > .stage { background: var(--sheet);','.page-host > .stage { background: transparent;',1)"
+    "s=s.replace('.main > .stage { background: var(--sheet);','.main > .stage { background: transparent;',1)"
 mutate_in src/renderer/styles/layout.css "kapat düğmesi köşeden içeride (boşluk üst çubuğu da kapsıyor)" \
-    "s=s.replace('.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }','.main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 var(--frame-gap) var(--frame-gap) 0; }',1)"
+    "s=s.replace('.main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }','.main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 var(--frame-gap) var(--frame-gap) 0; }',1)"
 
 echo "== Tema geçişi =="
 mutate_in src/renderer/lib/theme-switch.ts "tema kaydı bekliyor (cam arayüzden geç döner)" \
@@ -784,12 +802,54 @@ mutate_in src/renderer/lib/auto-deploy.ts "izlenen dal yerine uygulamanın dalı
     "s=s.replace('\"unknown\" : \"on\", branch: a.branch','\"unknown\" : \"on\", branch',1)"
 mutate_in src/renderer/lib/auto-deploy.ts "süresi dolan dağıtım sorunsuz görünüyor" \
     "s=s.replace('  [\"Stopped after 45 minutes. Check the release and deploy manually.\", \"timed_out\"],\n','',1)"
-mutate_in src/renderer/lib/consoleSession.ts "tiresiz kurtarma kodu konsolda görünüyor" \
+mutate_in src/renderer/lib/consoleRedact.ts "tiresiz kurtarma kodu konsolda görünüyor" \
     "s=s.replace('{5}-?[A-Za','{5}-[A-Za',1)"
 mutate_in src/renderer/lib/auto-deploy.ts "el değiştiren depo açıklanmıyor" \
     "s=s.replace('if (error === REPLACED) return t(\"auto.repository\");','',1)"
-mutate_in src/renderer/lib/consoleSession.ts "dal adı kod sanılıp gizleniyor" \
+mutate_in src/renderer/lib/consoleRedact.ts "dal adı kod sanılıp gizleniyor" \
     "s=s.replace('command === \"app update\" && UPDATE','command === \"\" && UPDATE',1)"
+
+echo "== Konsol blokları ve öneriler (K-184) =="
+mutate_in src/renderer/lib/consoleBlocks.ts "kopyaya konsolun kendi notu giriyor" \
+    "s=s.replace('block.lines.filter(isOutput).map','block.lines.map',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "uzun çıktının başı kopyalanıyor" \
+    "s=s.replace('text.slice(-COPY_MAX)','text.slice(0, COPY_MAX)',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "kullanıcının açtığı eski blok kapalı kalıyor" \
+    "s=s.replace('chosen.get(block.id) ?? (latest','(latest',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "durdurulan komut hata görünüyor" \
+    "s=s.replace('block.head.head?.stopped ? \"stopped\" : \"bad\"','\"bad\"',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "büyüyen satır yeniden çizilmiyor" \
+    "s=s.replace(' && a.lines.at(-1) === b.lines.at(-1)','',1)"
+mutate_in src/renderer/lib/consoleBuffer.ts "biten komutun süresi işlemeye devam ediyor" \
+    "s=s.replace('{ ...l.head, endedAt: at }','{ ...l.head }',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "kod sorulurken yazılan öneriye gidiyor" \
+    "s=s.replace(' && !p.awaitingInput','',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "kart açıkken öneri soruluyor" \
+    "s=s.replace(' && !p.held','',1)"
+mutate_in src/renderer/hooks/useSuggestions.ts "her tuşta sunucuya bağlanılıyor" \
+    "s=s.replace('consoleComplete(\"\", line','consoleComplete(\"hetzner\", line',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "bir sunucunun uygulama adları öbüründe görünüyor" \
+    "s=s.replace('[server, line]','[line]',1)"
+mutate_in src/renderer/lib/consoleRedact.ts "-env değeri konsolda görünüyor" \
+    "s=s.replace('maskFlagValues(maskPositionals(args))','maskPositionals(args)',1)"
+mutate_in src/renderer/lib/consoleRedact.ts "araya -s girince değer konsolda görünüyor" \
+    "s=s.replace('if (word !== typed) masked[at] = word;','',1)"
+mutate_in src/renderer/lib/consoleRedact.ts "sekmeli satırda değer görünüyor" \
+    "s=s.replace('if (control >= 0) return','if (control < -1) return',1)"
+mutate_in src/renderer/hooks/useConsole.ts "gizli değerli satır Tab ile gönderiliyor" \
+    "s=s.replace('if (hasSecret(text)) return null;','',1)"
+mutate_in src/renderer/lib/consoleSession.ts "reddedilen yanıt komutu unutturuyor" \
+    "s=s.replace('{ ...s, buffer: append(s.buffer, \"err\"','{ ...s, run: null, buffer: append(s.buffer, \"err\"',1)"
+mutate_in src/renderer/lib/consoleSession.ts "gecikmiş çıktı yeni komutun bloğuna giriyor" \
+    "s=s.replace('appendTo(s.buffer, late?.line ?? null, stream','append(s.buffer, stream',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "başlığı düşen blok kapanıp açılamıyor" \
+    "s=s.replace('block.head === null || (','(',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "yazılan sır öneri için gönderiliyor" \
+    "s=s.replace(' && !hasSecret(p.line)','',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "ortada istenen Tab adayı satırın sonuna giriyor" \
+    "s=s.replace('const before = line.slice(0, at);','const before = line;',1)"
+mutate_in src/renderer/lib/consoleLayout.ts "küçük pencerede gizli kart pencereden taşıyor" \
+    "s=s.replace('Math.min(Math.floor(windowHeight * MAX_RATIO), windowHeight - CARD_GAP_PX - CARD_MIN_PX)','Math.floor(windowHeight * MAX_RATIO)',1)"
 
 echo "== Canlı trafik (K-180) =="
 mutate_in src/renderer/lib/traffic.ts "bozuk sayı 0 gösteriliyor" \
@@ -851,4 +911,4 @@ if [ "$olculen" -eq 0 ]; then
     echo "!! Hiç mutant ölçülmedi"
     exit 1
 fi
-echo "Bütün mutasyonlar yakalandı ($OLCUM: $olculen)."
+echo "Bütün mutasyonlar yakalandı ($OLCUM, $YARI. yarı: $sira mutantın $olculen tanesi)."

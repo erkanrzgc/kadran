@@ -1,9 +1,7 @@
 import { useT } from "../i18n/I18nProvider.tsx";
 import type { FleetMeter } from "../hooks/useFleetResources.ts";
 import { useResourceText } from "../hooks/useResourceText.ts";
-
-/** Bu yüzdenin üstü uyarı renginde: dolmak üzere. */
-const WARN_PERCENT = 90;
+import { WARN_PERCENT, clampPercent } from "../lib/resources.ts";
 
 /** Filo kartındaki üç ölçer (K-166): CPU, bellek, disk. */
 export function ResourceMeters({ meter }: { meter: FleetMeter }) {
@@ -24,7 +22,7 @@ export function ResourceMeters({ meter }: { meter: FleetMeter }) {
 
 function Meter({ name, label, value }: { name: string; label: string; value: number | null }) {
   const text = useResourceText().percent(value);
-  const clamped = value === null ? 0 : Math.min(100, Math.max(0, value));
+  const clamped = value === null ? 0 : clampPercent(value);
   // Değer yokken role="meter" olmaz: ekran okuyucuya sahte bir 0 söylenmesin.
   const aria = value === null ? {} : { role: "meter", "aria-label": label, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(clamped), "aria-valuetext": text };
   return (

@@ -1,22 +1,17 @@
 /* Uygulama, alarm, yedek ve onay ekranları. */
 .resource-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
-.resource-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0; color: var(--fg); text-align: left; cursor: pointer; font: inherit; border: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color 110ms var(--ease-out); text-shadow: inherit; }
+.resource-card { display: flex; flex-direction: column; padding: 5px; min-width: 0; color: var(--fg); text-align: left; cursor: pointer; font: inherit; border: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color var(--fade); text-shadow: inherit; }
 .resource-card:hover { background-color: var(--control); }
-.resource-card-top { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
-.resource-card-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.resource-card .kart-ic { overflow-wrap: anywhere; color: var(--fg-dim); }
+.resource-card-top { padding: 10px 10px 12px; display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+/* Otomatik dağıtım etiketi olan ve olmayan kartların iç yüzeyi aynı hizada başlar. */
+.resource-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 26px; font-weight: 500; overflow-wrap: anywhere; }
 .resource-card-domain { display: block; margin-top: 1px; font-size: 12px; color: var(--fg-faint); overflow-wrap: anywhere; }
-.resource-card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: auto; font-size: 12px; color: var(--fg-dim); border-top: 1px solid var(--line-soft); }
+.resource-card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 9px 10px 7px; font-size: 12px; color: var(--fg-dim); }
 .resource-empty { padding: 26px 8px; text-align: center; }
 .resource-empty h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
-.back-button { align-self: flex-start; }
 
-.app-layout { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }
-.detail-tabs { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.detail-tab { display: block; width: 100%; height: 32px; padding: 0 12px; text-align: left; color: var(--fg-dim); font: inherit; font-weight: 500; background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; text-shadow: inherit; }
-.detail-tab.is-active { color: var(--fg); background: var(--flat-on); }
-.detail-tab:hover:not(:disabled):not(.is-active) { color: var(--fg); background: var(--flat); }
-.detail-tab:disabled { opacity: 0.6; cursor: default; }
-.app-content { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.app-content { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
 
 .release-list { display: flex; flex-direction: column; }
 .release-row { border-top: 1px solid var(--line-soft); padding: 8px 0; }
@@ -52,7 +47,7 @@
 .operation-dialog .title { font-size: 16px; line-height: 22px; }
 
 .danger-zone { padding-top: 12px; margin-top: 18px; border-top: 1px solid var(--line); }
-.danger-zone h3 { font-size: 13px; margin: 4px 0; font-weight: 600; }
+.danger-zone h3 { font-size: 13px; margin: 4px 0; font-weight: 500; }
 
 .alarm-row, .backup-row { min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
 .alarm-row:first-child, .backup-row:first-child { padding-top: 0; }
@@ -63,22 +58,17 @@
 
 .setup-steps { margin: 0; padding-left: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px 30px; }
 .setup-steps li { padding-left: 4px; color: var(--fg-faint); }
-.setup-steps strong { color: var(--fg); font-weight: 600; }
+.setup-steps strong { color: var(--fg); font-weight: 500; }
 .setup-steps p { color: var(--fg-dim); font-size: 12px; line-height: 1.6; margin: 4px 0 0; }
 
 .audit-table { table-layout: fixed; }
-.audit-table th:first-child { width: 66px; }
-.audit-table th:last-child { width: 92px; }
+.audit-table th:first-child { width: 88px; }
+.audit-table th:last-child { width: 122px; }
 .audit-detail-button { background: transparent; border: 0; color: var(--fg); font: inherit; padding: 0; text-align: left; cursor: pointer; overflow-wrap: anywhere; text-decoration: underline dotted; }
 .audit-detail { padding: 8px; }
 .audit-detail .row { flex-wrap: wrap; }
 .audit-detail .row dd { max-width: 100%; }
 
-@media (width < 1050px) {
-  .app-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .detail-tabs { flex-direction: row; flex-wrap: wrap; }
-  .detail-tab { width: auto; }
-}
 @media (max-width: 820px) {
   .setup-steps { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .audit-table th, .audit-table td { padding: 7px 6px; }

@@ -51,11 +51,13 @@ test("shouldFocusPrompt keeps the input focused while the panel is open, also wh
 test("consoleLayout clamps the panel height to 120 px .. 70% of the window", () => {
   assert.equal(MIN_HEIGHT, 120);
   assert.equal(MAX_RATIO, 0.7);
-  assert.equal(DEFAULT_HEIGHT, 240);
+  assert.equal(DEFAULT_HEIGHT, 340);
   assert.equal(clampHeight(50, 1000), 120);
   assert.equal(clampHeight(500, 1000), 500);
   assert.equal(clampHeight(900, 1000), 700);
+  // En küçük pencerede (520 px) gizli kart panelin üstüne sığar.
+  assert.equal(clampHeight(340, 520), 308);
   // Pencere çok küçükse alt sınır kazanır.
   assert.equal(clampHeight(300, 100), 120);
-  assert.equal(clampHeight(Number.NaN, 1000), 240);
+  assert.equal(clampHeight(Number.NaN, 1000), DEFAULT_HEIGHT);
 });

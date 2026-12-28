@@ -10,6 +10,7 @@ import { databaseReader, engines, type AppRow, type Prepare } from "../lib/datab
 import { errorText } from "../lib/errors.ts";
 import { classifyFailure, type UnreadServer } from "../lib/fleet.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -63,18 +64,17 @@ export function DatabasesScreen(props: Props) {
   const attention = cards.filter(({ state }) => state !== "running").length;
   const servers = new Set([...cards.map(({ app }) => app.target), ...stored.map(({ server }) => server.target)]).size;
   const issues = failed.length + unsupported.size;
+  const total = cards.length + stored.length;
+  const summary = total === 0 ? undefined : [t("db.count", { count: total }), t("db.servers", { count: servers }), attention > 0 ? t("db.attention", { count: attention }) : ""].filter(Boolean).join(" ");
   const empty = !apps.length && props.profiles.length ? "db.no_apps" : "db.empty";
   return (
     <div className="screen">
-      <header className="resource-head">
-        <div><h1 className="title">{t("nav.databases")}</h1>
-          {cards.length + stored.length > 0 && <p className="meta">{t("db.count", { count: cards.length + stored.length })} {t("db.servers", { count: servers })} {attention > 0 && t("db.attention", { count: attention })}</p>}
-        </div>
+      <PageHead icon="database" title={t("nav.databases")} note={summary} summary>
         <div className="head-actions">
           <RefreshButton disabled={loading} onClick={() => { setAdding(false); void reload(); }} testId="db-refresh" />
           <button className="btn btn-primary" data-testid="db-new" disabled={!available.length} onClick={() => setAdding(true)}><LineIcon name="plus" />{t("db.new")}</button>
         </div>
-      </header>
+      </PageHead>
       {failed.map(({ app, engine }) => <p className="fleet-note" key={app.target + ":" + app.id + engine}>{t("db.failed", { server: app.server, app: app.id, engine: t(`db.${engine}`) })}</p>)}
       {[...unsupported].map(([key, { app, engine }]) => <p className="fleet-note" key={key}>{t("db.old", { server: app.server, engine: t(`db.${engine}`), version: engine === "db" ? "v0.17.0" : "v0.18.0" })}</p>)}
       <FleetResults id="databases" icon="database" empty={empty} rows={cards.length + stored.length + issues} loading={loading} unread={data?.unread ?? []} onLogin={props.onLogin} onServers={props.onServers}>

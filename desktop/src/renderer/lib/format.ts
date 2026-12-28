@@ -77,6 +77,16 @@ export function percentNumber(value: number, locale: string): string {
   return decimal(value, Math.round(value * 10) / 10 < 10 ? 1 : 0, locale);
 }
 
+/** runTime, bir komutun ölçülen süresi: "320 ms", "1,2 sn", dakikadan sonra "2:05". */
+export function runTime(ms: number, locale: string): string {
+  const unit = (value: number, name: string, digits: number) =>
+    value.toLocaleString(locale, { style: "unit", unit: name, unitDisplay: "short", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  if (ms < 1000) return unit(Math.round(ms), "millisecond", 0);
+  const seconds = Math.floor(ms / 1000);
+  if (seconds < 60) return unit(Math.floor(ms / 100) / 10, "second", ms % 1000 === 0 ? 0 : 1);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 /** formatTime, RFC 3339 zamanı arayüz dilinde yazar. */
 export function formatTime(ts: string | null, locale: string): string {
   if (!ts) return "—";

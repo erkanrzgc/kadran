@@ -13690,4 +13690,6 @@ hatalarını buldu (4 yüksek, 4 orta, 3 düşük); hepsi düzeltildi.
   bilgisayarda yeniden üretilemedi.
 - **CI dört koşuda yeşile döndü.** İlk üçünü düşürenler: 1024 piksellik CI ekranında açılamayan geniş pencere, duman testinin kendi
   sunucusunda kilitlenen boru ve yukarıdaki bildirim. Son koşuda 21 iş, bütün mutasyonlarla birlikte geçti; en uzun parça 16 dakika.
+- **Canlı (28 Aralık):** v0.25.0 yayında, sürüm koşusu 21/21, iki ayrı temiz derleme bayt bayt aynı. Sunucuda değişen bir şey yok,
+  yükseltilmediler.
 - Ölçülmedi: gerçek sunucuda yeni sayfalar, Windows 10, bir insanın gördüğü bildirim, gerçek sitelerde Vercel ve Railway işlemleri.

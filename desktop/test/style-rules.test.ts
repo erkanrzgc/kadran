@@ -54,7 +54,6 @@ test("menü: zemini yok; seçili satır düz ışıkla belli olur, kayma ve kaba
   const row = block(layout, ".nav-item");
   assert.match(row, /border-radius: var\(--radius-sm\);/);
   // Yazı ve zemin birlikte solar; yer değiştiren ya da büyüyen bir şey yok.
-  assert.match(row, /transition: color var\(--fade\), background-color var\(--fade\);/);
   assert.match(await read("tokens.css"), /--fade: 150ms cubic-bezier\(0\.4, 0, 0\.2, 1\);/);
   assert.doesNotMatch(layout, /scale\(/);
   assert.match(layout, /\.nav-item\.is-active \{[^}]*background-color: var\(--flat-on\);/);
@@ -68,7 +67,17 @@ test("seçim her yerde aynı ışık: sekme, konsol düğmesi, ayar bölümü, a
     ["layout.css", ".tab.is-on"], ["layout.css", ".bar-btn.is-on"], ["management.css", ".detail-tab.is-active"],
     ["screens.css", ".settings-link.is-on"], ["search.css", '.search-option[aria-selected="true"]'],
   ] as const) assert.match(block(await read(file), selector), /background: var\(--flat-on\);/, selector);
-  for (const [name, css] of await styles()) assert.doesNotMatch(css, /--pill/, name);
+  const layout = await read("layout.css");
+  const light = /:is\(([^)]+)\) \{\s*transition: color var\(--fade\), background-color var\(--fade\);\s*\}/.exec(layout)?.[1]?.split(", ") ?? [];
+  for (const selector of [".nav-item", ".detail-tab", ".settings-link", ".tab", ".bar-btn", ".menu-item", ".search-option", ".sites-row"])
+    assert.ok(light.includes(selector), selector);
+  // Simge yazıyla birlikte aydınlanır.
+  assert.match(layout, /:is\(\.nav-item, \.detail-tab, \.settings-link\) > svg \{ color: var\(--icon\); transition: color var\(--fade\); \}/);
+  for (const [name, css] of await styles()) {
+    assert.doesNotMatch(css, /--pill/, name);
+    // Üstüne gelme her yerde aynı sürede: ayrı süre yazılmaz.
+    assert.doesNotMatch(css, /(color|filter|opacity) 1\d\dms/, name);
+  }
   // Üstüne gelince seçili sekme sönmez.
   assert.match(await read("management.css"), /\.detail-tab:hover:not\(:disabled\):not\(\.is-active\) \{/);
 });
@@ -150,7 +159,7 @@ test("cam yalnız çerçevede: kenar çubuğu çizgisiz, içerik opak panelde (K
   }
   // Kullanıcının seçtiği örtüler (6 Kasım): açıkta Windows camının beyaz tonu yeter, koyuda hafif örtü.
   assert.match(block(tokens, ':root[data-theme="light"]'), /--frame: rgb\(244 244 247 \/ 0%\);/);
-  assert.match(block(tokens, ':root[data-theme="dark"]'), /--frame: rgb\(20 18 30 \/ 20%\);/);
+  assert.match(block(tokens, ':root[data-theme="dark"]'), /--frame: rgb\(22 22 24 \/ 20%\);/);
 });
 
 test("düğmeler zıplamaz: üstüne gelince ve basınca yer değiştirmez, yalnız renk geçer", async () => {
@@ -249,16 +258,27 @@ test("uygulama Overview'da açılır; her menü satırının bir ekranı var", a
   for (const view of views.slice(0, -1)) assert.ok(app.includes(`view === "${view}" ? (`), view);
 });
 
+test("yazı: harf aralığı form öğelerine geçer, eş aralıklı yazıda sıfır (K-186)", async () => {
+  const base = await read("base.css");
+  assert.match(base, /letter-spacing: -0\.01em;/);
+  assert.match(base, /button, input, select, textarea \{ letter-spacing: inherit; \}/);
+  for (const [name, css] of await styles())
+    for (const [rule] of css.matchAll(/\{[^{}]*font-family: var\(--font-mono\)[^{}]*\}/g)) assert.match(rule, /letter-spacing: 0;/, `${name}: ${rule}`);
+});
+
 test("metin karakteri simge yok", async () => {
   const apps = await readFile(join(rendererDir, "screens", "AppsScreen.tsx"), "utf8");
   assert.doesNotMatch(apps, /◇/);
 });
 
-test("K-174, K-183: renkler, çizgisiz seçim ve içe çizilen anlık halka", async () => {
+test("K-174, K-186: renkler, çizgisiz seçim ve içe çizilen anlık halka", async () => {
   const tokens = await read("tokens.css");
-  for (const color of ["15141d","17161f","1E1C28","282636","302E40","F1F0F7","B5B3C4","A9A4FF","EFF1F4","E6EAF0","20242B","525D6B","145CA8"])
+  for (const color of ["0a0a0a","141414","1A1B1D","202124","292B2F","303237","F2F3F5","B4BAC4","99CEFF","7317ff","EFF1F4","E6EAF0","20242B","525D6B","145CA8"])
     assert.ok(tokens.includes("#" + color), color);
   assert.doesNotMatch(tokens, /--depth/);
+  // Koyu temanın grileri ve çizgileri nötr: mor ton yok (kullanıcı, 28 Aralık).
+  for (const [, r, g, b] of block(tokens, THEME_BLOCKS[0]!).matchAll(/rgb\((\d+) (\d+) (\d+)/g))
+    assert.ok(Math.max(+r!, +g!, +b!) - Math.min(+r!, +g!, +b!) <= 4, `rgb(${r} ${g} ${b})`);
   const focus = await read("focus.css");
   assert.match(focus, /outline-offset: -3px/);
   assert.match(focus, /box-shadow 140ms/);

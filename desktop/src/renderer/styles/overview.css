@@ -21,12 +21,12 @@
 .ov-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; }
 .ov-tile {
   display: grid; gap: 2px; min-width: 0; padding: 11px 12px 10px; font: inherit; color: inherit; text-align: left; cursor: pointer; text-shadow: none;
-  border: 0; background: var(--inner); box-shadow: 0 0 0 1px var(--line-soft); transition: background-color 150ms var(--ease-out);
+  border: 0; background: var(--inner); box-shadow: 0 0 0 1px var(--line-soft); transition: background-color var(--fade);
 }
 .ov-tile:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .ov-tile:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .ov-tile:hover { background-color: var(--control); }
-.ov-tile-head { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; font-weight: 500; color: var(--fg-dim); transition: color 150ms var(--ease-out); }
+.ov-tile-head { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; font-weight: 500; color: var(--fg-dim); transition: color var(--fade); }
 .ov-tile:hover .ov-tile-head { color: var(--fg); }
 .ov-tile-head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-tile-value { display: flex; align-items: baseline; gap: 5px; min-width: 0; font-size: 12px; color: var(--fg-faint); white-space: nowrap; }
@@ -70,7 +70,7 @@
 
 .ov-table th { height: 34px; padding: 0 12px; font-size: 12px; }
 .ov-table td { height: 44px; padding: 5px 12px; font-size: 13px; }
-.ov-table tbody tr { transition: background-color 150ms var(--ease-out); }
+.ov-table tbody tr { transition: background-color var(--fade); }
 .ov-table tbody tr:hover { background: var(--flat); }
 .ov-th { display: inline-flex; align-items: center; gap: 6px; }
 .ov-site { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; padding: 0; font: inherit; font-size: 13px; color: inherit; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; }
@@ -87,7 +87,7 @@
 .ov-last { display: inline-flex; align-items: center; gap: 8px; }
 .ov-last .cell-faint { font-size: 12px; }
 
-.ov-server { display: grid; grid-template-columns: minmax(0, 1.1fr) 150px minmax(0, 2fr) auto; align-items: center; gap: 14px; min-width: 0; min-height: 50px; padding: 6px 12px; font-size: 13px; transition: background-color 150ms var(--ease-out); }
+.ov-server { display: grid; grid-template-columns: minmax(0, 1.1fr) 150px minmax(0, 2fr) auto; align-items: center; gap: 14px; min-width: 0; min-height: 50px; padding: 6px 12px; font-size: 13px; transition: background-color var(--fade); }
 .ov-server:hover { background: var(--flat); }
 .ov-server + .ov-server { border-top: 1px solid var(--line-soft); }
 .ov-server .ov-badge, .ov-server > .btn { justify-self: start; }

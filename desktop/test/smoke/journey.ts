@@ -161,7 +161,7 @@ async function themeJourney(win: Page): Promise<void> {
   await railwayJourney(win, "light");
   await win.resize(1280, 820);
   await click(win, '[data-testid="theme-dark"]');
-  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(13, 12, 19)" && ${sheet} === "rgb(21, 20, 29)"`, "dark: solid frame, dark panel");
+  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(10, 10, 10)" && ${sheet} === "rgb(20, 20, 20)"`, "dark: solid frame, dark panel");
   await waitFor(win, `getComputedStyle(document.documentElement).colorScheme === "dark"`, "native dark controls");
 
   await evaluate(win, `window.dispatchEvent(new Event("blur"))`);

@@ -128,7 +128,7 @@ func TestMaterialAndLook(t *testing.T) {
 	if l := Look("dark", Accent); l.Background != (RGBA{}) || l.Scheme != "dark" {
 		t.Errorf("%+v", l)
 	}
-	if l := Look("dark", None); l.Background != (RGBA{0x0d, 0x0c, 0x13, 0xff}) {
+	if l := Look("dark", None); l.Background != (RGBA{0x0a, 0x0a, 0x0a, 0xff}) {
 		t.Errorf("%+v", l)
 	}
 	if l := Look("light", None); l.Background != (RGBA{0xed, 0xed, 0xf0, 0xff}) {

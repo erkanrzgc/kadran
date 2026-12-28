@@ -2,7 +2,7 @@
 .stage-head { min-width: 0; }
 .eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--warn); }
 .title { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; line-height: 30px; overflow-wrap: anywhere; }
-.title.mono { font-family: var(--font-mono); font-size: 20px; }
+.title.mono { font-family: var(--font-mono); letter-spacing: 0; font-size: 20px; }
 .meta { margin: 2px 0 0; color: var(--fg-faint); line-height: 1.5; overflow-wrap: anywhere; }
 .resource-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
 .resource-head > div { min-width: 0; }
@@ -74,7 +74,7 @@
 .table-empty { padding: 16px; text-align: center; color: var(--fg-faint); }
 .data-table .table-empty { white-space: normal; }
 .fp { font: inherit; color: inherit; text-align: left; background: transparent; border: 0; margin: -4px; padding: 4px; cursor: copy; text-decoration: underline dotted; }
-.outcome { font-family: var(--font-mono); font-size: 12px; }
+.outcome { font-family: var(--font-mono); letter-spacing: 0; font-size: 12px; }
 .audit-placeholder { text-align: center; color: var(--fg-faint); padding: 16px 8px; }
 
 /* Sonuç çubuğu */
@@ -143,7 +143,7 @@
 .provider-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 8px 4px 6px; font-weight: 400; color: var(--fg); border-radius: var(--radius-sm); cursor: pointer; }
 .provider-row[aria-selected="true"] { background: rgb(var(--ov) / 0.1); }
 .provider-kind { margin-left: auto; font-size: 12px; color: var(--fg-faint); }
-.kart { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color 110ms var(--ease-out); }
+.kart { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px; min-width: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color var(--fade); }
 .kart:hover { background-color: var(--control); }
 /* Çift çerçeveli kart: başlık ve alt satır dışta, içerik kendi yüzeyinde. Kartın tamamı açar. */
 .kart:has(> .kart-ic) { gap: 0; padding: 4px; transition: background-color var(--fade), box-shadow var(--fade); }
@@ -170,7 +170,7 @@
 .kart-alt { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: auto; color: var(--fg-dim); font-size: 12px; border-top: 1px solid var(--line-soft); min-width: 0; }
 .kart-alt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Eylemler yalnız üstüne gelince ya da klavye odağındayken. */
-.eylem { position: absolute; z-index: 1; top: 8px; right: 8px; display: flex; gap: 2px; opacity: 0; transition: opacity 130ms var(--ease-out); }
+.eylem { position: absolute; z-index: 1; top: 8px; right: 8px; display: flex; gap: 2px; opacity: 0; transition: opacity var(--fade); }
 .kart:hover .eylem { opacity: 1; }
 .kart:focus-within .eylem { opacity: 1; transition: none; }
 .icon-btn { width: 22px; height: 22px; display: grid; place-items: center; padding: 0; color: var(--fg-dim); background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; }

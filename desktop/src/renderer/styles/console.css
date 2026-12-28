@@ -30,7 +30,7 @@
 .console-block { flex: none; min-width: 0; background: var(--console-block); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line-soft); }
 .console-cmd { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 3px 4px 3px 10px; }
 .console-on { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-dim); user-select: none; }
-.console-line { min-height: 1.55em; font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.console-line { min-height: 1.55em; font-family: var(--font-mono); letter-spacing: 0; font-size: 12px; font-weight: var(--w-mono); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
 .console-line.is-echo { flex: 1; min-width: 0; font-size: 12.5px; }
 .console-line.is-err { color: var(--fg-dim); }
 .console-block[data-state="bad"] .is-err { color: var(--fg); }
@@ -58,11 +58,11 @@
 .console-empty > p { margin: 0 0 10px; }
 .console-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .console-suggest { display: flex; align-items: center; gap: 6px; flex: none; padding: 6px 6px 2px; overflow: hidden; }
-.console-chip { flex: none; height: 24px; padding: 0 10px; font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); color: var(--fg); background: var(--flat-on); border: 0; border-radius: 999px; cursor: pointer; transition: background-color var(--fade); }
+.console-chip { flex: none; height: 24px; padding: 0 10px; font-family: var(--font-mono); letter-spacing: 0; font-size: 12px; font-weight: var(--w-mono); color: var(--fg); background: var(--flat-on); border: 0; border-radius: 999px; cursor: pointer; transition: background-color var(--fade); }
 .console-chip:hover { background: rgb(var(--ov) / 0.18); }
 .console-tab { flex: none; margin-left: auto; padding: 0 6px; font-size: 12px; line-height: 18px; color: var(--fg-faint); border-radius: var(--radius-xs); box-shadow: 0 0 0 1px var(--line); }
 
-.console-prompt { display: flex; align-items: center; gap: 6px; height: 38px; flex: none; margin-top: 6px; padding: 0 12px; font-family: var(--font-mono); font-size: 12.5px; font-weight: var(--w-mono); background: var(--console-block); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--fade); }
+.console-prompt { display: flex; align-items: center; gap: 6px; height: 38px; flex: none; margin-top: 6px; padding: 0 12px; font-family: var(--font-mono); letter-spacing: 0; font-size: 12.5px; font-weight: var(--w-mono); background: var(--console-block); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--fade); }
 .console-ps { max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--fg-dim); white-space: nowrap; }
 .console-prompt.is-root .console-ps { color: var(--bad); }
 .console-input { flex: 1; min-width: 0; height: 100%; padding: 0 4px; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; text-shadow: inherit; caret-color: var(--focus); }

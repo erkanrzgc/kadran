@@ -4,7 +4,7 @@ import { bridge } from "../bridge.ts";
 import { AutoDeployMark, AutoDeployPanel } from "../components/AutoDeploy.tsx";
 import { AppForm } from "../components/AppForm.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
-import { LineIcon } from "../components/LineIcon.tsx";
+import { LineIcon, type LineIconName } from "../components/LineIcon.tsx";
 import { OperationDialog, type AppAction } from "../components/OperationDialog.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { readApp } from "../hooks/appHistory.ts";
@@ -21,6 +21,11 @@ import { deletePath, draftToSpec, editableUpdate, type AppDraft } from "../lib/m
 import type { AppDeletePayload, ManagedApp } from "../lib/types.ts";
 
 type Tab = "deployments" | "logs" | "configuration";
+const DETAIL_TABS: readonly { name: Tab; icon: LineIconName }[] = [
+  { name: "deployments", icon: "deploy" },
+  { name: "logs", icon: "list" },
+  { name: "configuration", icon: "settings" },
+];
 interface Message { key: string; params?: Params; detail?: string; output?: string; truncated?: boolean }
 
 interface AppsProps {
@@ -150,7 +155,7 @@ function AppDetail({ target, revision, appId, start, onBack, onDeleted }: { revi
           : <p role="status" className="meta">{t("resource.loading")}</p>}
         <div className="app-layout">
         <nav className="detail-tabs" aria-label={t("apps.tabs")}>
-          {(["deployments", "logs", "configuration"] as const).map((name) => <button type="button" className={tab === name ? "detail-tab is-active" : "detail-tab"} key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)} disabled={operation.pending} data-testid={`app-tab-${name}`}>{t(`apps.tab_${name}`)}</button>)}
+          {DETAIL_TABS.map(({ name, icon }) => <button type="button" className={tab === name ? "detail-tab is-active" : "detail-tab"} key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)} disabled={operation.pending} data-testid={`app-tab-${name}`}><LineIcon name={icon} />{t(`apps.tab_${name}`)}</button>)}
         </nav>
         <div className="app-content">{tab === "deployments" ? <section className="panel"><div className="panel-head"><h2 className="section-title">{t("apps.history")}</h2><RefreshButton disabled={operation.pending} onClick={() => void query.reload()} testId="app-detail-refresh" /></div><div className="well"><p className="scope-note" style={{ marginTop: 0 }}>{t("apps.build_status_note")}</p><div className="release-list">
           {query.data.releases.length === 0 ? <p className="meta">{t("apps.no_releases")}</p> : null}

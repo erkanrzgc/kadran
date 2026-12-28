@@ -13849,3 +13849,14 @@ yeni düğme.
 - **Kopya sınırı 1.024'ten 65.536 karaktere çıktı** (`guard.MaxCopy`). Daha uzun çıktının sonu, satır başından kopyalanır.
 - Varsayılan yükseklik 240'tan 340'a çıktı; kayıtta tam 240 duran değer hiç seçilmemiş sayılır. En küçük pencerede (520 px) panel 308'e
   iner ki gizli kart üstüne sığsın.
+
+## K-186 — Nötr koyu renkler ve ortak seçim ışığı (2026-12-28)
+
+Kullanıcı K-183'ün mor-lacivert tonunu beğenmedi ("eski rengine geri çevirelim"), ServerOS'un yerleşimini, düğmelerini ve seçim ışığını
+istedi. ServerOS AGPL-3.0: görünüşü örnek alınır, kodu, simgeleri ve görselleri alınmaz; buradaki her satır Kadran'ındır.
+
+- **Koyu tema yeniden nötr gri** (K-174'ün değerleri). Mor yalnız ana düğmede kalır. Grafik renkleri ve açık tema değişmedi.
+- **Seçilebilen her şey tek kurala bağlı:** menü, sekme, ayar bölümü, arama sonucu ve uygulama satırı zemini, yazıyı ve simgeyi birlikte
+  150 ms'de değiştirir (`--fade`). Önceden 110, 130 ve 150 ms karışıktı. Hiçbir şey kaymaz ve büyümez (kullanıcı, 6 Kasım).
+- **Yazı tipi aynı kaldı:** ikisi de Geist. Harf aralığı -0,01em oldu, eş aralıklı yazıda sıfır: sütunlar bozulmasın.
+- **Uygulama ayrıntısının bölümleri** solda sütun değil, üstte simgeli sekme.

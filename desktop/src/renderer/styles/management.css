@@ -1,6 +1,6 @@
 /* Uygulama, alarm, yedek ve onay ekranları. */
 .resource-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
-.resource-card { display: flex; flex-direction: column; padding: 4px; min-width: 0; color: var(--fg); text-align: left; cursor: pointer; font: inherit; border: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color 110ms var(--ease-out); text-shadow: inherit; }
+.resource-card { display: flex; flex-direction: column; padding: 4px; min-width: 0; color: var(--fg); text-align: left; cursor: pointer; font: inherit; border: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color var(--fade); text-shadow: inherit; }
 .resource-card:hover { background-color: var(--control); }
 .resource-card .kart-ic { overflow-wrap: anywhere; color: var(--fg-dim); }
 .resource-card-top { padding: 10px 10px 12px; display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
@@ -12,9 +12,10 @@
 .resource-empty h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
 .back-button { align-self: flex-start; }
 
-.app-layout { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; align-items: start; min-width: 0; }
-.detail-tabs { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.detail-tab { display: block; width: 100%; height: 32px; padding: 0 12px; text-align: left; color: var(--fg-dim); font: inherit; font-weight: 500; background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; text-shadow: inherit; }
+.app-layout { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* Sekmeler içeriğin üstünde yatay, simgeli; altlarındaki çizgi içerikten ayırır. */
+.detail-tabs { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+.detail-tab { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 10px; color: var(--fg-dim); font: inherit; font-weight: 500; background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; white-space: nowrap; }
 .detail-tab.is-active { color: var(--fg); background: var(--flat-on); }
 .detail-tab:hover:not(:disabled):not(.is-active) { color: var(--fg); background: var(--flat); }
 .detail-tab:disabled { opacity: 0.6; cursor: default; }
@@ -76,11 +77,6 @@
 .audit-detail .row { flex-wrap: wrap; }
 .audit-detail .row dd { max-width: 100%; }
 
-@media (width < 1050px) {
-  .app-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .detail-tabs { flex-direction: row; flex-wrap: wrap; }
-  .detail-tab { width: auto; }
-}
 @media (max-width: 820px) {
   .setup-steps { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .audit-table th, .audit-table td { padding: 7px 6px; }

@@ -29,15 +29,33 @@ async function channels(win: Page) {
   await prepared(win, "notify gmail", name);
 }
 
+const enter = (win: Page) => evaluate(win, `void ${q(INPUT)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);
+// Biten çalışmanın kimliği yeniden benimsenmez: her koşuya yenisi.
+const freshRun = () => Date.now().toString(16).padStart(16, "0");
+
+/** Elle yazılan `github disconnect` bitince açık sayfa GitHub durumunu yeniden okur. */
+async function typedDisconnect(win: Page, page: string) {
+  const run = freshRun();
+  await click(win, id("console-toggle"));
+  await withStubs(win, `{ ConsoleRun: () => () => "${run}", GitHubStatus: null }`, async () => {
+    await fill(win, INPUT, "github disconnect");
+    await enter(win);
+    await waitFor(win, `window.calls.some(([name]) => name === "ConsoleRun")`, "the typed line runs");
+    expect(!(await evaluate<boolean>(win, `window.calls.some(([name]) => name === "GitHubStatus")`)), `${page} read GitHub before the command finished`);
+    await evaluate(win, `void window.runtime.EventsEmit("console:done", { run: "${run}", exit: 0 })`);
+    await waitFor(win, `window.calls.some(([name]) => name === "GitHubStatus")`, `${page} reads GitHub again after a typed disconnect`);
+  });
+  await click(win, id("console-close"));
+}
+
 /** İstem gizliyse yanıt nokta görünür; düz istemde ve komut bitince yazı geri gelir. */
 async function hiddenAnswer(win: Page) {
-  // Biten çalışmanın kimliği yeniden benimsenmez: her koşuya yenisi.
-  const run = Date.now().toString(16).padStart(16, "0");
+  const run = freshRun();
   const emit = (event: string, data: object) => evaluate(win, `void window.runtime.EventsEmit(${JSON.stringify(event)}, ${JSON.stringify({ run, ...data })})`);
   await withStubs(win, `{ ConsoleRun: () => () => "${run}", ConsoleInput: () => () => null }`, async () => {
     await click(win, id(`integration-connect-gmail-${CONNECTED}`));
     await waitFor(win, `${q(INPUT)}?.value === "notify gmail"`, "the connect line");
-    await evaluate(win, `void ${q(INPUT)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);
+    await enter(win);
     await waitFor(win, `window.calls.some(([name]) => name === "ConsoleRun")`, "the line runs");
     await emit("console:input", { prompt: "Gmail address: ", secret: false });
     await waitFor(win, `${q(INPUT)}?.readOnly === false && ${q(INPUT)}.placeholder === "" && ${q(INPUT)}.type === "text"`, "a plain answer is visible");
@@ -58,6 +76,7 @@ export async function integrationsJourney(win: Page, theme: string) {
   await screenshot(win, `integrations-${theme}`);
   await channels(win);
   await hiddenAnswer(win);
+  await typedDisconnect(win, "Integrations");
   await withStubs(win, "{ GitHubStatus: null, Status: null }", async () => {
     await click(win, id("integrations-refresh"));
     await waitFor(win, `["GitHubStatus", "Status"].every((method) => window.calls.some(([name]) => name === method))`, "refresh reads GitHub and the channels again");
@@ -71,5 +90,6 @@ export async function integrationsJourney(win: Page, theme: string) {
   }
   await click(win, id(`integration-github-${OLD}`));
   await waitFor(win, q(id("screen-github")), "the server's GitHub page");
+  await typedDisconnect(win, "the GitHub page");
   await open(win);
 }

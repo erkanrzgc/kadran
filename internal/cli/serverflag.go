@@ -84,6 +84,9 @@ func expandServerFlag(args []string, load func() ([]servers.Server, error)) ([]s
 		return append(slices.Clone(rest), srv.Target), name, nil
 	}
 	if srv.Admin == "" {
+		if wantsHelp(rest) {
+			return rest, name, nil
+		}
 		return nil, "", &serverFlagError{msg: noAdminHint(srv, args[0])}
 	}
 	out := slices.Clone(rest[:at])
@@ -92,6 +95,19 @@ func expandServerFlag(args []string, load func() ([]servers.Server, error)) ([]s
 	}
 	out = append(out, rest[at:]...)
 	return append(out, srv.Admin), name, nil
+}
+
+// wantsHelp, komut yalnız yardımını mı yazacak; hedefsiz koşar, bağlanmaz.
+func wantsHelp(args []string) bool {
+	for _, a := range args {
+		switch a {
+		case "--":
+			return false
+		case "-h", "--h", "-help", "--help":
+			return true
+		}
+	}
+	return false
 }
 
 // takeServerFlag, args[1:]'de `--`a kadar -s, --s, -s=ad ve --s=ad'ı arar;

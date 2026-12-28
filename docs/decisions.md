@@ -665,7 +665,7 @@ gerçekten kullanıldı; testler `dialSSH`'ı iptal edilmeyen bağlamla
 ama istemci hâlâ bağlanamıyordu (4. hata). "Servis active" ile "istemci
 konuşabiliyor" farklı iddialar; doğrulama ikincisini ölçmeli.
 
-**Sonuç (46.225.95.35, Ubuntu 24.04, cx23/nbg1):**
+**Sonuç (<hetzner>, Ubuntu 24.04, cx23/nbg1):**
 
 ```
 panely status panely-client@<ip>        → tam çıktı, çıkış 0
@@ -5348,7 +5348,7 @@ aracın ürettiği metin) ve sunucunun sshd journal'ı.
 ```
 20:07:02Z  6f0f82d   alarm tespiti commit'lendi
 20:07:30Z            bin/panely.exe derlendi (yerel, Windows)
-20:12:46Z            ./bin/panely.exe alarms panely-client@46.225.95.35
+20:12:46Z            ./bin/panely.exe alarms panely-client@<hetzner>
                      → "etkin alarm yok", çıkış kodu 0
 20:12:49Z  sshd      Accepted publickey for panely-client
 20:15:05Z            aynı komut, etkin alarm varken
@@ -13938,8 +13938,8 @@ ayarlı iki kanalda "configuration error" ve "working", 400 saniyelik, bozuk, ya
 Railway Servers sayfasında kalıyor.
 
 - **Bildirim düğmeleri komutu konsola yazar**, Enter'a kullanıcı basar (K-175'in deseni). Komutlar yönetici sınıfında: ayar kapalıysa
-  konsol reddeder ve nedenini söyler. Anahtar arayüzün yazı kutusundan `kadran notify`ın istemine gider; geçmişe, çıktıya ve
-  diske yazılmaz.
+  konsol reddeder ve nedenini söyler. Anahtar arayüzün yazı kutusundan `kadran notify`ın istemine gider; bu bilgisayarda
+  geçmişe, çıktıya ve diske yazılmaz.
 - **Gizli istemde yazılan nokta görünür.** CLI istemi " (hidden): " ile bitirir, konsol bunu `secret` alanıyla arayüze söyler.
   Öncesinde konsoldaki bot anahtarı ve uygulama parolası yazılırken açık görünüyordu.
 - **Bilinmeyen durum bağlı ya da kapalı sayılmaz.** Eski, okunamayan ya da tanınmayan kayıtta satır "bilinmiyor" der ve bütün düğmeler durur.

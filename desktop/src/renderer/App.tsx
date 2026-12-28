@@ -419,7 +419,7 @@ export function App() {
                 ) : serverView === "apps" ? (
                   <AppsScreen revision={consoleRevisions[activeName ?? ""] ?? 0} key={`${server.state.target}:${deletedRevisions[activeName ?? ""] ?? 0}:${appPick}`} target={server.state.target} request={appRequest?.target === active ? appRequest : null} onStarted={appsStarted} />
                 ) : serverView === "github" ? (
-                  <GitHubScreen key={`${server.state.target}:${consoleRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} />
+                  <GitHubScreen key={`${server.state.target}:${consoleRevisions[activeName ?? ""] ?? 0}:${gitHubRevision}`} target={server.state.target} />
                 ) : serverView === "alarms" ? (
                   <AlarmsScreen key={server.state.target} target={server.state.target} />
                 ) : (

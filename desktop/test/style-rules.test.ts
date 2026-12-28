@@ -249,7 +249,7 @@ test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm logonun 
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
   assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName|soon/);
   const brand = rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf("<button"));
-  assert.ok(brand.indexOf("<BrandWordmark") < brand.indexOf('data-testid="rail-version"'));
+  assert.match(brand, /<BrandWordmark [\s\S]*data-testid="rail-version"/);
   assert.match(rail, /testId="nav-settings" \/>\s*<NavButton icon="help"[^\n]*testId="rail-help" \/>\s*<\/nav>\s*<\/aside>/);
 });
 

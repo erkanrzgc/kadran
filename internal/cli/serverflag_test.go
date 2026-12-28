@@ -52,6 +52,9 @@ func TestExpandServerFlag(t *testing.T) {
 		{"totp status -s gcp", "totp status " + gcpTarget},
 		{"notify telegram -s hetzner", "notify telegram root@203.0.113.10"},
 		{"notify test gmail -s gcp", "notify test -sudo gmail ops@198.51.100.7"},
+		// Yardım bağlanmaz: yönetici hedefi olmayan kayıtta da çıkar, hedef eklenmez.
+		{"notify gmail -h -s noadmin", "notify gmail -h"},
+		{"key add --help -s noadmin", "key add --help"},
 		{"status", "status"},
 		{"status hetzner", "status hetzner"},
 		{"status -- -s hetzner", "status -- -s hetzner"},
@@ -109,6 +112,7 @@ func TestExpandServerFlagErrors(t *testing.T) {
 		{"server list -s hetzner", true, "server"},
 		{"sidecar -s hetzner", true, "sidecar"},
 		{"bootstrap -s noadmin", false, "-admin"},
+		{"notify gmail -s noadmin -- -h", false, "-admin"},
 		{"status -s Hetzner", false, "hetzner"},
 		{"status -s hetz", false, "hetzner"},
 	} {

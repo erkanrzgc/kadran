@@ -17,7 +17,7 @@ test("only the server's fresh code request goes to the console", () => {
 });
 
 test("a typed sign-in change refreshes the card, other lines do not", () => {
-  for (const line of ["session policy 7d", "kadran session policy ssh", "totp enable", "totp disable"]) assert.equal(isSignInLine(line), true, line);
+  for (const line of ["session policy 7d", "session -s gcp policy 7d", "kadran session policy ssh", "totp enable", "totp disable"]) assert.equal(isSignInLine(line), true, line);
   for (const line of ["session", "totp status", "status", "app delete session"]) assert.equal(isSignInLine(line), false, line);
 });
 
@@ -34,6 +34,6 @@ test("signing in or out by hand restarts the live traffic", () => {
 });
 
 test("GitHub bağlantısını değiştiren satır Integrations sayfasını yeniler; okuyan satır yenilemez", () => {
-  for (const line of ["github disconnect", "kadran github connect", '"github" disconnect']) assert.equal(isGitHubLine(line), true, line);
-  for (const line of ["github status", "app show github", "notify gmail", ""]) assert.equal(isGitHubLine(line), false, line);
+  for (const line of ["github disconnect", "kadran github connect", '"github" disconnect', "github -s gcp disconnect", "github --s=gcp disconnect"]) assert.equal(isGitHubLine(line), true, line);
+  for (const line of ["github status", "github -s gcp status", "github -s=gcp status", "app show github", "notify gmail", ""]) assert.equal(isGitHubLine(line), false, line);
 });

@@ -14018,4 +14018,8 @@ ikilileri v0.27.0 yayınında zaten var; eksik olan bilinen bir kurulum yoluydu.
 
 Ölçülen: v0.27.0'ın gerçek dosyalarıyla iki mimaride imaj derlendi ve `kadran v0.27.0` yazdı, yaklaşık 40 MB. `winget validate` iki
 tanımı da kabul etti; sonradan yalnız en düşük Windows sürümü değişti. `brew install`, `brew test` ve
-`brew audit` Linux'ta (Homebrew 4.6.20, konteyner) geçti. Ölçülmeyen: Mac'te kurulum, ghcr.io'ya gönderme.
+`brew audit` Linux'ta (Homebrew 4.6.20, konteyner) geçti. Ölçülmeyen: Mac'te kurulum.
+
+**Canlı (2026-12-29, v0.28.0):** iş yayınla birlikte koştu ve `0.28.0` ile `latest`i koydu. Paket ilk gönderimde herkese açık geldi,
+girişsiz çekiliyor. Çekilen amd64 imajı ağsız ve salt okunur koşup `kadran v0.28.0` yazdı. `brew tap` + `brew install` + `brew test`
+GitHub'daki formülle Linux konteynerinde geçti.

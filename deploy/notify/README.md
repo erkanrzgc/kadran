@@ -51,6 +51,19 @@ message, is not sent to Telegram.
 
 ## Setup
 
+The short way, from your own computer (CLI v0.28 or newer, server upgraded to the same version):
+
+```bash
+kadran notify telegram root@your-server   # asks for the bot token, finds the chat by itself
+kadran notify gmail root@your-server      # asks for the address and a Google app password
+kadran notify test gmail root@your-server
+kadran notify off telegram root@your-server
+```
+
+Add `-sudo` for a user with passwordless sudo. The keys are typed at a hidden prompt and travel
+through ssh's standard input, never as an argument. A test message is sent first; if it fails,
+nothing on the server changes. The steps below do the same by hand.
+
 ### 1. Create a bot (in Telegram)
 
 1. Message **@BotFather** in Telegram → `/newbot` → give it a name.

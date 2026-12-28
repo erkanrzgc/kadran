@@ -13828,8 +13828,8 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
 ## K-185 — Integrations: bildirim kanalları, Gmail ve durum dosyası (2026-12-28)
 
 **İstek (kullanıcı):** dış hizmetler tek sayfada olsun; e-posta yerine Gmail; Vercel ve Railway bu sayfada durmasın. Tasarım
-`docs/specs/2026-12-28-integrations-design.md`, kullanıcı aynı gün onayladı. Bu kayıt birinci parçayı, göndericiyi anlatıyor; CLI komutları ve
-sayfa henüz yok.
+`docs/specs/2026-12-28-integrations-design.md`, kullanıcı aynı gün onayladı. Bu kayıt göndericiyi ve CLI komutlarını anlatıyor; sayfa
+henüz yok.
 
 **Kararlar:**
 - **Anahtarlar yönetici SSH'ıyla yazılacak**, kadrand onları görmeyecek (K-108'in kararı sürüyor) **(kullanıcı)**.
@@ -13840,6 +13840,9 @@ sayfa henüz yok.
   biter ve sebebi journal'a yazar.
 - **Gönderici her sunucuya kurulur**, zamanlayıcısı kapalı. Eskiden yalnız elle kurulmuş sunucuda vardı (GCP'de yoktu); kanalı bağlayan
   komut onu orada bulamazdı. K-138'in kuralı sürüyor: kurulum zamanlayıcıyı ne açar ne kapatır.
+- **Önce deneme mesajı, sonra dosya.** `kadran notify` yeni değerleri geçici dosyaya yazar, göndericiyi birimin kısıtlarıyla koşturur;
+  mesaj gitmezse eski dosya yerinde kalır. Dosyada yalnız o kanalın satırları değişir, `HEARTBEAT_*` ve öbür kanal korunur.
+- **Eski gönderici reddedilir** (`kanallar` sorusuna yanıt vermiyor): v0.27'ninki Gmail'i tanımadan Telegram'a deneme atıp "oldu" derdi.
 - **Gmail'in değerleri dar biçimle denetlenir** (16 küçük harf, düz e-posta adresi): curl'ün yapılandırmasına tırnak içinde giriyorlar,
   tırnak ya da satır sonu yeni bir curl seçeneği eklerdi. Hiçbiri argümana yazılmaz.
 
@@ -13851,6 +13854,8 @@ sayfa henüz yok.
 | `RuntimeDirectory` ile durum dosyası (systemd 255) | Olmadı: `DynamicUser` ile `/run/private` (0700) altında, başka kullanıcı "Permission denied" aldı |
 | `StandardOutput=file:/run/…` | Dosyayı systemd açıyor (root, 0644); başka kullanıcı okuyor, betik adıyla açıp yazamıyor. Koşular arasında kesilmiyor, bu yüzden satır hep 512 bayt |
 | Gerçek birim, bütün kısıtlarıyla, sahte anahtarlar | Telegram 401, Gmail "Login denied" (curl 67); durum `telegram:auth gmail:auth`; journal'da parola ve anahtar 0 kez |
+| `kadran notify`, gerçek CLI + ssh + systemd 255 (WSL) | Gerçek Google ve Telegram uydurma anahtarı reddetti, dosya oluşmadı. Sahte `curl` ile iki kanal bağlandı, denendi, tek tek kapandı: dosya 0600 root, zamanlayıcı ilk kanalla açıldı, sonuncuyla kapandı, journal'da gizli değer 0 |
+| `systemd-run -p "IPAddressDeny=localhost link-local multicast"` | Reddetti ("Failed to parse IP address prefix"): birim dosyasında geçerli olan satır komutta geçmiyor. Her ad ayrı `-p` ile veriliyor; bunu ancak bu koşu gösterdi |
 
 **Ölçülmedi:** gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor); kadrand'nin kendi kısıtları altından durum dosyası;
 GCP ve Hetzner'de yeni gönderici.

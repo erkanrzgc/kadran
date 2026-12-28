@@ -91,6 +91,8 @@ type cli struct {
 	now func() time.Time
 	// `key`: sunucudaki anahtar işlemleri (nil: gerçek ssh).
 	keys keyManager
+	// `notify`: bildirim kanalları (nil: gerçek ssh).
+	notify notifier
 	// TOTP oturum jetonları (Dir boş: kullanıcının yapılandırma dizini).
 	sessions client.SessionStore
 	// Kayıtlı sunucu listesi (Path boş: kullanıcının yapılandırma dizini).

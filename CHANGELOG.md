@@ -5,6 +5,12 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Alerts by Gmail as well as Telegram (K-185).** `kadran notify telegram|gmail root@server` asks for the keys at a hidden prompt, sends a
+  test message and only then saves them. `kadran notify test` and `off` do what they say. Gmail needs a Google app password, not your
+  account password. If one channel fails, the other still gets every alert. Upgrade the servers first.
+
 ## v0.27.0 — 2026-12-28
 
 A new look for the desktop app (K-183), and automatic deploys from a GitHub branch (K-182). Upgrade the servers to use automatic

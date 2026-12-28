@@ -134,7 +134,7 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Backups** | Hourly SQLite snapshots with a tested restore path. Optional [encrypted offsite copy](deploy/offsite/README.md) with `age` public-key encryption: the server cannot decrypt its own past backups |
 | **Volume backups** *(optional)* | Nightly, encrypted before anything leaves the unit. It can read every volume but has no network and no sockets. An archive restored from R2 on another machine matched the original file for file (owner, mode, checksum) |
 | **Alarms** | Heal exhausted, backup failed, proxy not reconciled, low disk. Edge-triggered and persisted, so a restart does not fire them again. `kadran alarms` and the journal |
-| **Alarm delivery** *(optional)* | Alarms, offsite failures and core-service crashes go to [Telegram](deploy/notify/README.md). The daemon still has no network and cannot read the bot token. A real alarm arrived within 34 s; a killed daemon was reported in 69 s while the site answered 937 of 937 requests |
+| **Alarm delivery** *(optional)* | Alarms, offsite failures and core-service crashes go to [Telegram or Gmail](deploy/notify/README.md). The daemon still has no network and cannot read the bot token. A real alarm arrived within 34 s; a killed daemon was reported in 69 s while the site answered 937 of 937 requests |
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
 | **Automatic deploys** | [Watch a GitHub branch](#automatic-deploys-from-github) for new commits without a workflow or webhook. Off by default. |
@@ -695,6 +695,17 @@ kadran github disconnect your-server
   `IPAddressDeny=`, `IPAddressAllow=`), then revoke the old token on GitHub. Private repositories
   also need `systemd-resolved`. The [guide](docs/guides/private-git.md#upgrading) has the
   messages.
+
+## Alerts on Telegram or Gmail
+
+```bash
+kadran notify telegram root@your-server   # or -sudo you@your-server
+kadran notify gmail root@your-server      # a Google app password, never your account password
+```
+
+Kadran sends a test message first and changes nothing on the server if it fails. Only root can read
+the keys on the server; the daemon never sees them (K-185). Details:
+[deploy/notify/README.md](deploy/notify/README.md).
 
 ## Continuous deployment
 

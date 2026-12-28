@@ -5,6 +5,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.24.0 — 2026-12-28
+
 Choose how long a sign-in lasts on each server (K-177). Upgrade the servers to use it; upgrading alone changes nothing.
 
 ### Added

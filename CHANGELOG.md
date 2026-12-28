@@ -7,9 +7,13 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Added
 
+- **An Integrations page (K-185).** One card each for GitHub, Telegram and Gmail, with one line per server: connected, not connected, or what
+  went wrong and when the last alert went out. The buttons write the command into the console, so your keys go straight to the server.
 - **Alerts by Gmail as well as Telegram (K-185).** `kadran notify telegram|gmail root@server` asks for the keys at a hidden prompt, sends a
   test message and only then saves them. `kadran notify test` and `off` do what they say. Gmail needs a Google app password, not your
   account password. If one channel fails, the other still gets every alert. Upgrade the servers first.
+- `kadran status` shows the state of each alert channel (K-185).
+- The console hides what you type when a command asks for a secret.
 - **Install the CLI with Homebrew** on macOS and Linux (K-187): `brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran`, then
   `brew install erkanrzgc/kadran/kadran`.
 - **A container image of the CLI** for amd64 and arm64, built from the release files (K-187).

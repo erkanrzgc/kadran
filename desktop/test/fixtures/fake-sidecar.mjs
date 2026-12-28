@@ -43,7 +43,12 @@ const template = load("audit-record.json");
 // `message` sabit sınıf adı, gerçek sebep `data`'dadır.
 const goldenError = load("sidecar-error.json");
 const rpcFail = (kind, data) => ({ error: { ...goldenError[kind], data } });
-const healthyStatus = { ...status, executor_reachable: true };
+// Bildirim durumu yeni sunucuda var (K-185); status.json eski sunucunun yanıtıdır.
+const notify = { report: "NOTIFY_REPORT_FRESH", checked_unix: "1790000000", channels: [
+  { name: "telegram", state: "NOTIFY_STATE_OK", last_sent_unix: "1790000000" },
+  { name: "gmail", state: "NOTIFY_STATE_AUTH", last_sent_unix: "0" },
+] };
+const healthyStatus = { ...status, executor_reachable: true, notify };
 const healthyVerify = { ...verify, executor_status: "CHAIN_STATUS_VALID" };
 
 export const LATEST = 1284;

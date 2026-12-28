@@ -117,6 +117,7 @@ FILES=(
     src/renderer/lib/management.ts
     src/renderer/components/settings/UpdateSettings.tsx
     src/renderer/lib/auto-deploy.ts
+    src/renderer/lib/integrations.ts
     src/renderer/lib/consoleSession.ts
     src/renderer/lib/consoleRedact.ts
     src/renderer/lib/consoleBuffer.ts
@@ -895,6 +896,14 @@ mutate_go internal/appearance/appearance.go "kapatılan ziyaretçi adresleri yen
     "s=s.replace('o[\"visitorIps\"] != false','o[\"visitorIps\"] != \"\"',1)"
 mutate_go internal/bridge/bridge.go "gizliyken de adres isteniyor" \
     "s=s.replace('\"include_visitors\": includeVisitors','\"include_visitors\": includeVisitors || true',1)"
+
+echo "== Integrations (K-185) =="
+mutate_in src/renderer/lib/integrations.ts "eski kayıttan bağlı kanal çıkıyor" \
+    "s=s.replace('raw.report !== \"NOTIFY_REPORT_FRESH\" || ','',1)"
+mutate_in src/renderer/lib/integrations.ts "tanınmayan durum bağlı görünüyor" \
+    "s=s.replace(': plain(\"unknown\");',': plain(\"ok\");',1)"
+mutate_in src/renderer/lib/consoleSession.ts "gizli yanıt ekranda görünüyor" \
+    "s=s.replace('inputSecret: event.data.secret','inputSecret: false',1)"
 
 echo "== Düğmeler (K-179) =="
 mutate_in src/renderer/components/settings/UpdateSettings.tsx "adsız düğme test edilmeden giriyor" \

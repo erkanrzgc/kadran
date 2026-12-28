@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 	"unicode/utf8"
+
+	"github.com/erkanrzgc/kadran/internal/cli"
 )
 
 // ── Çıktı birleştirici, istem okuyucu, gizli yazıcı ──────────────────
@@ -174,7 +177,8 @@ func (b *batcher) inputEvent() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.flushLocked()
-	b.emit(Event{Name: EventInput, Data: InputData{Run: b.run, Prompt: string(b.tail)}})
+	prompt := string(b.tail)
+	b.emit(Event{Name: EventInput, Data: InputData{Run: b.run, Prompt: prompt, Secret: strings.HasSuffix(prompt, cli.HiddenPrompt)}})
 }
 
 // resetTail: girdi teslim edildi; kullanıcının Enter'ı satırı bitirmiş sayılır.

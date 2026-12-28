@@ -3,8 +3,9 @@
  *
  *   node scripts/vendor-brands.mjs
  *
- * Çizimler CC0-1.0 (simple-icons); markalar sahiplerinindir. Yalnız sunucunun
- * ya da platformun NEREDE olduğunu göstermek için kullanılır.
+ * Çizimler CC0-1.0 (simple-icons); markalar sahiplerinindir. Yalnız bir
+ * sunucunun nerede durduğunu ya da hangi hizmete bağlandığını göstermek için
+ * kullanılır.
  *
  * AWS, Azure, IBM Cloud ve Oracle bilerek yok: simple-icons marka kuralları
  * yüzünden çıkardı. Eski sürümden alınmaz; onlar nötr sunucu simgesiyle görünür.
@@ -17,8 +18,8 @@ import { createHash } from "node:crypto";
 
 const VERSION = "16.42.0";
 const NAMES = [
-  "akamai", "alibabacloud", "contabo", "digitalocean", "exoscale", "github", "googlecloud", "hetzner", "hostinger", "infomaniak",
-  "ionos", "netcup", "ovh", "postgresql", "railway", "redis", "scaleway", "upcloud", "vercel", "vultr",
+  "akamai", "alibabacloud", "contabo", "digitalocean", "exoscale", "github", "gmail", "googlecloud", "hetzner", "hostinger", "infomaniak",
+  "ionos", "netcup", "ovh", "postgresql", "railway", "redis", "scaleway", "telegram", "upcloud", "vercel", "vultr",
 ];
 /** Hetzner'in çiziminde dolu kare var; zemini kart rozeti çizdiği için yalnız harf kalır. */
 const TRIM = { hetzner: ["M0 0v24h24V0H0zm4.602 4.025", "M4.602 4.025"] };

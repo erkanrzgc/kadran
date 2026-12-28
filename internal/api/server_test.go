@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -145,11 +148,57 @@ func TestGetSystemInfoReportsUnreachableExecutor(t *testing.T) {
 	if resp.GetExecutorReachable() {
 		t.Error("var olmayan executor erişilebilir bildirildi")
 	}
+	if resp.GetNotify() == nil {
+		t.Error("executor yokken bildirim durumu eksik")
+	}
 	if resp.GetDaemonVersion() != version.Version {
 		t.Errorf("sürüm = %q", resp.GetDaemonVersion())
 	}
 	if resp.GetRunningAsUser() == "" {
 		t.Error("çalışılan kullanıcı bildirilmedi")
+	}
+}
+
+func TestGetSystemInfoNotify(t *testing.T) {
+	_, db := newTestServer(t)
+	path := filepath.Join(t.TempDir(), "status")
+	fe := &fakeExec{}
+	srv, err := NewServer(ServerOptions{
+		Store: db, Executor: fe, NotifyStatusPath: path,
+		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{}, Redis: &fakeDatabases{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1700000000, 0)
+	srv.now = func() time.Time { return now }
+	read := func() *kadranv1.NotifyStatus {
+		t.Helper()
+		resp, err := srv.GetSystemInfo(t.Context(), &kadranv1.GetSystemInfoRequest{})
+		if err != nil || resp.GetExecutorReachable() != (fe.hostInfo != nil) {
+			t.Fatalf("yanıt = %v, hata = %v", resp, err)
+		}
+		return resp.GetNotify()
+	}
+	if got := read(); got.GetReport() != kadranv1.NotifyReport_NOTIFY_REPORT_MISSING {
+		t.Fatalf("dosya yok: %v", got)
+	}
+	data := fmt.Sprintf("%-511s\n", "v1 1700000000 gmail:auth:42")
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, host := range []*kadranv1.HostInfo{nil, {}} {
+		fe.hostInfo = host
+		got := read()
+		if got.GetReport() != kadranv1.NotifyReport_NOTIFY_REPORT_FRESH || got.GetCheckedUnix() != now.Unix() ||
+			len(got.GetChannels()) != 1 || got.Channels[0].GetName() != "gmail" ||
+			got.Channels[0].GetState() != kadranv1.NotifyState_NOTIFY_STATE_AUTH || got.Channels[0].GetLastSentUnix() != 42 {
+			t.Fatalf("kanal durumu: %v", got)
+		}
+	}
+	now = now.Add(6 * time.Minute)
+	if got := read(); got.GetReport() != kadranv1.NotifyReport_NOTIFY_REPORT_STALE || len(got.GetChannels()) != 0 {
+		t.Fatalf("eski durum: %v", got)
 	}
 }
 

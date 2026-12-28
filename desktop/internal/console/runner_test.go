@@ -357,8 +357,8 @@ func TestStdinPromptCarriesCurrentLine(t *testing.T) {
 		return cli.ExitOK
 	})
 	id := h.start("hetzner", "login")
-	if in := h.waitInput(id); in.Prompt != "6-digit code from the app: " {
-		t.Fatalf("istem %q", in.Prompt)
+	if in := h.waitInput(id); in.Prompt != "6-digit code from the app: " || in.Secret {
+		t.Fatalf("istem %+v", in)
 	}
 	if err := h.r.Input(id, "424242"); err != nil {
 		t.Fatal(err)

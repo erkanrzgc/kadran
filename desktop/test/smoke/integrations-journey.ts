@@ -1,0 +1,75 @@
+/** Integrations: durum satırları, düğmelerin yazdığı komutlar ve konsolda gizli yanıt (K-185). */
+import { click, evaluate, expect, fill, id, noHorizontalOverflow, prepared, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
+
+const CONNECTED = "fake@verifyfail";
+const OLD = "fake@test";
+const INPUT = id("console-input");
+
+async function open(win: Page) {
+  await click(win, id("rail-integrations"));
+  await waitFor(win, q(id("screen-integrations")), "Integrations page");
+}
+
+const row = (service: string, button: string) => `${q(id(`integration-${service}`))}?.querySelector('${id(button)}')?.closest(".integration-row")`;
+
+async function channels(win: Page) {
+  const telegram = row("telegram", `integration-channel-test-telegram-${CONNECTED}`);
+  await waitFor(win, `${telegram}?.dataset.state === "ok"`, "a working channel");
+  const name = await evaluate<string>(win, `${telegram}.querySelector(".integration-server").textContent`);
+  expect((await evaluate<string>(win, `${telegram}.textContent`)).includes("last alert"), "the working channel does not show its last alert");
+  expect((await text(win, id("integration-telegram"))).includes("Upgrade this server"), "an old server does not ask for an upgrade");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id(`integration-connect-telegram-${OLD}`))})`)), "an old server offers a command it does not know");
+  await click(win, id(`integration-channel-test-telegram-${CONNECTED}`));
+  await prepared(win, "notify test telegram", name);
+  await click(win, id(`integration-channel-off-telegram-${CONNECTED}`));
+  await prepared(win, "notify off telegram", name);
+  // Reddedilen anahtar: neden yazılı, yeniden bağlama açık.
+  expect((await evaluate<string>(win, `${row("gmail", `integration-connect-gmail-${CONNECTED}`)}.textContent`)).includes("Key refused"), "a refused key has no reason");
+  await click(win, id(`integration-connect-gmail-${CONNECTED}`));
+  await prepared(win, "notify gmail", name);
+}
+
+/** İstem gizliyse yanıt nokta görünür; düz istemde ve komut bitince yazı geri gelir. */
+async function hiddenAnswer(win: Page) {
+  // Biten çalışmanın kimliği yeniden benimsenmez: her koşuya yenisi.
+  const run = Date.now().toString(16).padStart(16, "0");
+  const emit = (event: string, data: object) => evaluate(win, `void window.runtime.EventsEmit(${JSON.stringify(event)}, ${JSON.stringify({ run, ...data })})`);
+  await withStubs(win, `{ ConsoleRun: () => () => "${run}", ConsoleInput: () => () => null }`, async () => {
+    await click(win, id(`integration-connect-gmail-${CONNECTED}`));
+    await waitFor(win, `${q(INPUT)}?.value === "notify gmail"`, "the connect line");
+    await evaluate(win, `void ${q(INPUT)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);
+    await waitFor(win, `window.calls.some(([name]) => name === "ConsoleRun")`, "the line runs");
+    await emit("console:input", { prompt: "Gmail address: ", secret: false });
+    await waitFor(win, `${q(INPUT)}?.readOnly === false && ${q(INPUT)}.placeholder === "" && ${q(INPUT)}.type === "text"`, "a plain answer is visible");
+    await emit("console:input", { prompt: "app password (hidden): ", secret: true });
+    await waitFor(win, `${q(INPUT)}?.type === "password"`, "a secret answer is hidden");
+    await fill(win, INPUT, "abcdefghijklmnop");
+    expect(!(await evaluate<string>(win, "document.body.innerText")).includes("abcdefghijklmnop"), "the secret answer is on the page");
+    await emit("console:done", { exit: 0 });
+    await waitFor(win, `${q(INPUT)}?.type === "text" && ${q(INPUT)}.value === ""`, "the prompt is plain again");
+  });
+  await click(win, id("console-close"));
+}
+
+export async function integrationsJourney(win: Page, theme: string) {
+  await open(win);
+  await waitFor(win, q(id(`integration-github-${OLD}`)), "GitHub state of a server");
+  await noHorizontalOverflow(win, `integrations ${theme}`);
+  await screenshot(win, `integrations-${theme}`);
+  await channels(win);
+  await hiddenAnswer(win);
+  await withStubs(win, "{ GitHubStatus: null, Status: null }", async () => {
+    await click(win, id("integrations-refresh"));
+    await waitFor(win, `["GitHubStatus", "Status"].every((method) => window.calls.some(([name]) => name === method))`, "refresh reads GitHub and the channels again");
+  });
+  for (const service of ["github", "telegram"]) {
+    await waitFor(win, q(id(`integration-login-${service}-fake@totp`)), "sign-in button");
+    await click(win, id(`integration-login-${service}-fake@totp`));
+    await waitFor(win, `${q(INPUT)}?.value === "login"`, `sign in from the ${service} card`);
+    await fill(win, INPUT, "");
+    await click(win, id("console-close"));
+  }
+  await click(win, id(`integration-github-${OLD}`));
+  await waitFor(win, q(id("screen-github")), "the server's GitHub page");
+  await open(win);
+}

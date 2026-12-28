@@ -41,6 +41,7 @@ import { DeploymentsScreen } from "./screens/DeploymentsScreen.tsx";
 import { DomainsScreen } from "./screens/DomainsScreen.tsx";
 import { FleetBackupsScreen } from "./screens/FleetBackupsScreen.tsx";
 import { FleetAlarms, FleetAudit } from "./screens/FleetLists.tsx";
+import { IntegrationsScreen } from "./screens/IntegrationsScreen.tsx";
 import { OverviewScreen } from "./screens/OverviewScreen.tsx";
 import { RailwayScreen } from "./screens/RailwayScreen.tsx";
 import { ServersScreen } from "./screens/ServersScreen.tsx";
@@ -78,7 +79,7 @@ export function App() {
     }),
   );
   const [version, setVersion] = useState<VersionPayload | null>(null);
-  const cards = useFleet(profiles, active === null);
+  const { cards, refresh: refreshCards } = useFleet(profiles, active === null);
   // Filo yoklaması etkin sunucunun düştüğünü görürse rozet "Healthy" kalmasın (R6).
   useFleetFollow(cards, server.state.target, server.refresh);
   // Odakta yeniden okuma düşerse aynı hata her pencere geçişinde yinelenmesin.
@@ -378,6 +379,8 @@ export function App() {
                 <DomainsScreen onApp={openApp} />
               ) : view === "backups" ? (
                 <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} />
+              ) : view === "integrations" ? (
+                <IntegrationsScreen profiles={profiles} cards={cards} onRefresh={refreshCards} revision={consoleRevision} prepare={(name, line) => prepare(name, line, false)} onGitHub={(target) => void openServer(target, "github")} onLogin={onLogin} />
               ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (

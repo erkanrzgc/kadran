@@ -40,7 +40,7 @@ export interface AppearanceBundle {
 /** Konsol olayları (Go: console.Runner; adlar ve alanlar runner.go'daki *Data türleri). */
 export type ConsoleEvent =
   | { name: "console:output"; data: { run: string; stream: "out" | "err"; data: string } }
-  | { name: "console:input"; data: { run: string; prompt: string } }
+  | { name: "console:input"; data: { run: string; prompt: string; secret: boolean } }
   | { name: "console:secret"; data: { run: string; data: string } }
   | { name: "console:done"; data: { run: string; exit: number } }
   | { name: "console:use"; data: { server: string } }

@@ -22,7 +22,7 @@ const ICONS = {
   clock: "clock-filled", lock: "lock-filled", alert: "danger-filled", info: "info-circle-filled", play: "play-filled", stop: "stop-filled", palette: "palette2-filled", home: "home-filled",
   plus: "plus-filled", close: "x", check: "check-filled", chevron: "chevron-down-filled", back: "chevron-left-filled", next: "chevron-right-filled", more: "more-h-filled",
   search: "search4-filled", refresh: "refresh-filled", rollback: "undo-filled", external: "export3-filled", copy: "copy-filled",
-  trash: "trash2-filled", edit: "edit2-filled", link: "link-filled", branch: "hierarchy-filled", list: "document-text-filled", machine: "plug2-filled",
+  trash: "trash2-filled", edit: "edit2-filled", link: "link-filled", branch: "hierarchy-filled", list: "document-text-filled", machine: "plug2-filled", plug: "plug-filled",
   user: "user-circle-filled", cpu: "cpu-filled", memory: "ram-filled", disk: "hard-drive-filled", box: "box-filled", hash: "hashtag-filled",
 };
 
@@ -76,6 +76,7 @@ const GLASS = {
   activity: ["pulse-fill", "19e97e53f5ef27fc826b29eeabb9204f2d439da24b53f389aac3c8ab03bf433f"],
   bell: ["bell-fill", "26437565edc7418a2c326a74078fb4519aa2316e84fcf1adefbdd1b2c89f4ac5"],
   shield: ["shield-check-fill", "16ebdabca38405206b1d36869ae74b0e9f69d34a23bc77d7cbe61dfa34bef1d7"],
+  plug: ["plugs-connected-fill", "0310a1554853763657b1d44f771c3a0f4322a2ff3ea1f0bf7cfefbc89dfc8c60"],
   settings: ["gear-six-fill", "dc303bf88571d9aa8d56c30d2630303aa7aba4ca21c21010be3549d6c17666ce"],
   search: ["magnifying-glass-bold", "b73e393b20bff0aaee96b9e325d0276fe1ab5fc81b5080633a95827bd14ebae6"],
   plus: ["plus-bold", "3d20a4b2e00657baeb922bed94f13fbfa288968b738991d047dd252cb64005d8"],

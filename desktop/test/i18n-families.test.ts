@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
+import { CHANNELS } from "../src/renderer/lib/integrations.ts";
 import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
 import { THEMES } from "../src/shared/appearance.ts";
@@ -58,6 +59,8 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "sites.${}": ["open", "responds", "error", "certificate_problem", "no_answer", "ok", "warn", "bad", "muted",
       "never", "inactive", "unknown", "outside_history", "failed", "stored"],
     "domains.${}": ["server", "elsewhere", "missing"],
+    "integrations.about.${}": ["github", ...CHANNELS],
+    "integrations.action.${}": ["connect", "test", "off"],
     "operation.${}_title": actions,
     "operation.${}_body": actions,
     "action.${}": actions,

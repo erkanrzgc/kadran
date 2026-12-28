@@ -19,6 +19,7 @@ import { applicationsJourney } from "./applications-journey.ts";
 import { recordClicks, unclicked } from "./button-inventory.ts";
 import { buttonsJourney } from "./buttons-journey.ts";
 import { databaseJourney } from "./databases-journey.ts";
+import { integrationsJourney } from "./integrations-journey.ts";
 import { overviewJourney } from "./overview-journey.ts";
 import { trafficJourney } from "./traffic-journey.ts";
 import { searchJourney } from "./search-journey.ts";
@@ -154,6 +155,7 @@ async function themeJourney(win: Page): Promise<void> {
   await databaseJourney(win, "light");
   await applicationsJourney(win, "light");
   await overviewJourney(win, "light");
+  await integrationsJourney(win, "light");
   await trafficJourney(win, "light");
   await vercelJourney(win, "light");
   await railwayJourney(win, "light");
@@ -765,6 +767,7 @@ export async function journey(win: Page): Promise<void> {
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow Vercel window");
   await applicationsJourney(win, "dark");
   await overviewJourney(win, "dark");
+  await integrationsJourney(win, "dark");
   await vercelJourney(win, "dark");
   await railwayJourney(win, "dark");
   await trafficJourney(win, "dark");

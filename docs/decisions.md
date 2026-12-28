@@ -13870,8 +13870,8 @@ yeni düğme.
 ## K-185 — Integrations: bildirim kanalları, Gmail ve durum dosyası (2026-12-28)
 
 **İstek (kullanıcı):** dış hizmetler tek sayfada olsun; e-posta yerine Gmail; Vercel ve Railway bu sayfada durmasın. Tasarım
-`docs/specs/2026-12-28-integrations-design.md`, kullanıcı aynı gün onayladı. Bu kayıt göndericiyi ve CLI komutlarını anlatıyor; sayfa
-henüz yok.
+`docs/specs/2026-12-28-integrations-design.md`, kullanıcı aynı gün onayladı. Bu kayıt göndericiyi, CLI komutlarını, durum
+alanını ve masaüstü sayfasını anlatıyor.
 
 **Kararlar:**
 - **Anahtarlar yönetici SSH'ıyla yazılacak**, kadrand onları görmeyecek (K-108'in kararı sürüyor) **(kullanıcı)**.
@@ -13911,10 +13911,43 @@ henüz yok.
 Bırakılanlar: kaybolan imleç "ilk koşu" sayılır (K-108'den beri; geçmişi topluca yollamamak için). Eski Panely göçü göndericiyi yalnız
 önceden kuruluysa taşır; sonraki `kadran bootstrap` her sunucuya kurar.
 
-**Ölçülmedi:** gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor); kadrand'nin kendi kısıtları altından durum dosyası;
-GCP ve Hetzner'de yeni gönderici.
+**Bildirim durumu (29 Aralık, parça 3a).** CLI ve masaüstü sunucu durumunu zaten `GetSystemInfo` ile alıyor.
+`notify` aynı yanıtta gelir. kadrand, executor'a sormadan önce yalnız `/run/kadran-notify.status` dosyasını okur.
+Böylece executor'a ulaşılamasa da durum gelir. Ek RPC, yeni yetki ve anahtar okuma gerekmez.
 
-**Testler:** `scripts/check-notify-channels.sh` (sahte curl ve journal, gerçek kod) ve `scripts/mutate-notifychannels.sh`.
+- Alan yoksa sunucu eskidir. `kadran status -json` çıktısında yol `system.notify`, masaüstünün `status` yanıtında `notify` olur.
+- `MISSING` dosya yok demektir. Bağlı kanal olmayabilir ya da gönderici çalışmıyor olabilir.
+- `FRESH` son beş dakika içindeki geçerli koşudur. Yalnız bu durumda kanallar verilir. `ok` koşu başarılı demektir,
+  o turda mesaj gitmiş olması gerekmez. `last_sent_unix` son başarılı teslimdir, sıfırsa kayıt yoktur.
+- `STALE` beş dakikadan eski koşudur. `checked_unix` hem güncel hem eski kayıtta koşu başlangıcıdır.
+  Gönderici bu zamanı teslimden önce alır. İki zaman da sunucu saatinden en fazla 30 saniye ileride olabilir.
+- `UNREADABLE` okunamayan veya biçimi bozuk kayıttır. `v1` için yalnız boşlukla doldurulmuş, LF dahil 512 baytlık
+  tek satır kabul edilir. Bozuk ya da eski satırdan çalışan kanal çıkarılmaz.
+
+**Gerçek birimlerle ölçüldü (29 Aralık, WSL, systemd 255).** `kadran-notify.service` satırı yazdı (root, 0644, 512 bayt); `kadrand.service` kendi
+kısıtlarıyla, `kadran` kullanıcısıyla okudu; `kadran status` ssh üzerinden gösterdi. Dosya yokken "no channel is connected…", biri bozuk
+ayarlı iki kanalda "configuration error" ve "working", 400 saniyelik, bozuk, yalnız root'un okuduğu ve simgesel bağ olan dosyada
+"status unknown" çıktı.
+
+**Integrations sayfası (parça 3b).** Kart hizmetin, satır sunucunun: GitHub, Telegram, Gmail. Çalışmayan hizmetin kartı yok; Vercel ve
+Railway Servers sayfasında kalıyor.
+
+- **Bildirim düğmeleri komutu konsola yazar**, Enter'a kullanıcı basar (K-175'in deseni). Komutlar yönetici sınıfında: ayar kapalıysa
+  konsol reddeder ve nedenini söyler. Masaüstü anahtarı görmez, saklamaz, yalnız `kadran notify`ın istemine iletir.
+- **Gizli istemde yazılan nokta görünür.** CLI istemi " (hidden): " ile bitirir, konsol bunu `secret` alanıyla arayüze söyler.
+  Öncesinde konsoldaki bot anahtarı ve uygulama parolası yazılırken açık görünüyordu.
+- **Bilinmeyen durum bağlı ya da kapalı sayılmaz.** Eski, okunamayan ya da tanınmayan kayıtta satır "bilinmiyor" der ve bütün düğmeler durur.
+- **Alan yoksa** sunucu yükseltilmeli yazar; tanımadığı komutun düğmesi çıkmaz.
+- Yenile düğmesi GitHub'ı ve sunucuların `status` yanıtını birlikte okur. Gönderici dakikada bir koştuğu için bağlanan kanal bir dakika
+  içinde görünür; sayfa bunu yazar.
+
+**Ölçülmeyenler** arasında gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor) ve GCP ile Hetzner'de
+yeni göndericinin çalışması var.
+
+**Testler:** `scripts/check-notify-channels.sh` (sahte curl ve journal, gerçek kod), `scripts/mutate-notifychannels.sh`,
+`internal/notifystatus`, `GetSystemInfo` ve CLI durum testleri; masaüstünde `test/integrations.test.ts` ve pencere yolculuğu
+(`test/smoke/integrations-journey.ts`: her düğme, gizli yanıt alanı). Mutantlar `mutate-notifystatus.sh`, `mutate-console.sh` ve
+`mutate-desktop.sh` içinde.
 
 ## K-186 — Nötr renkler, yeni sayfa düzeni ve Reicon simgeleri (2026-12-28)
 

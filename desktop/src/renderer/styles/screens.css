@@ -169,6 +169,15 @@
 .kart:has(> .kart-ic) > .kart-main::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-card); }
 .kart:has(> .kart-ic) > .kart-alt { padding: 9px 10px 7px; margin: 0; border: 0; }
 .kart:has(> .kart-ic) .btn { position: relative; z-index: 1; }
+.integrations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 16px; }
+.integration-card > .kart-bas { padding-right: 10px; }
+.integration-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
+.integration-row + .integration-row { padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.integration-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.integration-server { font-size: 13px; font-weight: 500; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.integration-state { display: flex; align-items: baseline; gap: 6px; color: var(--fg-dim); overflow-wrap: anywhere; }
+.integration-state .dot { flex: none; }
+.integration-actions { flex: none; display: flex; align-items: center; gap: 4px; }
 .kart-main { display: block; width: calc(100% + 8px); min-width: 0; margin: -4px; padding: 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; }
 .ikon { width: 30px; height: 30px; flex: none; display: grid; place-items: center; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line); border-radius: var(--radius); }
 .kart-text { display: block; min-width: 0; flex: 1; }

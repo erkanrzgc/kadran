@@ -48,6 +48,8 @@ export interface ConsoleSession {
   readonly finished: readonly FinishedRun[];
   /** Komut bir istem bekliyor (console:input). */
   readonly input: boolean;
+  /** İstem gizli bir değer istiyor: yanıt yazılırken nokta görünür. */
+  readonly inputSecret: boolean;
   /** Gizli çıktı kartı; kapalıyken null (boş dize değil). */
   readonly card: string | null;
   /** Kartı üreten çalışmanın kimliği; kart kapalıyken null. */
@@ -57,7 +59,7 @@ export interface ConsoleSession {
 }
 
 export function initialSession(): ConsoleSession {
-  return { buffer: emptyBuffer(), starting: false, run: null, runServer: null, echoLine: null, root: false, finished: [], input: false, card: null, cardRun: null, panelOpen: false };
+  return { buffer: emptyBuffer(), starting: false, run: null, runServer: null, echoLine: null, root: false, finished: [], input: false, inputSecret: false, card: null, cardRun: null, panelOpen: false };
 }
 
 /** Çalışma var ya da başlıyor: istem kilitli, sunucu sabit. */
@@ -171,7 +173,7 @@ export function applyEvent(s: ConsoleSession, event: ConsoleEvent, secretNote: s
     }
     case "console:input": {
       const owner = claim(s, event.data.run);
-      return owner ? { ...owner, input: true } : s;
+      return owner ? { ...owner, input: true, inputSecret: event.data.secret } : s;
     }
     case "console:secret": {
       const owner = claim(s, event.data.run);

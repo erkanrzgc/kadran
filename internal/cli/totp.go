@@ -135,7 +135,12 @@ func (c *cli) readLine() (string, error) {
 
 // prompt, stdin'den bir satır okur.
 func (c *cli) prompt(label string) (string, error) {
-	fmt.Fprintf(c.stderr, "%s: ", label)
+	return c.ask(label, ": ")
+}
+
+// ask, istemi label+end olarak yazar ve bir satır okur.
+func (c *cli) ask(label, end string) (string, error) {
+	fmt.Fprint(c.stderr, label+end)
 	line, err := c.readLine()
 	line = strings.TrimSpace(line)
 	if line != "" {

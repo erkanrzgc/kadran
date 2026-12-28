@@ -26,6 +26,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	"github.com/erkanrzgc/kadran/internal/hostmetrics"
+	"github.com/erkanrzgc/kadran/internal/notifystatus"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/pbconv"
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
@@ -53,10 +54,11 @@ type Server struct {
 	// githubMu, github.connected karsilastir-denetle-sakla adimini siralar.
 	githubMu   sync.Mutex
 	autoSerial sync.Mutex
-	// now, TOTP adımlarının ve jeton sürelerinin saati; testler sabitler.
-	now       func() time.Time
-	startedAt time.Time
-	runAsUser string
+	// now, TOTP adımları, jeton süreleri ve bildirim durumunun yaşı için saat.
+	now              func() time.Time
+	startedAt        time.Time
+	runAsUser        string
+	notifyStatusPath string
 }
 
 // Alarms, TOTP kilidinin ve kurtarma kodu kullanımının bildirildiği
@@ -155,6 +157,9 @@ type ServerOptions struct {
 	// İsteğe bağlı: hostun sayaçları. Nil ise hostmetrics.Default().
 	Host HostMetrics
 
+	// NotifyStatusPath, göndericinin anahtarsız durum dosyası (K-185).
+	NotifyStatusPath string
+
 	// İsteğe bağlı: istek sayaçları. Nil ise GetTraffic Unavailable döner.
 	Traffic Traffic
 
@@ -242,11 +247,12 @@ func NewServer(opts ServerOptions) (*Server, error) {
 			Databases: opts.Redis, action: "redis",
 			downAlarm: alarm.KindRedisDown, backupAlarm: alarm.KindRedisBackup,
 		},
-		alarms:    opts.Alarms,
-		git:       opts.Git,
-		now:       time.Now,
-		startedAt: time.Now(),
-		runAsUser: runAs,
+		alarms:           opts.Alarms,
+		git:              opts.Git,
+		now:              time.Now,
+		startedAt:        time.Now(),
+		runAsUser:        runAs,
+		notifyStatusPath: opts.NotifyStatusPath,
 	}, nil
 }
 
@@ -318,6 +324,7 @@ func (s *Server) GetSystemInfo(ctx context.Context, _ *kadranv1.GetSystemInfoReq
 		DaemonVersion:       version.Version,
 		DaemonUptimeSeconds: int64(time.Since(s.startedAt).Seconds()),
 		RunningAsUser:       s.runAsUser,
+		Notify:              notifystatus.Read(s.notifyStatusPath, s.now()),
 	}
 	if h, err := os.Hostname(); err == nil {
 		resp.Hostname = h

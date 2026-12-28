@@ -45,10 +45,12 @@ type OutputData struct {
 }
 
 // InputData, console:input: komut stdin okumak istiyor. Prompt, satır sonu
-// gelmemiş son çıktı satırıdır (CLI istemi ya da yazılı onay istemi).
+// gelmemiş son çıktı satırıdır (CLI istemi ya da yazılı onay istemi). Secret,
+// yanıtın yazılırken gösterilmeyeceğini söyler (cli.HiddenPrompt).
 type InputData struct {
 	Run    string `json:"run"`
 	Prompt string `json:"prompt"`
+	Secret bool   `json:"secret"`
 }
 
 // SecretData, console:secret: gizli çıktı kartına giden metin (Tasarım 6a).

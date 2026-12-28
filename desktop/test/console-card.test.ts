@@ -36,11 +36,18 @@ const T0 = 1_000_000;
 const out = (run: string, data: string, stream: "out" | "err" = "out"): ConsoleEvent => ({ name: "console:output", data: { run, stream, data } });
 const secret = (run: string, data: string): ConsoleEvent => ({ name: "console:secret", data: { run, data } });
 const done = (run: string, exit: number): ConsoleEvent => ({ name: "console:done", data: { run, exit } });
-const input = (run: string, prompt: string): ConsoleEvent => ({ name: "console:input", data: { run, prompt } });
+const input = (run: string, prompt: string, secret = false): ConsoleEvent => ({ name: "console:input", data: { run, prompt, secret } });
 const apply = (s: ConsoleSession, e: ConsoleEvent): ConsoleSession => applyEvent(s, e, NOTE, T0);
 const allText = (s: ConsoleSession): string => s.buffer.lines.map((l) => l.text).join("\n");
 
 const running = (server = "hetzner", line = "status"): ConsoleSession => started(begin(setPanelOpen(initialSession(), true), server, line, T0), RUN);
+
+test("a hidden prompt hides the answer, the next plain prompt does not", () => {
+  const hidden = apply(running("hetzner", "notify gmail"), input(RUN, "app password (hidden): ", true));
+  assert.deepEqual([hidden.input, hidden.inputSecret], [true, true]);
+  const plain = apply(hidden, input(RUN, "Gmail address: "));
+  assert.deepEqual([plain.input, plain.inputSecret], [true, false]);
+});
 
 test("panel close keeps run, closes card", () => {
   let s = apply(running(), secret(RUN, "KOD-1234"));

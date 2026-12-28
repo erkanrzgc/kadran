@@ -12,7 +12,9 @@
 #   - Dil dosyaları: Türkçesi eksik ekran ya da İngilizcede Türkçe.
 #
 # İki ölçüm: arayüz (TypeScript, npm test) ve masaüstünün Go paketleri
-# (go test ./internal/...). İkisi de birim düzeyinde; pencere açılmıyor.
+# (go test ./internal/...). İkisi de birim düzeyinde; pencere açılmıyor. Tek
+# koşuda 26 dakika sürüyorlardı (28 Aralık), bu yüzden ayrı işlerde koşarlar:
+# bu betik arayüzü, mutate-desktop-go.sh aynı dosyanın Go mutantlarını ölçer.
 # Düzenek diğer betiklerle aynı: tek eşleşme şartı (K-127), yeşil taban
 # şartı, derleme kapısı (K-096).
 #
@@ -21,7 +23,13 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../desktop"
 
-if [ ! -d node_modules ]; then
+OLCUM="${KADRAN_MUTASYON:-ts}"
+case "$OLCUM" in
+    ts | go) ;;
+    *) echo "!! KADRAN_MUTASYON ts ya da go olmalı — ölçüm YAPILMADI"; exit 1 ;;
+esac
+
+if [ "$OLCUM" = ts ] && [ ! -d node_modules ]; then
     echo "!! desktop/node_modules yok — önce 'npm ci'. Ölçüm YAPILMADI"
     exit 1
 fi
@@ -95,6 +103,7 @@ compiles() { npx tsc --noEmit >/dev/null 2>&1 && npx tsc --noEmit -p tsconfig.re
 tests_pass() { node --test --test-timeout=120000 "test/*.test.ts" >/dev/null 2>&1; }
 
 fail=0
+olculen=0
 
 go_compiles() { go vet ./internal/... >/dev/null 2>&1; }
 go_tests_pass() { go test -count=1 -timeout 120s ./internal/... >/dev/null 2>&1; }
@@ -106,6 +115,8 @@ mutate_go() { HARNESS=go mutate "$@"; }
 
 mutate() {
     local file="$1" name="$2" expr="$3"
+    [ "$HARNESS" = "$OLCUM" ] || return 0
+    olculen=$((olculen + 1))
     restore
     if ! python -c "
 import io,sys
@@ -151,7 +162,8 @@ io.open(p,'w',encoding='utf-8',newline='\n').write(s)
 }
 
 # Taban YEŞİL olmalı: kırmızı bir taban her mutantı "yakalandı" gösterirdi.
-if ! compiles || ! tests_pass || ! go_compiles || ! go_tests_pass; then
+if [ "$OLCUM" = ts ]; then taban() { compiles && tests_pass; }; else taban() { go_compiles && go_tests_pass; }; fi
+if ! taban; then
     echo "!! TABAN KIRMIZI: mutasyonsuz kodda derleme ya da testler düşüyor — ölçüm YAPILMADI"
     exit 1
 fi
@@ -588,4 +600,8 @@ if [ "$fail" -ne 0 ]; then
     echo "SONUÇ: en az bir mutant yakalanmadı ya da ölçülemedi."
     exit 1
 fi
-echo "Bütün mutasyonlar yakalandı."
+if [ "$olculen" -eq 0 ]; then
+    echo "!! Hiç mutant ölçülmedi"
+    exit 1
+fi
+echo "Bütün mutasyonlar yakalandı ($OLCUM: $olculen)."

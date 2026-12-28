@@ -714,13 +714,13 @@ jobs:
           echo "mutate_sh=$(printf '%s\n' $secilen | grep '\.sh$' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
           echo "mutate_ps1=$(printf '%s\n' $secilen | grep '\.ps1$' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
 
-      # K-164: seçilen betikler en çok beş işe bölünür (scripts/mutation-shard.sh).
+      # K-164: seçilen betikler en çok sekiz işe bölünür (scripts/mutation-shard.sh).
       # Birleşim burada parçalayıcıdan BAĞIMSIZ denetleniyor: hiçbir parçaya
       # girmeyen betik koşmaz ve iş yeşil kalırdı.
       - id: shard
         env:
           SECILEN: ${{ steps.diff.outputs.mutate_sh }}
-          PARCA: "5"
+          PARCA: "8"
         run: |
           set -euo pipefail
           parcalar="$(printf '%s\n' $SECILEN | bash scripts/mutation-shard.sh "$PARCA")"
@@ -777,7 +777,7 @@ jobs:
   # yalnız değişikliğin seçtikleri koşar; tamamı gecelik ve elle tetiklenince
   # (sürüm öncesi) koşar.
   #
-  # K-164: seçilenler en çok beş paralel işe bölünüyor (`changes` işi, süreye
+  # K-164: seçilenler en çok sekiz paralel işe bölünüyor (`changes` işi, süreye
   # göre). Kurulum ve kapılar her parçada AYNI; hiçbiri koşullu değil.
   # fail-fast kapalı: kırmızı bir parça ötekilerin sonucunu gizlemesin.
   mutation:
@@ -801,8 +801,9 @@ jobs:
         with:
           python-version: '3.x'
 
-      # mutate-desktop.sh arayüz testlerini node ile, masaüstünün Go
-      # paketlerini go test ile koşuyor (K-165); pencere açılmıyor.
+      # mutate-desktop.sh arayüz testlerini node ile, mutate-desktop-go.sh
+      # masaüstünün Go paketlerini go test ile koşuyor (K-165); pencere
+      # açılmıyor.
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

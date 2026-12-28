@@ -30,14 +30,19 @@ func readRendererBridge() (string, error) {
 	return string(body), err
 }
 
+// K-179 ilk parça yalnız Go tarafı. Arayüz çağrıları eklendikçe Whitelist'e taşı.
+var fleetMethods = []string{"AppsOverview", "CheckSite", "ClearFleet", "FleetEnabled", "FleetSnapshot", "OpenApp", "SetFleetEnabled"}
+
 func TestExportedMethodsAreExactlyTheWhitelist(t *testing.T) {
 	typ := reflect.TypeOf(&Bridge{})
 	var got []string
 	for i := range typ.NumMethod() {
 		got = append(got, typ.Method(i).Name)
 	}
-	if !slices.Equal(got, Whitelist) {
-		t.Fatalf("arayüze açılan yöntemler değişti:\n got %v\nwant %v", got, Whitelist)
+	want := slices.Concat(Whitelist, fleetMethods)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Fatalf("arayüze açılan yöntemler değişti:\n got %v\nwant %v", got, want)
 	}
 }
 

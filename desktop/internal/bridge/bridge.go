@@ -71,6 +71,7 @@ type Deps struct {
 
 // Bridge, arayüzün çağırabildiği yöntemler.
 type Bridge struct {
+	fleet    fleetPage
 	deps     Deps
 	sites    sitePage
 	services servicePage
@@ -90,7 +91,7 @@ type Bridge struct {
 
 // New, köprüyü kurar.
 func New(deps Deps) *Bridge {
-	return &Bridge{deps: deps, active: map[string]bool{}}
+	return &Bridge{fleet: newFleet(deps.Settings.Dir), deps: deps, active: map[string]bool{}}
 }
 
 func (b *Bridge) warn(message string) {

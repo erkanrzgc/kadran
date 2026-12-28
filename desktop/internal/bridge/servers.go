@@ -134,5 +134,21 @@ func (b *Bridge) RemoveServer(target string) ([]Profile, error) {
 	if err != nil {
 		return nil, err
 	}
-	return b.runServers("servers.remove", map[string]any{"target": t})
+	p := &b.fleet
+	p.Lock()
+	defer p.Unlock()
+	profiles, e := b.runServers("servers.remove", map[string]any{"target": t})
+	if e != nil {
+		return nil, e
+	}
+	delete(p.domains, t)
+	for k := range p.pending {
+		if k.target == t {
+			delete(p.pending, k)
+		}
+	}
+	if e = p.store.Remove(t); e != nil {
+		b.warn("Could not remove the last known list.")
+	}
+	return profiles, nil
 }

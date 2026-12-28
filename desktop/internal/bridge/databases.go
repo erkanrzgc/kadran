@@ -10,7 +10,7 @@ func (b *Bridge) DatabasesList(target string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return b.dispatch("databases.list", map[string]any{"target": t})
+	return b.readFleet(t, "databases.list")
 }
 
 // SessionStatus, sunucunun oturum seçeneği (K-177).

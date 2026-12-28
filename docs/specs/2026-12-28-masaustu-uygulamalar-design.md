@@ -83,6 +83,12 @@ açık olmadığı için girişsizken yalnız son görülen durum yazar.
 - Vercel ve Railway kenar çubuğuna konmaz (kullanıcı kararı, K-176).
 - İçi hazır olmayan sayfanın satırı eklenmez: Deployments, Domains ve Backups kendi işleriyle gelir.
 
+## Vercel ve Railway kartları (kullanıcı isteği, 28 Aralık)
+
+Servers sayfasında sunucu kartlarıyla aynı görünür: durum noktası, sağ altta sürüm yerine son yayının zamanı, ölçerlerin yerinde
+site başına bir satır (ad ve son yayının durumu; en çok üç, fazlası "+2"). "Not a server:" yazısı kalkar, yerine "Hosting platform" yazar.
+Açılınca üstte sunucular gibi sekmesi olur. Kenar çubuğuna konmaz. CPU ve bellek uydurulmaz: verisi okunmuyorsa ölçer yok.
+
 ## Veri
 
 - Sunucuya yeni RPC yok, sunucu yükseltmesi gerekmez.

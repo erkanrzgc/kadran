@@ -126,7 +126,7 @@ func (b *Bridge) AlarmsList(target string) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return b.dispatch("alarms.list", map[string]any{"target": t})
+	return b.readFleet(t, "alarms.list")
 }
 
 // BackupsList, alınmış yedekler.

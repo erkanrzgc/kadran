@@ -99,7 +99,7 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 	if method == "databases.backups" && (!desktopAppID.MatchString(p.AppID) || (p.Engine != "db" && p.Engine != "redis")) {
 		return p, errors.New("invalid database parameters")
 	}
-	if method != "apps.list" && method != "apps.create" && strings.HasPrefix(method, "apps.") && !desktopAppID.MatchString(p.AppID) {
+	if method != "apps.overview" && method != "apps.list" && method != "apps.create" && strings.HasPrefix(method, "apps.") && !desktopAppID.MatchString(p.AppID) {
 		return p, errors.New("invalid app_id")
 	}
 	if method == "apps.deploy" && p.Ref != "" && !desktopRef.MatchString(p.Ref) {
@@ -159,6 +159,8 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			return listDatabases(ctx, rpc)
 		case "databases.backups":
 			return listDatabaseBackups(ctx, rpc, p)
+		case "apps.overview":
+			return appsOverview(ctx, rpc)
 		case "apps.list":
 			resp, err := rpc.ListApps(ctx, &kadranv1.ListAppsRequest{})
 			if err != nil {

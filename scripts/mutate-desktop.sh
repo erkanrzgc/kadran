@@ -696,6 +696,16 @@ mutate_in src/renderer/lib/applications.ts "saklanan satır canlı gibi yeşil" 
     "s=s.replace('  if (row.locked || row.seen) return \"muted\";\\n','',1)"
 mutate_in src/renderer/lib/applications.ts "okunamayan satırın sitesi ölçülüyor" \
     "s=s.replace('!!app?.domain && (!current || !!fresh)','!!app?.domain',1)"
+mutate_in src/renderer/lib/applications.ts "canlı sürüm değişince eski geri alma onayı geçerli" \
+    "s=s.replace('JSON.stringify([row.state, row.live]) : null','row.state : null',1)"
+mutate_in src/renderer/lib/applications.ts "dal değişince eski yayın onayı geçerli" \
+    "s=s.replace('return JSON.stringify([row.app.repository, row.app.branch]);','return row.name;',1)"
+mutate_in src/renderer/lib/applications.ts "okunamayan uygulamada onay kutusu açık kalıyor" \
+    "s=s.replace('row.state === \"failed\" || !row.app','!row.app',1)"
+mutate_in src/renderer/lib/applications.ts "kurulu olmayan aracın boş listesi okuma sayılıyor" \
+    "s=s.replace('return installed && read.error === null','return (installed || !installed) && read.error === null',1)"
+mutate_in src/renderer/lib/applications.ts "araç aranırken \"her şey yolunda\"" \
+    "s=s.replace('p.installed === null || (p.loading','(p.loading',1)"
 mutate_in src/renderer/lib/fleet.ts "durum okunamayınca uygulama listesi atılıyor" \
     "s=s.replace('? { apps: apps.value }','? (status.status === \"fulfilled\" ? { apps: apps.value } : {})',1)"
 mutate_in src/renderer/lib/fleet.ts "okunamayan durum hatasız görünüyor" \

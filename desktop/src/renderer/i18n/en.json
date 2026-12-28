@@ -36,6 +36,7 @@
   "sites.deployed": "Deployment succeeded",
   "sites.rolledBack": "Rollback completed",
   "sites.changeFailed": "Could not confirm the result. Check the deployment history.",
+  "sites.changed": "The application changed while you were confirming. Check it and try again.",
   "sites.warn": "Needs attention",
   "sites.bad": "Problem",
   "sites.ok": "Healthy",

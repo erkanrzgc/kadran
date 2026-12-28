@@ -11,6 +11,35 @@ const search = async (win: Page, query: string) => {
 };
 
 /** Ctrl+K: açılır, bulur, klavye ve fareyle gider, Esc ile bir şey yapmadan kapanır. */
+/** "Yeni uygulama" isteği, sunucuya bağlanılırken: vazgeçilirse geri gelmez, vazgeçilmezse kaybolmaz. */
+async function requestWhileConnecting(win: Page): Promise<void> {
+  const tab = id("tab-fake@slow");
+  const open = id("tab-open-fake@slow");
+  const cases: [string, () => Promise<void>, boolean][] = [
+    ["another page", () => click(win, id("rail-overview")), false],
+    ["another page of that server", () => click(win, id("nav-status")), false],
+    ["the tab that is already open", () => click(win, open), true],
+  ];
+  for (const [step, leave, kept] of cases) {
+    await click(win, id("rail-overview"));
+    await evaluate(win, `(() => {
+      const go = window.go.bridge.Bridge, read = go.Status, held = [];
+      go.Status = async (target, ...rest) => { if (target === "fake@slow") await new Promise((done) => held.push(done)); return read(target, ...rest); };
+      window.freeConnect = () => { go.Status = read; held.forEach((done) => done()); delete window.freeConnect; };
+    })()`);
+    await search(win, "new application on slow");
+    await click(win, id("search-action:new_app:fake@slow"));
+    await waitFor(win, q(id("server-loading")), "connecting to the slow server");
+    await leave();
+    await evaluate(win, "window.freeConnect()");
+    await click(win, open);
+    await waitFor(win, `${q(tab)}?.classList.contains("is-on") && ${q(id("nav-apps"))}`, `the slow server's pages after ${step}`);
+    await click(win, id("nav-apps"));
+    await waitFor(win, q(id(kept ? "app-form" : "app-new")), `the slow server's applications after ${step}`);
+    expect((await evaluate<boolean>(win, `Boolean(${q(id("app-form"))})`)) === kept, `${step}: ${kept ? "the request was lost" : "an abandoned request opened the form"}`);
+  }
+}
+
 export async function searchJourney(win: Page): Promise<void> {
   await click(win, id("rail-overview"));
   await click(win, id("search-open"));
@@ -67,16 +96,7 @@ export async function searchJourney(win: Page): Promise<void> {
   await search(win, "new application on fake");
   await click(win, id("search-action:new_app:fake@test"));
   await waitFor(win, q(id("app-form")), "New application opens the form on the open page");
-  // Bağlanırken vazgeçilen istek, sunucu sonra açılınca geri gelmez.
-  await search(win, "new application on slow");
-  await click(win, id("search-action:new_app:fake@slow"));
-  await click(win, id("rail-overview"));
-  await search(win, "slow");
-  await click(win, id("search-server:fake@slow"));
-  await waitFor(win, `${q(id("tab-fake@slow"))}?.classList.contains("is-on") && ${q(id("nav-apps"))}`, "the slow server opens");
-  await click(win, id("nav-apps"));
-  await waitFor(win, q(id("app-new")), "the slow server's applications");
-  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("app-form"))})`)), "an abandoned request opened the form");
+  await requestWhileConnecting(win);
   await search(win, "new application on fake");
   await click(win, id("search-action:new_app:fake@test"));
   await waitFor(win, q(id("app-form")), "the form after the slow server");

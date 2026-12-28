@@ -104,6 +104,29 @@ export function serverRows(profile: Profile, apps: OverviewApp[] | null, snapsho
   });
 }
 
+/**
+ * Onayın dayandığı bilgi: yayında depo ve dal, geri almada canlı sürüm. Kutu
+ * açıkken değişirse onay geçersizdir. null: işlem bu satırda yapılamaz.
+ */
+export function operationBasis(row: Row, action: "deploy" | "rollback"): string | null {
+  if (row.locked || row.seen || row.state === "failed" || !row.app) return null;
+  if (action === "deploy") return JSON.stringify([row.app.repository, row.app.branch]);
+  return row.state === "live" || row.state === "outside_history" ? JSON.stringify([row.state, row.live]) : null;
+}
+
+/**
+ * Platform listesinin gösterilecek hâli: yenilenirken son başarılı okuma, hata
+ * gelince boş. Araç kurulu değilken dönen boş liste okuma sayılmaz.
+ */
+export function lastRead<T>(previous: T | null, installed: boolean, read: { data: T | null; error: string | null }): T | null {
+  return installed && read.error === null ? read.data ?? previous : null;
+}
+
+/** Hiç okunmamış bir yer var mı? Varken "sorun yok" denemez. `installed` null: araca henüz bakılmadı. */
+export function hasUnread(targets: readonly string[], servers: { has(target: string): boolean }, platforms: readonly { installed: boolean | null; loading: boolean; last: unknown }[]): boolean {
+  return targets.some(target => !servers.has(target)) || platforms.some(p => p.installed === null || (p.loading && p.last === null));
+}
+
 export function vercelRows(projects: Project[]): Row[] {
   return projects.map(({ name, address, production: d }) => ({
     key: JSON.stringify(["vercel", name]), place: "vercel", label: PLATFORMS.vercel.name,

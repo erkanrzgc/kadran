@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bridge, type Profile } from "../bridge.ts";
-import { linksFor, railwayRows, serverBatch, serverRows, vercelRows, type FleetSnapshot, type Link, type OverviewApp } from "../lib/applications.ts";
+import { hasUnread, lastRead, linksFor, railwayRows, serverBatch, serverRows, vercelRows, type FleetSnapshot, type Link, type OverviewApp } from "../lib/applications.ts";
 import { errorText } from "../lib/errors.ts";
 import { classifyFailure, type FleetCard } from "../lib/fleet.ts";
 import { Operations } from "../lib/operations.ts";
-import type { Platform } from "../lib/providers.ts";
 import { failure as railwayFailure } from "../lib/railway.ts";
 import { failure as vercelFailure } from "../lib/vercel.ts";
 import { useOperations } from "./useOperations.ts";
+import type { Installed } from "./usePlatforms.ts";
 import { useRailwayServices } from "./useRailwayServices.ts";
 import { useSiteChecks } from "./useSiteChecks.ts";
 import { useVercelProjects } from "./useVercelProjects.ts";
@@ -106,11 +106,9 @@ function useServers(profiles: readonly Profile[], cards: readonly FleetCard[], r
   return { ops, forget, servers: data.servers, loading: data.scope !== scope || data.pending.size > 0 };
 }
 
-/** Yenilenirken son başarılı liste; hata gelince boş (sebep ayrıca yazılır). */
-function useLast<T>({ data, error }: { data: T | null; error: string | null }): T | null {
+function useLast<T>(installed: boolean, read: { data: T | null; error: string | null }): T | null {
   const last = useRef<T | null>(null);
-  if (data !== null) last.current = data;
-  else if (error !== null) last.current = null;
+  last.current = lastRead(last.current, installed, read);
   return last.current;
 }
 
@@ -120,7 +118,7 @@ const STALE_MS = 60_000;
 interface Scope {
   profiles: readonly Profile[];
   cards: readonly FleetCard[];
-  platforms: readonly Platform[];
+  installed: Installed;
   revision: number;
   /** Açık sayfa; sunucu sekmesindeyken null. */
   view: string | null;
@@ -132,14 +130,14 @@ interface Scope {
  * Her yerdeki uygulamalar (K-179). Tek kopyası App'te yaşar: Vercel ve Railway
  * okumaları tek sıradan geçer, iki ayrı okuma birbirini iptal ederdi.
  */
-export function useApplications({ profiles, cards, platforms, revision, view, watchSites }: Scope) {
+export function useApplications({ profiles, cards, installed, revision, view, watchSites }: Scope) {
   const [refresh, setRefresh] = useState(0);
   const version = [revision, refresh].join(":");
   const { ops, forget, servers, loading } = useServers(profiles, cards, version);
-  const vercel = useVercelProjects(platforms.includes("vercel"), refresh);
-  const railway = useRailwayServices(platforms.includes("railway"), refresh);
-  const projects = useLast(vercel);
-  const services = useLast(railway);
+  const vercel = useVercelProjects(installed.vercel === true, refresh);
+  const railway = useRailwayServices(installed.railway === true, refresh);
+  const projects = useLast(installed.vercel === true, vercel);
+  const services = useLast(installed.railway === true, railway);
   const readAt = useRef(0);
   useEffect(() => { readAt.current = Date.now(); }, [version]);
   useEffect(() => {
@@ -160,8 +158,8 @@ export function useApplications({ profiles, cards, platforms, revision, view, wa
   if (projects?.incomplete) problems.push("vc.partial");
   if (services?.incomplete) problems.push("rw.partial");
   const failed = (reason: Failure) => profiles.filter(p => servers.get(p.target)?.failure === reason);
-  // Hiç okunmamış bir yer varken "sorun yok" denemez; yenilerken eskisi bilinir.
-  const unread = profiles.some(p => !servers.has(p.target)) || (vercel.loading && !projects) || (railway.loading && !services);
+  const unread = hasUnread(profiles.map(p => p.target), servers, [
+    { installed: installed.vercel, loading: vercel.loading, last: projects }, { installed: installed.railway, loading: railway.loading, last: services }]);
   return { rows, site, servers, ops, forget, unread, loading: loading || vercel.loading || railway.loading, version, problems, login: failed("totp"), down: failed("unreachable"),
     vercel: { ...vercel, last: projects }, railway: { ...railway, last: services },
     refresh: () => { ops.clearNotices(); setRefresh(n => n + 1); } };

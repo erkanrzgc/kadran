@@ -182,3 +182,37 @@ test("late history for the previous selection is discarded", async () => {
   assert.deepEqual(await result, { status: "discarded" });
   assert.equal(next.status, "success");
 });
+
+test("a confirmation is valid only for what it was asked about", () => {
+  const [row] = api.serverRows(profile, [overview], {});
+  const basis = (change: object, action: "deploy" | "rollback") => api.operationBasis({ ...row, ...change }, action);
+  assert.equal(basis({ last: live }, "deploy"), basis({}, "deploy"));
+  assert.equal(basis({ last: live }, "rollback"), basis({}, "rollback"));
+  assert.notEqual(basis({ app: { ...app, branch: "release" } }, "deploy"), basis({}, "deploy"));
+  assert.notEqual(basis({ app: { ...app, repository: "other" } }, "deploy"), basis({}, "deploy"));
+  assert.notEqual(basis({ live: last }, "rollback"), basis({}, "rollback"));
+  assert.equal(typeof basis({ state: "outside_history", live: undefined }, "rollback"), "string");
+  assert.equal(typeof basis({ state: "never" }, "deploy"), "string");
+  for (const state of ["never", "inactive"]) assert.equal(basis({ state }, "rollback"), null, state);
+  for (const change of [{ state: "failed" }, { seen }, { locked: true }, { app: undefined }])
+    for (const action of ["deploy", "rollback"] as const) assert.equal(basis(change, action), null, JSON.stringify(change));
+});
+
+test("a platform counts as read only after its own answer", () => {
+  const list = { projects: [] };
+  const waiting = { data: null, error: null };
+  assert.equal(api.lastRead(null, false, { data: list, error: null }), null);
+  assert.equal(api.lastRead(list, true, waiting), list);
+  assert.equal(api.lastRead(list, true, { data: null, error: "down" }), null);
+  assert.equal(api.lastRead(list, false, waiting), null);
+  assert.equal(api.lastRead(null, true, { data: list, error: null }), list);
+
+  const servers = new Set(["one"]);
+  const read = { installed: true, loading: false, last: list };
+  assert.equal(api.hasUnread(["one"], servers, [read, { installed: false, loading: false, last: null }]), false);
+  assert.equal(api.hasUnread(["one", "two"], servers, [read]), true);
+  assert.equal(api.hasUnread(["one"], servers, [read, { installed: null, loading: false, last: null }]), true);
+  assert.equal(api.hasUnread(["one"], servers, [{ ...read, loading: true, last: null }]), true);
+  assert.equal(api.hasUnread(["one"], servers, [{ ...read, loading: true }]), false);
+  assert.equal(api.hasUnread(["one"], servers, [{ ...read, last: null }]), false);
+});

@@ -112,8 +112,9 @@ export function App() {
 
   const openServer = useCallback(
     async (target: string, next?: ServerView) => {
-      // Sayfaya varmadan vazgeçilen istek, sonraki açılışta ortaya çıkmaz.
-      setAppRequest(null);
+      // Sayfaya varmadan vazgeçilen istek, sonraki açılışta ortaya çıkmaz. Açık
+      // sekmeye yeniden basmak vazgeçmek değildir.
+      if (active !== target || next) setAppRequest(null);
       setTabs((list) => (list.includes(target) ? list : [...list, target]));
       if (next) setServerView(next);
       if (active === target) return;
@@ -143,6 +144,11 @@ export function App() {
     setActive(null);
     setAppRequest(null);
   }, []);
+
+  const showServerPage = (next: ServerView) => {
+    if (next !== "apps") setAppRequest(null);
+    setServerView(next);
+  };
 
   const requestApp = useCallback(
     (target: string, app?: string) => {
@@ -325,7 +331,7 @@ export function App() {
   const installedPlatforms = PLATFORM_KEYS.filter((p) => installed[p]);
   const consoleRevision = Object.values(consoleRevisions).reduce((a, b) => a + b, 0);
   const shownView = active === null ? view : null;
-  const inventory = useApplications({ profiles, cards, platforms: installedPlatforms, revision: consoleRevision, view: shownView, watchSites: shownView === "overview" || shownView === "apps" || shownView === "domains" });
+  const inventory = useApplications({ profiles, cards, installed, revision: consoleRevision, view: shownView, watchSites: shownView === "overview" || shownView === "apps" || shownView === "domains" });
   const databases = [...inventory.servers.values()].reduce((sum, s) => sum + s.links.length, 0);
   // Her seçim yeni bir sayı alır: sayfa açıkken başka sunucudaki aynı adlı uygulama da seçilir.
   const openApp = (key: string) => { setFocusApp((last) => ({ key, pick: (last?.pick ?? 0) + 1 })); navigate("apps"); };
@@ -386,13 +392,13 @@ export function App() {
           ) : (
             <ConsoleCommandContext.Provider value={runInConsole}>
             <div className="page-host">
-              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={setServerView} />
+              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={showServerPage} />
               <main className="stage">
                 {/* Bağlantı kurulmadan ekran veri istemez: bağlanamayan sunucuda tek bildirim çıksın. */}
                 {!ready ? (
                   <p className="meta" role="status" data-testid="server-loading">{t("resource.loading")}</p>
                 ) : serverView === "status" ? (
-                  <StatusScreen server={server} profile={currentProfile} revision={signInRevisions[activeName ?? ""] ?? 0} onEdit={editServer} onSeeAll={() => setServerView("audit")} />
+                  <StatusScreen server={server} profile={currentProfile} revision={signInRevisions[activeName ?? ""] ?? 0} onEdit={editServer} onSeeAll={() => showServerPage("audit")} />
                 ) : serverView === "audit" ? (
                   <AuditScreen target={server.state.target} />
                 ) : serverView === "apps" ? (

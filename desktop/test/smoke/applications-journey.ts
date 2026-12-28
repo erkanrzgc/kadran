@@ -20,10 +20,11 @@ export async function installSites(win: Page) {
     window.restoreSites = () => { Object.assign(go, original); delete window.siteCalls; delete window.restoreSites; };
     stub("AppsOverview", async target => {
       const result = await original.AppsOverview(target);
-      if (target === "fake@test") result.apps[0].domain = "hello.example.org";
+      if (target === "fake@test") Object.assign(result.apps[0], { domain: "hello.example.org" }, window.siteChange);
       return result;
     });
     stub("FleetSnapshot", target => {
+      if (window.siteChange && target === "fake@test") return {};
       if (target !== "fake@totp") return original.FleetSnapshot(target);
       const seen = new Date(Date.now() - 7260000).toISOString();
       return { apps: { seen, rows: [{ name: "hello", domain: "old.example.org", branch: "old",
@@ -33,7 +34,8 @@ export async function installSites(win: Page) {
     });
     stub("CheckSite", () => window.sitesDown ? { state: "no_answer", durationMs: 5000 }
       : { state: "open", durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });
-    for (const name of ["OpenApp", "OpenVercel", "OpenRailway"]) stub(name, () => null);
+    for (const name of ["OpenVercel", "OpenRailway"]) stub(name, () => null);
+    stub("OpenApp", () => { if (window.noBrowser) throw new Error("no browser"); });
     stub("AppDeploy", () => ({ cancelled: true }));
     stub("AppRollback", () => ({ app_id: "hello", from_release_id: "r2", to_release_id: "r1", recreated: false }));
     for (const name of ["AppLogs", "BackupsList"]) stub(name, (...args) => original[name](...args));
@@ -72,6 +74,35 @@ async function lateHistory(win: Page) {
     "delayed reply replaced the current application");
 }
 
+/** Onay kutusu açıkken uygulama değişirse eski bilgiye verilmiş onay geçersizdir. */
+async function staleConfirmation(win: Page) {
+  const reread = (change: object | null) =>
+    evaluate(win, `void (window.siteCalls.length = 0, window.siteChange = ${JSON.stringify(change)}, ${q(id("sites-refresh"))}.click())`);
+  const restored = async () => {
+    await reread(null);
+    await waitFor(win, `${q(id("sites-rollback"))}?.disabled === false && ${detail}.querySelector(".sites-source")?.textContent.includes("main")`, "the application as before");
+  };
+  const newer = { time: "2026-10-12T12:00:00Z", state: "built", commit: "ccccccc" };
+  const changes: [string, object][] = [["rollback", { state: "inactive", live: null }], ["rollback", { live: newer }], ["deploy", { branch: "release" }], ["deploy", { state: "failed" }]];
+  for (const [kind, change] of changes) {
+    await click(win, id("sites-" + kind));
+    await waitFor(win, q(id("operation-dialog")), kind + " dialog");
+    await reread(change);
+    await waitFor(win, `!${q(id("operation-dialog"))} && ${q(id("sites-changed"))}`, `an old ${kind} confirmation closes: ${JSON.stringify(change)}`);
+    // Açık günlük, canlı sürüm değişince yeniden okunur.
+    if ("live" in change) await called(win, "AppLogs", "fake@test", "hello", 100);
+    await restored();
+  }
+  // Eski adresin açılamadı uyarısı yeni adreste kalmaz.
+  await evaluate(win, "window.noBrowser = true");
+  await click(win, id("sites-open"));
+  await waitFor(win, q(id("sites-open-failed")), "the browser did not open");
+  await evaluate(win, "delete window.noBrowser");
+  await reread({ domain: "new.example.org" });
+  await waitFor(win, `${detail}.textContent.includes("new.example.org") && !${q(id("sites-open-failed"))}`, "the warning goes with its address");
+  await restored();
+}
+
 async function serverActions(win: Page, theme: string) {
   await choose(win, test);
   await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "site answer time");
@@ -99,6 +130,7 @@ async function serverActions(win: Page, theme: string) {
   expect(await evaluate<boolean>(win, `${q(id("operation-confirmation"))}?.value === "hel"`), "a refresh closed the open dialog");
   await click(win, id("operation-cancel"));
   expect(await evaluate<boolean>(win, '!window.siteCalls.some(c => c[0] === "AppDeploy")'), "cancel sent deployment");
+  await staleConfirmation(win);
   for (const kind of ["deploy", "rollback"]) {
     await click(win, id("sites-" + kind));
     await waitFor(win, q(id("operation-confirmation")), kind + " dialog");

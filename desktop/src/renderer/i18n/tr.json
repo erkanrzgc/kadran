@@ -36,6 +36,7 @@
   "sites.deployed": "Yayın başarılı",
   "sites.rolledBack": "Önceki sürüme dönüldü",
   "sites.changeFailed": "Sonuç doğrulanamadı. Yayın geçmişini kontrol edin.",
+  "sites.changed": "Siz onaylarken uygulama değişti. Kontrol edip yeniden deneyin.",
   "sites.warn": "İlgi istiyor",
   "sites.bad": "Sorun var",
   "sites.ok": "Sağlıklı",

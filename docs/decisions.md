@@ -13657,7 +13657,8 @@ Tasarım: [2026-12-27-oturum-secenekleri-design.md](specs/2026-12-27-oturum-sece
 ## K-179 — Masaüstü: girişsiz görünen, dolu sayfalar (2026-12-28)
 
 Tasarım: [2026-12-28-masaustu-uygulamalar-design.md](specs/2026-12-28-masaustu-uygulamalar-design.md). Kodun ilk parçasını Codex,
-kalanını Claude yazdı; bütününü Codex inceledi (kritik yok, 4 yüksek, 11 orta, 6 düşük; hepsi düzeltildi).
+kalanını Claude yazdı; Codex üç tur inceledi. İlk tur: kritik yok, 4 yüksek, 11 orta, 6 düşük. Sonraki iki tur düzeltmelerin kendi
+hatalarını buldu (4 yüksek, 4 orta, 3 düşük); hepsi düzeltildi.
 
 - **Oturum dolunca sayfa boşalmaz** (kullanıcı isteği). Sunucuda hiçbir şey açılmadı: PC son okuduğu listeyi DPAPI ile şifreli saklar ve
   yaşını yazar. Alanlar tek tek kopyalanır; ortam değişkeni, günlük, jeton ve alarm metni dosyaya girmez. 30 gün sonra silinir.
@@ -13666,6 +13667,10 @@ kalanını Claude yazdı; bütününü Codex inceledi (kritik yok, 4 yüksek, 11
   - Düğme ekranda yazan alan adıyla çağırır; sunucudaki ad bu arada değiştiyse Kadran açmaz, "listeyi yenile" der.
 - **"Alarm yok" ve "her şey yolunda" yalnız okunduysa yazılır.** Durum, uygulamalar ve alarmlar ayrı ayrı okunur: biri düşünce ötekilerin
   sonucu atılmaz, okunamayan liste boş liste sayılmaz.
+  - Yenilerken eski uyarılar ekranda kalır. Vercel ya da Railway aracı daha aranırken de "her şey yolunda" yazılmaz.
+- **Onay kutusu listeyi yenilemekle kapanmaz, dayandığı bilgi değişince kapanır.** Yayında depo ve dal, geri almada canlı sürüm. İlk
+  hâlinde biten her işlem o sırada açık olan kutuyu kapatıyordu (yük altında düşen duman testi buldu); ilk düzeltme ise eski bilgiye
+  verilmiş onayı geçerli bırakıyordu (Codex buldu).
 - **Sertifika günü ve DNS yeri aynı ölçümden gelir.** Araya vekil giren alan adı "başka yere bakıyor" çıkar; bu hata sayılmaz.
 - **Bütün sayfalar aynı envanteri okur.** Önce her sayfa kendi okuyordu ve aynı siteyi farklı gösterebiliyordu.
 - **Yeni sürüm yalnız düğmeyle sorulur.** Kadran github.com'a kendiliğinden bağlanmaz. Son sürüm adresinin yönlendirmesi okunur, etiketi

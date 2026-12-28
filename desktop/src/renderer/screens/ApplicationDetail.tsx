@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { isCancelled } from "../../shared/management.ts";
 import { bridge } from "../bridge.ts";
 import { BrandTile } from "../components/BrandTile.tsx";
@@ -10,7 +10,7 @@ import { operations } from "../hooks/useApplications.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useResources } from "../hooks/useResources.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import type { Link, Release, Row, SiteResult } from "../lib/applications.ts";
+import { operationBasis, type Link, type Release, type Row, type SiteResult } from "../lib/applications.ts";
 import { formatTime, humanBytes, percentNumber, relativeTime } from "../lib/format.ts";
 import { PLATFORMS, providerView, type Platform } from "../lib/providers.ts";
 import { AppLogs } from "./AppsScreen.tsx";
@@ -68,22 +68,34 @@ function run(row: Row, action: Action, ref: string, confirmation: string) {
 
 function Actions({ row, busy, onLogin, onSettings, onPlatform }: Props) {
   const t = useT();
-  const [error, setError] = useState(false);
-  const [action, setAction] = useState<Action | null>(null);
+  const [failedAddress, setFailedAddress] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{ action: Action; basis: string } | null>(null);
+  const [changed, setChanged] = useState(false);
   const [logs, setLogs] = useState(false);
   const blocked = !!row.seen || row.state === "failed";
   const act = (fn: () => void) => row.locked ? onLogin(row.label) : fn();
+  const stale = asking !== null && operationBasis(row, asking.action) !== asking.basis;
+  useEffect(() => {
+    if (!stale) return;
+    setAsking(null);
+    setChanged(true);
+  }, [stale]);
+  const ask = (action: Action) => {
+    const basis = operationBasis(row, action);
+    setChanged(false);
+    if (basis !== null) setAsking({ action, basis });
+  };
   return <>
     <div className="sites-actions">
       <button className="btn btn-primary" data-testid="sites-open" disabled={!row.domain || (!row.platform && !row.checkable)}
-        onClick={() => void open(row).then(() => setError(false), () => setError(true))}>
+        onClick={() => void open(row).then(() => setFailedAddress(null), () => setFailedAddress(row.domain))}>
         <LineIcon name="external" />{t("sites.openSite")}</button>
       {row.platform ? <button className="btn btn-ghost" data-testid="sites-platform" onClick={() => onPlatform(row.platform!)}>
         <LineIcon name="settings" />{t("sites.manage", { platform: PLATFORMS[row.platform].name })}</button> : <>
         {(["deploy", "rollback"] as const).map(kind =>
           <button key={kind} className="btn btn-ghost" data-testid={`sites-${kind}`}
-            disabled={busy || (!row.locked && (blocked || kind === "rollback" && !["live", "outside_history"].includes(row.state)))}
-            onClick={() => act(() => setAction(kind))}>
+            disabled={busy || (!row.locked && operationBasis(row, kind) === null)}
+            onClick={() => act(() => ask(kind))}>
             <LineIcon name={row.locked ? "lock" : kind} />{t(`action.${kind}`)}</button>)}
         <button className="btn btn-ghost" data-testid="sites-logs" aria-expanded={logs} disabled={!row.locked && blocked}
           onClick={() => act(() => setLogs(!logs))}>
@@ -92,12 +104,13 @@ function Actions({ row, busy, onLogin, onSettings, onPlatform }: Props) {
           <LineIcon name={row.locked ? "lock" : "settings"} />{t("nav.settings")}</button>
       </>}
     </div>
-    {error && <p role="alert" className="is-bad">{t("vc.openError")}</p>}
+    {failedAddress === row.domain && <p role="alert" className="is-bad" data-testid="sites-open-failed">{t("vc.openError")}</p>}
+    {changed && <p role="status" className="meta" data-testid="sites-changed">{t("sites.changed")}</p>}
     {busy && <p role="status" className="meta">{t("operation.running")}</p>}
-    {action && <OperationDialog action={action} appId={row.name} branch={row.app!.branch}
-      pending={busy} error={null} onClose={() => setAction(null)}
-      onConfirm={(ref, confirmation) => { setAction(null); run(row, action, ref, confirmation); }} />}
-    {logs && <AppLogs target={row.profile!.target} appId={row.name} />}
+    {asking && !stale && row.app && <OperationDialog action={asking.action} appId={row.name} branch={row.app.branch}
+      pending={busy} error={null} onClose={() => setAsking(null)}
+      onConfirm={(ref, confirmation) => { setAsking(null); run(row, asking.action, ref, confirmation); }} />}
+    {logs && !blocked && <AppLogs key={row.live?.time} target={row.profile!.target} appId={row.name} />}
   </>;
 }
 

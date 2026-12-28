@@ -2,15 +2,22 @@ package bridge
 
 import (
 	"encoding/json"
-	"runtime"
 	"testing"
 
+	"github.com/erkanrzgc/kadran/desktop/internal/fleet"
 	"github.com/erkanrzgc/kadran/internal/sidecar"
 )
+
+// plain, şifrelemesiz depo: saklama kuralları her işletim sisteminde sınanır.
+func plain() (seal, open func([]byte) ([]byte, error)) {
+	same := func(b []byte) ([]byte, error) { return b, nil }
+	return same, same
+}
 
 func TestFleetIdentity(t *testing.T) {
 	h := newHarness(t, true)
 	b, d := h.b, h.d
+	b.fleet.store = fleet.NewWith(t.TempDir(), plain)
 	other := "kadran-client@203.0.113.8"
 	d.results["servers.list"] = json.RawMessage(`{"servers":[{"name":"one","target":"` + target + `"},{"name":"two","target":"` + other + `"}]}`)
 	for _, p := range []struct{ server, domain string }{{target, "one.example.org"}, {other, "two.example.org"}} {
@@ -19,21 +26,19 @@ func TestFleetIdentity(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	if runtime.GOOS == "windows" {
-		v, e := b.FleetSnapshot(target)
-		if e != nil || v.Apps == nil || v.Apps.Rows[0].Domain != "one.example.org" {
-			t.Fatal(e, h.warn)
+	saved, e := b.FleetSnapshot(target)
+	if e != nil || saved.Apps == nil || saved.Apps.Rows[0].Domain != "one.example.org" {
+		t.Fatal(e, h.warn)
+	}
+	for _, msg := range []string{"session expired", "server unavailable"} {
+		d.fail = &sidecar.Error{Message: msg}
+		if _, e := b.AppsOverview(target); e == nil {
+			t.Fatal(msg)
 		}
-		for _, msg := range []string{"session expired", "server unavailable"} {
-			d.fail = &sidecar.Error{Message: msg}
-			if _, e := b.AppsOverview(target); e == nil {
-				t.Fatal(msg)
-			}
-			d.fail = nil
-			after, e := b.FleetSnapshot(target)
-			if e != nil || after.Apps == nil || !after.Apps.Seen.Equal(v.Apps.Seen) {
-				t.Fatal(msg, after, e)
-			}
+		d.fail = nil
+		after, e := b.FleetSnapshot(target)
+		if e != nil || after.Apps == nil || !after.Apps.Seen.Equal(saved.Apps.Seen) {
+			t.Fatal(msg, after, e)
 		}
 	}
 	if b.OpenApp(target, "blog", "one.example.org") != nil || h.h.opened[0] != "https://one.example.org" || b.OpenApp(other, "bad", "") == nil {
@@ -78,11 +83,24 @@ func TestFleetIdentity(t *testing.T) {
 	if v, _ := b.FleetSnapshot(target); v.Alarms != nil {
 		t.Fatal("kapalıyken istenen liste saklandı")
 	}
+	// Aynı anda okunan alan adı ise yenidir: açma ve ölçme onu kullanır.
+	d.blockMethod = "apps.overview"
+	d.started, d.unblock = make(chan struct{}), make(chan struct{})
+	d.results["apps.overview"] = json.RawMessage(`{"apps":[{"name":"blog","domain":"moved.example.org","replicas":1,"branch":"main","repository":"repo","releaseCount":0,"state":"never"}]}`)
+	go func() { _, e := b.AppsOverview(target); first <- e }()
+	<-d.started
+	if e := b.SetFleetEnabled(true); e != nil {
+		t.Fatal(e)
+	}
+	close(d.unblock)
+	if e := <-first; e != nil || b.OpenApp(target, "blog", "moved.example.org") != nil {
+		t.Fatal("canlı alan adı atıldı", e)
+	}
 	d.blockMethod = ""
 	if _, e := b.AlarmsList(target); e != nil {
 		t.Fatal(e)
 	}
-	if v, _ := b.FleetSnapshot(target); runtime.GOOS == "windows" && v.Alarms == nil {
+	if v, _ := b.FleetSnapshot(target); v.Alarms == nil {
 		t.Fatal("açıkken okunan liste saklanmadı")
 	}
 	// Sunucu listeden başka bir yoldan (CLI) çıktıysa saklananı okunmaz.
@@ -105,7 +123,7 @@ func TestFleetIdentity(t *testing.T) {
 	close(d.unblock)
 	<-done
 	v, e := b.FleetSnapshot(target)
-	if e != nil || v.Apps != nil || b.OpenApp(target, "blog", "one.example.org") == nil {
+	if e != nil || v.Apps != nil || b.OpenApp(target, "blog", "moved.example.org") == nil {
 		t.Fatal(v, e)
 	}
 }

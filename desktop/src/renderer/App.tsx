@@ -58,9 +58,10 @@ export function App() {
   const [serverView, setServerView] = useState<ServerView>("status");
   const [tabs, setTabs] = useState<readonly string[]>([]);
   const [active, setActive] = useState<string | null>(null);
-  const [newAppFor, setNewAppFor] = useState<string | null>(null);
-  /** Ayarları açılacak uygulama; sunucu sayfası açılınca tüketilir. */
-  const [configureApp, setConfigureApp] = useState<{ target: string; app: string } | null>(null);
+  /** Sunucunun Applications sayfasından istenen: bir uygulamanın ayarı ya da (app yoksa) yeni uygulama. */
+  const [appRequest, setAppRequest] = useState<{ target: string; app?: string } | null>(null);
+  /** Her istekte artar; o sayfa zaten açıksa da baştan açılır. */
+  const [appPick, setAppPick] = useState(0);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [dialogPending, setDialogPending] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -111,6 +112,8 @@ export function App() {
 
   const openServer = useCallback(
     async (target: string, next?: ServerView) => {
+      // Sayfaya varmadan vazgeçilen istek, sonraki açılışta ortaya çıkmaz.
+      setAppRequest(null);
       setTabs((list) => (list.includes(target) ? list : [...list, target]));
       if (next) setServerView(next);
       if (active === target) return;
@@ -120,17 +123,13 @@ export function App() {
       if ((await server.connect(target)) === "failed") {
         setTabs((list) => list.filter((x) => x !== target));
         setActive((current) => (current === target ? null : current));
-        setNewAppFor((current) => (current === target ? null : current));
-        setConfigureApp((current) => (current?.target === target ? null : current));
+        setAppRequest((current) => (current?.target === target ? null : current));
       }
     },
     [active, server],
   );
 
-  const appsStarted = useCallback(() => {
-    setNewAppFor(null);
-    setConfigureApp(null);
-  }, []);
+  const appsStarted = useCallback(() => setAppRequest(null), []);
 
   const closeTab = useCallback((target: string) => {
     setTabs((list) => list.filter((x) => x !== target));
@@ -142,15 +141,18 @@ export function App() {
     setView(next);
     setSettingsSection("appearance");
     setActive(null);
+    setAppRequest(null);
   }, []);
 
-  const newApp = useCallback(
-    (target: string) => {
-      setNewAppFor(target);
+  const requestApp = useCallback(
+    (target: string, app?: string) => {
       void openServer(target, "apps");
+      setAppRequest({ target, app });
+      setAppPick((n) => n + 1);
     },
     [openServer],
   );
+  const newApp = useCallback((target: string) => requestApp(target), [requestApp]);
 
   const removeProfile = useCallback(
     async (target: string) => {
@@ -327,7 +329,6 @@ export function App() {
   const databases = [...inventory.servers.values()].reduce((sum, s) => sum + s.links.length, 0);
   // Her seçim yeni bir sayı alır: sayfa açıkken başka sunucudaki aynı adlı uygulama da seçilir.
   const openApp = (key: string) => { setFocusApp((last) => ({ key, pick: (last?.pick ?? 0) + 1 })); navigate("apps"); };
-  const openAppSettings = (target: string, app: string) => { setConfigureApp({ target, app }); void openServer(target, "apps"); };
   const go = (to: Destination) => (to.to === "app" ? openApp(to.key) : to.to === "login" ? onLogin(to.name) : void openServer(to.target, to.view));
   const openFound = (found: SearchTarget) => {
     setSearching(false);
@@ -367,7 +368,7 @@ export function App() {
               ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} onSettings={openAppSettings} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
+                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} onSettings={requestApp} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
@@ -395,7 +396,7 @@ export function App() {
                 ) : serverView === "audit" ? (
                   <AuditScreen target={server.state.target} />
                 ) : serverView === "apps" ? (
-                  <AppsScreen key={`${server.state.target}:${deletedRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} startCreating={newAppFor === active} configure={configureApp?.target === active ? configureApp.app : null} onStarted={appsStarted} />
+                  <AppsScreen key={`${server.state.target}:${deletedRevisions[activeName ?? ""] ?? 0}:${appPick}`} target={server.state.target} request={appRequest?.target === active ? appRequest : null} onStarted={appsStarted} />
                 ) : serverView === "github" ? (
                   <GitHubScreen key={`${server.state.target}:${consoleRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} />
                 ) : serverView === "alarms" ? (

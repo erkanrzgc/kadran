@@ -98,9 +98,10 @@ test("an unreadable alarm list needs a look; alarms of a half-readable server st
 
 test("nothing is called fine before the first reads end", () => {
   const ready = cardOf(profile, { status, alarms: alarmList() });
-  assert.equal(stillChecking([ready, cardOf({ name: "new", target: "root@three" }, {})], [], new Map(), true), true);
-  assert.equal(stillChecking([ready], [site({})], new Map(), false), true);
-  assert.equal(stillChecking([ready], [site({})], new Map([["web", open]]), false), false);
-  assert.equal(stillChecking([ready], [site({})], new Map(), true), false);
-  assert.equal(stillChecking([ready], [site({ checkable: false })], new Map(), false), false);
+  assert.equal(stillChecking(false, [ready, cardOf({ name: "new", target: "root@three" }, {})], [], new Map(), true), true);
+  assert.equal(stillChecking(false, [ready], [site({})], new Map(), false), true);
+  assert.equal(stillChecking(false, [ready], [site({})], new Map([["web", open]]), false), false);
+  assert.equal(stillChecking(false, [ready], [site({})], new Map(), true), false);
+  assert.equal(stillChecking(false, [ready], [site({ checkable: false })], new Map(), false), false);
+  assert.equal(stillChecking(true, [ready], [site({})], new Map([["web", open]]), true), true);
 });

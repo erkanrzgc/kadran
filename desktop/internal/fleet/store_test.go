@@ -98,8 +98,19 @@ func TestSnapshot(t *testing.T) {
 	if e := s.Remove("a"); e != nil {
 		t.Fatal("bozuk dosyada sunucu silinemedi", e)
 	}
+	// Okuma sürerken kaldırılan sunucu geri yazılmaz.
+	if e := s.Save("gone", "alarms.list", json.RawMessage(`{"alarms":[]}`), func() bool { return false }); e != nil || s.Read("gone").Alarms != nil {
+		t.Fatal("kaldırılan sunucu saklandı", e)
+	}
+	save("alarms.list", `{"alarms":[]}`)
+	if s.Read("a").Alarms == nil {
+		t.Fatal("kapatma sınanacak dosya yok")
+	}
 	if e := s.Enable(false); e != nil {
 		t.Fatal(e)
+	}
+	if _, e := os.Stat(path); !os.IsNotExist(e) {
+		t.Fatal("kapatılınca dosya kaldı", e)
 	}
 	save("alarms.list", `{"alarms":[]}`)
 	if _, e := os.Stat(path); !os.IsNotExist(e) {

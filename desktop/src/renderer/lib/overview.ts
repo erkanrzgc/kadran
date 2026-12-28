@@ -104,9 +104,9 @@ export function alarmTile(cards: readonly FleetCard[]): { value: string; note: s
   return { value: "0", note: "overview.alarms_none", tone: "ok", count };
 }
 
-/** İlk okumalar bitmeden "her şey yolunda" denmez. */
-export function stillChecking(cards: readonly FleetCard[], rows: readonly Row[], checks: ReadonlyMap<string, SiteResult>, ready: boolean): boolean {
-  return cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => row.checkable && !checks.has(row.key)));
+/** İlk okumalar bitmeden "her şey yolunda" denmez. unread: uygulamaları hiç okunmamış yer var. */
+export function stillChecking(unread: boolean, cards: readonly FleetCard[], rows: readonly Row[], checks: ReadonlyMap<string, SiteResult>, ready: boolean): boolean {
+  return unread || cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => row.checkable && !checks.has(row.key)));
 }
 
 interface Input {

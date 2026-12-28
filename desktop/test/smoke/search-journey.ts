@@ -61,6 +61,25 @@ export async function searchJourney(win: Page): Promise<void> {
   await search(win, "new application on fake");
   await click(win, id("search-action:new_app:fake@test"));
   await waitFor(win, q(id("app-form")), "New application opens the form");
+  // Sayfa zaten açıkken de aynı eylem formu açar.
+  await click(win, id("app-form-cancel"));
+  await waitFor(win, `!${q(id("app-form"))}`, "the form closes");
+  await search(win, "new application on fake");
+  await click(win, id("search-action:new_app:fake@test"));
+  await waitFor(win, q(id("app-form")), "New application opens the form on the open page");
+  // Bağlanırken vazgeçilen istek, sunucu sonra açılınca geri gelmez.
+  await search(win, "new application on slow");
+  await click(win, id("search-action:new_app:fake@slow"));
+  await click(win, id("rail-overview"));
+  await search(win, "slow");
+  await click(win, id("search-server:fake@slow"));
+  await waitFor(win, `${q(id("tab-fake@slow"))}?.classList.contains("is-on") && ${q(id("nav-apps"))}`, "the slow server opens");
+  await click(win, id("nav-apps"));
+  await waitFor(win, q(id("app-new")), "the slow server's applications");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("app-form"))})`)), "an abandoned request opened the form");
+  await search(win, "new application on fake");
+  await click(win, id("search-action:new_app:fake@test"));
+  await waitFor(win, q(id("app-form")), "the form after the slow server");
   await click(win, id("app-form-cancel"));
   await search(win, "add a server");
   await press(win, "Enter");

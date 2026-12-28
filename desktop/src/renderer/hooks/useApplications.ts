@@ -160,7 +160,9 @@ export function useApplications({ profiles, cards, platforms, revision, view, wa
   if (projects?.incomplete) problems.push("vc.partial");
   if (services?.incomplete) problems.push("rw.partial");
   const failed = (reason: Failure) => profiles.filter(p => servers.get(p.target)?.failure === reason);
-  return { rows, site, servers, ops, forget, loading: loading || vercel.loading || railway.loading, version, problems, login: failed("totp"), down: failed("unreachable"),
+  // Hiç okunmamış bir yer varken "sorun yok" denemez; yenilerken eskisi bilinir.
+  const unread = profiles.some(p => !servers.has(p.target)) || (vercel.loading && !projects) || (railway.loading && !services);
+  return { rows, site, servers, ops, forget, unread, loading: loading || vercel.loading || railway.loading, version, problems, login: failed("totp"), down: failed("unreachable"),
     vercel: { ...vercel, last: projects }, railway: { ...railway, last: services },
     refresh: () => { ops.clearNotices(); setRefresh(n => n + 1); } };
 }

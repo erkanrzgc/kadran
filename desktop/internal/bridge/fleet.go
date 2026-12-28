@@ -14,15 +14,18 @@ import (
 
 type fleetKey struct{ target, method string }
 
+// ticket, süren bir okuma. Aynı liste yeniden istenirse yerini yenisi alır.
+type ticket struct{ discard bool }
+
 type fleetPage struct {
 	sync.Mutex
 	store   *fleet.Store
-	pending map[fleetKey]*fleetKey
+	pending map[fleetKey]*ticket
 	domains map[string]map[string]string
 }
 
 func newFleet(dir string) fleetPage {
-	return fleetPage{store: fleet.New(dir), pending: make(map[fleetKey]*fleetKey), domains: make(map[string]map[string]string)}
+	return fleetPage{store: fleet.New(dir), pending: make(map[fleetKey]*ticket), domains: make(map[string]map[string]string)}
 }
 
 func (b *Bridge) AppsOverview(target string) (any, error) {
@@ -53,22 +56,21 @@ func (b *Bridge) readFleet(t, method string) (any, error) {
 func (b *Bridge) readFleetContext(ctx context.Context, t, method string) (any, error) {
 	p := &b.fleet
 	key := fleetKey{t, method}
-	ticket := &key
+	mine := &ticket{}
 	p.Lock()
-	p.pending[key] = ticket
+	p.pending[key] = mine
 	p.Unlock()
 	result, e := b.dispatchContext(ctx, method, map[string]any{"target": t})
 	p.Lock()
 	defer p.Unlock()
-	current := p.pending[key] == ticket
+	current := p.pending[key] == mine
 	if current {
 		delete(p.pending, key)
 	}
 	if e != nil {
 		return nil, e
 	}
-	// Aynı liste yeniden istendiyse, liste temizlendiyse veya sunucu kaldırıldıysa
-	// yanıt sorana döner ama saklanmaz.
+	// Aynı liste yeniden istendiyse veya sunucu kaldırıldıysa yanıt yalnız sorana döner.
 	if !current {
 		return result, nil
 	}
@@ -88,10 +90,21 @@ func (b *Bridge) readFleetContext(ctx context.Context, t, method string) (any, e
 		}
 		p.domains[t] = domains
 	}
+	if mine.discard {
+		return result, nil
+	}
 	if err := p.store.Save(t, method, result, func() bool { return b.listed(t) }); err != nil {
 		b.warn("Could not save the last known list.")
 	}
 	return result, nil
+}
+
+// discard, yoldaki yanıtların diske yazılmasını önler; ekrana yine gelirler.
+// Çağıran kilidi tutar.
+func (p *fleetPage) discard() {
+	for _, t := range p.pending {
+		t.discard = true
+	}
 }
 
 func (b *Bridge) FleetSnapshot(target string) (fleet.Snapshot, error) {
@@ -115,7 +128,7 @@ func (b *Bridge) SetFleetEnabled(on bool) error {
 	p.Lock()
 	defer p.Unlock()
 	// Saklama kapalıyken istenen liste, yanıtı açıldıktan sonra gelse de saklanmaz.
-	clear(p.pending)
+	p.discard()
 	if p.store.Enable(on) != nil {
 		return errors.New("could not change fleet storage")
 	}
@@ -126,7 +139,7 @@ func (b *Bridge) ClearFleet() error {
 	p := &b.fleet
 	p.Lock()
 	defer p.Unlock()
-	clear(p.pending)
+	p.discard()
 	if p.store.Clear() != nil {
 		return errors.New("could not clear fleet storage")
 	}

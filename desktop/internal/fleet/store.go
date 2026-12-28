@@ -13,19 +13,26 @@ import (
 	"time"
 )
 
-type cipherFunc func([]byte) ([]byte, error)
+type cipherFunc = func([]byte) ([]byte, error)
 type Store struct {
 	mu         sync.Mutex
 	path       string
 	seal, open cipherFunc
 }
 
+// New, dir içindeki dosyayı işletim sisteminin şifrelemesiyle açar. Şifreleme
+// yoksa (Windows dışında) hiçbir şey saklanmaz.
 func New(dir string) *Store {
-	s := &Store{}
-	if dir != "" {
-		s.path = filepath.Join(dir, "fleet.json")
-		s.seal, s.open = platform()
+	if dir == "" {
+		return &Store{}
 	}
+	return NewWith(dir, platform)
+}
+
+// NewWith, şifrelemesi verilen depo.
+func NewWith(dir string, cipher func() (seal, open func([]byte) ([]byte, error))) *Store {
+	s := &Store{path: filepath.Join(dir, "fleet.json")}
+	s.seal, s.open = cipher()
 	return s
 }
 

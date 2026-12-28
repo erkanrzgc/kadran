@@ -625,9 +625,11 @@ mutate_go internal/fleet/store.go "kapatınca dosya duruyor" \
 mutate_go internal/fleet/store.go "fazladan alan taşıyan dosya kabul ediliyor" \
     "s=s.replace('e != nil || !bytes.Equal(b, canonical)','e != nil || bytes.Equal(nil, canonical)',1)"
 mutate_go internal/bridge/fleet.go "temizlenirken yoldaki yanıt saklanıyor" \
-    "s=s.replace('\\tclear(p.pending)\\n\\tif p.store.Clear()','\\tif p.store.Clear()',1)"
+    "s=s.replace('\\tp.discard()\\n\\tif p.store.Clear()','\\tif p.store.Clear()',1)"
 mutate_go internal/bridge/fleet.go "kapalıyken istenen liste saklanıyor" \
-    "s=s.replace('\\tclear(p.pending)\\n\\tif p.store.Enable(on)','\\tif p.store.Enable(on)',1)"
+    "s=s.replace('\\tp.discard()\\n\\tif p.store.Enable(on)','\\tif p.store.Enable(on)',1)"
+mutate_go internal/bridge/fleet.go "saklama değişince canlı alan adı da atılıyor" \
+    "s=s.replace('\\tif !current {\\n','\\tif !current || mine.discard {\\n',1)"
 mutate_go internal/bridge/fleet.go "listede olmayan sunucunun kaydı okunuyor" \
     "s=s.replace('\\tif !b.listed(t) {\\n\\t\\treturn fleet.Snapshot{}, nil','\\tif false {\\n\\t\\treturn fleet.Snapshot{}, nil',1)"
 mutate_go internal/bridge/fleet.go "ekrandakinden başka site açılıyor" \
@@ -695,7 +697,7 @@ mutate_in src/renderer/lib/applications.ts "saklanan satır canlı gibi yeşil" 
 mutate_in src/renderer/lib/applications.ts "okunamayan satırın sitesi ölçülüyor" \
     "s=s.replace('!!app?.domain && (!current || !!fresh)','!!app?.domain',1)"
 mutate_in src/renderer/lib/fleet.ts "durum okunamayınca uygulama listesi atılıyor" \
-    "s=s.replace('apps.status === \"fulfilled\" ? { apps: apps.value }','apps.status === \"fulfilled\" && status.status === \"fulfilled\" ? { apps: apps.value }',1)"
+    "s=s.replace('? { apps: apps.value }','? (status.status === \"fulfilled\" ? { apps: apps.value } : {})',1)"
 mutate_in src/renderer/lib/fleet.ts "okunamayan durum hatasız görünüyor" \
     "s=s.replace('{ failure: errorText(status.reason) }','{}',1)"
 mutate_in src/renderer/lib/overview.ts "okunamayan alarm listesi \"alarm yok\" oluyor" \
@@ -704,6 +706,8 @@ mutate_in src/renderer/lib/overview.ts "okunamayan alarm listesi bakılacaklarda
     "s=s.replace('if (card.alarmsFailure) return','if (card.alarmsFailure === \"\") return',1)"
 mutate_in src/renderer/lib/overview.ts "ilk okuma bitmeden \"her şey yolunda\"" \
     "s=s.replace('cards.some((c) => c.state === \"loading\") || (!ready','(!ready',1)"
+mutate_in src/renderer/lib/overview.ts "okunmamış sunucu varken \"her şey yolunda\"" \
+    "s=s.replace('return unread || cards.some','return cards.some',1)"
 mutate_in src/renderer/lib/overview.ts "biten sertifika yalnız sarı" \
     "s=s.replace('days < 0 ? \"bad\" :','days < -999 ? \"bad\" :',1)"
 mutate_in src/renderer/lib/overview.ts "internet yokken her site ayrı sorun" \

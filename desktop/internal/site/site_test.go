@@ -233,8 +233,13 @@ func TestStalledHandshakeIsClosed(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, network, l.Addr().String())
 	}))
 	var timeout net.Error
-	if err := <-closed; errors.As(err, &timeout) && timeout.Timeout() || r.State != "no_answer" {
-		t.Fatal("bağlantı açık kaldı:", err, r)
+	select {
+	case err := <-closed:
+		if errors.As(err, &timeout) && timeout.Timeout() || r.State != "no_answer" {
+			t.Fatal("bağlantı açık kaldı:", err, r)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("hiç bağlanılmadı")
 	}
 }
 

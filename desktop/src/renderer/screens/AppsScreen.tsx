@@ -21,21 +21,20 @@ interface Message { key: string; params?: Params; detail?: string; output?: stri
 
 interface AppsProps {
   target: string | null;
-  startCreating?: boolean;
-  /** Başka bir sayfadan ayarları için açılan uygulama. */
-  configure?: string | null;
-  /** İki istek de bir kez geçerli: sayfa yeniden açılınca yinelenmez. */
+  /** Başka bir sayfadan istenen: `app` varsa onun ayarları, yoksa yeni uygulama formu. */
+  request?: { app?: string } | null;
+  /** İstek bir kez geçerli: sayfa yeniden açılınca yinelenmez. */
   onStarted?: () => void;
 }
 
-export function AppsScreen({ target, startCreating = false, configure = null, onStarted }: AppsProps) {
+export function AppsScreen({ target, request = null, onStarted }: AppsProps) {
   const t = useT();
-  const [selected, setSelected] = useState<string | null>(configure);
-  const [tab, setTab] = useState<Tab>(configure ? "configuration" : "deployments");
-  const [creating, setCreating] = useState(startCreating);
+  const [selected, setSelected] = useState<string | null>(request?.app ?? null);
+  const [tab, setTab] = useState<Tab>(request?.app ? "configuration" : "deployments");
+  const [creating, setCreating] = useState(request !== null && !request.app);
   useEffect(() => {
-    if (startCreating || configure) onStarted?.();
-  }, [startCreating, configure, onStarted]);
+    if (request) onStarted?.();
+  }, [request, onStarted]);
   const [deleted, setDeleted] = useState<AppDeletePayload | null>(null);
   if (!target) return <EmptyState icon="layers" title={t("apps.no_target")} body={t("apps.connect_first")} />;
   if (selected) return <AppDetail key={`${target}:${selected}`} target={target} appId={selected} start={tab} onBack={() => setSelected(null)} onDeleted={(result) => { setDeleted(result); setSelected(null); }} />;

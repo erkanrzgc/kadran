@@ -175,6 +175,9 @@ mutate_in "$TOT" "totp reset kayıtlı olmayan makinede çalışıyor" \
 mutate_in "$FLG" "bootstrap yönetici yerine istemci hedefini alıyor" \
     "s=s.replace('return append(out, srv.Admin), name, nil','return append(out, srv.Target), name, nil',1)"
 
+mutate_in "$FLG" "notify ve key yönetici yerine istemci hedefini alıyor" \
+    "s=s.replace('if cmd.Class == ClassRoot {','if cmd.Class == ClassRoot && false {',1)"
+
 mutate_in "$FLG" "sudo'lu kayıtta -sudo eklenmiyor" \
     "s=s.replace('if srv.Sudo {','if false && srv.Sudo {',1)"
 

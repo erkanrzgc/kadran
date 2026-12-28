@@ -57,6 +57,7 @@ export const SEARCH_PAGES = [
   { view: "traffic", icon: "activity" },
   { view: "alarms", icon: "bell" },
   { view: "audit", icon: "shield" },
+  { view: "help", icon: "help" },
 ] as const satisfies readonly { view: FleetView; icon: LineIconName }[];
 
 export interface SearchSources {

@@ -4,15 +4,16 @@
  * Logo panelin üst kenarının 16 px altından başlar: üst çubuk (32) + 16. Üstteki
  * şerit pencereyi sürükler; macOS'ta trafik ışıkları da oraya sığar.
  */
-.rail-brand { height: 76px; flex: none; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px 0; min-width: 0; }
+.rail-brand { height: 94px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 48px 16px 0; min-width: 0; }
 .marka { width: auto; height: 13.5px; color: var(--brand-ink); }
-.rail-version { font-size: 12px; font-weight: 500; font-family: inherit; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rail-version { max-width: 100%; font-size: 12px; line-height: 16px; font-weight: 500; font-family: inherit; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* Arama: menünün üstünde, alan gibi duran düğme. Pencereyi (Ctrl+K) açar. */
 .rail-search { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 8px 4px; padding: 0 8px 0 10px; font: inherit; color: var(--fg-faint); background: var(--flat); border: 1px solid var(--line-soft); border-radius: var(--radius); cursor: pointer; text-shadow: inherit; transition: color var(--fade), border-color var(--fade); }
 .rail-search:hover { color: var(--fg); border-color: var(--line); }
 .nav { display: flex; flex-direction: column; padding: 8px; gap: 2px; }
 .rail .nav { flex: 1 0 auto; }
-.rail .nav-item:last-child { margin-top: auto; }
+/* Settings ve Help altta durur. */
+.rail .nav-item:nth-last-child(2) { margin-top: auto; }
 /*
  * Seçim ışığı (K-183, K-186): seçilebilen her şey aynı biçimde aydınlanır. Kabartı ve
  * kayma yok; zemin, yazı ve simge birlikte, 150 ms'de solarak değişir.
@@ -33,7 +34,6 @@
 .nav-count.is-alert { font-weight: 600; color: var(--warn); background: rgba(251, 210, 78, 0.16); }
 .nav-group { margin: 12px 0 2px; padding: 0 10px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--fg-faint); }
 .nav-group:first-child { margin-top: 0; }
-.rail-foot { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 12px; color: var(--fg-dim); font-weight: 500; min-width: 0; flex: none; }
 
 /* Sağ sütun. Üst çubuk tam genişlik: kapat düğmesi pencerenin köşesinde kalır. */
 .main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }

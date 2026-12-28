@@ -6,7 +6,7 @@ import { BrandWordmark } from "./BrandWordmark.tsx";
 import { GlassIcon } from "./LineIcon.tsx";
 import { NavButton } from "./NavButton.tsx";
 
-export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "integrations" | "traffic" | "alarms" | "audit" | "settings";
+export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "integrations" | "traffic" | "alarms" | "audit" | "settings" | "help";
 
 /** Menüdeki sayılar; bilinmeyen sayı yazılmaz. */
 export interface RailCounts {
@@ -36,6 +36,7 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
     <aside className="rail">
       <div className="rail-brand">
         <BrandWordmark label={t("brand.logo")} />
+        <span className="rail-version" data-testid="rail-version" title={version ? versionLabel(version.version) : undefined}>{version ? railVersion(version.version) : "…"}</span>
       </div>
       <button type="button" className="rail-search" title={t("search.hint")} onClick={onSearch} data-testid="search-open">
         <GlassIcon name="search" size={14} />
@@ -57,12 +58,8 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
         <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} testId="rail-alarms" count={counts.alarms || undefined} alert />
         <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} testId="rail-audit" />
         <NavButton icon="settings" label={t("nav.settings")} {...item("settings")} testId="nav-settings" />
+        <NavButton icon="help" label={t("nav.help")} {...item("help")} testId="rail-help" />
       </nav>
-
-      <div className="rail-foot">
-        <span>Kadran</span>
-        <span className="rail-version" data-testid="rail-version" title={version ? versionLabel(version.version) : undefined}>{version ? railVersion(version.version) : "…"}</span>
-      </div>
     </aside>
   );
 }

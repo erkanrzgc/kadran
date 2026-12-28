@@ -85,6 +85,8 @@ export interface KadranBridge {
   latestRelease(): Promise<string>;
   testNotification(): Promise<void>;
   openRelease(): Promise<void>;
+  /** Yardım konusunu tarayıcıda açar; adres masaüstünün listesinden gelir. */
+  openHelp(topic: string): Promise<void>;
   status(target: string): Promise<StatusPayload>;
   /** Canlı kaynak kullanımı (K-166); biçim denetlenmiş anlık görüntü. */
   resources(target: string, includeApps: boolean): Promise<ResourceSnapshot>;
@@ -166,6 +168,7 @@ interface GoBridge {
   LatestRelease(): Promise<string>;
   TestNotification(): Promise<void>;
   OpenRelease(): Promise<void>;
+  OpenHelp(topic: string): Promise<void>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
   Traffic(target: string, appId: string, includeVisitors: boolean): Promise<unknown>;
@@ -283,6 +286,7 @@ export const bridge: KadranBridge = {
   latestRelease: () => call((go) => go.LatestRelease()),
   testNotification: () => call((go) => go.TestNotification()),
   openRelease: () => call((go) => go.OpenRelease()),
+  openHelp: (topic) => call((go) => go.OpenHelp(topic)),
   status: (target) => call((go) => go.Status(target)),
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),
   traffic: (target, appId, includeVisitors) => call<unknown>((go) => go.Traffic(target, appId, includeVisitors)).then(parseTraffic),

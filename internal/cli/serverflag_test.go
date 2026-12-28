@@ -50,6 +50,8 @@ func TestExpandServerFlag(t *testing.T) {
 		{"key add -s gcp -deploy blog k.pub", "key add -sudo -deploy blog k.pub ops@198.51.100.7"},
 		{"totp reset -s gcp", "totp reset -sudo ops@198.51.100.7"},
 		{"totp status -s gcp", "totp status " + gcpTarget},
+		{"notify telegram -s hetzner", "notify telegram root@203.0.113.10"},
+		{"notify test gmail -s gcp", "notify test -sudo gmail ops@198.51.100.7"},
 		{"status", "status"},
 		{"status hetzner", "status hetzner"},
 		{"status -- -s hetzner", "status -- -s hetzner"},
@@ -65,6 +67,33 @@ func TestExpandServerFlag(t *testing.T) {
 		if strings.Contains(tc.in, "-s") && !strings.Contains(tc.in, "--") && name == "" {
 			t.Errorf("%q: ad dönmedi", tc.in)
 		}
+	}
+}
+
+// Yönetici sınıfındaki her komut kaydın yönetici hedefine gider: yeni bir komut
+// unutulursa -s onu yetkisiz kadran-client hesabına yollardı.
+func TestEveryRootCommandUsesAdminTarget(t *testing.T) {
+	var n int
+	var walk func(path []string, cmds []Command)
+	walk = func(path []string, cmds []Command) {
+		for _, cmd := range cmds {
+			at := append(slices.Clone(path), cmd.Name)
+			walk(at, cmd.Subs)
+			if cmd.Class != ClassRoot || len(cmd.Subs) > 0 {
+				continue
+			}
+			n++
+			line := append(slices.Clone(at), "-s", "gcp")
+			got, _, err := expandServerFlag(line, loadSaved)
+			want := strings.Join(at, " ") + " -sudo ops@198.51.100.7"
+			if err != nil || strings.Join(got, " ") != want {
+				t.Errorf("%v → %q (%v), beklenen %q", line, got, err, want)
+			}
+		}
+	}
+	walk(nil, tree())
+	if n < 8 {
+		t.Fatalf("yalnız %d yönetici komutu bulundu", n)
 	}
 }
 

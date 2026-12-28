@@ -37,6 +37,7 @@ test("bilinmeyen durum bağlı ya da kapalı denmez", () => {
     { report: "NOTIFY_REPORT_UNREADABLE", channels: [] },
     { report: "NOTIFY_REPORT_NEW", channels: [telegram("NOTIFY_STATE_OK")] },
     { report: "NOTIFY_REPORT_FRESH" },
+    fresh(),
     fresh(telegram("NOTIFY_STATE_NEW")),
     fresh(telegram("NOTIFY_STATE_UNSPECIFIED")),
     fresh({ name: "telegram" }),
@@ -78,4 +79,12 @@ test("düğmeler duruma göre; komut kanalı adıyla söyler", () => {
   assert.deepEqual(channelActions("failed"), ["connect", "test", "off"]);
   for (const state of ["old", "totp", "unreachable", "loading"] as const) assert.deepEqual(channelActions(state), [], state);
   assert.deepEqual([notifyLine.connect("gmail"), notifyLine.test("telegram"), notifyLine.off("gmail")], ["notify gmail", "notify test telegram", "notify off gmail"]);
+});
+
+test("anlamsız teslim zamanı sayfayı düşürmez", () => {
+  for (const last of ["9223372036854775807", "-5", "x", null, {}]) {
+    const read = readNotify(fresh({ name: "telegram", state: "NOTIFY_STATE_OK", last_sent_unix: last }));
+    assert.ok(read.kind === "fresh");
+    assert.equal(read.channels.get("telegram")?.lastSent, null, String(last));
+  }
 });

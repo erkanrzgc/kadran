@@ -43,7 +43,8 @@ test("üst çubuk düz: zemin, gölge, yüzme yok; düğmeler sağ köşede", as
   // KADRAN panelin üst kenarının 16 px altından başlar: şerit (32) + 16 (kullanıcı, 6 Kasım).
   const brand = layout.slice(layout.indexOf(".rail-brand {"), layout.indexOf("}", layout.indexOf(".rail-brand {")));
   assert.match(brand, /padding: 48px 16px 0;/);
-  assert.match(brand, /align-items: flex-start;/);
+  // Sürüm logonun altında (kullanıcı, 29 Aralık).
+  assert.match(brand, /flex-direction: column; align-items: center;/);
   assert.doesNotMatch(layout, /\.is-mac \.rail-brand/);
   assert.match(layout, /\.topbar-right \{[^}]*margin-left: auto/);
   assert.doesNotMatch(layout, /\.lens|--bar-/);
@@ -83,10 +84,10 @@ test("seçim her yerde aynı ışık: sekme, konsol düğmesi, ayar bölümü, a
   // Üstüne gelince seçili sekme sönmez.
   const page = await read("page.css");
   assert.match(page, /\.page-tab:hover:not\(:disabled\):not\(\.is-active\) \{/);
-  // Sayfanın sekmesi kabarık durur ve altında çizgi taşır (K-186); çizgi yerleşimi kaydırmaz.
-  assert.match(block(page, ".page-tab.is-active"), /background: var\(--control\); border-color: var\(--line\);/);
-  assert.match(block(page, ".page-tab.is-active::after"), /position: absolute;[^}]*height: 2px;/);
-  assert.match(block(page, ".page-tab"), /border: 1px solid transparent;/);
+  // Seçili sekme kenar çubuğuyla aynı yumuşak dolgu; çizgi ve kenarlık yok (kullanıcı, 29 Aralık).
+  assert.match(block(page, ".page-tab.is-active"), /background: var\(--flat-on\);/);
+  assert.match(block(page, ".page-tab"), /border: 0;/);
+  assert.doesNotMatch(page, /\.page-tab[^{]*::after/);
 });
 
 const THEME_BLOCKS = [':root[data-theme="dark"]', ':root[data-theme="light"]'];
@@ -244,11 +245,12 @@ test("Taksimat logosunda altı harf, iki çizgisiz Λ ve onaylı aralıklar koru
   assert.match(await read("layout.css"), /\.marka \{[^}]*height: 13\.5px/);
 });
 
-test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm altta", async () => {
+test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm logonun altında, Help en altta", async () => {
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
   assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName|soon/);
-  assert.match(rail, /className="rail-foot"[\s\S]*Kadran[\s\S]*data-testid="rail-version"/);
-  assert.doesNotMatch(rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf('<nav ')), /rail-version/);
+  const brand = rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf("<button"));
+  assert.ok(brand.indexOf("<BrandWordmark") < brand.indexOf('data-testid="rail-version"'));
+  assert.match(rail, /testId="nav-settings" \/>\s*<NavButton icon="help"[^\n]*testId="rail-help" \/>\s*<\/nav>\s*<\/aside>/);
 });
 
 test("uygulama Overview'da açılır; her menü satırının bir ekranı var", async () => {
@@ -256,9 +258,9 @@ test("uygulama Overview'da açılır; her menü satırının bir ekranı var", a
   assert.match(app, /useState<FleetView>\("overview"\)/);
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
   const views = [...rail.matchAll(/\{\.\.\.item\("(\w+)"\)\}/g)].map((m) => m[1]);
-  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "integrations", "traffic", "alarms", "audit", "settings"]);
+  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "integrations", "traffic", "alarms", "audit", "settings", "help"]);
   // Settings son dal: koşulsuz else.
-  for (const view of views.slice(0, -1)) assert.ok(app.includes(`view === "${view}" ? (`), view);
+  for (const view of views.filter((v) => v !== "settings")) assert.ok(app.includes(`view === "${view}" ? (`), view);
 });
 
 test("yazı: harf aralığı form öğelerine geçer, eş aralıklı yazıda sıfır (K-186)", async () => {

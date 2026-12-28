@@ -13933,13 +13933,19 @@ ayarlı iki kanalda "configuration error" ve "working", 400 saniyelik, bozuk, ya
 Railway Servers sayfasında kalıyor.
 
 - **Bildirim düğmeleri komutu konsola yazar**, Enter'a kullanıcı basar (K-175'in deseni). Komutlar yönetici sınıfında: ayar kapalıysa
-  konsol reddeder ve nedenini söyler. Masaüstü anahtarı görmez, saklamaz, yalnız `kadran notify`ın istemine iletir.
+  konsol reddeder ve nedenini söyler. Anahtar arayüzün yazı kutusundan `kadran notify`ın istemine gider; geçmişe, çıktıya ve
+  diske yazılmaz.
 - **Gizli istemde yazılan nokta görünür.** CLI istemi " (hidden): " ile bitirir, konsol bunu `secret` alanıyla arayüze söyler.
   Öncesinde konsoldaki bot anahtarı ve uygulama parolası yazılırken açık görünüyordu.
 - **Bilinmeyen durum bağlı ya da kapalı sayılmaz.** Eski, okunamayan ya da tanınmayan kayıtta satır "bilinmiyor" der ve bütün düğmeler durur.
 - **Alan yoksa** sunucu yükseltilmeli yazar; tanımadığı komutun düğmesi çıkmaz.
-- Yenile düğmesi GitHub'ı ve sunucuların `status` yanıtını birlikte okur. Gönderici dakikada bir koştuğu için bağlanan kanal bir dakika
-  içinde görünür; sayfa bunu yazar.
+- Yenile düğmesi GitHub'ı ve sunucuların `status` yanıtını birlikte okur. Gönderici dakikada bir koştuğu için bağlanan kanal
+  yaklaşık bir dakikada görünür; sayfa bunu yazar.
+
+**İnceleme (Codex, 29 Aralık), düzeltilenler:** `kadran notify … -s <ad>` kaydın yönetici hedefi yerine `kadran-client`a gidiyordu, yani sayfanın
+düğmeleri çalışmazdı (root denetimi anahtarı göndermeden durduruyordu). Yönetici hedefi artık komut ağacındaki sınıftan seçiliyor, tek tek
+yazılmıyor. Kanalsız "güncel" kayıt "bağlı değil" yerine "bilinmiyor" oldu; saçma bir teslim zamanı sayfayı düşüremiyor; elle yazılan
+`github disconnect` kartı yeniler.
 
 **Ölçülmeyenler** arasında gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor) ve GCP ile Hetzner'de
 yeni göndericinin çalışması var.
@@ -13981,6 +13987,12 @@ bileşenlerinden, yazılan kod Kadran'ındır.
 - **Uygulama sayfasında sunucunun kötü sağlığı söylenir.** Kimlik satırı orada yok; ilk hâlinde kurcalama şüphesi de görünmüyordu (Codex).
   Dar pencerede Servers ve Databases'in özeti de gizlenmez, ikinci satıra iner.
 - **Düğme basınca küçülmez.** ServerOS'ta küçülüyor; kullanıcının 6 Kasım kararı geçerli.
+
+**Ek (29 Aralık, kullanıcı):**
+- **Seçili sekme yalnız yumuşak dolgu.** Kenarlığı ve alt çizgisi kalktı, kenar çubuğuyla aynı ışığı taşır (`--flat-on`). Dolgu iki temada da
+  hafifledi (koyu %10 → %8, açık %8 → %6).
+- **Sürüm logonun altında**, kenar çubuğunun dibinde onun yerine **Help** var: rehberler, klavye kısayolları, sorun bildirme. Arayüz adres değil
+  konu adı yollar, adresler masaüstünün sabit listesinden gelir (`internal/bridge/help.go`). Rehberlerin dili satırında yazar.
 
 ## K-187 — CLI için paketler: Homebrew, ghcr.io, winget (2026-12-29)
 

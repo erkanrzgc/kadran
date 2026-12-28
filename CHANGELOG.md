@@ -18,8 +18,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   `brew install erkanrzgc/kadran/kadran`.
 - **A container image of the CLI** for amd64 and arm64, built from the release files (K-187).
 
+- **A Help page** at the bottom of the sidebar: guides, keyboard shortcuts, and where to report a problem.
+
 ### Changed
 
+- The version now sits under the KADRAN logo, and the selected tab is a soft pill without an underline.
 - **A new desktop console (K-184).** It floats over the page instead of pushing it. Every command is its own block with its server,
   duration and result, and you can copy, fold or stop it. Commands are suggested as you type; typing alone never connects to a server.
 - Vercel, Railway, database, backup and application cards use the same two-layer look as the server cards.

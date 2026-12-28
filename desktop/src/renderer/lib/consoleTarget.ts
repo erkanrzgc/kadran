@@ -63,6 +63,12 @@ export function isSessionLine(line: string): boolean {
   return words[0] === "login" || words[0] === "logout" || isSignInLine(line);
 }
 
+/** Satır GitHub bağlantısını değiştirebilir mi: Integrations sayfası yeniden okunur. */
+export function isGitHubLine(line: string): boolean {
+  const words = commandWords(line);
+  return words[0] === "github" && words[1] !== "status";
+}
+
 /** Sunucu başına sayaç: bir sunucuda biten komut öbürünün yarım formunu silmesin. */
 export function bump(counts: Record<string, number>, server: string): Record<string, number> {
   return { ...counts, [server]: (counts[server] ?? 0) + 1 };

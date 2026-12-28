@@ -24,11 +24,9 @@
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line-soft); border-radius: 999px; }
 
 .page-tabs { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 calc(var(--page-x) - 10px); overflow: auto hidden; scrollbar-width: none; border-bottom: 1px solid var(--line-soft); }
-.page-tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 10px; font: inherit; font-weight: 500; line-height: 20px; white-space: nowrap; color: var(--fg-faint); background: transparent; border: 1px solid transparent; border-radius: 7px; cursor: pointer; text-shadow: inherit; }
+.page-tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 10px; font: inherit; font-weight: 500; line-height: 20px; white-space: nowrap; color: var(--fg-faint); background: transparent; border: 0; border-radius: 7px; cursor: pointer; text-shadow: inherit; }
 .page-tab:hover:not(:disabled):not(.is-active) { color: var(--fg); }
-.page-tab.is-active { color: var(--fg); background: var(--control); border-color: var(--line); }
-/* Seçili sekmenin çizgisi, sıranın alt çizgisinin üstünde. */
-.page-tab.is-active::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -8px; height: 2px; border-radius: 1px; background: var(--fg); }
+.page-tab.is-active { color: var(--fg); background: var(--flat-on); }
 .page-tab:disabled { opacity: 0.6; cursor: default; }
 .page-tab .nav-count { margin-left: 0; padding: 0 5px; }
 

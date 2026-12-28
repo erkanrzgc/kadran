@@ -17,7 +17,7 @@ interface Props {
   cards: readonly FleetCard[];
   /** Kanalların durumu `status` ile gelir. */
   onRefresh: () => void;
-  /** Konsolda bir komut bitince artar. */
+  /** Konsolda GitHub bağlantısını ya da oturumu değiştiren bir komut bitince artar. */
   revision: number;
   prepare: (name: string, line: string) => void;
   onGitHub: (target: string) => void;
@@ -67,7 +67,7 @@ function Row({ row, provider, detail, children }: { row: ServerRow; provider: st
 
 function LoginButton({ row, service, onLogin }: { row: ServerRow; service: string; onLogin: (name: string) => void }) {
   const t = useT();
-  return <button type="button" className="btn btn-ghost" onClick={() => onLogin(row.name)} data-testid={`integration-login-${service}-${row.target}`}><LineIcon name="lock" />{t("integrations.login")}</button>;
+  return <button type="button" className="btn btn-ghost" aria-label={`${t("integrations.login")}: ${row.name}`} onClick={() => onLogin(row.name)} data-testid={`integration-login-${service}-${row.target}`}><LineIcon name="lock" />{t("integrations.login")}</button>;
 }
 
 function ChannelCard({ channel, cards, prepare, onLogin }: { channel: Channel } & Pick<Props, "cards" | "prepare" | "onLogin">) {
@@ -82,9 +82,9 @@ function ChannelCard({ channel, cards, prepare, onLogin }: { channel: Channel } 
           <Row key={row.target} row={row} provider={card.profile.provider} detail={detail}>
             {row.state === "totp" ? <LoginButton row={row} service={channel} onLogin={onLogin} /> : null}
             {channelActions(row.state).map((action) => action === "connect" ? (
-              <button type="button" className="btn btn-ghost" key={action} onClick={() => prepare(row.name, notifyLine.connect(channel))} data-testid={`integration-connect-${channel}-${row.target}`}><LineIcon name={ACTION_ICONS.connect} />{t("integrations.action.connect")}</button>
+              <button type="button" className="btn btn-ghost" key={action} aria-label={`${t("integrations.action.connect")}: ${SERVICES[channel].name}, ${row.name}`} onClick={() => prepare(row.name, notifyLine.connect(channel))} data-testid={`integration-connect-${channel}-${row.target}`}><LineIcon name={ACTION_ICONS.connect} />{t("integrations.action.connect")}</button>
             ) : (
-              <button type="button" className="icon-btn" key={action} title={t(`integrations.action.${action}`)} aria-label={`${t(`integrations.action.${action}`)}: ${row.name}`} onClick={() => prepare(row.name, notifyLine[action](channel))} data-testid={`integration-channel-${action}-${channel}-${row.target}`}><LineIcon name={ACTION_ICONS[action]} size={13} /></button>
+              <button type="button" className="icon-btn" key={action} title={t(`integrations.action.${action}`)} aria-label={`${t(`integrations.action.${action}`)}: ${SERVICES[channel].name}, ${row.name}`} onClick={() => prepare(row.name, notifyLine[action](channel))} data-testid={`integration-channel-${action}-${channel}-${row.target}`}><LineIcon name={ACTION_ICONS[action]} size={13} /></button>
             ))}
           </Row>
         );
@@ -101,7 +101,7 @@ function GitHubCard({ rows, loading, profiles, onGitHub, onLogin }: { rows: read
         <Row key={row.target} row={row} provider={profiles.find((p) => p.target === row.target)?.provider} detail={row.login}>
           {row.state === "totp" ? <LoginButton row={row} service="github" onLogin={onLogin} /> : null}
           {row.state === "ok" || row.state === "pending" || row.state === "failed" || row.state === "off" ? (
-            <button type="button" className="btn btn-ghost" onClick={() => onGitHub(row.target)} data-testid={`integration-github-${row.target}`}>
+            <button type="button" className="btn btn-ghost" aria-label={`${t(row.state === "off" ? "integrations.action.connect" : "integrations.open")}: GitHub, ${row.name}`} onClick={() => onGitHub(row.target)} data-testid={`integration-github-${row.target}`}>
               <LineIcon name={row.state === "off" ? "link" : "next"} />{t(row.state === "off" ? "integrations.action.connect" : "integrations.open")}
             </button>
           ) : null}

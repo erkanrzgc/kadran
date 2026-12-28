@@ -16,7 +16,7 @@ import { useT } from "./i18n/I18nProvider.tsx";
 import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
-import { bump, isLoginLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { bump, isLoginLine, isGitHubLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useApplications } from "./hooks/useApplications.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
@@ -41,6 +41,7 @@ import { DeploymentsScreen } from "./screens/DeploymentsScreen.tsx";
 import { DomainsScreen } from "./screens/DomainsScreen.tsx";
 import { FleetBackupsScreen } from "./screens/FleetBackupsScreen.tsx";
 import { FleetAlarms, FleetAudit } from "./screens/FleetLists.tsx";
+import { HelpScreen } from "./screens/HelpScreen.tsx";
 import { IntegrationsScreen } from "./screens/IntegrationsScreen.tsx";
 import { OverviewScreen } from "./screens/OverviewScreen.tsx";
 import { RailwayScreen } from "./screens/RailwayScreen.tsx";
@@ -239,6 +240,7 @@ export function App() {
   const [consoleRevisions, setConsoleRevisions] = useState<Record<string, number>>({});
   const [signInRevisions, setSignInRevisions] = useState<Record<string, number>>({});
   const [sessionRevisions, setSessionRevisions] = useState<Record<string, number>>({});
+  const [gitHubRevision, setGitHubRevision] = useState(0);
   // Ayrı sayaç: uygulama sayfasındaki yarım form başka bir komut bitince silinmesin.
   const [deletedRevisions, setDeletedRevisions] = useState<Record<string, number>>({});
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
@@ -260,6 +262,7 @@ export function App() {
       if (prepared) setConsoleRevisions((all) => bump(all, name));
       if (isSignInLine(line)) setSignInRevisions((all) => bump(all, name));
       if (isSessionLine(line)) setSessionRevisions((all) => bump(all, name));
+      if (isGitHubLine(line) || isSessionLine(line)) setGitHubRevision((n) => n + 1);
       if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevisions((all) => bump(all, name));
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.
       if (exit !== 0 || !isLoginLine(line)) return;
@@ -379,8 +382,10 @@ export function App() {
                 <DomainsScreen onApp={openApp} />
               ) : view === "backups" ? (
                 <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} />
+              ) : view === "help" ? (
+                <HelpScreen />
               ) : view === "integrations" ? (
-                <IntegrationsScreen profiles={profiles} cards={cards} onRefresh={refreshCards} revision={consoleRevision} prepare={(name, line) => prepare(name, line, false)} onGitHub={(target) => void openServer(target, "github")} onLogin={onLogin} />
+                <IntegrationsScreen profiles={profiles} cards={cards} onRefresh={refreshCards} revision={gitHubRevision} prepare={(name, line) => prepare(name, line, false)} onGitHub={(target) => void openServer(target, "github")} onLogin={onLogin} />
               ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (

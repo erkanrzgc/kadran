@@ -46,6 +46,9 @@ interface ChannelReport {
 
 type Notify = { kind: "old" | "missing" | "unknown" } | { kind: "fresh"; channels: ReadonlyMap<Channel, ChannelReport> };
 
+/** `Date`in taşıyabildiği son an; ötesi `toISOString` içinde hata fırlatır. */
+const MAX_DATE = 8.64e15;
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isChannel = (v: unknown): v is Channel => CHANNELS.some((c) => c === v);
 
@@ -73,17 +76,17 @@ function row({ name, target }: Profile, state: RowState, text: string = TEXT[sta
   return { target, name, state, text, tone: TEXT[state][1] };
 }
 
-/** `status` yanıtındaki `notify`; alan yoksa sunucu eskidir. */
+/** `status` yanıtındaki `notify`; alan yoksa sunucu eskidir. Gönderici kanalsız satır yazmaz: boş liste bozuktur. */
 export function readNotify(raw: unknown): Notify {
   if (raw === undefined) return { kind: "old" };
   if (!isRecord(raw)) return { kind: "unknown" };
   if (raw.report === "NOTIFY_REPORT_MISSING") return { kind: "missing" };
-  if (raw.report !== "NOTIFY_REPORT_FRESH" || !Array.isArray(raw.channels) || !raw.channels.every(isRecord)) return { kind: "unknown" };
+  if (raw.report !== "NOTIFY_REPORT_FRESH" || !Array.isArray(raw.channels) || !raw.channels.every(isRecord) || raw.channels.length === 0) return { kind: "unknown" };
   const channels = new Map<Channel, ChannelReport>();
   for (const { name, state, last_sent_unix } of raw.channels) {
     if (!isChannel(name)) continue;
-    const seconds = Number(last_sent_unix);
-    channels.set(name, { state: String(state), lastSent: seconds > 0 ? seconds * 1000 : null });
+    const ms = Number(last_sent_unix) * 1000;
+    channels.set(name, { state: String(state), lastSent: ms > 0 && ms <= MAX_DATE ? ms : null });
   }
   return { kind: "fresh", channels };
 }

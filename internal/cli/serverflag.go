@@ -30,22 +30,35 @@ type serverFlagError struct {
 func (e *serverFlagError) Error() string { return e.msg }
 
 // adminInsertAt, kök yolundan giden komutlarda -sudo'nun ekleneceği yer
-// (komutun ve varsa alt komutun hemen ardı); öbür komutlarda -1.
+// (komutun ve varsa alt komutun hemen ardı); öbür komutlarda -1. Kök yolu
+// komut ağacındaki sınıftan okunur: yeni bir yönetici komutu unutulmasın.
 func adminInsertAt(args []string) int {
-	switch {
-	case args[0] == "bootstrap":
+	// bootstrap konsolda yasak olduğu için sınıfı ClassRoot değil.
+	if args[0] == "bootstrap" {
 		return 1
-	case args[0] == "key" && len(args) > 1:
-		return 2
-	case args[0] == "totp" && len(args) > 1 && args[1] == "reset":
-		return 2
+	}
+	cmds := tree()
+	for at, name := range args {
+		i := slices.IndexFunc(cmds, func(cmd Command) bool { return cmd.Name == name })
+		if i < 0 {
+			return -1
+		}
+		cmd := cmds[i]
+		if len(cmd.Subs) > 0 {
+			cmds = cmd.Subs
+			continue
+		}
+		if cmd.Class == ClassRoot {
+			return at + 1
+		}
+		return -1
 	}
 	return -1
 }
 
 // expandServerFlag, `-s ad`ı kayıtlı hedefle değiştirir. -s yoksa args aynen
 // döner ve liste hiç okunmaz. Kök yolundan giden komutlara (bootstrap, key,
-// totp reset) kaydın yönetici hedefi gider, sudo'luysa -sudo da eklenir;
+// notify, totp reset) kaydın yönetici hedefi gider, sudo'luysa -sudo da eklenir;
 // kullanıcının ayrıca yazdığı -sudo daha sonra geldiği için o geçerli olur.
 func expandServerFlag(args []string, load func() ([]servers.Server, error)) ([]string, string, error) {
 	if len(args) == 0 {

@@ -7,7 +7,13 @@ cd "$(dirname "$0")/.."
 oku=internal/guardstatus/status.go
 betik=deploy/guard/kadran-guard.sh
 birim=deploy/systemd/kadran-guard.service
+proto=internal/guardstatus/proto.go
+yazi=internal/cli/securitystatus.go
+kur=internal/bootstrap/goc.sh
 if ! go test -count=1 ./internal/guardstatus/ ||
+   ! go test -count=1 -run '^TestGetSystemInfoSecurity$' ./internal/api/ ||
+   ! go test -count=1 -run '^TestStatusSecurity$' ./internal/cli/ ||
+   ! bash scripts/check-goc-sh.sh ||
    ! go test -count=1 -run '^TestGuardUnits$' ./internal/bootstrap/ ||
    ! bash scripts/check-guard-status.sh; then
     echo "!! TABAN KIRMIZI: ölçüm yapılmadı"
@@ -31,20 +37,19 @@ if n != 1 or a == b:
     sys.exit(f"REPLACE {n} KEZ ESLESTI (1 olmali): {a!r}")
 p.write_text(s.replace(a, b), encoding="utf-8")
 PY
-    if [[ $hedef == "$betik" ]]; then
-        derle=(bash -n "$betik")
-        olc=(bash scripts/check-guard-status.sh)
-        hata='^HATA:'
-    else
-        paket=./internal/guardstatus/
-        filtre='.'
-        if [[ $hedef == "$birim" ]]; then
-            paket=./internal/bootstrap/
-            filtre='^TestGuardUnits$'
-        fi
+    hata='^--- FAIL: Test'
+    filtre='.'
+    case $hedef in
+        "$betik") derle=(bash -n "$betik"); olc=(bash scripts/check-guard-status.sh); hata='^HATA:' ;;
+        "$kur") derle=(bash -n "$kur"); olc=(bash scripts/check-goc-sh.sh); hata='✗' ;;
+        "$birim") paket=./internal/bootstrap/; filtre='^TestGuardUnits$' ;;
+        "$proto") paket=./internal/api/; filtre='^TestGetSystemInfoSecurity$' ;;
+        "$yazi") paket=./internal/cli/; filtre='^TestStatusSecurity$' ;;
+        *) paket=./internal/guardstatus/ ;;
+    esac
+    if [[ $hedef != *.sh ]]; then
         derle=(go test -count=1 -run '^$' "$paket")
         olc=(go test -count=1 -run "$filtre" "$paket")
-        hata='^--- FAIL: Test'
     fi
     if ! "${derle[@]}"; then
         echo "!! MUTANT DERLENMİYOR: $4"
@@ -75,3 +80,9 @@ mutate "$betik" '$(NF-2)!="Restore" && ' '' 'geri yüklenen yasak yeni sayılıy
 mutate "$betik" 'now - zaman < 86400' 'now - zaman <= 86400' 'önbellek süresi aşılıyor'
 mutate "$betik" 'NR<=40' 'NR<=41' 'port sınırı aşılıyor'
 mutate "$betik" '|| ssh=-' '|| ssh=0' 'okunamayan günlük sıfır sayılıyor'
+mutate "$proto" 'if n == nil {' 'if n == nil { return new(int32) }; if false {' 'okunamayan sayı sıfır gönderiliyor'
+mutate "$proto" 'Broken:  pb.Fail2BanState_FAIL2BAN_STATE_BROKEN' 'Broken:  pb.Fail2BanState_FAIL2BAN_STATE_RUNNING' 'engellemeyen fail2ban çalışıyor gösteriliyor'
+mutate "$yazi" 'case s.Updates == nil:' 'case false:' 'okunamayan güncelleme "yok" yazılıyor'
+mutate "$yazi" 'if !s.GetPortsKnown() {' 'if false {' 'okunamayan portlar "yok" yazılıyor'
+mutate "$yazi" 'proto == "tcp" || proto == "udp"' 'true || proto == ""' 'sunucunun metni terminale gidiyor'
+mutate "$kur" '[ "$ilk" -eq 1 ] || return 0' ':' 'kapatılmış okuyucu yükseltmede açılıyor'

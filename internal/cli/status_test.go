@@ -109,3 +109,75 @@ func TestStatusOldServer(t *testing.T) {
 		t.Errorf("eski sunucunun JSON'u değişti: %s", out)
 	}
 }
+
+func TestStatusSecurity(t *testing.T) {
+	fresh := func(edit func(*pb.SecurityStatus)) *pb.SecurityStatus {
+		s := &pb.SecurityStatus{
+			Report: pb.SecurityReport_SECURITY_REPORT_FRESH, RejectedLogins: new(int32(1610)), Fail2Ban: pb.Fail2BanState_FAIL2BAN_STATE_RUNNING,
+			Banned: new(int32(1)), Updates: new(int32(21)), SecurityUpdates: new(int32(18)), PortsKnown: true,
+			Ports: []*pb.ListeningPort{{Protocol: "tcp", Number: 22}, {Protocol: "udp", Number: 443}},
+		}
+		if edit != nil {
+			edit(s)
+		}
+		return s
+	}
+	for name, tc := range map[string]struct {
+		in   *pb.SecurityStatus
+		want []string
+		not  []string
+	}{
+		"tam": {fresh(nil), []string{"1610 rejected in 24 h", "blocking, 1 address banned now", "21 waiting, 18 of them security", "tcp/22 udp/443"}, []string{"restart"}},
+		"sıfır": {fresh(func(s *pb.SecurityStatus) {
+			s.Updates, s.SecurityUpdates, s.Banned = new(int32(0)), new(int32(0)), new(int32(0))
+		}), []string{"nothing waiting", "blocking, nobody banned now"}, nil},
+		"yeniden başlatma": {fresh(func(s *pb.SecurityStatus) { s.RebootRequired = true }), []string{"restart needed"}, nil},
+		// Çalışan ama engellemeyen fail2ban "blocking" gösterilmez.
+		"bozuk":  {fresh(func(s *pb.SecurityStatus) { s.Fail2Ban = pb.Fail2BanState_FAIL2BAN_STATE_BROKEN }), []string{"running but blocks nothing"}, []string{"blocking,", "banned now"}},
+		"kapalı": {fresh(func(s *pb.SecurityStatus) { s.Fail2Ban = pb.Fail2BanState_FAIL2BAN_STATE_NOT_INSTALLED }), []string{"not installed"}, []string{"blocking"}},
+		"durmuş": {fresh(func(s *pb.SecurityStatus) { s.Fail2Ban = pb.Fail2BanState_FAIL2BAN_STATE_STOPPED }), []string{"installed but stopped"}, []string{"blocking"}},
+		"okunamadı": {fresh(func(s *pb.SecurityStatus) {
+			s.RejectedLogins, s.Updates, s.Fail2Ban, s.PortsKnown, s.Ports = nil, nil, 99, false, nil
+		}), []string{"Sign-ins", "fail2ban", "Updates", "Open ports"}, []string{" 0", "nothing", "none", "blocking"}},
+		"port yok":   {fresh(func(s *pb.SecurityStatus) { s.Ports = nil }), []string{"none"}, nil},
+		"fazla port": {fresh(func(s *pb.SecurityStatus) { s.MorePorts = 3 }), []string{"udp/443 and 3 more"}, nil},
+		"kaçış":      {fresh(func(s *pb.SecurityStatus) { s.Ports[0].Protocol = "\x1b[2J" }), []string{"udp/443"}, []string{"\x1b"}},
+		"eski kayıt": {&pb.SecurityStatus{Report: pb.SecurityReport_SECURITY_REPORT_STALE, Updates: new(int32(5))}, []string{"Security", "status unknown"}, []string{"waiting"}},
+	} {
+		c, out, _ := newTestCLI("")
+		c.printStatus("test", nil, &pb.GetSystemInfoResponse{Security: tc.in})
+		for _, want := range tc.want {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("%s: %q yok:\n%s", name, want, out)
+			}
+		}
+		lines := securityLines(out.String())
+		for _, not := range tc.not {
+			if strings.Contains(lines, not) {
+				t.Errorf("%s: %q olmamalı:\n%s", name, not, lines)
+			}
+		}
+	}
+	c, out, _ := newTestCLI("")
+	info := &pb.GetSystemInfoResponse{}
+	if c.printStatusJSON("test", &pb.PingResponse{}, info) != ExitOK || strings.Contains(out.String(), `"security"`) {
+		t.Errorf("eski sunucunun JSON'u değişti: %s", out)
+	}
+	c.printStatus("test", nil, info)
+	if securityLines(out.String()) != "" {
+		t.Errorf("eski sunucuda güvenlik satırı var: %s", out)
+	}
+}
+
+// securityLines, çıktının yalnız güvenlik satırları.
+func securityLines(out string) string {
+	var b strings.Builder
+	for line := range strings.Lines(out) {
+		for _, label := range []string{"Security", "Sign-ins", "fail2ban", "Updates", "Open ports"} {
+			if strings.HasPrefix(strings.TrimSpace(line), label) {
+				b.WriteString(line)
+			}
+		}
+	}
+	return b.String()
+}

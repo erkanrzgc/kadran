@@ -502,6 +502,27 @@ secimli_guncelle() {
     [ "$guncel" -eq 0 ] || systemctl daemon-reload
 }
 
+# okuyucu_kur — güvenlik okuyucusu (kadran-guard, K-188): Kadran'ın kendi
+# birimi, her sunucuya kurulur. Zamanlayıcı yalnız ilk kurulumda açılır;
+# operatörün kapattığı kapalı kalır. Açılamazsa kurulum durmaz: sitelerin
+# buna ihtiyacı yok, sayfa durumu "bilinmiyor" gösterir.
+okuyucu_kur() {
+    local z="$KOK/etc/systemd/system/kadran-guard.timer" ilk=1
+    if [ "$(readlink "$z")" = /dev/null ]; then
+        say "security reader is masked, not updated: kadran-guard"
+        return 0
+    fi
+    [ ! -e "$z" ] || ilk=0
+    install -d -m 0755 -o root -g root "$LIB_DIR/guard"
+    install -m 0755 -o root -g root "$STAGE/kadran-guard.sh" "$LIB_DIR/guard/kadran-guard.sh"
+    goc_birim_kur kadran-guard.service
+    goc_birim_kur kadran-guard.timer
+    systemctl daemon-reload
+    [ "$ilk" -eq 1 ] || return 0
+    systemctl enable --now kadran-guard.timer ||
+        say "kadran-guard.timer could not start: kadran status will not show security information"
+}
+
 # goc_kurulu_secimliler — eski adla KURULU seçimli birimler, zamanlayıcısı
 # etkin olsun olmasın. Kapalı bir zamanlayıcı da kullanıcının kurduğu bir
 # birim: göç onu yeni adla kurar ama açmaz (rc6 provası: kapalı bildirim

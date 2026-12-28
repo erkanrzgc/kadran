@@ -74,6 +74,11 @@ var unitFiles = map[string]string{
 	// bağlar ama Where= ile eşleştiremez ve birim asla etkin olmaz.
 	"var-lib-kadran-volumes.mount": "deploy/systemd/var-lib-kadran-volumes.mount",
 	"kadran-tmpfiles.conf":         "deploy/systemd/kadran-tmpfiles.conf",
+
+	// Güvenlik okuyucusu (K-188).
+	"kadran-guard.service": "deploy/systemd/kadran-guard.service",
+	"kadran-guard.timer":   "deploy/systemd/kadran-guard.timer",
+	"kadran-guard.sh":      "deploy/guard/kadran-guard.sh",
 }
 
 // migrationFiles, seçimli birimlerin (bildirim, uzak yedek, hacim yedeği)

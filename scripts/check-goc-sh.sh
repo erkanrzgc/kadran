@@ -244,7 +244,25 @@ dene "taze kurulum: bildirim zamanlayıcısı AÇILMIYOR" \
 sg y3; ln -s /dev/null "$KOK/y3/etc/systemd/system/kadran-notify.timer"
 dene "maskelenmiş birim (/dev/null'a bağ) olduğu gibi kalıyor, kurulmuyor" \
     "$(sgon y3) secimli_guncelle; [ \"\$(readlink \$KOK/etc/systemd/system/kadran-notify.timer)\" = /dev/null ] && [ ! -e \$KOK/lib/notify ]"
+
+echo
+echo "== okuyucu_kur: güvenlik okuyucusu her sunucuya kuruluyor =="
+og() { local f; sg "$1"; for f in kadran-guard.sh kadran-guard.service kadran-guard.timer; do echo "YENİ $f" > "$KOK/$1/stage/$f"; done; }
+og g1
+dene "ilk kurulumda dosyalar yerinde, zamanlayıcı açılıyor" \
+    "$(sgon g1) okuyucu_kur; for f in lib/guard/kadran-guard.sh:kadran-guard.sh etc/systemd/system/kadran-guard.service:kadran-guard.service etc/systemd/system/kadran-guard.timer:kadran-guard.timer; do cmp -s \$KOK/\${f%%:*} \$KOK/stage/\${f#*:} || exit 1; done; [ -x \$KOK/lib/guard/kadran-guard.sh ] && [ \"\$(tr '\n' ',' < \$KOK/systemctl.log)\" = 'daemon-reload,enable --now kadran-guard.timer,' ]"
+og g2; echo ESKİ > "$KOK/g2/etc/systemd/system/kadran-guard.timer"
+dene "yükseltmede dosyalar yenileniyor, kapatılmış zamanlayıcı kapalı kalıyor" \
+    "$(sgon g2) okuyucu_kur; cmp -s \$KOK/etc/systemd/system/kadran-guard.timer \$KOK/stage/kadran-guard.timer && [ \"\$(cat \$KOK/systemctl.log)\" = daemon-reload ]"
+og g3; ln -s /dev/null "$KOK/g3/etc/systemd/system/kadran-guard.timer"
+dene "maskelenmiş okuyucu olduğu gibi kalıyor" \
+    "$(sgon g3) okuyucu_kur; [ \"\$(readlink \$KOK/etc/systemd/system/kadran-guard.timer)\" = /dev/null ] && [ ! -e \$KOK/lib/guard ] && [ ! -e \$KOK/systemctl.log ]"
+og g4
+dene "zamanlayıcı açılamazsa kurulum durmuyor, söyleniyor" \
+    "$(sgon g4) say(){ echo \"\$*\"; }; systemctl(){ [ \"\$1\" != enable ]; }; okuyucu_kur | grep -q 'could not start'"
 IS=internal/bootstrap/install.sh
+dene "install.sh okuyucuyu iki yolda da kuruyor: göç bloğunun fi'sinden sonra, doğrulamadan önce" \
+    "o=\$(grep -n '^okuyucu_kur\$' $IS | cut -d: -f1); s=\$(grep -n '^    secimli_guncelle\$' $IS | cut -d: -f1); v=\$(grep -n '^step \"Post-install verification\"\$' $IS | cut -d: -f1); [ \"\$(printf '%s\n' \"\$o\" | wc -l)\" = 1 ] && [ \"\$s\" -lt \"\$o\" ] && [ \"\$o\" -lt \"\$v\" ]"
 dene "install.sh göç OLMAYAN yolda çağırıyor: tek yerde, goc_bitir'in else'inde, doğrulamadan önce" \
     "b=\$(grep -n '^    goc_bitir\$' $IS | cut -d: -f1); s=\$(grep -n '^    secimli_guncelle\$' $IS | cut -d: -f1); v=\$(grep -n '^step \"Post-install verification\"\$' $IS | cut -d: -f1); [ -n \"\$b\" ] && [ -n \"\$s\" ] && [ -n \"\$v\" ] && [ \"\$(printf '%s\n' \"\$s\" | wc -l)\" = 1 ] && [ \"\$b\" -lt \"\$s\" ] && [ \"\$s\" -lt \"\$v\" ] && [ \"\$(sed -n \"\$((s - 1))p\" $IS)\" = else ]"
 

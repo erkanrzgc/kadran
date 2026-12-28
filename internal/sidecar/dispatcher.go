@@ -385,7 +385,7 @@ func decodeParams(raw json.RawMessage, dst any) error {
 //
 // EmitUnpopulated açık: boş alanlar da yazılır. Tüketici (masaüstü, jq,
 // betikler) böylece "alan yok" ile "alan boş" ayrımını yapmak zorunda
-// kalmaz. Tek istisna eski sunucunun göndermediği notify alanıdır (K-185).
+// kalmaz. Tek istisna eski sunucunun göndermediği notify (K-185) ve security (K-188).
 func ProtoToJSON(m proto.Message) (json.RawMessage, error) {
 	opts := protojson.MarshalOptions{
 		EmitUnpopulated: true,
@@ -395,13 +395,18 @@ func ProtoToJSON(m proto.Message) (json.RawMessage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("could not encode as JSON: %w", err)
 	}
-	if info, ok := m.(*kadranv1.GetSystemInfoResponse); ok && info.GetNotify() == nil {
+	if info, ok := m.(*kadranv1.GetSystemInfoResponse); ok && (info.GetNotify() == nil || info.GetSecurity() == nil) {
 		// Eski JSON'daki host: null dahil diğer alanları koru.
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(b, &fields); err != nil {
 			return nil, err
 		}
-		delete(fields, "notify")
+		if info.GetNotify() == nil {
+			delete(fields, "notify")
+		}
+		if info.GetSecurity() == nil {
+			delete(fields, "security")
+		}
 		return json.Marshal(fields)
 	}
 	return b, nil

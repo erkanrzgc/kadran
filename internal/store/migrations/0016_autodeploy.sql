@@ -4,6 +4,7 @@ CREATE TABLE auto_deploy (
     app_id TEXT NOT NULL UNIQUE REFERENCES apps(id) ON DELETE CASCADE,
     enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1)),
     branch TEXT NOT NULL DEFAULT '',
+    repo_id INTEGER NOT NULL DEFAULT 0,
     generation INTEGER NOT NULL DEFAULT 0,
     seen_sha TEXT NOT NULL DEFAULT '',
     checked_at INTEGER NOT NULL DEFAULT 0,
@@ -26,6 +27,8 @@ WHEN OLD.git_branch <> NEW.git_branch OR OLD.git_host <> NEW.git_host
     OR OLD.git_owner <> NEW.git_owner OR OLD.git_repo <> NEW.git_repo
 BEGIN
     UPDATE auto_deploy SET generation = generation + 1, seen_sha = '', check_error = '',
+        repo_id = CASE WHEN OLD.git_host = NEW.git_host AND OLD.git_owner = NEW.git_owner AND OLD.git_repo = NEW.git_repo
+                       THEN repo_id ELSE 0 END,
         enabled = enabled AND OLD.git_host = NEW.git_host AND OLD.git_owner = NEW.git_owner AND OLD.git_repo = NEW.git_repo
     WHERE app_id = NEW.id;
 END;

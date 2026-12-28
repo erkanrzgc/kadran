@@ -91,7 +91,14 @@ func (s *Server) setAutoLocked(ctx context.Context, app store.App, enabled bool)
 	if !github.ValidSHA(sha) {
 		return status.Error(codes.Internal, msgGitBadData)
 	}
-	return s.store.EnableAutoDeploy(ctx, app.ID, app.GitBranch, sha)
+	repoID, err := git.RepositoryID(ctx, app.GitOwner, app.GitRepo)
+	if err != nil {
+		return err
+	}
+	if repoID <= 0 {
+		return status.Error(codes.Internal, msgGitBadData)
+	}
+	return s.store.EnableAutoDeploy(ctx, app.ID, app.GitBranch, sha, repoID)
 }
 
 func autoProto(a store.AutoDeploy) *kadranv1.AutoDeploy {

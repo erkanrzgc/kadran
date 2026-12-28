@@ -7,7 +7,7 @@ import (
 
 type AutoDeploy struct {
 	AppID, Host, Owner, Repo, CurrentBranch string
-	Instance, Generation                    int64
+	Instance, Generation, RepoID            int64
 	Enabled                                 bool
 	Branch, SeenSHA, CheckError             string
 	AttemptSHA, ReleaseID, Outcome, Detail  string
@@ -17,13 +17,13 @@ type AutoDeploy struct {
 func (a AutoDeploy) Paused() bool { return a.Enabled && a.Branch != a.CurrentBranch }
 
 const autoSelect = `
- SELECT app_id,git_host,git_owner,git_repo,git_branch,instance,generation,enabled,branch,
+ SELECT app_id,git_host,git_owner,git_repo,git_branch,instance,generation,repo_id,enabled,branch,
         seen_sha,check_error,attempt_sha,release_id,outcome,detail,checked_at,attempted_at
  FROM auto_deploy JOIN apps ON apps.id=app_id`
 
 func scanAuto(row scanner) (AutoDeploy, error) {
 	var a AutoDeploy
-	err := row.Scan(&a.AppID, &a.Host, &a.Owner, &a.Repo, &a.CurrentBranch, &a.Instance, &a.Generation,
+	err := row.Scan(&a.AppID, &a.Host, &a.Owner, &a.Repo, &a.CurrentBranch, &a.Instance, &a.Generation, &a.RepoID,
 		&a.Enabled, &a.Branch, &a.SeenSHA, &a.CheckError, &a.AttemptSHA, &a.ReleaseID, &a.Outcome, &a.Detail, &a.CheckedAt, &a.AttemptedAt)
 	return a, err
 }
@@ -50,14 +50,14 @@ func (s *Store) AutoDeploys(ctx context.Context) ([]AutoDeploy, error) {
 }
 
 // Aşağıdaki yazılarda çağıran uygulama sırasını tutar.
-func (s *Store) EnableAutoDeploy(ctx context.Context, id, branch, sha string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE auto_deploy SET enabled=1,branch=?,generation=generation+1,
- seen_sha=?,checked_at=?,check_error='' WHERE app_id=?`, branch, sha, time.Now().UnixNano(), id)
+func (s *Store) EnableAutoDeploy(ctx context.Context, id, branch, sha string, repoID int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE auto_deploy SET enabled=1,branch=?,repo_id=?,generation=generation+1,
+ seen_sha=?,checked_at=?,check_error='' WHERE app_id=?`, branch, repoID, sha, time.Now().UnixNano(), id)
 	return err
 }
 
 func (s *Store) DisableAutoDeploy(ctx context.Context, id string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE auto_deploy SET enabled=0,generation=generation+1,
+	_, err := s.db.ExecContext(ctx, `UPDATE auto_deploy SET enabled=0,repo_id=0,generation=generation+1,
  seen_sha='',check_error='' WHERE app_id=?`, id)
 	return err
 }

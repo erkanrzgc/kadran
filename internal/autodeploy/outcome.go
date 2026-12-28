@@ -15,6 +15,7 @@ const (
 	BuildFailed  Outcome = "build_failed"
 	ProxyPending Outcome = "proxy_pending"
 	DrainFailed  Outcome = "drain_failed"
+	TimedOut     Outcome = "timed_out"
 	Interrupted  Outcome = "interrupted"
 )
 
@@ -25,19 +26,26 @@ var descriptions = map[Outcome]string{
 	BuildFailed:  "Build failed. Check the release and deploy manually.",
 	ProxyPending: "Activated, but the reverse proxy has not been reconciled. Check routing.",
 	DrainFailed:  "Live, but old containers could not be stopped. Check the previous release.",
+	TimedOut:     "Stopped after 45 minutes. Check the release and deploy manually.",
 	Interrupted:  "Auto-deploy interrupted. Check the live release and deploy manually.",
 }
 
 func (l *Loop) finish(ctx context.Context, id string, outcome Outcome) error {
 	detail := descriptions[outcome]
-	if outcome != Success && l.Alarms != nil {
+	if outcome != Success {
+		l.raise(ctx, id, detail)
+	}
+	return l.DB.FinishAutoDeploy(ctx, id, string(outcome), detail)
+}
+
+func (l *Loop) raise(ctx context.Context, id, detail string) {
+	if l.Alarms != nil {
 		l.Alarms.Raise(ctx, store.Alarm{
 			ID:   alarm.KindAutoDeployFailed + ":" + id,
 			Kind: alarm.KindAutoDeployFailed, Target: id,
 			Severity: store.SeverityWarning, Detail: detail,
 		})
 	}
-	return l.DB.FinishAutoDeploy(ctx, id, string(outcome), detail)
 }
 
 // Recover yalnızca açılışta, RPC sunucusundan önce çağrılır.

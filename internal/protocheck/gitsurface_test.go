@@ -126,6 +126,8 @@ func TestGitHubSurfaceHasNoSecretFields(t *testing.T) {
 		"kadran.v1.DisconnectGitHubResponse",
 		"kadran.v1.GetGitStatusResponse",
 		"kadran.v1.ResolveBranchResponse",
+		"kadran.v1.GetRepositoryIDRequest",
+		"kadran.v1.GetRepositoryIDResponse",
 		"kadran.v1.StartDeviceFlowResponse",
 		"kadran.v1.FetchArchiveRequest",
 	} {
@@ -269,6 +271,7 @@ func TestGitScopedIsCaseInsensitiveAcrossServices(t *testing.T) {
 	for _, want := range []string{
 		"kadran.v1.KadranService.StartGitHubConnect",
 		"kadran.v1.GitAdminService.StartDeviceFlow",
+		"kadran.v1.GitAdminService.GetRepositoryID",
 		"kadran.v1.GitFetchService.FetchArchive",
 	} {
 		if !slices.Contains(names, want) {

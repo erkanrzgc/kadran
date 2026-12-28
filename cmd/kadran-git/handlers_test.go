@@ -33,6 +33,8 @@ type fakeSvc struct {
 	branchSHA   string
 	branchErr   error
 	branchCalls int
+	repoRef     [2]string
+	repoErr     error
 	prompt      *kadranv1.GitHubUserCodePrompt
 	startErr    error
 	statusConn  *kadranv1.GitHubConnection
@@ -50,6 +52,10 @@ func (f *fakeSvc) Disconnect(context.Context) error { return f.discErr }
 func (f *fakeSvc) ResolveBranch(context.Context, string, string, string) (string, error) {
 	f.branchCalls++
 	return f.branchSHA, f.branchErr
+}
+func (f *fakeSvc) RepositoryID(_ context.Context, owner, repo string) (int64, error) {
+	f.repoRef = [2]string{owner, repo}
+	return 123, f.repoErr
 }
 func (f *fakeSvc) Decide(context.Context, string, string) (github.Decision, error) {
 	f.decideCalls.Add(1)
@@ -385,5 +391,24 @@ func TestFetchUnknownDecisionIsPreDecisionError(t *testing.T) {
 	}
 	if len(st.sent) != 0 || f.tarCalls != 0 {
 		t.Fatalf("sent=%d tarball=%d, want zero", len(st.sent), f.tarCalls)
+	}
+}
+
+func TestAdminGetRepositoryID(t *testing.T) {
+	f := &fakeSvc{}
+	a := &adminServer{svc: f}
+	for _, req := range []*kadranv1.GetRepositoryIDRequest{{Owner: "a/b", Repo: "r"}, {Owner: "o", Repo: ".."}} {
+		if _, err := a.GetRepositoryID(t.Context(), req); status.Code(err) != codes.InvalidArgument || f.repoRef != [2]string{} {
+			t.Error(f.repoRef, err)
+		}
+	}
+	req := &kadranv1.GetRepositoryIDRequest{Owner: "o", Repo: "r"}
+	resp, err := a.GetRepositoryID(t.Context(), req)
+	if err != nil || resp.GetRepositoryId() != 123 || f.repoRef != [2]string{"o", "r"} {
+		t.Error(resp, err, f.repoRef)
+	}
+	f.repoErr = github.ErrMoved
+	if _, err := a.GetRepositoryID(t.Context(), req); status.Code(err) != codes.NotFound {
+		t.Error(err)
 	}
 }

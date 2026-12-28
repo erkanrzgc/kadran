@@ -13749,18 +13749,28 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
 
 ## K-182 — Otomatik dağıtım (2026-12-28)
 
-- `app auto-deploy on <app>` uygulama sırasını alıp `heads/<dal>` ucunu taban olarak kaydeder. Dal değişince izleme durur.
-  Yalnız açmak için github.com deposu, kadran-git ve yeniden bağlantı gerektirmeyen bir GitHub bağlantısı gerekir.
-  Yönetici `app auto-deploy off <app>` ile bu koşullar sağlanmasa da izlemeyi kapatabilir.
-- Elle dağıtım ve geri alma görülen ucu ve kuşağı korur. Elle derleme sırasında veya geri almadan hemen sonra
-  gelen yeni commit ilk yoklamada dağıtılabilir. Döngü, uygulama sırasını aldıktan sonra sürüm geçmişini denetler.
-- Uygulama başına bir commit en fazla bir kez otomatik dağıtılır. Aynı SHA için herhangi bir sürüm satırı varsa
-  uç görüldü olarak kaydedilir ve atlanır. Çağıran ve sürüm durumu sonucu değiştirmez. Böylece geç görülen bir
-  Actions dağıtımı geri almayı bozmaz ve başarısız elle derleme tekrarlanmaz. Dal zorla eski bir sürüme
-  döndürülürse o commit'i yeniden yayınlamak için elle Deploy gerekir.
-- Silme işlemi rota veya konteynerlere dokunmadan önce izlemeyi kapatır. Aynı adla yeni uygulama kurulursa eski yoklama geçersizdir.
-- Otomatik dağıtımdan önce uç ve `running` tek SQL yazısıyla kaydedilir. SQLite dosyasını kapatıp açan testte
-  sürüm kimliği korundu, sonuç `interrupted` oldu ve aynı uç için derleyici çağrılmadı.
+- `app auto-deploy on <app>` için github.com deposu, kadran-git ve yeniden bağlantı gerektirmeyen bir GitHub bağlantısı gerekir.
+  Sunucu uygulama kilidini alınca önce `heads/<dal>` ucunu, ardından GitHub depo kimliğini okur. İkisini tek UPDATE ile kaydeder.
+  Kimlik pozitif olmalıdır. Eski kadran-git bu çağrıyı desteklemiyorsa izleme açılamaz.
+- Açma isteği yöneticinin daha önce gördüğü dala bağlı değildir. Bu arada başka bir yönetici dalı değiştirirse
+  komut çıktısı ve panel gerçekten izlenen dalı gösterir. İzleme açıldıktan sonra uygulamanın dalı izlenen daldan
+  farklıysa yoklama durur. Sunucu, sahip veya depo adı değişince izleme kapanır ve depo kimliği sıfırlanır.
+  `app auto-deploy off <app>` bağlantı gerektirmez ve kimliği sıfırlar.
+- Döngü her uygun uygulamanın kilidini en çok beş saniye bekler. Süre dolarsa sorgu, kayıt veya ek bekleme olmadan
+  sıradaki uygulamaya geçer. Kilit altında ayarı yeniden okur ve izleme etkinse dal ucunu bir kez sorgular.
+  Silme işlemi rota veya konteynerlere dokunmadan önce izlemeyi kapatır. Aynı adla yeniden kurulan uygulamada
+  yeni kayıt esas alınır. Sorgu hatalarındaki bekleme uygulamanın örneğine ve ayar kuşağına bağlıdır.
+- Elle dağıtım ve geri alma görülen ucu ve kuşağı korur. Uç değiştiğinde o SHA için herhangi bir sürüm kaydı varsa
+  döngü ucu kaydeder ve dağıtımı atlar. Bu kural başarısız derlemeleri ve geri alınmış sürümleri de kapsar.
+  Kilidi beklerken elle dağıtılan yeni uç için eski commit yayımlanmaz.
+- Yalnız yeni bir dağıtım başlayacaksa döngü uç sorgusundan sonra, ucu kaydetmeden önce depo kimliğini okur.
+  Kimlik okunamazsa denetim başarısız olur. Kayıtlı kimlik sıfırsa veya kimlik değişmişse aynı uyarı
+  `check_error` alanına ve otomatik dağıtım alarmına yazılır. Her iki durumda da uç kaydedilmez ve dağıtım başlamaz.
+  Derleyici kaynak kodunu SHA ile aldığı için yürütücünün izin listesi değişmedi.
+- Otomatik dağıtımdan önce uç ve `running` tek SQL yazısıyla kaydedilir. Yalnız `Deploy` çağrısına 45 dakika tanınır.
+  Süre dolduğunda sonuç `timed_out` olur ve döngü sıradaki uygulamaya geçer. Üst bağlam iptal edilirse sonuç
+  `interrupted` olur ve tur durur. İki durumda da `success`, `drain_failed` ve `proxy_pending` korunur.
+  SQLite dosyasını kapatıp açan testte sürüm kimliği korundu, sonuç `interrupted` oldu ve aynı uç için derleyici çağrılmadı.
 - GitHub hız sınırında bekleme süresi gRPC `RetryInfo` ile taşınır. Döngü en çok bir saat, süre yoksa beş dakika bekler.
   Yerel testlerde sahte Git ve executor kullanıldı. Gerçek kurulum denemesi bekliyor.
 - Masaüstünde Applications satırındaki işaret filo yoklamasından, ayrıntı ve geçmiş aynı `AppGet` yanıtından gelir.

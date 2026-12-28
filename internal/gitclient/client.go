@@ -112,6 +112,19 @@ func (c *Client) ResolveBranch(ctx context.Context, owner, repo, branch string) 
 	return resp.GetCommitSha(), nil
 }
 
+func (c *Client) RepositoryID(ctx context.Context, owner, repo string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, resolveTimeout)
+	defer cancel()
+	resp, err := c.rpc.GetRepositoryID(ctx, &kadranv1.GetRepositoryIDRequest{Owner: owner, Repo: repo})
+	if err != nil {
+		return 0, mapError(err)
+	}
+	if resp.GetRepositoryId() <= 0 {
+		return 0, status.Error(codes.Internal, "invalid GitHub repository ID")
+	}
+	return resp.GetRepositoryId(), nil
+}
+
 // mapError, kadran-git hatasini kadrand'in KENDI sabit metniyle eslar.
 // Gelen durum mesajina hic bakilmaz.
 //

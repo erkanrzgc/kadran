@@ -32,7 +32,7 @@ func autoServer(t *testing.T, fe *fakeExec, names ...string) (*Server, *fakeGit)
 	ro := &fakeRollout{}
 	s, db := newDeployServerWith(t, fe, ro)
 	ro.activations = db
-	g := &fakeGit{conn: connectedAt(time.Now()), sha: apiSHA}
+	g := &fakeGit{conn: connectedAt(time.Now()), sha: apiSHA, repoID: 42}
 	s.git = g
 	s.alarms = alarm.New(db, alarm.LogSink{})
 	for _, name := range names {
@@ -76,7 +76,7 @@ func TestAutoDeployOnceAndActor(t *testing.T) {
 		s, g := autoServer(t, fe, "blog")
 		l := s.AutoDeployLoop()
 		l.Pass(ctx)
-		if fe.buildCalls != 0 || autoState(t, s).GetSeenSha() != apiSHA {
+		if fe.buildCalls != 0 || g.idCalls != 1 || autoState(t, s).GetSeenSha() != apiSHA {
 			t.Fatal("baseline")
 		}
 		g.sha = strings.Repeat("a", 40)
@@ -125,15 +125,20 @@ func TestAutoDeployPushDuringManualBuild(t *testing.T) {
 	defer cancel()
 	fe := okBuild()
 	s, g := autoServer(t, fe, "blog")
-	resolved, done := make(chan struct{}), make(chan struct{})
-	s.git = signaledGit{g, resolved}
+	waiting, done := make(chan struct{}), make(chan struct{})
+	l := s.AutoDeployLoop()
+	l.Acquire = func(ctx context.Context, id string) (func(), error) {
+		close(waiting)
+		return s.acquireApp(ctx, id)
+	}
 	build := fe.build
 	fe.build = func(ctx context.Context, req *kadranv1.ImageBuildRequest, sink execclient.BuildSink) (string, error) {
 		if fe.buildCalls == 1 {
 			g.sha = strings.Repeat("b", 40)
-			go func() { defer close(done); s.AutoDeployLoop().Pass(ctx) }()
+			go func() { defer close(done); l.Pass(ctx) }()
 			select {
-			case <-resolved:
+			case <-waiting:
+				g.sha = strings.Repeat("c", 40)
 			case <-ctx.Done():
 				return "", ctx.Err()
 			}
@@ -246,55 +251,71 @@ func TestAutoDeployInterrupted(t *testing.T) {
 	checkAutoAlarm(t, s, false)
 }
 
-type signaledGit struct {
-	*fakeGit
-	resolvedTip chan struct{}
-}
-
-func (g signaledGit) ResolveBranch(ctx context.Context, o, r, b string) (string, error) {
-	sha, err := g.fakeGit.ResolveBranch(ctx, o, r, b)
-	close(g.resolvedTip)
-	return sha, err
-}
-
 func TestAutoDeployRechecksAfterQueue(t *testing.T) {
-	for _, op := range []string{"delete", "branch", "generation"} {
-		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-		fe := okBuild()
-		s, g := autoServer(t, fe, "blog")
-		g.sha = strings.Repeat("c", 40)
-		signal := make(chan struct{})
-		s.git = signaledGit{g, signal}
-		unlock, err := s.acquireApp(ctx, "blog")
-		if err != nil {
-			cancel()
-			t.Fatal(err)
-		}
-		done := make(chan struct{})
-		go func() { defer close(done); s.AutoDeployLoop().Pass(ctx) }()
-		select {
-		case <-signal:
-		case <-ctx.Done():
-			cancel()
-			t.Fatal("resolve timeout")
-		}
-		switch op {
-		case "delete":
-			_, err = s.store.DeleteApp(ctx, "blog")
-		case "branch":
-			_, err = s.store.UpdateApp(ctx, "blog", store.AppUpdate{GitBranch: strp("other")})
-		case "generation":
-			err = s.store.EnableAutoDeploy(ctx, "blog", "main", strings.Repeat("a", 40))
-		}
-		unlock()
-		<-done
-		cancel()
-		if err != nil || fe.buildCalls != 0 {
-			t.Fatalf("%s: %v calls=%d", op, err, fe.buildCalls)
-		}
-		if op == "branch" && !autoState(t, s).GetPaused() {
-			t.Fatal("not paused")
-		}
+	for _, op := range []string{"delete", "branch", "disable", "host", "recreate", "manual", "rewatch"} {
+		t.Run(op, func(t *testing.T) {
+			ctx := t.Context()
+			fe := okBuild()
+			s, g := autoServer(t, fe, "blog")
+			g.sha = strings.Repeat("b", 40)
+			l := s.AutoDeployLoop()
+			l.Acquire = func(wait context.Context, id string) (func(), error) {
+				if g.resolveN != 1 {
+					t.Error("resolved before acquiring lock")
+				}
+				var err error
+				switch op {
+				case "delete", "recreate":
+					_, err = s.store.DeleteApp(ctx, id)
+					if err == nil && op == "recreate" {
+						spec := testSpec()
+						spec.GitRepo = "replacement"
+						mustCreateApp(t, s, spec)
+						g.repoID = 77
+						_, err = s.SetAutoDeploy(ctx, &kadranv1.SetAutoDeployRequest{AppId: id, Enabled: true})
+					}
+				case "host":
+					// Kaynak tetikleyicisinden bağımsız olarak kilit altındaki denetimi sına.
+					_, err = s.store.DB().ExecContext(ctx, "UPDATE apps SET git_host='git.example.org'; UPDATE auto_deploy SET enabled=1")
+				case "disable":
+					err = s.store.DisableAutoDeploy(ctx, id)
+				case "branch", "rewatch":
+					_, err = s.store.UpdateApp(ctx, id, store.AppUpdate{GitBranch: strp("next")})
+					if err == nil && op == "rewatch" {
+						_, err = s.SetAutoDeploy(ctx, &kadranv1.SetAutoDeployRequest{AppId: id, Enabled: true})
+					}
+				case "manual":
+					err = s.Deploy(&kadranv1.DeployRequest{AppId: id, CommitSha: strings.Repeat("c", 40)}, newDeployStream(ctx))
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				g.sha = strings.Repeat("c", 40)
+				return s.acquireApp(wait, id)
+			}
+			l.Pass(ctx)
+			switch op {
+			case "delete", "branch", "disable", "host":
+				if fe.buildCalls != 0 || g.resolveN != 1 {
+					t.Fatal(fe.buildCalls, g.resolveN)
+				}
+				if op == "branch" && !autoState(t, s).GetPaused() {
+					t.Fatal("not paused")
+				}
+			case "manual":
+				if a := autoState(t, s); fe.buildCalls != 1 || g.resolveN != 2 || a.GetSeenSha() != g.sha || a.GetAttemptSha() != "" {
+					t.Fatal(fe.buildCalls, g.resolveN, a)
+				}
+			default:
+				want := [3]string{"erkanrzgc", "kadran", "heads/next"}
+				if op == "recreate" {
+					want = [3]string{"erkanrzgc", "replacement", "heads/main"}
+				}
+				if a := autoState(t, s); fe.buildCalls != 1 || g.resolveN != 3 || a.GetAttemptSha() != g.sha || g.resolved != want {
+					t.Fatal(fe.buildCalls, g.resolved, a)
+				}
+			}
+		})
 	}
 }
 

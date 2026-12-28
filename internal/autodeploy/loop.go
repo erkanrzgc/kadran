@@ -3,7 +3,6 @@ package autodeploy
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"math/rand/v2"
 	"sync"
@@ -13,13 +12,13 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
-	"github.com/erkanrzgc/kadran/internal/github"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
 const Interval = time.Minute
 
 type Resolver interface {
+	RepositoryID(context.Context, string, string) (int64, error)
 	ResolveBranch(context.Context, string, string, string) (string, error)
 }
 
@@ -45,6 +44,12 @@ type backoff struct {
 	instance, generation int64
 	delay                time.Duration
 	until                time.Time
+}
+
+func (b *backoff) bind(a store.AutoDeploy) {
+	if b.instance != a.Instance || b.generation != a.Generation {
+		*b = backoff{instance: a.Instance, generation: a.Generation}
+	}
 }
 
 func (l *Loop) Run(ctx context.Context, beat func()) {
@@ -84,9 +89,7 @@ func (l *Loop) Pass(ctx context.Context) {
 			continue
 		}
 		b := l.retry[a.AppID]
-		if b.instance != a.Instance || b.generation != a.Generation {
-			b = backoff{instance: a.Instance, generation: a.Generation}
-		}
+		b.bind(a)
 		if time.Now().Before(b.until) || time.Now().Before(l.cooldown) {
 			next[a.AppID] = b
 			continue
@@ -94,14 +97,14 @@ func (l *Loop) Pass(ctx context.Context) {
 		if l.beat != nil {
 			l.beat()
 		}
-		sha, resolveErr := l.Git.ResolveBranch(ctx, a.Owner, a.Repo, "heads/"+a.Branch)
-		if resolveErr == nil && !github.ValidSHA(sha) {
-			resolveErr = errors.New("invalid GitHub commit")
+		err := l.apply(ctx, a.AppID, &b)
+		if ctx.Err() != nil {
+			return
 		}
-		if status.Code(resolveErr) == codes.ResourceExhausted {
-			l.cooldown = time.Now().Add(retryDelay(resolveErr))
+		if status.Code(err) == codes.ResourceExhausted {
+			l.cooldown = time.Now().Add(retryDelay(err))
 		}
-		if err := l.apply(ctx, a, sha, resolveErr); err != nil && ctx.Err() == nil {
+		if err != nil {
 			b.delay = min(30*Interval, max(2*Interval, 2*b.delay))
 			b.until = time.Now().Add(b.delay)
 			next[a.AppID] = b
@@ -120,7 +123,7 @@ func retryDelay(err error) time.Duration {
 	return 5 * time.Minute
 }
 
-// Sıra beklerken veya uzun derlemede gözetmene yaşam işareti ver.
+// GitHub sorgusu ve dağıtım sırasında gözetmene yaşam işareti ver.
 func (l *Loop) heartbeat(ctx context.Context) func() {
 	if l.beat == nil {
 		return func() {}

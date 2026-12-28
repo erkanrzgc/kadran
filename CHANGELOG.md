@@ -9,6 +9,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 - **Automatic deploys (K-182).** After upgrading the server, use `kadran app auto-deploy on|off <app> [target]` to watch a GitHub branch.
   Applications shows the last check and deploy attempt and prepares the command in the console.
+  Automatic deploys have a 45-minute limit. Before starting one, Kadran checks that the GitHub repository ID
+  matches the one saved when you enabled auto-deploy.
 
 ### Changed
 

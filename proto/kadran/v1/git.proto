@@ -33,6 +33,11 @@ service GitAdminService {
   // ResolveBranch, dalı commit karmasına çevirir. Çağıran: kadrand
   // (ResolveGitHubBranch). Döner: commit_sha; jeton asla dönmez.
   rpc ResolveBranch(ResolveBranchRequest) returns (ResolveBranchResponse);
+
+  // GetRepositoryID, owner/repo adının ŞU AN gösterdiği deponun GitHub
+  // kimliğini döner. Ad başka bir depoya geçebilir, kimlik değişmez.
+  // Çağıran: kadrand (otomatik dağıtım, K-182); jeton asla dönmez.
+  rpc GetRepositoryID(GetRepositoryIDRequest) returns (GetRepositoryIDResponse);
 }
 
 // GitFetchService, yürütücünün kaynak arşivi aldığı sözleşmedir.
@@ -141,6 +146,15 @@ message ResolveBranchRequest {
 
 message ResolveBranchResponse {
   string commit_sha = 1;
+}
+
+message GetRepositoryIDRequest {
+  string owner = 1;
+  string repo = 2;
+}
+
+message GetRepositoryIDResponse {
+  int64 repository_id = 1;
 }
 
 message FetchArchiveRequest {

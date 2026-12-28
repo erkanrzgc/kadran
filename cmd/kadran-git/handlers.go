@@ -23,6 +23,7 @@ type gitService interface {
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
 	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
+	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
 	Decide(ctx context.Context, owner, repo string) (github.Decision, error)
 	Tarball(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
 }
@@ -92,9 +93,21 @@ func (a *adminServer) DisconnectGit(ctx context.Context, _ *kadranv1.DisconnectG
 	return &kadranv1.DisconnectGitResponse{}, nil
 }
 
+func (a *adminServer) GetRepositoryID(ctx context.Context, req *kadranv1.GetRepositoryIDRequest) (*kadranv1.GetRepositoryIDResponse, error) {
+	owner, repo := req.GetOwner(), req.GetRepo()
+	if !github.ValidRepoRef(owner, repo) {
+		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")
+	}
+	id, err := a.svc.RepositoryID(ctx, owner, repo)
+	if err != nil {
+		return nil, statusFor(err)
+	}
+	return &kadranv1.GetRepositoryIDResponse{RepositoryId: id}, nil
+}
+
 // ResolveBranch bir ERİŞİM DENETİMİ DEĞİLDİR. Derlemeler Decide → Tarball
-// yolundan geçer; ResolveBranch yalnız yöneticiye açık bir kadrand çağrısı
-// için dalı commit karmasına çevirir.
+// yolundan geçer; ResolveBranch yönetici istekleri ve otomatik
+// dağıtım için dalı commit karmasına çevirir.
 func (a *adminServer) ResolveBranch(ctx context.Context, req *kadranv1.ResolveBranchRequest) (*kadranv1.ResolveBranchResponse, error) {
 	if !github.ValidRepoRef(req.GetOwner(), req.GetRepo()) {
 		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")

@@ -69,6 +69,13 @@ func (s *Store) RaiseAlarm(ctx context.Context, a Alarm) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("could not read the alarm result (%s): %w", a.ID, err)
 	}
+	// Aynı uygulamanın sonraki hatası farklı olabilir. Başlangıcı ve tek bildirimi koru.
+	if n == 0 && a.Kind == "auto_deploy_failed" {
+		_, err = s.db.ExecContext(ctx, `UPDATE alarms SET detail=? WHERE id=? AND kind=? AND detail<>?`, a.Detail, a.ID, a.Kind, a.Detail)
+		if err != nil {
+			return false, fmt.Errorf("could not update the auto-deploy alarm (%s): %w", a.ID, err)
+		}
+	}
 	return n > 0, nil
 }
 

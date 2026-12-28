@@ -141,3 +141,30 @@ func TestUnprocessableIsNotFoundOnlyForBranches(t *testing.T) {
 		t.Fatalf("getRaw 422 = %v, want a generic error that is not ErrNotFound", err)
 	}
 }
+
+func TestRepositoryID(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		code int
+		want int64
+	}{
+		{`{"id":5000000001}`, 200, 5000000001},
+		{`{}`, 200, 0},
+		{`{"id":0}`, 200, 0},
+		{`{"id":-1}`, 200, 0},
+		{"", 301, 0},
+	} {
+		t.Run(tc.body+http.StatusText(tc.code), func(t *testing.T) {
+			gh := connectedGH()
+			gh.handle("GET", "/repos/octo/priv", func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(tc.code)
+				_, _ = w.Write([]byte(tc.body))
+			})
+			e := newEnv(t, gh, true, nil)
+			got, err := e.s.RepositoryID(t.Context(), "octo", "priv")
+			if got != tc.want || (err != nil) != (tc.want == 0) || tc.code == 301 && !errors.Is(err, ErrMoved) {
+				t.Fatal(got, err)
+			}
+		})
+	}
+}

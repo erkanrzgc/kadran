@@ -31,6 +31,11 @@ type fakeGit struct {
 	err      error
 	resolved [3]string
 	resolveN int
+	repoID   int64
+	repoErr  error
+	idCalls  int
+	idAfter  int
+	idRef    [2]string
 	disconnN int
 }
 
@@ -57,6 +62,15 @@ func (f *fakeGit) ResolveBranch(_ context.Context, owner, repo, branch string) (
 	f.resolved = [3]string{owner, repo, branch}
 	f.resolveN++
 	return f.sha, f.err
+}
+
+func (f *fakeGit) RepositoryID(_ context.Context, owner, repo string) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.idCalls++
+	f.idAfter = f.resolveN
+	f.idRef = [2]string{owner, repo}
+	return f.repoID, f.repoErr
 }
 
 func goodPrompt() *kadranv1.GitHubUserCodePrompt {

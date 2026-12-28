@@ -16,7 +16,7 @@ import (
 func TestAutoDeployLongSession(t *testing.T) {
 	d := haftalik(t)
 	mustCreateApp(t, d.srv, testSpec())
-	g := &fakeGit{conn: connectedAt(time.Now()), sha: apiSHA}
+	g := &fakeGit{conn: connectedAt(time.Now()), sha: apiSHA, repoID: 42}
 	d.srv.git = g
 	rpc := d.istemci(yonetici)
 	req := &kadranv1.SetAutoDeployRequest{AppId: "blog", Enabled: true}
@@ -37,7 +37,12 @@ func TestAutoDeployLongSession(t *testing.T) {
 	if err != nil || !a.GetPaused() || a.GetBranch() != "main" {
 		t.Fatal(a, err)
 	}
-	d.srv.AutoDeployLoop().Pass(t.Context())
+	l := d.srv.AutoDeployLoop()
+	l.Acquire = func(context.Context, string) (func(), error) {
+		t.Fatal("queued paused app")
+		return nil, nil
+	}
+	l.Pass(t.Context())
 	if g.resolveN != 1 {
 		t.Fatal("followed new branch")
 	}
@@ -123,7 +128,7 @@ func TestAutoDeployCheckBackoffIsLocal(t *testing.T) {
 	if g.resolveN != 4 {
 		t.Fatal("no backoff")
 	}
-	if err := s.store.EnableAutoDeploy(t.Context(), "web", "main", g.sha); err != nil {
+	if err := s.store.EnableAutoDeploy(t.Context(), "web", "main", g.sha, g.repoID); err != nil {
 		t.Fatal(err)
 	}
 	l.Pass(t.Context())

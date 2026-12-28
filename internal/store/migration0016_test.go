@@ -68,6 +68,10 @@ func TestMigration0016AutoDeploy(t *testing.T) {
 	if err != nil || a.Enabled || a.SeenSHA != "" || app.GitBranch != "main" {
 		t.Fatal(a, err)
 	}
+	var repoID int64
+	if err := db.QueryRowContext(ctx, "SELECT repo_id FROM auto_deploy").Scan(&repoID); err != nil || repoID != 0 {
+		t.Fatal(repoID, err)
+	}
 	if _, err = s.DeleteApp(ctx, app.ID); err != nil {
 		t.Fatal(err)
 	}

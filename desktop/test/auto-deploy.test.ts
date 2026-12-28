@@ -18,10 +18,10 @@ const app = { spec, created_at: null, updated_at: null, release_count: 0 };
 test("eski sunucu ve proto null değeri kapalı sayılmaz", () => {
   for (const a of [app, { ...app, auto_deploy: null }]) {
     validateManagementResult("apps.get", { app: a, releases: [] });
-    assert.deepEqual(autoView(a), { state: "older", action: null, mark: null });
+    assert.deepEqual(autoView(a), { state: "older", action: null, mark: null, branch: "main" });
   }
   assert.deepEqual(autoView({ ...app, auto_deploy: off, spec: { ...spec, git_host: "git.example" } }),
-    { state: "unavailable", action: null, mark: null });
+    { state: "unavailable", action: null, mark: null, branch: "main" });
 });
 
 test("komut yalnız geçerli uygulama adıyla hazırlanır", () => {
@@ -49,11 +49,13 @@ test("bozuk yanıt hem listede hem ayrıntıda reddedilir", () => {
 
 test("durum, komut ve küçük işaret birbirinden ayrılır", () => {
   const view = (auto_deploy: typeof off | typeof on) => autoView({ ...app, auto_deploy });
-  assert.deepEqual(view(off), { state: "off", action: "on", mark: null });
-  assert.deepEqual(view(on), { state: "on", action: "off", mark: "on" });
-  assert.deepEqual(view({ ...on, paused: true, branch: "old" }), { state: "paused", action: "again", mark: "paused" });
+  assert.deepEqual(view(off), { state: "off", action: "on", mark: null, branch: "main" });
+  assert.deepEqual(view(on), { state: "on", action: "off", mark: "on", branch: "main" });
+  // Uygulama ile izleme ayrı okunur; arada dal değiştiyse izlenen dal yazılır.
+  assert.equal(view({ ...on, branch: "staging" }).branch, "staging");
+  assert.deepEqual(view({ ...on, paused: true, branch: "old" }), { state: "paused", action: "again", mark: "paused", branch: "main" });
   assert.equal(view({ ...on, check_error: "quota" }).mark, "failed");
-  for (const outcome of ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted"]) {
+  for (const outcome of ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted", "timed_out"]) {
     assert.equal(view({ ...failed, outcome }).mark, "failed");
   }
 });
@@ -108,3 +110,12 @@ for (const lang of ["en", "tr"]) {
     assert.equal(alarmDetail("disk_low", "detail", t), "detail");
   });
 }
+
+test("başka depoya geçen ad ve süresi dolan dağıtım kendi cümlesiyle yazılır", () => {
+  const t = (key: string) => key;
+  const moved = "This name now points to another repository. Turn auto-deploy off and on again to trust it.";
+  assert.equal(checkError(moved, t), t("auto.repository"));
+  assert.equal(checkError("Cannot read the repository. Check the GitHub connection and repository.", t), t("auto.repositoryUnread"));
+  assert.equal(alarmDetail("auto_deploy_failed", moved, t), t("auto.repository"));
+  assert.equal(alarmDetail("auto_deploy_failed", "Stopped after 45 minutes. Check the release and deploy manually.", t), t("auto.outcome.timed_out"));
+});

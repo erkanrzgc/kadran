@@ -41,7 +41,7 @@
 .res-table td { height: auto; }
 .res-pair { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.25; }
 
-@media (max-width: 1050px) {
+@media (width < 1050px) {
   /* Satır başındaki karonun kenar çizgisi screens.css'teki .tile:nth-child(odd) ile kalkar. */
   .res-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

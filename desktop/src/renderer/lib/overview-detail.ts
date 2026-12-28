@@ -94,10 +94,11 @@ export function platformState(platform: Platform, read: { last: unknown; error: 
   return read.last === null ? "loading" : "connected";
 }
 
-/** Sitenin son dakikadaki istekleri; o yer ölçülmüyorsa ya da site dolu listenin dışında kaldıysa null. */
+/** Sitenin son dakikadaki istekleri; o yer ölçülmüyorsa, son okuma düştüyse ya da site dolu listenin dışında kaldıysa null. */
 export function requestsOf(row: Row, views: ReadonlyMap<string, TrafficView>): number | null {
   if (!row.place.startsWith("server:")) return null;
-  const traffic = views.get(row.place.slice("server:".length))?.traffic;
+  const view = views.get(row.place.slice("server:".length));
+  const traffic = view?.state === "live" ? view.traffic : null;
   return traffic ? (traffic.apps.find((app) => app.app === row.name)?.count ?? (traffic.apps.length < MAX_ROWS ? 0 : null)) : null;
 }
 

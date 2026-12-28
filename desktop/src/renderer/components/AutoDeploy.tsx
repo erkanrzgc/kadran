@@ -16,9 +16,8 @@ export function AutoDeployPanel({ app, pending, prepare }: {
 }) {
   const t = useT();
   const language = useLanguage();
-  const { state, action } = autoView(app);
+  const { state, action, branch } = autoView(app);
   const { auto_deploy: a, spec } = app;
-  const branch = spec.git_branch;
   return (
     <section className="panel" data-testid="auto-deploy">
       <div className="panel-head">

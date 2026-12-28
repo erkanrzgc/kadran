@@ -52,6 +52,7 @@ test("sitenin istek sayısı: ölçülmediyse null, okunan sunucuda istek yoksa 
   assert.equal(requestsOf(row("web"), views), 3);
   assert.equal(requestsOf(row("sessiz"), views), 0);
   assert.equal(requestsOf(row("web", { place: "server:c@d" }), views), null);
+  assert.equal(requestsOf(row("web"), new Map([["a@b", view("failed", traffic(3, [{ app: "web", count: 3, errors: 0 }]))]])), null, "düşen okumanın sayısı");
   assert.equal(requestsOf(row("web", { place: "vercel", platform: "vercel" }), views), null);
 });
 

@@ -214,7 +214,7 @@
 .server-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
 .about { color: var(--fg-dim); }
 
-@media (max-width: 1050px) {
+@media (width < 1050px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
   .tile:nth-child(odd) { border-left: 0; padding-left: 0; }
   .set-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }

@@ -127,6 +127,17 @@ export function serversTile(cards: readonly FleetCard[]): Tile {
   return count("loading") > 0 ? { value, note: "resource.loading", tone: "muted", count: 0 } : { value, note: "overview.servers_ok", tone: "ok", count: 0 };
 }
 
+interface Deploys { week: number; failed: number; last: string | undefined }
+
+/** Dağıtım karosu: okunamayan yerin dağıtımı bilinmez, "0" ya da "henüz yok" denmez. */
+export function deploysTile({ week, failed, last }: Deploys, pending: boolean, blind: number): Tile {
+  const none = last === undefined;
+  if (failed > 0) return { value: String(week), note: "overview.deploys_failed", tone: "warn", count: failed };
+  if (pending && none) return { value: "…", note: "resource.loading", tone: "muted", count: 0 };
+  if (blind > 0) return { value: none ? "—" : String(week), note: "overview.sites_unread", tone: "muted", count: blind };
+  return { value: String(week), note: none ? "overview.deploys_none" : week > 0 ? "overview.deploys_last" : "overview.deploys_idle", tone: "muted", count: 0 };
+}
+
 /** İlk okumalar bitmeden "her şey yolunda" denmez. unread: uygulamaları hiç okunmamış yer var. */
 export function stillChecking(unread: boolean, cards: readonly FleetCard[], rows: readonly Row[], checks: ReadonlyMap<string, SiteResult>, ready: boolean): boolean {
   return unread || cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => row.checkable && !checks.has(row.key)));

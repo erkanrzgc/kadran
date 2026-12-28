@@ -30,6 +30,17 @@ func TestCodeCommandsMatchRenderer(t *testing.T) {
 	}
 }
 
+func TestUpdateValuesMatchRenderer(t *testing.T) {
+	src, err := os.ReadFile("../../src/renderer/lib/consoleSession.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(src), "const UPDATE_VALUE = /")
+	if got, _, _ := strings.Cut(rest, "/;"); got != updateValue.String() {
+		t.Fatalf("Go=%s TS=%s", updateValue, got)
+	}
+}
+
 func TestRedact(t *testing.T) {
 	args := []string{"app", "create", "-env", "A=1", "-env=B=2", "--env", "C=3", "--env=D", "web"}
 	want := "app create -env A=*** -env=B=*** --env C=*** --env=*** web"
@@ -115,6 +126,12 @@ func TestRedactLoginAndTotpPositionals(t *testing.T) {
 		{[]string{"kadran", "app", "auto-deploy", "off", "web", "abcde-fghij"}, "kadran app auto-deploy off web ***"},
 		{[]string{"app", "auto-deploy", "on", "123456"}, "app auto-deploy on ***"},
 		{[]string{"app", "auto-deploy", "abcde-fghij", "123456"}, "app auto-deploy *** ***"},
+		{[]string{"app", "update", "-branch=login-fixes", "web"}, "app update -branch=login-fixes web"},
+		{[]string{"app", "update", "-branch", "login-fixes", "web", "123456"}, "app update -branch login-fixes web ***"},
+		{[]string{"app", "update", "--replicas", "2", "web", "a@host", "ABCDE-FGHIJ"}, "app update --replicas 2 web a@host ***"},
+		{[]string{"app", "update", "-www", "123456", "web"}, "app update -www *** web"},
+		{[]string{"app", "update", "-branch", "main", "-code", "123456", "web"}, "app update -branch main -code *** web"},
+		{[]string{"app", "delete", "-branch", "123456", "web"}, "app delete -branch *** web"},
 		{[]string{"app", "delete", "123456", "123456"}, "app delete *** ***"},
 		{[]string{"app", "delete", "-live", "web", "123456"}, "app delete -live web ***"},
 		{[]string{"app", "delete", "-recovery", "abcde-fghij", "web"}, "app delete -recovery *** web"},

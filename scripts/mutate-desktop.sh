@@ -764,6 +764,22 @@ mutate_in src/renderer/lib/overview.ts "okunamayan liste \"uygulama yok\" oluyor
     "s=s.replace('if (total === 0) return blind > 0 ?','if (total === 0) return blind > 99 ?',1)"
 mutate_in src/renderer/lib/overview.ts "cevabı beklenen sunucu ulaşılmış sayılıyor" \
     "s=s.replace('return count(\"loading\") > 0 ?','return count(\"loading\") > 99 ?',1)"
+mutate_in src/renderer/lib/overview.ts "okunamayan yerin dağıtımı sıfır yazıyor" \
+    "s=s.replace('value: none ? \"—\" : String(week)','value: String(week)',1)"
+mutate_in src/renderer/lib/overview.ts "okunamayan yer varken dağıtım yok deniyor" \
+    "s=s.replace('if (blind > 0) return','if (blind > 99) return',1)"
+mutate_in src/renderer/lib/overview-detail.ts "düşen okumanın site sayısı canlı görünüyor" \
+    "s=s.replace('view?.state === \"live\" ? view.traffic : null','view?.traffic',1)"
+
+echo "== Otomatik dağıtım (K-182) =="
+mutate_in src/renderer/lib/auto-deploy.ts "izlenen dal yerine uygulamanın dalı yazılıyor" \
+    "s=s.replace('\"unknown\" : \"on\", branch: a.branch','\"unknown\" : \"on\", branch',1)"
+mutate_in src/renderer/lib/auto-deploy.ts "süresi dolan dağıtım sorunsuz görünüyor" \
+    "s=s.replace('\"interrupted\", \"timed_out\"]','\"interrupted\"]',1)"
+mutate_in src/renderer/lib/auto-deploy.ts "el değiştiren depo açıklanmıyor" \
+    "s=s.replace('if (error === REPLACED) return t(\"auto.repository\");','',1)"
+mutate_in src/renderer/lib/consoleSession.ts "dal adı kod sanılıp gizleniyor" \
+    "s=s.replace('command === \"app update\" && (','command === \"\" && (',1)"
 
 echo "== Canlı trafik (K-180) =="
 mutate_in src/renderer/lib/traffic.ts "bozuk sayı 0 gösteriliyor" \

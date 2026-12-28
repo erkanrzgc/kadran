@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Row, SiteResult } from "../src/renderer/lib/applications.ts";
-import { alarmTile, attention, byDay, certificate, deploymentsOf, serversTile, sitesTile, siteSummary, stillChecking, type Deployment } from "../src/renderer/lib/overview.ts";
+import { alarmTile, attention, byDay, certificate, deploymentsOf, deploysTile, serversTile, sitesTile, siteSummary, stillChecking, type Deployment } from "../src/renderer/lib/overview.ts";
 import { cardOf } from "../src/renderer/lib/fleet.ts";
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
@@ -130,4 +130,15 @@ test("nothing is called fine before the first reads end", () => {
   assert.equal(stillChecking(false, [ready], [site({})], new Map(), true), false);
   assert.equal(stillChecking(false, [ready], [site({ checkable: false })], new Map(), false), false);
   assert.equal(stillChecking(true, [ready], [site({})], new Map([["web", open]]), true), true);
+});
+
+test("the deployment tile never says zero or none for a place it could not read", () => {
+  const tile = (week: number, failed: number, last: string | undefined, pending: boolean, blind: number) => deploysTile({ week, failed, last }, pending, blind);
+  assert.deepEqual(tile(0, 0, undefined, true, 0), { value: "…", note: "resource.loading", tone: "muted", count: 0 });
+  assert.deepEqual(tile(0, 0, undefined, false, 1), { value: "—", note: "overview.sites_unread", tone: "muted", count: 1 });
+  assert.deepEqual(tile(0, 0, undefined, false, 0), { value: "0", note: "overview.deploys_none", tone: "muted", count: 0 });
+  assert.deepEqual(tile(3, 0, "x", false, 2), { value: "3", note: "overview.sites_unread", tone: "muted", count: 2 });
+  assert.deepEqual(tile(3, 1, "x", false, 2), { value: "3", note: "overview.deploys_failed", tone: "warn", count: 1 });
+  assert.equal(tile(3, 0, "x", false, 0).note, "overview.deploys_last");
+  assert.equal(tile(0, 0, "x", false, 0).note, "overview.deploys_idle");
 });

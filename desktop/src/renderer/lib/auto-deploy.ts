@@ -27,18 +27,20 @@ export function validAutoDeploy(value: unknown): value is AutoDeploy | null | un
   return a.outcome === "" ? a.attempt_sha === "" && a.attempted_at === null : sha(a.attempt_sha) && a.attempted_at !== null;
 }
 
-const issues = ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted"] as const;
+const issues = ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted", "timed_out"] as const;
 export const outcomes = ["running", "success", ...issues, "unknown"] as const;
 export const outcomeKey = (word: string) => outcomes.find((key) => key === word) ?? "unknown";
 
 export function autoView({ spec, auto_deploy: a }: ManagedApp) {
-  if (!a) return { state: "older", action: null, mark: null } as const;
-  if (spec.git_host !== "github.com") return { state: "unavailable", action: null, mark: null } as const;
-  if (!a.enabled) return { state: "off", action: "on", mark: null } as const;
-  if (a.paused) return { state: "paused", action: "again", mark: "paused" } as const;
+  // Açmak uygulamanın dalını izletir; açıkken izlenen dal kaydın kendisindedir (iki okuma arasında ayrışabilirler).
+  const branch = spec.git_branch;
+  if (!a) return { state: "older", action: null, mark: null, branch } as const;
+  if (spec.git_host !== "github.com") return { state: "unavailable", action: null, mark: null, branch } as const;
+  if (!a.enabled) return { state: "off", action: "on", mark: null, branch } as const;
+  if (a.paused) return { state: "paused", action: "again", mark: "paused", branch } as const;
   const failed = a.check_error || issues.some((word) => word === a.outcome);
   const unknown = a.outcome && outcomeKey(a.outcome) === "unknown";
-  return { state: "on", action: "off", mark: failed ? "failed" : unknown ? "unknown" : "on" } as const;
+  return { state: "on", action: "off", mark: failed ? "failed" : unknown ? "unknown" : "on", branch: a.branch } as const;
 }
 
 // Satır işaretleri mevcut filo yoklamasından gelir. Saklanan veriye eklenmez.
@@ -71,15 +73,20 @@ const details = new Map<string, typeof issues[number]>([
   ["Activated, but the reverse proxy has not been reconciled. Check routing.", "proxy_pending"],
   ["Live, but old containers could not be stopped. Check the previous release.", "drain_failed"],
   ["Auto-deploy interrupted. Check the live release and deploy manually.", "interrupted"],
+  ["Stopped after 45 minutes. Check the release and deploy manually.", "timed_out"],
 ]);
+const REPLACED = "This name now points to another repository. Turn auto-deploy off and on again to trust it.";
 
 export function alarmDetail(kind: string, detail: string, t: Translate) {
   if (kind !== "auto_deploy_failed") return detail;
+  if (detail === REPLACED) return t("auto.repository");
   return t(`auto.outcome.${details.get(detail) ?? "unknown"}`);
 }
 
 export function checkError(error: string, t: Translate) {
   if (error === "GitHub rate limit reached.") return t("auto.limit");
   if (error === "Cannot read the branch. Check the GitHub connection and branch.") return t("auto.connection");
+  if (error === REPLACED) return t("auto.repository");
+  if (error === "Cannot read the repository. Check the GitHub connection and repository.") return t("auto.repositoryUnread");
   return t("auto.checkUnknown");
 }

@@ -22,7 +22,7 @@ import { alarmTitle } from "../lib/auto-deploy.ts";
 import type { FleetCard } from "../lib/fleet.ts";
 import { formatCount, formatUnix, humanBytes, relativeTime } from "../lib/format.ts";
 import { answerTimes, dailyDeployments, mergeTraffic, missingTraffic, statusBar } from "../lib/overview-detail.ts";
-import { alarmTile, attention, certificate, deploymentsOf, serversTile, sitesTile, siteSummary, stillChecking, type Destination } from "../lib/overview.ts";
+import { alarmTile, attention, certificate, deploymentsOf, deploysTile, serversTile, sitesTile, siteSummary, stillChecking, type Destination } from "../lib/overview.ts";
 import type { Platform } from "../lib/providers.ts";
 import { PlaceTile } from "./ApplicationDetail.tsx";
 
@@ -50,11 +50,12 @@ interface Props {
 }
 
 /** Bakılması gerekenler; hiçbiri yoksa bunu söyler (boş kalmaz). */
-function Needs({ items, checking, onGo }: { items: ReturnType<typeof attention>; checking: boolean; onGo: (to: Destination) => void }) {
+function Needs({ items, checking, blind, onGo }: { items: ReturnType<typeof attention>; checking: boolean; blind: number; onGo: (to: Destination) => void }) {
   const t = useT();
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, NEEDS_ROWS);
   if (items.length === 0 && checking) return <p className="meta" role="status" data-testid="overview-checking">{t("overview.checking")}</p>;
+  if (items.length === 0 && blind > 0) return <p className="meta" data-testid="overview-partly">{t("overview.calm_partly", { count: blind })}</p>;
   if (items.length === 0) return <p className="ov-calm" data-testid="overview-calm"><LineIcon name="check" />{t("overview.calm")}</p>;
   return (
     <ul className="ov-needs" data-testid="overview-needs">
@@ -126,14 +127,14 @@ export function OverviewScreen(props: Props) {
   const days = dailyDeployments(recent, site.now);
   const week = days.reduce((sum, day) => sum + day.ok + day.failed, 0);
   const failed = days.reduce((sum, day) => sum + day.failed, 0);
-  const waiting = loading && rows.length === 0;
+  const deploys = deploysTile({ week, failed, last: recent[0]?.release.time }, loading || unread, blind);
   const needs = attention({ rows, checks: site.checks, cards, offline: site.offline, now: site.now });
   const empty = profiles.length === 0 && props.platforms.length === 0;
   const ms = (value: number) => `${formatCount(value, language)} ms`;
   const deployments = (
     <Panel title={t("overview.recent")} icon="deploy" view="deployments" onNavigate={onNavigate}>
       {recent.length > 0 ? <DeploymentRows items={recent.slice(0, traffic ? RECENT_ROWS : Math.min(RECENT_ROWS, Math.max(RECENT_BESIDE_NEEDS, needs.length)))} now={site.now} onOpen={props.onApp} />
-        : <p className="meta">{t(loading ? "resource.loading" : "overview.deploys_none")}</p>}
+        : <p className="meta">{t(loading ? "resource.loading" : blind > 0 ? "overview.sites_unread" : "overview.deploys_none", { count: blind })}</p>}
     </Panel>
   );
   return (
@@ -155,8 +156,8 @@ export function OverviewScreen(props: Props) {
             note={answers ? t("overview.answer_note", { time: ms(answers.slowest) }) : t(site.ready ? "overview.answer_none" : "sites.checking")}>
             {answers ? <Levels values={answers.values} /> : null}
           </Stat>
-          <Stat view="deployments" icon="deploy" label={t("nav.deployments")} value={waiting ? "…" : String(week)} unit={waiting ? undefined : t("overview.week", { count: week })} onNavigate={onNavigate} tone={failed > 0 ? "warn" : "muted"}
-            note={failed > 0 ? t("overview.deploys_failed", { count: failed }) : recent[0] ? t(week > 0 ? "overview.deploys_last" : "overview.deploys_idle", { age: relativeTime(recent[0].release.time, site.now, language) }) : t("overview.deploys_none")}>
+          <Stat view="deployments" icon="deploy" label={t("nav.deployments")} value={deploys.value} unit={deploys.value === String(week) ? t("overview.week", { count: week }) : undefined} onNavigate={onNavigate} tone={deploys.tone}
+            note={t(deploys.note, { count: deploys.count, age: recent[0] ? relativeTime(recent[0].release.time, site.now, language) : "" })}>
             <Bars days={days} />
           </Stat>
           <Stat view="alarms" icon="bell" label={t("nav.alarms")} value={alarms.value} onNavigate={onNavigate} tone={alarms.tone} note={t(alarms.note, { count: alarms.count })}>
@@ -168,7 +169,7 @@ export function OverviewScreen(props: Props) {
         </div>
         <div className="ov-pair">
           <Panel title={t("overview.needs")} icon="alert" note={needs.length > 0 ? String(needs.length) : undefined}>
-            <Needs items={needs} checking={stillChecking(unread, cards, rows, site.checks, site.ready)} onGo={props.onGo} />
+            <Needs items={needs} checking={stillChecking(unread, cards, rows, site.checks, site.ready)} blind={blind} onGo={props.onGo} />
           </Panel>
           {traffic ? (
             <Panel title={t("overview.traffic")} icon="activity" note={traffic.stale ? t("overview.traffic_stale") : t("overview.traffic_scope", { count: traffic.servers })} view="traffic" onNavigate={onNavigate}>

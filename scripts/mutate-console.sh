@@ -122,6 +122,9 @@ mutate desk desktop/internal/console/redact.go "session satırına yazılan kod 
 mutate desk desktop/internal/console/redact.go "taze kod isteyen komutun satırına yazılan kod arıtılmıyor" \
     "s=s.replace('return maskTypedCodes(args, start)','return args',1)"
 
+mutate desk desktop/internal/console/redact.go "app update satırına yazılan kod arıtılmıyor" \
+    "s=s.replace('\"app auto-deploy\": 2, \"app update\": 1,','\"app auto-deploy\": 2,',1)"
+
 echo "== Yazılı ad ve yönetici ayarı =="
 mutate desk desktop/internal/console/gate.go "yayındaki uygulamayı silme kutusu kesintiyi söylemiyor" \
     "s=s.replace('if key == \"app delete\" && flagOn(inv.Flags[\"live\"]) {','if false {',1)"

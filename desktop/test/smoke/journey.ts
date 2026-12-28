@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
-import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor } from "./page.ts";
+import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
 import { applicationsJourney } from "./applications-journey.ts";
 import { recordClicks, unclicked } from "./button-inventory.ts";
@@ -454,6 +454,18 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application cards after automatic deploys");
   await click(win, '[data-testid="app-card-hello"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "r2"`, "active release");
+  // Konsoldaki komut uygulamanın dalını değiştirdi: Deploy penceresi yeni dalı, panel izlenen dalı yazar (K-182).
+  await withStubs(win, `{ AppGet: (real) => async (...args) => { const data = await real(...args); data.app.spec.git_branch = "staging"; return data; } }`, async () => {
+    await click(win, toggle);
+    await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "app auto-deploy off hello"`, "turning off is prepared");
+    await press(win, "console-input", "Enter");
+    await waitFor(win, `window.calls.length > 0 && ${q('[data-testid="app-deploy"]')}?.disabled === false`, "application read again after the command");
+    await click(win, '[data-testid="app-deploy"]');
+    await waitFor(win, `${q('[data-testid="deploy-ref"]')}?.value === "staging"`, "Deploy offers the new branch");
+    expect((await text(win, panel)).includes("On · main"), "the panel does not name the watched branch");
+    await click(win, '[data-testid="operation-cancel"]');
+    await click(win, '[data-testid="console-close"]');
+  });
   await click(win, '[data-testid="app-tab-configuration"]');
   // Yayındaki uygulama: silme komutu yalnız konsola yazılır, pencere açılmaz (K-181).
   await click(win, '[data-testid="app-delete"]');

@@ -135,7 +135,7 @@ test("cam yalnız çerçevede: kenar çubuğu çizgisiz, içerik opak panelde (K
     /\.main > \.stage, \.page-host > \.subnav, \.page-host > \.stage \{ background: var\(--sheet\); border: 1px solid var\(--sheet-edge\); border-radius: var\(--sheet-radius\); box-shadow: var\(--sheet-shadow\); \}/,
   );
   // Dar pencerede ikinci menü üste geçer; kendi kenarlığını silerse panel kenarsız kalır.
-  const narrow = layout.slice(layout.indexOf("@media (max-width: 1050px)"));
+  const narrow = layout.slice(layout.indexOf("@media (width < 1050px)"));
   const narrowSubnav = narrow.slice(narrow.indexOf(".subnav {"), narrow.indexOf("}", narrow.indexOf(".subnav {")));
   assert.ok(narrowSubnav.length > 0);
   assert.doesNotMatch(narrowSubnav, /border/);

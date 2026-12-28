@@ -97,7 +97,7 @@
 .empty-title { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
 .empty-body { margin: 0; color: var(--fg-faint); line-height: 1.5; }
 
-@media (max-width: 1050px) {
+@media (width < 1050px) {
   .page-host { flex-direction: column; }
   .subnav { width: auto; flex: none; display: flex; align-items: center; padding: 4px 16px; overflow: auto hidden; scrollbar-width: none; }
   .server-head { flex: none; padding: 4px 12px 4px 0; }

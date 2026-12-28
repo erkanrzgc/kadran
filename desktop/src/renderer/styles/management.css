@@ -74,7 +74,7 @@
 .audit-detail .row { flex-wrap: wrap; }
 .audit-detail .row dd { max-width: 100%; }
 
-@media (max-width: 1050px) {
+@media (width < 1050px) {
   .app-layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .detail-tabs { flex-direction: row; flex-wrap: wrap; }
   .detail-tab { width: auto; }

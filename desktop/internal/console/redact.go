@@ -44,8 +44,8 @@ var sessionChoices = []string{"ssh", "7d", "8h"}
 // gösterilen konum değeri sayısı. Fazladan yazılan ve koda benzeyen sözcük
 // *** olur; hedef gibi ötekiler görünür kalır.
 var codeCommands = map[string]int{
-	"app auto-deploy": 2,
-	"app delete":      1, "backup create": 0, "github connect": 0, "github disconnect": 0,
+	"app auto-deploy": 2, "app update": 1,
+	"app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
 	"db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
 	"redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
 }
@@ -61,6 +61,10 @@ var appName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 // (-code, -recovery); ardındaki sözcük uygulama adı sayılmaz.
 var codeFlag = regexp.MustCompile(`(?i)^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$`)
 
+// updateValue: `app update`in değer alan bayrakları. Değerleri (dal adı, sayı)
+// koda benzeyebilir ama kod değildir; konum değeri de sayılmaz.
+var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|timeout|volume|volume-rm)$`)
+
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {
 	if start+1 >= len(args) {
@@ -75,6 +79,12 @@ func maskTypedCodes(args []string, start int) []string {
 	first := plain > 0
 	for i := start + 2; i < len(out); i++ {
 		name, value, joined := strings.Cut(out[i], "=")
+		if command == "app update" && updateValue.MatchString(name) {
+			if !joined {
+				i++
+			}
+			continue
+		}
 		isCode := codeShape.MatchString(out[i])
 		switch {
 		case isCode && codeFlag.MatchString(args[i-1]):

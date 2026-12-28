@@ -242,6 +242,10 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte) ([]by
 	if err != nil {
 		return nil, fmt.Errorf("caddy: could not read the response: %w", err)
 	}
+	if resp.StatusCode != http.StatusOK && isTraffic(path) {
+		// Bu yanıtlar ziyaretçi adresi taşıyabilir; metni günlüğe düşmesin.
+		return nil, fmt.Errorf("proxy: traffic read answered %d", resp.StatusCode)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("caddy: %s %s → %s: %s",
 			method, path, resp.Status, adminError(out))
@@ -428,6 +432,9 @@ func routesByHost(cfg *Config) map[string][]string {
 				// Yönlendirme rotasının "hedefi" Location şablonudur; verifyApplied
 				// hedef kaymasını da görsün. Adres olmadığından LiveUpstreams
 				// bunu eler.
+				if h.Handler == trafficHandler {
+					dials = append(dials, "traffic "+h.Key)
+				}
 				if h.Handler == "static_response" {
 					for _, loc := range h.Headers["Location"] {
 						dials = append(dials, "redirect "+loc)

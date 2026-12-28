@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,6 +63,28 @@ func seedDeletableApp(t *testing.T, db *store.Store, appID string) store.Release
 
 func replica(appID, relID string, idx uint32) execclient.Replica {
 	return execclient.Replica{AppID: appID, ReleaseID: relID, Index: idx}
+}
+
+// Her replika ayrı durdurulur: executor çağrısının süresi tek replikanın kapanma
+// süresine göre; hepsi tek çağrıda durursa çok replikalı silme yarıda kalırdı.
+func TestDeleteStopsReplicasOneByOne(t *testing.T) {
+	exec := &fakeExec{}
+	for i := range uint32(9) {
+		exec.replicas = append(exec.replicas, replica("blog", "r1", i))
+	}
+	srv, db := newDeleteServer(t, exec)
+	seedDeletableApp(t, db, "blog")
+	resp, err := srv.DeleteApp(t.Context(), &kadranv1.DeleteAppRequest{AppId: "blog"})
+	if err != nil || resp.GetContainersRemoved() != 9 {
+		t.Fatalf("%v, %d konteyner", err, resp.GetContainersRemoved())
+	}
+	want := []string{}
+	for i := range 9 {
+		want = append(want, fmt.Sprintf("blog/r1#%d", i))
+	}
+	if !slices.Equal(exec.stopCalls, want) || len(exec.rmCalls) != 1 {
+		t.Errorf("durdurma %v, kaldırma %v", exec.stopCalls, exec.rmCalls)
+	}
 }
 
 // TestDeleteRemovesContainersThenRecords, sıranın doğru olduğunu ve

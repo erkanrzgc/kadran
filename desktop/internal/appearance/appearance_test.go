@@ -23,7 +23,7 @@ func sanitize(t *testing.T, v any) Appearance {
 type m = map[string]any
 
 func TestDefaultsLightEnglish(t *testing.T) {
-	want := Appearance{Version: 2, Language: "en", Theme: "light", UIFont: Font{"", 400}, CodeFont: Font{"", 400}, ConsoleOpen: false, ConsoleHeight: 240, Notifications: true}
+	want := Appearance{Version: 2, Language: "en", Theme: "light", UIFont: Font{"", 400}, CodeFont: Font{"", 400}, ConsoleOpen: false, ConsoleHeight: 240, Notifications: true, VisitorIPs: true}
 	if Defaults() != want {
 		t.Fatalf("%+v", Defaults())
 	}
@@ -45,10 +45,10 @@ func TestAppearanceConsoleDefaults(t *testing.T) {
 	for raw, want := range map[any]bool{nil: true, true: true, false: false, "off": true} {
 		o := m{"version": 2}
 		if raw != nil {
-			o["notifications"] = raw
+			o["notifications"], o["visitorIps"] = raw, raw
 		}
-		if got := sanitize(t, o).Notifications; got != want {
-			t.Errorf("notifications %v: %v, beklenen %v", raw, got, want)
+		if got := sanitize(t, o); got.Notifications != want || got.VisitorIPs != want {
+			t.Errorf("%v: bildirim %v, adresler %v, beklenen %v", raw, got.Notifications, got.VisitorIPs, want)
 		}
 	}
 	if got := sanitize(t, m{"version": 2, "consoleOpen": true, "consoleHeight": 300}); !got.ConsoleOpen || got.ConsoleHeight != 300 {
@@ -179,7 +179,7 @@ func TestStoreMissingDamagedAndRoundTrip(t *testing.T) {
 		t.Fatalf("%+v", saved)
 	}
 	body, _ := os.ReadFile(filepath.Join(dir, FileName))
-	want := "{\n  \"version\": 2,\n  \"language\": \"tr\",\n  \"theme\": \"light\",\n  \"uiFont\": {\n    \"family\": \"<X>\",\n    \"weight\": 900\n  },\n  \"codeFont\": {\n    \"family\": \"\",\n    \"weight\": 400\n  },\n  \"consoleOpen\": false,\n  \"consoleHeight\": 240,\n  \"notifications\": true\n}\n"
+	want := "{\n  \"version\": 2,\n  \"language\": \"tr\",\n  \"theme\": \"light\",\n  \"uiFont\": {\n    \"family\": \"<X>\",\n    \"weight\": 900\n  },\n  \"codeFont\": {\n    \"family\": \"\",\n    \"weight\": 400\n  },\n  \"consoleOpen\": false,\n  \"consoleHeight\": 240,\n  \"notifications\": true,\n  \"visitorIps\": true\n}\n"
 	if string(body) != want {
 		t.Fatalf("dosya biçimi beklenenden farklı:\n%s", body)
 	}

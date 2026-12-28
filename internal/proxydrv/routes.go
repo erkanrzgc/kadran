@@ -27,13 +27,18 @@ type ProxyRedirect struct {
 type ProxyRoute struct {
 	Domain    string          `json:"domain"`
 	Upstreams []ProxyUpstream `json:"upstreams"`
+	// Traffic, trafik sayaçlarının anahtarı. Redirects gibi omitempty: anahtarsız
+	// küme eski aracının okuduğu JSON'dur.
+	Traffic string `json:"traffic,omitempty"`
 }
 type ProxyUpstream struct {
 	IP   string `json:"ip"`
 	Port uint32 `json:"port"`
 }
 
-const MaxRouteRequest = 1 << 20
+// MaxRouteRequest: trafik anahtarları (rota başına 45 bayt) eklenmeden önce 1 MiB
+// idi; o sınıra dayanan bir küme anahtarlarla da sığmalı.
+const MaxRouteRequest = 1<<20 + MaxRoutes*64
 const MaxRoutes = 1024
 const MaxRouteUpstreams = 64
 const MaxRedirects = 1024
@@ -79,7 +84,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 			seen[dial.Dial] = true
 			upstreams = append(upstreams, dial)
 		}
-		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams})
+		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic})
 		routeIndex[r.Domain] = i
 	}
 	// kadrand güvenilmez: hedef kümedeki bir domain olmalı, kaynak hiçbir
@@ -189,11 +194,19 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				set.Redirects = append(set.Redirects, ProxyRedirect{From: from, To: to})
 				continue
 			}
-			if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(r.Handle) != 2 || r.Handle[0].Handler != "encode" || r.Handle[1].Handler != "reverse_proxy" {
+			handle, traffic := r.Handle, ""
+			if len(handle) > 0 && handle[0].Handler == trafficHandler {
+				// Boş anahtar "sayılmıyor" demek; öyle bir işleyici üretilmez.
+				if traffic = handle[0].Key; traffic == "" {
+					return set, fmt.Errorf("unsupported proxy route/handler")
+				}
+				handle = handle[1:]
+			}
+			if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(handle) != 2 || handle[0].Handler != "encode" || handle[1].Handler != "reverse_proxy" {
 				return set, fmt.Errorf("unsupported proxy route/handler")
 			}
-			route := ProxyRoute{Domain: r.Match[0].Host[0]}
-			for _, u := range r.Handle[1].Upstreams {
+			route := ProxyRoute{Domain: r.Match[0].Host[0], Traffic: traffic}
+			for _, u := range handle[1].Upstreams {
 				addr, err := netip.ParseAddrPort(u.Dial)
 				if err != nil {
 					return set, fmt.Errorf("invalid proxy dial address")

@@ -150,6 +150,22 @@ func (b *Bridge) ResourceUsage(target string, includeApps bool) (any, error) {
 	return b.dispatch("resources", map[string]any{"target": t, "include_apps": includeApps})
 }
 
+// Traffic, uygulamalara gelen isteklerin son dakikası (K-180). appID boşsa
+// bütün uygulamalar. Ziyaretçi adresleri yalnız includeVisitors ile istenir:
+// sunucu onları yalnız istendikçe toplar. Yanıt PC'ye yazılmaz.
+func (b *Bridge) Traffic(target, appID string, includeVisitors bool) (any, error) {
+	t, err := guard.Target(target)
+	if err != nil {
+		return nil, err
+	}
+	if appID != "" {
+		if appID, err = guard.AppID(appID); err != nil {
+			return nil, err
+		}
+	}
+	return b.dispatch("traffic", map[string]any{"target": t, "app_id": appID, "include_visitors": includeVisitors})
+}
+
 // AuditList, denetim kayıtlarını sayfalı okur.
 func (b *Bridge) AuditList(target string, afterSeq, limit json.RawMessage) (any, error) {
 	t, err := guard.Target(target)

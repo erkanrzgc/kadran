@@ -41,6 +41,12 @@ type desktopAPIFixture struct {
 	pingDelay time.Duration
 	// includeApps, GetResourceUsage'a gelen istek (K-166).
 	includeApps bool
+	traffic     *kadranv1.GetTrafficRequest
+}
+
+func (f *desktopAPIFixture) GetTraffic(_ context.Context, r *kadranv1.GetTrafficRequest) (*kadranv1.GetTrafficResponse, error) {
+	f.traffic = r
+	return &kadranv1.GetTrafficResponse{Streams: 4}, nil
 }
 
 func (f *desktopAPIFixture) GetResourceUsage(_ context.Context, r *kadranv1.GetResourceUsageRequest) (*kadranv1.GetResourceUsageResponse, error) {
@@ -167,6 +173,7 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 		{"backups.create", nil, "volumes_excluded", true},
 		{"apps.delete", map[string]any{"app_id": "blog", "confirmation": "blog"}, "volumes_kept", nil},
 		{"resources", map[string]any{"include_apps": true}, "apps_measured", true},
+		{"traffic", map[string]any{"app_id": "blog", "include_visitors": true}, "streams", float64(4)},
 	}
 	for i, call := range calls {
 		params := call.params
@@ -190,7 +197,8 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 			t.Fatalf("%s: %s=%v", call.method, call.field, value)
 		}
 	}
-	if fixture.commit != sha || fixture.tail != 100 || fixture.app.Spec.Domain != "new.example.com" || !fixture.includeApps {
+	if fixture.commit != sha || fixture.tail != 100 || fixture.app.Spec.Domain != "new.example.com" || !fixture.includeApps ||
+		fixture.traffic.GetAppId() != "blog" || !fixture.traffic.GetIncludeVisitors() {
 		t.Fatal("management fields did not reach actual gRPC")
 	}
 }

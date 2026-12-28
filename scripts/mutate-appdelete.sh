@@ -6,9 +6,10 @@ A=internal/api/appdelete.go
 S=internal/store/appdelete.go
 C=internal/execclient/container.go
 N=internal/appdb/names.go
-BA=$(mktemp); BS=$(mktemp); BC=$(mktemp); BN=$(mktemp)
-cp "$A" "$BA"; cp "$S" "$BS"; cp "$C" "$BC"; cp "$N" "$BN"
-restore() { cp "$BA" "$A"; cp "$BS" "$S"; cp "$BC" "$C"; cp "$BN" "$N"; }
+D=internal/deploy/reconcile.go
+BA=$(mktemp); BS=$(mktemp); BC=$(mktemp); BN=$(mktemp); BD=$(mktemp)
+cp "$A" "$BA"; cp "$S" "$BS"; cp "$C" "$BC"; cp "$N" "$BN"; cp "$D" "$BD"
+restore() { cp "$BA" "$A"; cp "$BS" "$S"; cp "$BC" "$C"; cp "$BN" "$N"; cp "$BD" "$D"; }
 trap restore EXIT
 fail=0
 
@@ -94,8 +95,49 @@ mutate "konteyner hatasina ragmen kayitlar siliniyor" "$A" ./internal/api/ \
 	params[\"containers_removed\"] = strconv.FormatUint(uint64(removed), 10)''',1)"
 
 mutate "API canlilik kontrolu silindi" "$A" ./internal/api/ \
-    "TestDeleteRefusesLiveApp" \
-    "s=s.replace('if live, err := s.store.ActiveDeployment(ctx, appID); err == nil {','if live, err := s.store.ActiveDeployment(ctx, appID); false and err == nil {'.replace(' and ',' && '),1)"
+    "TestDeleteRefusesLiveApp|TestDeleteRefusalsKeepTheCode" \
+    "s=s.replace('if live != \"\" && !allowLive {','if false && !allowLive {',1)"
+
+# Canlı uygulamayı silme (K-181)
+mutate "canli uygulama 8 saatlik oturumda kodsuz siliniyor" "$A" ./internal/api/ \
+    "TestDeleteLiveAppNeedsCode" \
+    "s=s.replace('if !live && st.Policy == totp.PolicyEightHours {','if st.Policy == totp.PolicyEightHours {',1)"
+
+mutate "7 gunluk oturum canli olmayani kodsuz siliyor" "$A" ./internal/api/ \
+    "TestDeleteIdleAppKeepsTheSignInRules" \
+    "s=s.replace('if !live && st.Policy == totp.PolicyEightHours {','if !live && (st.Policy == totp.PolicyEightHours || true) {',1)"
+
+mutate "TOTP kapaliyken canli uygulama siliniyor" "$A" ./internal/api/ \
+    "TestDeleteLiveAppRefusedWithoutTOTP" \
+    "s=s.replace('\t\tif live {\n','\t\tif false {\n',1)"
+
+mutate "sira beklerken dusen oturum gecerli sayiliyor" "$A" ./internal/api/ \
+    "TestDeleteRechecksTheSessionAfterWaiting|TestDeleteWaitingInTheQueue" \
+    "s=s.replace('FullMethodName, st); err != nil {','FullMethodName, st); false {',1)"
+
+mutate "rota dururken konteynerler siliniyor" "$A" ./internal/api/ \
+    "TestDeleteKeepsTheAppLiveUntilTheRouteIsGone" \
+    "s=s.replace('closeRelease); err != nil {','closeRelease); err != nil && closeRelease(ctx) != nil {',1)"
+
+mutate "alan adi bos kayitta eski rota vekilde kaliyor" "$A" ./internal/api/ \
+    "TestDeleteWithoutDomainStillClearsTheProxy" \
+    "s=s.replace('\tif err := s.reconciler.TakeOffline(','\tif app.Domain == \"\" {\n\t\treturn closeRelease(ctx)\n\t}\n\tif err := s.reconciler.TakeOffline(',1)"
+
+mutate "silmede yalniz ilk replika durduruluyor" "$A" ./internal/api/ \
+    "TestDeleteStopsReplicasOneByOne" \
+    "s=s.replace('range replicas[relID] {','range replicas[relID][:1] {',1)"
+
+mutate "silinen uygulamanin alarmi acik kaliyor" "$A" ./internal/api/ \
+    "TestDeleteLiveAppNeedsCode" \
+    "s=s.replace('if s.alarms != nil {','if false {',1)"
+
+mutate "yayindan kaldirma rotayi yerinde birakiyor" "$D" ./internal/deploy/ \
+    "TestTakeOffline" \
+    "s=s.replace('rc.apply(ctx, appID)','rc.apply(ctx, \"\")',1)"
+
+mutate "vekil hatasina ragmen kayit kapaniyor" "$D" ./internal/deploy/ \
+    "TestTakeOffline" \
+    "s=s.replace('rc.apply(ctx, appID); err != nil {','rc.apply(ctx, appID); err != nil && closeRelease(ctx) != nil {',1)"
 
 # Veritabanı korunuyor (K-171)
 mutate "veritabani varken silme reddedilmiyor" "$A" ./internal/api/ \
@@ -128,10 +170,7 @@ mutate "veri dizini deseni sonda sabitlenmemis" "$N" ./internal/appdb/ \
 
 mutate "durdurma atlandi (dogrudan kaldir)" "$A" ./internal/api/ \
     "TestDeleteRemovesContainersThenRecords" \
-    "s=s.replace('''		if _, err := s.exec.StopRelease(ctx, appID, relID, deleteGrace); err != nil {
-			return removed, fmt.Errorf(\"could not stop release %s: %w\", relID, err)
-		}
-''','',1)"
+    "s=s.replace('range replicas[relID] {','range replicas[relID][:0] {',1)"
 
 mutate "DEPO canlilik kontrolu silindi" "$S" ./internal/store/ \
     "TestDeleteAppRefusesWhileLive" \

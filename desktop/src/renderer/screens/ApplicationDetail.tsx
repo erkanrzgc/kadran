@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { isCancelled } from "../../shared/management.ts";
 import { bridge } from "../bridge.ts";
+import { AppTraffic } from "../components/AppTraffic.tsx";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { OperationDialog } from "../components/OperationDialog.tsx";
@@ -26,6 +27,7 @@ interface Props {
   revision: string;
   onLogin: (name: string) => void;
   onSettings: (target: string, app: string) => void;
+  onTraffic: (target: string, app: string) => void;
   onPlatform: (platform: Platform) => void;
 }
 
@@ -186,6 +188,7 @@ export function ApplicationDetail(props: Props) {
         {fresh && <Resources row={row} />}
       </dl>
     </>}
+    {row.app && fresh && <AppTraffic key={props.revision} target={row.profile!.target} app={row.name} onOpen={() => props.onTraffic(row.profile!.target, row.name)} />}
     {links.map(db => <div className="sites-source" key={db.engine}>
       <BrandTile icon={db.engine === "db" ? "postgresql" : "redis"} color={db.engine === "db" ? "var(--db-postgres)" : "var(--db-redis)"} size="sm" />
       <strong>{t(`db.${db.engine}`)}</strong>

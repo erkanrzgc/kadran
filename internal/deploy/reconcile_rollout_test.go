@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -32,7 +33,9 @@ func TestRolloutSkippedAfterReadinessKeepsPreviousLiveRoute(t *testing.T) {
 		t.Run(trigger, func(t *testing.T) {
 			app := testApplication()
 			life := &fakeLifecycle{replicas: bothReleasesUp()}
-			previous := canli(t, rota(app.ID, app.Domain, "172.20.0.2:8080"))
+			route := rota(app.ID, app.Domain, "172.20.0.2:8080")
+			route.Traffic = proxydrv.TrafficKey(app.ID, time.Time{}) // sahte kayıtta oluşturulma anı yok
+			previous := canli(t, route)
 			proxy := &fakeProxy{live: previous}
 			activation := &activationBoundary{app: app, active: relOld, afterActivate: func() {
 				if trigger == "container listing fails" {

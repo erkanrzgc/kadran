@@ -42,7 +42,7 @@ const EXPECTED_BRIDGE = [
   "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "FleetEnabled",
   "FleetSnapshot", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenApp", "OpenGitHub", "OpenRailway", "OpenRelease",
   "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
-  "ResourceUsage", "SaveAppearance", "SessionStatus", "SetFleetEnabled", "Status", "TestNotification", "UpdateServer", "VercelDeployments", "VercelInstalled",
+  "ResourceUsage", "SaveAppearance", "SessionStatus", "SetFleetEnabled", "Status", "TestNotification", "Traffic", "UpdateServer", "VercelDeployments", "VercelInstalled",
   "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
 ];
 

@@ -28,6 +28,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/hostmetrics"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/pbconv"
+	"github.com/erkanrzgc/kadran/internal/proxydrv"
 	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/version"
 )
@@ -44,6 +45,7 @@ type Server struct {
 	coordinator *deploy.Coordinator
 	alarms      Alarms
 	host        HostMetrics
+	traffic     Traffic
 	databases   databaseService
 	redis       databaseService
 	// git, kadran-git yonetim istemcisi; nil olabilir (hizmet yok).
@@ -69,6 +71,11 @@ type Alarms interface {
 type HostMetrics interface {
 	Read() *kadranv1.HostUsage
 	Memory() (total, available uint64, ok bool)
+}
+
+// Traffic, ters vekilin istek sayaçları (K-180); *proxydrv.Client karşılıyor.
+type Traffic interface {
+	Traffic(ctx context.Context, key string, withIPs bool) (*proxydrv.Traffic, error)
 }
 
 // Executor, kadrand'nin ayrıcalıklı executor'dan ihtiyaç duyduğu yüzeydir.
@@ -103,6 +110,7 @@ type Executor interface {
 	ListReplicas(ctx context.Context, appID string) ([]execclient.Replica, error)
 	ListDatabase(ctx context.Context, appID string) ([]execclient.Replica, error)
 	StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error)
+	StopReplica(ctx context.Context, appID, releaseID string, index uint32, grace time.Duration) (uint32, error)
 	RemoveRelease(ctx context.Context, appID, releaseID string) (uint32, error)
 }
 
@@ -146,6 +154,9 @@ type ServerOptions struct {
 	// İsteğe bağlı: hostun sayaçları. Nil ise hostmetrics.Default().
 	Host HostMetrics
 
+	// İsteğe bağlı: istek sayaçları. Nil ise GetTraffic Unavailable döner.
+	Traffic Traffic
+
 	// İsteğe bağlı: kadran-git yönetim istemcisi (K-167). Nil ise GitHub
 	// çağrıları FailedPrecondition döner; kadrand yine başlar.
 	Git GitAdmin
@@ -176,6 +187,7 @@ type Rollout interface {
 // durumlarını ayırt edilemez yapardı.
 type Reconciler interface {
 	Reconcile(ctx context.Context) (deploy.Result, error)
+	TakeOffline(ctx context.Context, appID string, closeRelease func(context.Context) error) error
 }
 
 // NewServer, API servisini oluşturur.
@@ -215,6 +227,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 
 	return &Server{
 		host:        opts.Host,
+		traffic:     opts.Traffic,
 		store:       opts.Store,
 		exec:        opts.Executor,
 		rollout:     opts.Rollout,

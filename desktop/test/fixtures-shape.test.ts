@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { parseResources } from "../src/renderer/lib/resources.ts";
+import { parseTraffic } from "../src/renderer/lib/traffic.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 async function fixture(name: string): Promise<Record<string, unknown>> {
@@ -56,4 +57,18 @@ test("kaynak: 64 bit sayaç metin, optional sıfır yazılmış, arayüz ayrış
   assert.equal(snap.host.swapTotal, 0);
   assert.equal(snap.host.memoryPressure, 0);
   assert.deepEqual(snap.apps?.map((a) => a.appId), ["hello", "worker"]);
+});
+
+test("trafik: 64 bit sayılar metin, sayaçlar sayı, sıfırlar yazılmış, arayüz ayrıştırıyor", async () => {
+  const r = await fixture("traffic.json");
+  assert.equal(typeof r.at_unix_ms, "string");
+  assert.equal(typeof r.average_us, "string");
+  assert.equal(typeof r.p95_us, "string");
+  assert.equal(r.other_codes, 0);
+  const t = parseTraffic(r);
+  assert.equal(t.requests.length, 60);
+  assert.equal(t.errors[0], 0);
+  assert.equal(t.clientErrors, 11);
+  assert.deepEqual(t.visitors.map((v) => v.ip), ["203.0.113.7", "2001:db8::1"]);
+  assert.deepEqual(t.apps.map((a) => a.errors), [6, 0]);
 });

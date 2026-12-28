@@ -82,6 +82,8 @@ var sidecarFixtures = map[string]proto.Message{
 			{AppId: "worker", Containers: 2, CpuUsageNs: 910_000_000_000, MemoryBytes: 214_000_000, MemoryLimitBytes: 536_870_912, NetRxBytes: 31_000_000, NetTxBytes: 2_000_000, DiskReadBytes: 0, DiskWriteBytes: 640_000_000, Tasks: 24},
 		},
 	},
+	// Sahte sidecar her çağrıda diziyi bir saniye kaydırır (K-180).
+	"traffic.json": trafficFixture(),
 	"audit-record.json": &kadranv1.AuditRecord{
 		Seq: 1,
 		Ts:  timestamppb.New(time.Date(2026, 10, 6, 18, 42, 10, 0, time.UTC)),
@@ -96,6 +98,28 @@ var sidecarFixtures = map[string]proto.Message{
 		Hash:     []byte{4, 5, 6},
 		Source:   kadranv1.AuditSource_AUDIT_SOURCE_DAEMON,
 	},
+}
+
+func trafficFixture() *kadranv1.GetTrafficResponse {
+	r := &kadranv1.GetTrafficResponse{
+		AtUnixMs: 1_791_633_600_000, Requests: make([]uint32, 60), Errors: make([]uint32, 60),
+		Codes:   []*kadranv1.TrafficCode{{Code: 200, Count: 412}, {Code: 304, Count: 96}, {Code: 404, Count: 11}, {Code: 502, Count: 6}},
+		Streams: 2, ClientErrors: 11, Timed: 529,
+		AverageUs: 18_400,
+		P95Us:     74_000,
+		Pages: []*kadranv1.TrafficPage{
+			{AppId: "hello", Path: "/", Count: 188}, {AppId: "hello", Path: "/orders/{id}", Count: 41}, {AppId: "worker", Path: "other", Count: 3},
+		},
+		Visitors: []*kadranv1.TrafficVisitor{
+			{AppId: "hello", Ip: "203.0.113.7", Count: 64, SeenUnix: 1_791_633_599}, {AppId: "worker", Ip: "2001:db8::1", Count: 9, SeenUnix: 1_791_633_570},
+		},
+		Apps: []*kadranv1.TrafficApp{{AppId: "hello", Count: 498, Errors: 6}, {AppId: "worker", Count: 27}},
+	}
+	for i := range r.Requests {
+		r.Requests[i] = uint32(5 + i%9) //nolint:gosec // küçük sayı
+	}
+	r.Errors[41], r.Errors[42] = 4, 2
+	return r
 }
 
 func TestSidecarFixtures(t *testing.T) {

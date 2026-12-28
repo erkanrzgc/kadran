@@ -148,7 +148,7 @@ mutate "GET/POST dışındaki yöntemler kabul ediliyor" "$GRD" \
     "s=s.replace('\t\tif r.Method != http.MethodPost && r.Method != http.MethodGet {','\t\tif false {',1)"
 
 mutate "ham yollar kabul ediliyor (yol/sorgu denetimi yok)" "$GRD" \
-    "s=s.replace('\t\tif r.URL.Path != \"/v1/routes\" || r.URL.RawQuery != \"\" {','\t\tif false {',1)"
+    "s=s.replace('\t\tcase r.URL.Path == \"/v1/routes\" && r.URL.RawQuery == \"\":','\t\tcase true:',1)"
 
 mutate "iptal edilen sıradaki istek yine de yükletiyor" "$GRD" \
     "s=s.replace('\t\tcase <-r.Context().Done():\n\t\t\tfail(w, http.StatusRequestTimeout, \"proxy request canceled\")\n\t\t\treturn\n','',1)"

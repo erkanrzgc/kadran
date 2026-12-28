@@ -240,6 +240,10 @@ func (s *stubService) GetResourceUsage(context.Context, *kadranv1.GetResourceUsa
 	return nil, status.Error(codes.Unimplemented, "saplama kaynak ölçmez")
 }
 
+func (s *stubService) GetTraffic(context.Context, *kadranv1.GetTrafficRequest) (*kadranv1.GetTrafficResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "saplama trafik ölçmez")
+}
+
 func (s *stubService) VerifyAuditChain(context.Context, *kadranv1.VerifyAuditChainRequest) (*kadranv1.VerifyAuditChainResponse, error) {
 	return &kadranv1.VerifyAuditChainResponse{
 		DaemonStatus:   kadranv1.ChainStatus_CHAIN_STATUS_VALID,

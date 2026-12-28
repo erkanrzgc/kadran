@@ -84,6 +84,27 @@ func TestPruneDryRunIsChange(t *testing.T) {
 	h.done(id)
 }
 
+// Yayındaki uygulamayı silen satır adı yine yazdırır; kutu sitenin kapanacağını söyler.
+func TestDeletingALiveAppNamesTheOutage(t *testing.T) {
+	h := newHarness(t)
+	h.setAnswer(true)
+	for line, offline := range map[string]bool{"app delete -live web": true, "app delete -live=false web": false, "app delete web": false} {
+		id := h.start("hetzner", line)
+		if in := h.waitInput(id); in.Prompt != "type web to confirm: " {
+			t.Fatalf("%s: istem %q", line, in.Prompt)
+		}
+		if err := h.r.Input(id, "web"); err != nil {
+			t.Fatal(err)
+		}
+		if exit := h.done(id); exit != cli.ExitOK {
+			t.Fatalf("%s: exit %d", line, exit)
+		}
+		if got := strings.Contains(h.lastBox().Detail, "goes offline"); got != offline {
+			t.Errorf("%s: kutu %q", line, h.lastBox().Detail)
+		}
+	}
+}
+
 func TestCancelWhileTypingName(t *testing.T) {
 	h := newHarness(t)
 	h.setAnswer(true)

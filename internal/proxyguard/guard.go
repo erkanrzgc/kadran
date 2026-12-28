@@ -16,15 +16,51 @@ import (
 type Admin interface {
 	Load(context.Context, *proxydrv.Config) error
 	Current(context.Context) (*proxydrv.Config, error)
+	Traffic(ctx context.Context, key string, withIPs bool) (*proxydrv.Traffic, error)
 }
 
+// Handler, kadrand'nin vekilde yapabildiği iki iş: rota kümesini yüklemek ya
+// da okumak ve trafik özetini okumak.
 func Handler(a Admin) http.Handler {
-	gate := make(chan struct{}, 1)
+	routes := routesHandler(a)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/v1/routes" || r.URL.RawQuery != "" {
+		switch {
+		case r.URL.Path == "/v1/traffic":
+			serveTraffic(a, w, r)
+		case r.URL.Path == "/v1/routes" && r.URL.RawQuery == "":
+			routes(w, r)
+		default:
 			http.NotFound(w, r)
-			return
 		}
+	})
+}
+
+// serveTraffic, trafik özetini doğrulayıp geçirir. Rota kapısını beklemez:
+// süren bir yükleme canlı ekranı dondurmasın.
+func serveTraffic(a Admin, w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	key, withIPs, err := proxydrv.TrafficQuestion(r.URL.RawQuery)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	report, err := a.Traffic(r.Context(), key, withIPs)
+	if err != nil {
+		fail(w, http.StatusBadGateway, "proxy traffic read failed: "+err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(report)
+}
+
+func routesHandler(a Admin) http.HandlerFunc {
+	gate := make(chan struct{}, 1)
+	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost && r.Method != http.MethodGet {
 			w.Header().Set("Allow", "GET, POST")
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -91,7 +127,7 @@ func Handler(a Admin) http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(set)
-	})
+	}
 }
 
 func fail(w http.ResponseWriter, status int, message string) {

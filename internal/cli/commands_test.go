@@ -140,6 +140,7 @@ func TestClassTable(t *testing.T) {
 		{[]string{"github", "connect"}, ClassChange},
 
 		{[]string{"app", "delete", "web"}, ClassDanger},
+		{[]string{"app", "delete", "-live", "web"}, ClassDanger},
 		{[]string{"db", "delete", "web"}, ClassDanger},
 		{[]string{"rollback", "web"}, ClassDanger},
 		{[]string{"prune", "web"}, ClassDanger},

@@ -28,7 +28,6 @@ const msgNeedsFreshCode = "fresh code needed: this action needs a current code f
 // TOTP'yi kuran, kapatan ve seçeneği değiştiren yöntemler false: onlar kodu
 // istek gövdesinde kendileri, her seçenekte istiyor.
 var freshCode = map[string]bool{
-	kadranv1.KadranService_DeleteApp_FullMethodName:        true,
 	kadranv1.KadranService_DeleteDatabase_FullMethodName:   true,
 	kadranv1.KadranService_RestoreDatabase_FullMethodName:  true,
 	kadranv1.KadranService_UpgradeDatabase_FullMethodName:  true,
@@ -43,11 +42,15 @@ var freshCode = map[string]bool{
 	// Tamamlanan yeni bağlantı eskisinin yerine geçer.
 	kadranv1.KadranService_StartGitHubConnect_FullMethodName: true,
 
+	// Kodu işleyicisi istiyor (proveDelete): canlı uygulamada her seçenekte.
+	kadranv1.KadranService_DeleteApp_FullMethodName: false,
+
 	kadranv1.KadranService_Ping_FullMethodName:                  false,
 	kadranv1.KadranService_GetSystemInfo_FullMethodName:         false,
 	kadranv1.KadranService_ListAuditRecords_FullMethodName:      false,
 	kadranv1.KadranService_VerifyAuditChain_FullMethodName:      false,
 	kadranv1.KadranService_GetResourceUsage_FullMethodName:      false,
+	kadranv1.KadranService_GetTraffic_FullMethodName:            false,
 	kadranv1.KadranService_CreateApp_FullMethodName:             false,
 	kadranv1.KadranService_UpdateApp_FullMethodName:             false,
 	kadranv1.KadranService_ListApps_FullMethodName:              false,
@@ -80,12 +83,17 @@ func needsFreshCode(method string) bool {
 }
 
 // checkFreshCode, oturumu geçerli bulunan çağrıdan gerekiyorsa taze kod ister.
-// Kod tek kullanımlık ve girişle aynı kilide sayılır.
 func (s *Server) checkFreshCode(ctx context.Context, fp, method string, st store.TOTPState) error {
 	// Yalnız bilinen kısa seçenek muaf: tanınmayan değer kod ister.
 	if st.Policy == totp.PolicyEightHours || !needsFreshCode(method) {
 		return nil
 	}
+	return s.demandFreshCode(ctx, fp, st)
+}
+
+// demandFreshCode, çağrının taşıdığı taze kodu ya da kurtarma kodunu doğrular.
+// Kod tek kullanımlık ve girişle aynı kilide sayılır.
+func (s *Server) demandFreshCode(ctx context.Context, fp string, st store.TOTPState) error {
 	md, _ := metadata.FromIncomingContext(ctx)
 	if len(md.Get(totp.CodeMetadataKey)) > 1 || len(md.Get(totp.RecoveryMetadataKey)) > 1 {
 		return status.Error(codes.InvalidArgument, msgOneProof)

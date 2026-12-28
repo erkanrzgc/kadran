@@ -6,9 +6,14 @@ import (
 	"flag"
 	"fmt"
 	"strings"
+	"time"
 
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
+
+// appDeleteTimeout: sunucu her konteynere kapanması için 10 saniye tanır;
+// kopyalı bir uygulamada bunlar ardışıktır (sidecar'ın lifecycleTimeout'u kadar).
+const appDeleteTimeout = 4 * time.Minute
 
 // runAppDelete, uygulamayı ve izlerini kaldırır.
 //
@@ -16,9 +21,10 @@ import (
 //
 // Bir CLI çağrısı zaten açık bir niyettir; üstüne "emin misiniz?"
 // sormak, operatörü refleksle `y` yazmaya alıştırmaktan başka bir şey
-// yapmaz. Gerçek koruma başka yerde ve daha sert: canlı sürümü olan bir
-// uygulama sunucu tarafından REDDEDİLİYOR, yani bu komutla çalışan bir
-// siteyi düşürmek imkânsız.
+// yapmaz. Gerçek koruma sunucuda: canlı sürümü olan bir uygulama
+// REDDEDİLİYOR. -live ile silinebilir, ama yalnız TOTP açıksa ve her
+// seferinde yeni bir kodla (K-181): çalınmış bir oturum yayındaki siteyi
+// bu komutla düşüremez.
 //
 // ⚠ Hata ön eki yok (K-068): sunucunun hataları kendi kendini
 // açıklıyor ("uygulamanın canlı sürümü var (r1) — ...") ve sonuç iddia
@@ -33,7 +39,7 @@ func (c *cli) runAppDelete(ctx context.Context, args []string) int {
 			"options go BEFORE the app name")
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
+	ctx, cancel := context.WithTimeout(ctx, appDeleteTimeout)
 	defer cancel()
 
 	conn, _, err := c.connect(ctx, fs.Arg(1))
@@ -42,7 +48,7 @@ func (c *cli) runAppDelete(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().DeleteApp(ctx, &kadranv1.DeleteAppRequest{AppId: fs.Arg(0)})
+	resp, err := conn.RPC().DeleteApp(ctx, &kadranv1.DeleteAppRequest{AppId: fs.Arg(0), Live: *o.live})
 	if err != nil {
 		return c.fail(fmt.Errorf("app delete: %w", err))
 	}
@@ -85,11 +91,13 @@ func (c *cli) runAppDelete(ctx context.Context, args []string) int {
 // appDeleteOpts, `app delete` komutunun bayrak değerleri.
 type appDeleteOpts struct {
 	asJSON *bool
+	live   *bool
 }
 
 // appDeleteFlags, `app delete` için bayrak kümesini kurar; çalıştırma ve Inspect aynı kurucuyu kullanır.
 func (c *cli) appDeleteFlags() (*flag.FlagSet, *appDeleteOpts) {
 	fs := c.newFlagSet("app delete")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
-	return fs, &appDeleteOpts{asJSON: asJSON}
+	live := fs.Bool("live", false, "delete the app even while it is live: its site goes offline, and a fresh sign-in code is needed")
+	return fs, &appDeleteOpts{asJSON: asJSON, live: live}
 }

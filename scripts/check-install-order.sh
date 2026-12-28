@@ -163,8 +163,44 @@ dene "vekil başlatması kadrand yeniden başlatmasından ÖNCE" \
 # Aradaki satırlar yalnız if kapanışı, yorum ya da boş satır olabilir.
 dene "vekil başlatmasıyla kadrand arasında başka komut yok" \
     "[ -n '$vbas' ] && [ -n '$yeniden' ] && ! sed -n \"\$(( $vbas + 1 )),\$(( $yeniden - 1 ))p\" internal/bootstrap/install.sh | grep -Ev '^[[:space:]]*(#|\$)|^fi\$' | grep -q ."
-dene "ters vekil hazırlığı SSH adımından ÖNCE (K-050 denetimi erken düşer)" \
+dene "ters vekil hazırlığı SSH adımından ÖNCE (grup denetimi erken düşer)" \
     "h=\"\$(grep -n '^    ters_vekil_hazirla\$' internal/bootstrap/install.sh | head -1 | cut -d: -f1)\"; [ -n \"\$h\" ] && [ \"\$h\" -lt '$sshadim' ]"
+
+echo
+echo "== Eksik modüllü Caddy, çalışan vekile dokunulmadan reddediliyor (K-050, K-180) =="
+CFN="$D/caddy-fonks"
+sed -n '/^caddy_modulleri_denetle() {/,/^}/p' internal/bootstrap/install.sh > "$CFN"
+grep -q '^caddy_modulleri_denetle() {' "$CFN" || { echo "caddy_modulleri_denetle çıkarılamadı — ölçüm geçersiz" >&2; exit 1; }
+TAM="http.handlers.reverse_proxy http.handlers.kadran_traffic admin.api.kadran_traffic caddy.logging.encoders.kadran"
+# modullu <modüller>: o listeyi basan sahte ikiliyle denetim geçiyor mu?
+modullu() {
+    mkdir -p "$D/lib"
+    printf '#!/bin/sh\nprintf "%%s\\n" %s\n' "$1" > "$D/lib/kadran-caddy"
+    chmod +x "$D/lib/kadran-caddy"
+    bash -c "set -euo pipefail; say() { :; }; die() { exit 1; }; source '$CFN'; caddy_modulleri_denetle '$D/lib/kadran-caddy'" > /dev/null 2>&1
+}
+sonuc() { local ad="$1"; shift; if "$@"; then echo "  ✓ $ad"; else echo "  ✗ $ad"; fail=1; fi; }
+eksik() { ! modullu "$1"; }
+sonuc "beklenen ikili kabul ediliyor" modullu "$TAM"
+for modul in $TAM; do
+    sonuc "$modul eksikse reddediliyor" eksik "${TAM/$modul/}"
+done
+sonuc "benzer adlı modül yetmiyor" eksik "${TAM/admin.api.kadran_traffic/admin.api.kadran_traffic2}"
+sonuc "dosya sunan ikili reddediliyor" eksik "$TAM http.handlers.file_server"
+sonuc "adındaki nokta her karakter sayılmıyor" eksik "${TAM/admin.api.kadran_traffic/admin-api-kadran_traffic}"
+# Ana akış: denetim, deneme kopyasıyla, HİÇBİR ikili yerine konmadan önce.
+denetim="$(grep -n '^caddy_modulleri_denetle "\$caddy_deneme"$' internal/bootstrap/install.sh | head -1 | cut -d: -f1)"
+ilk_ikili="$(grep -n '^ikili_kur ' internal/bootstrap/install.sh | head -1 | cut -d: -f1)"
+dene "yeni Caddy çalışanın yerine konmadan ÖNCE denetleniyor" \
+    "[ -n '$denetim' ] && [ -n '$ilk_ikili' ] && [ '$denetim' -lt '$ilk_ikili' ]"
+# Göç eski kontrol düzlemini durdurur, havuz adımı dockerd'yi yeniden başlatabilir.
+for adim in 'DOCKER_HAVUZU="$(docker_havuzu_sabitle' '    goc_1'; do
+    satir="$(grep -nF "$adim" internal/bootstrap/install.sh | head -1 | cut -d: -f1)"
+    dene "yeni Caddy şundan ÖNCE denetleniyor: ${adim##* }" \
+        "[ -n '$denetim' ] && [ -n '$satir' ] && [ '$denetim' -lt '$satir' ]"
+done
+dene "denetlenen, hazırlık dizinindeki yeni ikilinin kopyası" \
+    "grep -qx 'install -m 0755 -o root -g root \"\$STAGE/kadran-caddy\" \"\$caddy_deneme\"' internal/bootstrap/install.sh"
 
 echo
 echo "== kadran-caddy 'kadran' grubunda değil: iki yerde denetleniyor =="

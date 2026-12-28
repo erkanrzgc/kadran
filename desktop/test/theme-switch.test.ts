@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { saveDelay, SAVE_DELAY_MS, switchTheme, SWITCHING_CLASS, type ThemeRoot } from "../src/renderer/lib/theme-switch.ts";
+import { resetLook, saveDelay, SAVE_DELAY_MS, switchTheme, SWITCHING_CLASS, type ThemeRoot } from "../src/renderer/lib/theme-switch.ts";
 import { defaultAppearance } from "../src/shared/appearance.ts";
 
 const A = defaultAppearance();
@@ -17,6 +17,12 @@ test("tema değişince kayıt beklemez; yazı tipi ve dil kısa bekler", () => {
   assert.equal(saveDelay(A, { ...A, uiFont: { family: "Arial", weight: 500 } }), SAVE_DELAY_MS);
   assert.equal(saveDelay(A, { ...A, language: "tr" }), SAVE_DELAY_MS);
   assert.ok(SAVE_DELAY_MS > 0);
+});
+
+test("adresleri gizlemek beklemeden kaydedilir, sıfırlama onları geri açmaz", () => {
+  assert.equal(saveDelay(A, { ...A, visitorIps: false }), 0);
+  const kapali = { ...A, theme: "dark" as const, language: "tr" as const, notifications: false, visitorIps: false };
+  assert.deepEqual(resetLook(A, kapali), { ...A, notifications: false, visitorIps: false });
 });
 
 test("geçişte animasyonlar kapanır, renkler tek seferde döner, sonra animasyonlar geri gelir", () => {

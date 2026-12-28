@@ -21,6 +21,7 @@ import { recordClicks, unclicked } from "./button-inventory.ts";
 import { buttonsJourney } from "./buttons-journey.ts";
 import { databaseJourney } from "./databases-journey.ts";
 import { overviewJourney } from "./overview-journey.ts";
+import { trafficJourney } from "./traffic-journey.ts";
 import { searchJourney } from "./search-journey.ts";
 import { railwayJourney } from "./railway-journey.ts";
 import { vercelJourney } from "./vercel-journey.ts";
@@ -161,6 +162,7 @@ async function themeJourney(win: Page): Promise<void> {
   await databaseJourney(win, "light");
   await applicationsJourney(win, "light");
   await overviewJourney(win, "light");
+  await trafficJourney(win, "light");
   await vercelJourney(win, "light");
   await railwayJourney(win, "light");
   await win.resize(1280, 820);
@@ -430,7 +432,12 @@ async function managementJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="app-card-hello"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "r2"`, "active release");
   await click(win, '[data-testid="app-tab-configuration"]');
-  expect(await evaluate<boolean>(win, `${q('[data-testid="app-delete"]')}.disabled`), "live app deletion is enabled");
+  // Yayındaki uygulama: silme komutu yalnız konsola yazılır, pencere açılmaz (K-181).
+  await click(win, '[data-testid="app-delete"]');
+  await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "app delete -live hello"`, "deleting a live app is prepared in the console");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="operation-dialog"]')})`)), "deleting a live app opened the plain confirmation");
+  await fill(win, '[data-testid="console-input"]', "");
+  await click(win, '[data-testid="console-close"]');
 
   await click(win, '[data-testid="app-deploy"]');
   expect(await evaluate<boolean>(win, `document.activeElement === ${q('[data-testid="operation-confirmation"]')}`), "confirmation dialog did not focus its input");
@@ -726,7 +733,9 @@ export async function journey(win: Page): Promise<void> {
   await overviewJourney(win, "dark");
   await vercelJourney(win, "dark");
   await railwayJourney(win, "dark");
+  await trafficJourney(win, "dark");
   await win.resize(1280, 820);
+  await waitFor(win, "window.innerWidth >= 1050", "wide window again");
   await click(win, '[data-testid="lang-tr"]');
   await waitFor(win, `${q('[data-testid="nav-settings"]')}?.textContent === "Ayarlar"`, "Turkish UI");
   // Türkçede yüzde işareti sayının önünde (K-166).

@@ -38,7 +38,7 @@ export async function installSites(win: Page) {
     stub("OpenApp", () => { if (window.noBrowser) throw new Error("no browser"); });
     stub("AppDeploy", () => ({ cancelled: true }));
     stub("AppRollback", () => ({ app_id: "hello", from_release_id: "r2", to_release_id: "r1", recreated: false }));
-    for (const name of ["AppLogs", "BackupsList"]) stub(name, (...args) => original[name](...args));
+    for (const name of ["AppLogs", "BackupsList", "Traffic"]) stub(name, (...args) => original[name](...args));
     stub("AppGet", async (...args) => {
       const value = await original.AppGet(...args);
       if (window.holdSite && args[0] === "fake@root" && args[1] === "hello") {

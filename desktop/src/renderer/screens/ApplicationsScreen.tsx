@@ -18,6 +18,7 @@ interface Props {
   onLogin: (name: string) => void;
   onServers: () => void;
   onSettings: (target: string, app: string) => void;
+  onTraffic: (target: string, app: string) => void;
   platforms: readonly Platform[];
   onPlatform: (platform: Platform) => void;
 }

@@ -249,7 +249,7 @@ test("uygulama Overview'da açılır; her menü satırının bir ekranı var", a
   assert.match(app, /useState<FleetView>\("overview"\)/);
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
   const views = [...rail.matchAll(/\{\.\.\.item\("(\w+)"\)\}/g)].map((m) => m[1]);
-  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "alarms", "audit", "settings"]);
+  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "traffic", "alarms", "audit", "settings"]);
   // Settings son dal: koşulsuz else.
   for (const view of views.slice(0, -1)) assert.ok(app.includes(`view === "${view}" ? (`), view);
 });

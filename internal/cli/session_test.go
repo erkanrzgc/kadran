@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -216,6 +217,7 @@ func TestTotpStatusShowsPolicy(t *testing.T) {
 type tazeKadrand struct {
 	kadranv1.UnimplementedKadranServiceServer
 	islem []string // kodla gelen işlemler
+	canli []bool   // DeleteApp isteklerindeki live
 }
 
 func (s *tazeKadrand) kapi(ctx context.Context, ad string) error {
@@ -228,7 +230,8 @@ func (s *tazeKadrand) kapi(ctx context.Context, ad string) error {
 	return nil
 }
 
-func (s *tazeKadrand) DeleteApp(ctx context.Context, _ *kadranv1.DeleteAppRequest) (*kadranv1.DeleteAppResponse, error) {
+func (s *tazeKadrand) DeleteApp(ctx context.Context, req *kadranv1.DeleteAppRequest) (*kadranv1.DeleteAppResponse, error) {
+	s.canli = append(s.canli, req.GetLive())
 	return &kadranv1.DeleteAppResponse{AppId: "web"}, s.kapi(ctx, "delete")
 }
 
@@ -281,6 +284,23 @@ func TestCommandsAskForFreshCode(t *testing.T) {
 			if strings.Contains(d.out.String(), "code") {
 				t.Errorf("%v: istem stdout'a yazıldı: %s", args, d.out)
 			}
+		}
+	}
+}
+
+// Yayındaki uygulama yalnız -live yazılınca silinmek istenir; kod sorulunca
+// ikinci istek de aynı isteği taşır.
+func TestDeletingALiveAppIsAskedFor(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"app", "delete", "web", totpHedef}, false},
+		{[]string{"app", "delete", "-live", "web", totpHedef}, true},
+	} {
+		d, s := tazeCLI(t, "123456\n")
+		if code := d.calistir(t, tc.args...); code != ExitOK || !slices.Equal(s.canli, []bool{tc.want, tc.want}) {
+			t.Errorf("%v: çıkış %d, live %v\n%s", tc.args, code, s.canli, d.errOut)
 		}
 	}
 }

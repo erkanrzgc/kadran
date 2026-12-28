@@ -35,6 +35,9 @@ type Deployment struct {
 	Redirects []string
 
 	ActivatedAt time.Time
+	// AppCreatedAt, uygulamanın oluşturulduğu an; trafik sayaçlarının anahtarına
+	// girer (proxydrv.TrafficKey).
+	AppCreatedAt time.Time
 }
 
 // ErrNoDeployment, uygulamanın canlı bir sürümü olmadığını bildirir.
@@ -216,7 +219,7 @@ func (s *Store) ActiveDeployments(ctx context.Context) ([]Deployment, error) {
 // bağlardı. Filtreyi unutmayı mümkün kılmamak, hatırlamaktan güvenli.
 const deploymentSelect = `
 	SELECT d.app_id, d.release_id, d.activated_at, a.domain, a.container_port, a.replicas,
-	       a.www, a.redirects_json
+	       a.www, a.redirects_json, a.created_at
 	FROM deployments d
 	JOIN apps a ON a.id = d.app_id
 	WHERE d.deactivated_at IS NULL`
@@ -225,11 +228,12 @@ func scanDeployment(sc scanner) (Deployment, error) {
 	var (
 		d           Deployment
 		activatedAt int64
+		createdAt   int64
 		redirects   string
 	)
 	if err := sc.Scan(&d.AppID, &d.ReleaseID, &activatedAt,
 		&d.Domain, &d.ContainerPort, &d.Replicas,
-		&d.WWW, &redirects); err != nil {
+		&d.WWW, &redirects, &createdAt); err != nil {
 		return Deployment{}, err
 	}
 	var err error
@@ -237,5 +241,6 @@ func scanDeployment(sc scanner) (Deployment, error) {
 		return Deployment{}, err
 	}
 	d.ActivatedAt = time.Unix(0, activatedAt)
+	d.AppCreatedAt = time.Unix(0, createdAt)
 	return d, nil
 }

@@ -3,6 +3,24 @@
 All notable changes are recorded here. Every claim links back to a measured
 decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
+## Unreleased
+
+Watch the traffic of your sites live (K-180), and delete an app that is still live (K-181). Upgrade the servers to use both; the
+reverse proxy restarts once during the upgrade.
+
+### Added
+
+- **Traffic** page, and a small panel on each application: requests per second, errors, answer time, most opened pages and visitors'
+  IP addresses. Counting happens in the server's memory; nothing is written to disk.
+- **IP addresses are personal data.** The server collects them only while the page shows them and up to 30 seconds after, and forgets
+  each one a minute after its last request. "Hide" turns this off. Behind Cloudflare you see Cloudflare's address.
+- `kadran app delete -live <app>` deletes an app that is serving traffic. It needs TOTP and a new code every time.
+
+### Changed
+
+- The reverse proxy writes its log in Kadran's own format, without visitors' addresses, query strings or headers.
+- The installer checks the new reverse proxy before it stops or replaces anything on the server.
+
 ## v0.25.0 — 2026-12-28
 
 The desktop app shows everything in one place, even when a sign-in has run out (K-179). Nothing changed on the server, and the

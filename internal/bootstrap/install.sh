@@ -383,6 +383,49 @@ offsite_cozucu_kotu() {
     printf '%s\n' "$ns"
 }
 
+# caddy_modulleri_denetle <ikili> — bu sürümün Caddy ikilisi mi? Çalışanın
+# yerine konmadan ÖNCE koşar: sonra düşseydi diskte yanlış ikili kalır ve
+# Caddy'nin ilk yeniden başlaması bütün siteleri kapatırdı (K-180).
+caddy_modulleri_denetle() {
+    local caddy_modules serving_modules module
+    # ── K-050 SINIRI: binary'de dosya servis eden modül var mı? ──────────
+    #
+    # Module exclusions reduce surface. They cannot prevent the core Caddy
+    # file placeholder: the typed broker and raw socket permissions below are
+    # the authorization boundary, including on upgrades of old installations.
+    #
+    # ⚠ ÖNCE POZİTİF KONTROL. Doğrudan "file_server var mı" diye sormak,
+    # binary hiç çalışmasa bile "yok" cevabı üretirdi — cevapsızlığı istenen
+    # cevap diye okumak bu projede üç kez yanlış sonuç ürettirdi (K-051).
+    # Bu yüzden önce beklenen bir modülün VARLIĞI kanıtlanıyor.
+    caddy_modules="$("$1" list-modules 2>/dev/null)" \
+        || die "could not run kadran-caddy — the architecture may not match"
+
+    printf '%s\n' "$caddy_modules" | grep -Fqx 'http.handlers.reverse_proxy' || die \
+"reverse_proxy is MISSING from kadran-caddy's module list. The check is void: this
+is either not the expected binary or list-modules returned nothing.
+The file-serving check below would mean nothing like this."
+
+    # Trafik sayaçları ve adresleri silen günlük biçimi (K-180). Eksikse
+    # Caddy yapılandırmayı reddeder ve bütün siteler rotasız kalır.
+    for module in http.handlers.kadran_traffic admin.api.kadran_traffic caddy.logging.encoders.kadran; do
+        printf '%s\n' "$caddy_modules" | grep -Fqx "$module" || die \
+"$module is MISSING from kadran-caddy's module list: this binary does not
+belong to this release. The running proxy was not touched; the sites keep running."
+    done
+
+    serving_modules="$(printf '%s\n' "$caddy_modules" \
+        | grep -E 'file_server|templates|caddyfs' || true)"
+    [ -z "$serving_modules" ] || die \
+"kadran-caddy contains FILE-SERVING modules:
+$serving_modules
+With this binary the reverse proxy could serve the directory holding
+the TLS private keys. The build does not follow the exclusion list in
+build/caddy/main.go — the K-050 boundary is VOID."
+
+    say "Caddy module exclusions verified; typed broker enforces the admin boundary"
+}
+
 # ── Ön koşullar ──────────────────────────────────────────────────────
 
 step "Prerequisites"
@@ -424,6 +467,27 @@ git_onkosul_resolved
 git_onkosul_eski_kimlik
 
 say "system OK ($(uname -m), $( (. /etc/os-release && echo "$PRETTY_NAME") 2>/dev/null || echo unknown ))"
+
+# ── Gelen ikililer ───────────────────────────────────────────────────
+#
+# Hiçbir şey değişmeden önce: yanlış paket, göçün durdurduğu bir kontrol
+# düzlemi ya da yarım bir kurulum bırakmamalı. Burada yazılan tek şey $LIB_DIR
+# dizini ve silinen deneme kopyası.
+step "New binaries"
+
+install -d -m 0755 -o root -g root "$LIB_DIR"
+
+for binary in kadrand kadran-exec kadran-connect kadran-caddy kadran-proxy kadran-vault kadran-git; do
+    [ -f "$STAGE/$binary" ] || die "$binary is missing from the staging directory"
+done
+
+# Hazırlık dizini noexec bir diskte olabilir; deneme kopyası $LIB_DIR'de koşar.
+caddy_deneme="$(mktemp "$LIB_DIR/.kadran-caddy.XXXXXX")"
+trap 'rm -f "$caddy_deneme"' EXIT
+install -m 0755 -o root -g root "$STAGE/kadran-caddy" "$caddy_deneme"
+caddy_modulleri_denetle "$caddy_deneme"
+rm -f "$caddy_deneme"
+trap - EXIT
 
 # ── Docker adres havuzu (K-070, K-150) ───────────────────────────────
 #
@@ -528,12 +592,6 @@ say "kadran groups: $(id -nG kadran)"
 # ── Binary'ler ───────────────────────────────────────────────────────
 
 step "Binaries"
-
-install -d -m 0755 -o root -g root "$LIB_DIR"
-
-for binary in kadrand kadran-exec kadran-connect kadran-caddy kadran-proxy kadran-vault kadran-git; do
-    [ -f "$STAGE/$binary" ] || die "$binary is missing from the staging directory"
-done
 
 # kadran-exec root çalışır ve yalnızca root yazabilmeli.
 ikili_kur "$STAGE/kadrand"        "$LIB_DIR/kadrand"
@@ -757,41 +815,12 @@ To fix:  gpasswd -d kadran-caddy kadran"
 # ters_vekil_hazirla / ters_vekil_baslat — ters vekili kurar ya da yükseltir.
 #
 # İki parça çünkü göçte (K-136) arada eski vekil duruyor: ESKİ vekil siteyi
-# sunarken yapılabilen her şey (K-050 denetimi, dosyalar, enable) hazırlıkta;
+# sunarken yapılabilen her şey (dosyalar, enable) hazırlıkta;
 # kullanıcıya ve porta bağlı olanlar başlatmada. GCP provasında ilk sürümün
 # 6,5 sn'lik vekil geçişinin ~3 sn'si modül denetimiydi. Taze kurulum ve
 # yükseltmede de ayrılar: hazırlık erken, başlatma kadrand'dan hemen önce.
 ters_vekil_hazirla() {
     step "Reverse proxy"
-
-    # ── K-050 SINIRI: binary'de dosya servis eden modül var mı? ──────────
-    #
-    # Module exclusions reduce surface. They cannot prevent the core Caddy
-    # file placeholder: the typed broker and raw socket permissions below are
-    # the authorization boundary, including on upgrades of old installations.
-    #
-    # ⚠ ÖNCE POZİTİF KONTROL. Doğrudan "file_server var mı" diye sormak,
-    # binary hiç çalışmasa bile "yok" cevabı üretirdi — cevapsızlığı istenen
-    # cevap diye okumak bu projede üç kez yanlış sonuç ürettirdi (K-051).
-    # Bu yüzden önce beklenen bir modülün VARLIĞI kanıtlanıyor.
-    caddy_modules="$("$LIB_DIR/kadran-caddy" list-modules 2>/dev/null)" \
-        || die "could not run kadran-caddy — the architecture may not match"
-
-    printf '%s\n' "$caddy_modules" | grep -qx 'http.handlers.reverse_proxy' || die \
-"reverse_proxy is MISSING from kadran-caddy's module list. The check is void: this
-is either not the expected binary or list-modules returned nothing.
-The file-serving check below would mean nothing like this."
-
-    serving_modules="$(printf '%s\n' "$caddy_modules" \
-        | grep -E 'file_server|templates|caddyfs' || true)"
-    [ -z "$serving_modules" ] || die \
-"kadran-caddy contains FILE-SERVING modules:
-$serving_modules
-With this binary the reverse proxy could serve the directory holding
-the TLS private keys. The build does not follow the exclusion list in
-build/caddy/main.go — the K-050 boundary is VOID."
-
-    say "Caddy module exclusions verified; typed broker enforces the admin boundary"
 
     # Yükseltmede hiçbir şey değişmeden düşsün (taze kurulumda kullanıcı
     # henüz yok, denetim boş geçer; başlatmada yeniden koşar).

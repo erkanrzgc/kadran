@@ -6,7 +6,16 @@
   "logging": {
     "logs": {
       "default": {
-        "level": "INFO"
+        "level": "INFO",
+        "encoder": {
+          "format": "filter",
+          "wrap": { "format": "kadran" },
+          "fields": {
+            "request": { "filter": "delete" },
+            "uri": { "filter": "delete" },
+            "user_agent": { "filter": "delete" }
+          }
+        }
       }
     }
   }

@@ -121,7 +121,15 @@ export function editableUpdate(draft: AppDraft, original: AppSpec): AppUpdate | 
 }
 
 export function confirmationMatches(appId: string, value: string): boolean { return appId !== "" && value === appId; }
-export function canDeleteApp(detail: { active_release_id?: string }): boolean { return detail.active_release_id === ""; }
+/**
+ * Silme nereden yapılır: yayında olmayan uygulama onay penceresinden, yayındaki
+ * konsoldan (sunucu her seferinde yeni bir kod ister, K-181). Etkin sürümünü
+ * bildirmeyen eski sunucuda hiçbir yerden.
+ */
+export function deletePath(detail: { active_release_id?: string }): "dialog" | "console" | "unknown" {
+  if (detail.active_release_id === undefined) return "unknown";
+  return detail.active_release_id === "" ? "dialog" : "console";
+}
 
 export type RequestResult<T> = { status: "success"; value: T } | { status: "error"; error: Error } | { status: "discarded" };
 

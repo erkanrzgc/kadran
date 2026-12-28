@@ -126,6 +126,7 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Rollback** | Back to the previous release without rebuilding: ~18 s end to end, 55 of 55 probes returned `200` during the switch |
 | **Automatic HTTPS** | Let's Encrypt through a custom Caddy build with no file server compiled in. Atomic config reloads. A restarted or crashed proxy gets its routes back within 10 s (measured before the typed proxy broker of K-143: 3 s after a restart, 7 s after a crash; not yet re-measured with the broker) |
 | **Live logs** | `kadran logs -f <app>`; container logs are capped at 3 × 10 MiB |
+| **Live traffic** | The desktop's Traffic page: requests per second, errors, answer time, most opened pages and visitors' IP addresses for the last minute. Counted in the proxy's memory (about 2 µs per request, measured), never written to disk; addresses are collected only while the page shows them and up to 30 s after |
 | **Health supervisor** | Restarts failed releases with backoff and works without a connected client. After a reboot the apps come back on their own (sites answer ~19 s after the kernel boots) |
 | **Hang detection** | If the daemon's loops stall or its database pool runs dry, it stops pinging systemd's watchdog (`WatchdogSec=60s`); systemd restarts it and a goroutine dump lands in the journal. Measured under real systemd in CI (K-115) |
 | **Scaling, env vars, volumes** | `app update -replicas/-env/-volume`. Volumes are mounted `nodev,nosuid` |
@@ -297,7 +298,7 @@ variables, visible through `docker inspect` on the host.
 | Command | What it does |
 |---|---|
 | `status` | Server and daemon status |
-| `app create\|update\|list\|show\|delete` | Manage app definitions (`delete` only for apps that are not live) |
+| `app create\|update\|list\|show\|delete` | Manage app definitions (`delete -live` for an app that is live: it needs TOTP and a new code) |
 | `deploy <app>` | Build a commit and switch traffic to it; `-commit <sha>` pins one |
 | `rollback <app>` | Switch traffic back to the previous release |
 | `logs [-f] <app>` | Stream the live release's output |
@@ -816,8 +817,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
 - **Desktop management has explicit limits.** Every state-changing action (create,
   change, deploy, rollback, delete, backup) asks for a native confirmation in the main
   process that defaults to Cancel, one dialog at a time. Logs are bounded snapshots,
-  build output is shown after completion, and deletion is permitted only for apps
-  without an active release. Restore, pruning and advanced integrations remain
+  build output is shown after completion, and deleting a live app is handed to the
+  console, which asks for a new code. Restore, pruning and advanced integrations remain
   documented CLI/admin flows.
 - **Some stored values are still in Turkish.** The CLI, the install output, the errors the
   server sends back, its journal lines and alarm texts are English. The desktop app is English
@@ -831,8 +832,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
   the token on the server but cannot revoke it on GitHub (that needs a client secret Kadran does
   not hold); the guide lists the two revoke pages.
 - **TOTP is a sign-in, not a per-action check.** With 8-hour sign-ins a session covers every admin
-  call, destructive ones included; only turning TOTP off, replacing its secret and changing the
-  sign-in length ask for a fresh code. With 7-day sign-ins, deletes, restores, database upgrades,
+  call, destructive ones included; only turning TOTP off, replacing its secret, changing the
+  sign-in length and deleting a live app ask for a fresh code. With 7-day sign-ins, deletes, restores, database upgrades,
   manual backups and GitHub connection changes ask too; reading app variables, changing app
   settings and deploying do not. Tokens cannot be revoked one by one: `logout` deletes the local copy, and invalidating
   all of them takes a re-enroll, a different sign-in length or `totp reset`. The desktop asks for

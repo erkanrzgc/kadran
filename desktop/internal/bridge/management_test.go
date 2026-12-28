@@ -344,6 +344,7 @@ func TestDispatcherErrorReachesUIRedacted(t *testing.T) {
 	calls := map[string]func(b *Bridge) (any, error){
 		"Status":        func(b *Bridge) (any, error) { return b.Status(target) },
 		"ResourceUsage": func(b *Bridge) (any, error) { return b.ResourceUsage(target, true) },
+		"Traffic":       func(b *Bridge) (any, error) { return b.Traffic(target, "blog", true) },
 		"AuditList":     func(b *Bridge) (any, error) { return b.AuditList(target, json.RawMessage(`0`), json.RawMessage(`50`)) },
 		"AuditVerify":   func(b *Bridge) (any, error) { return b.AuditVerify(target) },
 		"AppsList":      func(b *Bridge) (any, error) { return b.AppsList(target) },
@@ -372,6 +373,34 @@ func TestAuditListParamsAreLenient(t *testing.T) {
 	}
 	if p := hs.d.calls[0].params; p["after_seq"] != float64(0) || p["limit"] != float64(20) {
 		t.Fatalf("%+v", p)
+	}
+}
+
+// Canlı trafik (K-180): okuma, onay kutusu yok; adresler yalnız istenince.
+func TestTrafficPassesItsQuestion(t *testing.T) {
+	hs := newHarness(t, true)
+	asked := []struct {
+		app      string
+		visitors bool
+	}{{"", false}, {"blog", true}}
+	for _, a := range asked {
+		if _, err := hs.b.Traffic(target, a.app, a.visitors); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if hs.d.count() != 2 || hs.h.boxCount() != 0 {
+		t.Fatalf("çağrı %d, kutu %d", hs.d.count(), hs.h.boxCount())
+	}
+	for i, a := range asked {
+		c := hs.d.calls[i]
+		if c.method != "traffic" || c.params["target"] != target || c.params["app_id"] != a.app || c.params["include_visitors"] != a.visitors {
+			t.Fatalf("%d. çağrı %s %+v", i, c.method, c.params)
+		}
+	}
+	for _, bad := range [][2]string{{"-oProxyCommand=x", "blog"}, {target, "Blog"}, {target, "-x"}} {
+		if _, err := hs.b.Traffic(bad[0], bad[1], true); err == nil || hs.d.count() != 2 {
+			t.Fatalf("geçersiz %q çağrıya ulaştı", bad)
+		}
 	}
 }
 

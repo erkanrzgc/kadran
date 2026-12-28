@@ -13693,3 +13693,51 @@ hatalarını buldu (4 yüksek, 4 orta, 3 düşük); hepsi düzeltildi.
 - **Canlı (28 Aralık):** v0.25.0 yayında, sürüm koşusu 21/21, iki ayrı temiz derleme bayt bayt aynı. Sunucuda değişen bir şey yok,
   yükseltilmediler.
 - Ölçülmedi: gerçek sunucuda yeni sayfalar, Windows 10, bir insanın gördüğü bildirim, gerçek sitelerde Vercel ve Railway işlemleri.
+
+## K-180 — Canlı trafik ve ziyaretçi adresleri (2026-12-28)
+
+Kullanıcı isteği: sunucuya gelen trafik canlı görünsün, **ziyaretçilerin IP adresleri de**. Tasarım:
+[`2026-12-28-canli-trafik-design.md`](specs/2026-12-28-canli-trafik-design.md). Codex iki turda inceledi.
+
+- **Sayaçlar Kadran'ın Caddy derlemesinde, bellekte.** Diske yazılmaz, yeni servis, port ve yetki yok; executor değişmedi. Okuma yolu:
+  masaüstü → SSH → kadrand → aracı (`kadran-proxy`, yalnız sabit sorgu) → Caddy.
+- **IP kişisel veridir.** Yalnız sayfa onları gösterirken ve sonrasında en çok 30 saniye toplanır; son istekten en çok bir dakika sonra
+  silinir. Uygulama başına 16 adres. Veritabanına, yedeğe, günlüğe ve PC'ye yazılmaz. Masaüstünde pencere gizlenince, okuma düşünce ve
+  konsoldan çıkış yapılınca ekrandan ve bellekten silinir; yoldaki yanıt onları geri getiremez. Görünümü sıfırlamak "gizle" seçimini açmaz.
+- **Adres bağlantıdan okunur.** `X-Forwarded-For` uydurulabilir. Cloudflare arkasındaki sitede Cloudflare'in adresi görünür, sayfa bunu yazar.
+- **Ters vekilin günlüğünde istek ayrıntısı yoktur.** Kendi günlük biçimimiz (`build/caddy/privatelog`) ziyaretçinin adresini, sorgu
+  metnini ve başlıkları yazmaz. 172.16/12 kalır: ulaşılamayan konteyneri o söyler ve internetten gelen bir ziyaretçinin adresi olamaz.
+- **Ölçülmeyen şey sayı olarak gösterilmez.** Süresi ölçülen yanıt yoksa süre yazılmaz; 4xx sayısı kısaltılmış kod listesinden değil
+  sayaçtan gelir; bir dakikadan uzun yanıtta p95 "bir dakikadan uzun" der. Reddedilen CONNECT uzun bağlantı sayılmaz.
+- **Okuma hatası `Internal` döner**, `Unavailable` değil: sidecar `Unavailable` görünce ortak SSH bağlantısını kapatıyor ve o sırada süren
+  bir dağıtımı düşürürdü.
+- **Yeni Caddy ikilisi, çalışan hiçbir şeye dokunulmadan denetlenir.** Önce yerine konup sonra bakılıyordu; düşen bir kurulum diskte yanlış
+  ikili bırakır, Caddy'nin ilk yeniden başlaması bütün siteleri kapatırdı. Eski adlı kurulumun göçü de bu denetimden sonra başlar.
+- **Gerçek yükseltme denendi** (v0.25.0 → bu sürüm; WSL'de ayrı bir Ubuntu 24.04, systemd ve Docker'la, canlı bir HTTPS uygulaması
+  varken): kurulum 8,4 saniye, saniyede on istekte site 0,3 saniye kapalı, 28 denetim geçti. Yanlış Caddy ile kurulum durdu; çalışan süreç,
+  diskteki ikili ve kadrand eski hâlinde kaldı.
+  - Aynı kurulumda: 20 istek 20 sayıldı, 12'si doğru adresle; düşük uygulamada 502 sayıldı ve günlükte sorgu, çerez, adres, yol yoktu.
+    kadrand ve aracı durmuşken site açık kaldı.
+  - Aynı sürümün boş bir sunucuya ilk kurulumu: 10,3 saniye, 28 denetim.
+  - WSL çekirdeğinde `io.weight` yok; o sınır yalnız denemede çıkarıldı. Sertifika kendinden imzalıydı.
+- **Bedeli** (aynı Caddy'de sayaçlı ve sayaçsız rotaya sırayla 60.000'er istek): ortancada 2,3 µs, p95'te 1,8 µs. 150.000 farklı yoldan
+  sonra bellek 1,1 MB arttı.
+- Ölçülmedi: e2-micro'da ek süre, gerçek ziyaretçi trafiği, Cloudflare arkasında bir site.
+
+## K-181 — Yayındaki uygulamayı silmek (2026-12-28)
+
+Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygulama da sunucuda kalıyordu.
+
+- **`kadran app delete -live <app>`.** Düz silme eskisi gibi reddeder ve bu komutu söyler. Eski sunucu yeni alanı tanımaz ve yine reddeder.
+- **Her seferinde yeni kod.** Oturum seçeneği ne olursa olsun (K-177); TOTP kapalıysa silinmez. Çalınmış bir oturum uygulamayı silemez.
+- **Kod, uygulamanın sırası alındıktan sonra denetlenir** ve oturum aynı TOTP okumasıyla yeniden doğrulanır: beklerken değişen bir
+  ayar eski oturumu geçerli bırakmaz.
+- **Koruduğu şey uygulamanın kendisidir.** Yönetici oturumu alan adını (`app update -domain ""`) bugün de kodsuz boşaltabilir; site kapanır
+  ama uygulama, sürümleri ve kayıtları kalır. O yola kod istemek ayrı bir karardır.
+- **Alan adı boş kayıtta da vekile gidilir.** `app update -domain ""` kaydı önce yazar; vekile ulaşamadıysa eski rota duruyordur ve silinen
+  konteynerin adresine bakardı (Codex buldu).
+- **Önce rota kalkar, sonra canlı sürüm kapanır** (`TakeOffline`, uzlaştırıcının kilidi altında). İlk sürümde tersiydi: yarıda kalan
+  bir silme, site hâlâ açıkken kodsuz bitirilebiliyordu (Codex buldu).
+- **Masaüstünde düğme komutu konsola yazar.** Kod zaten orada sorulur; ayrı bir onay penceresi iki kez onaylatırdı.
+- Aynı gerçek kurulumda denendi: düz silme, TOTP kapalıyken `-live` ve yanlış kod siteyi açık bıraktı; doğru kodla rota, iki konteyner ve
+  kayıtlar kalktı, denetim zinciri sağlam.

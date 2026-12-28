@@ -56,7 +56,7 @@ type rewriteTransport struct {
 }
 
 func (t *rewriteTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(r.Context(), r.Method, t.url+r.URL.Path, r.Body)
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, t.url+r.URL.RequestURI(), r.Body)
 	if err != nil {
 		return nil, err
 	}

@@ -301,6 +301,7 @@ test("begin masks positional secrets after login and totp in the echo line", () 
     ["kadran github disconnect ABCDE-FGHIJ", "hetzner › kadran github disconnect ***\n"],
     ["app delete hello-world", "hetzner › app delete hello-world\n"],
     ["app delete -recovery abcde-fghij web", "hetzner › app delete -recovery *** web\n"],
+    ["app delete -live web 123456", "hetzner › app delete -live web ***\n"],
     ["app delete ABCDE-FGHIJ web", "hetzner › app delete *** web\n"],
     ["db delete -skip-backup hello-world", "hetzner › db delete -skip-backup hello-world\n"],
     ["app delete web -code=123456 a@host", "hetzner › app delete web -code=*** a@host\n"],

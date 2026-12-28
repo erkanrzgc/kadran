@@ -3,6 +3,7 @@ package proxyguard
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,8 @@ type recordingAdmin struct {
 	live  *proxydrv.Config
 	calls int
 	err   error
+	// traffic, gelen sorgular: "anahtar/adresler".
+	traffic []string
 }
 
 func TestBrokerSupportsAll64AllowedReplicas(t *testing.T) {
@@ -92,6 +95,13 @@ func (a *recordingAdmin) Load(_ context.Context, cfg *proxydrv.Config) error {
 		a.cfg = cfg
 	}
 	return a.err
+}
+func (a *recordingAdmin) Traffic(_ context.Context, key string, withIPs bool) (*proxydrv.Traffic, error) {
+	a.traffic = append(a.traffic, fmt.Sprintf("%s/%v", key, withIPs))
+	if a.err != nil {
+		return nil, a.err
+	}
+	return &proxydrv.Traffic{At: 1, Streams: 3}, nil
 }
 func (a *recordingAdmin) Current(context.Context) (*proxydrv.Config, error) {
 	if a.live != nil {
@@ -268,4 +278,71 @@ func TestBrokerRejectsTamperedLiveRedirect(t *testing.T) {
 	if w.Code != http.StatusBadGateway {
 		t.Fatalf("kurcalanmış canlı yönlendirme dışarı verildi: %d %s", w.Code, w.Body.String())
 	}
+}
+
+// Aracı yalnız bilinen iki alanı geçirir; başka hiçbir sorgu Caddy'ye ulaşmaz.
+func TestTrafficQueryIsClosed(t *testing.T) {
+	const key = "0123456789abcdef0123456789abcdef"
+	a := &recordingAdmin{}
+	ask := func(method, target string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		Handler(a).ServeHTTP(w, httptest.NewRequest(method, target, nil))
+		return w
+	}
+	for _, target := range []string{"/v1/traffic", "/v1/traffic?key=" + key, "/v1/traffic?ips=1&key=" + key} {
+		w := ask(http.MethodGet, target)
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"streams":3`) || w.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("%s: %d %s", target, w.Code, w.Body)
+		}
+	}
+	if got := strings.Join(a.traffic, " "); got != "/false "+key+"/false "+key+"/true" {
+		t.Errorf("Caddy'ye giden sorgular: %s", got)
+	}
+	a.traffic = nil
+	for _, target := range []string{"?key=x", "?key=", "?key=" + strings.ToUpper(key), "?ips=0", "?ips=1&ips=1", "?path=/config/", "?%zz"} {
+		if w := ask(http.MethodGet, "/v1/traffic"+target); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", target, w.Code)
+		}
+	}
+	if w := ask(http.MethodPost, "/v1/traffic"); w.Code != http.StatusMethodNotAllowed {
+		t.Errorf("POST: %d", w.Code)
+	}
+	if w := ask(http.MethodGet, "/v1/traffic/x"); w.Code != http.StatusNotFound {
+		t.Errorf("alt yol: %d", w.Code)
+	}
+	if len(a.traffic) != 0 || a.calls != 0 {
+		t.Errorf("reddedilen istek Caddy'ye ulaştı: %v, %d yükleme", a.traffic, a.calls)
+	}
+	a.err = errors.New("caddy is down")
+	if w := ask(http.MethodGet, "/v1/traffic"); w.Code != http.StatusBadGateway {
+		t.Errorf("düşen okuma: %d", w.Code)
+	}
+}
+
+// Süren bir rota yüklemesi canlı ekranı bekletmez.
+func TestTrafficDoesNotWaitForALoad(t *testing.T) {
+	a := &blockedAdmin{started: make(chan struct{}), release: make(chan struct{})}
+	handler := Handler(a)
+	done := make(chan struct{})
+	go func() {
+		handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/v1/routes", strings.NewReader(goodRoutes)))
+		close(done)
+	}()
+	<-a.started
+	read := make(chan int, 1)
+	go func() {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/v1/traffic", nil))
+		read <- w.Code
+	}()
+	select {
+	case code := <-read:
+		if code != http.StatusOK {
+			t.Errorf("trafik okuması %d", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("trafik okuması rota yüklemesini bekledi")
+	}
+	close(a.release)
+	<-done
 }

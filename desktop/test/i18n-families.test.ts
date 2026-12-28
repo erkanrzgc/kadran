@@ -73,6 +73,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "signin.${}": SIGN_IN_POLICIES,
     "signin.${}_risk": SIGN_IN_POLICIES,
     "theme.${}": THEMES,
+    "traffic.code.${}": ["success", "redirect", "client", "server", "other"], // lib/traffic.ts CodeClass
     "health.reason.${}": ["stale", "executor-unreachable", "chain-not-valid", "no-verify"], // lib/health.ts HealthReason
   };
 

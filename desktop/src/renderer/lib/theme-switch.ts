@@ -13,9 +13,17 @@ import type { Appearance, Theme } from "../../shared/appearance.ts";
 /** Yazı tipi ve kalınlık seçimleri her adımda değil, kısa bekleyip yazılır. */
 export const SAVE_DELAY_MS = 250;
 
-/** Tema değişince beklemeden kaydedilir: cam ile arayüz aynı anda döner. */
+/**
+ * Beklemeden kaydedilenler: tema (cam ile arayüz aynı anda döner) ve adreslerin
+ * gizlenmesi (hemen kapatılan uygulama seçimi unutmasın).
+ */
 export function saveDelay(prev: Appearance, next: Appearance): number {
-  return next.theme !== prev.theme ? 0 : SAVE_DELAY_MS;
+  return next.theme !== prev.theme || next.visitorIps !== prev.visitorIps ? 0 : SAVE_DELAY_MS;
+}
+
+/** Sıfırlama görünüm içindir: kapatılmış bildirimleri ve gizlenmiş adresleri geri açmaz. */
+export function resetLook(defaults: Appearance, current: Appearance): Appearance {
+  return { ...defaults, notifications: current.notifications, visitorIps: current.visitorIps };
 }
 
 /** base.css bu sınıf varken bütün animasyonları kapatır. */

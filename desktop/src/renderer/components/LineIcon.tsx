@@ -34,6 +34,7 @@ const PATHS = {
   next: "M9 5l7 7-7 7",
   edit: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5",
   alert: "M12 4l9.5 16h-19zM12 10v4.5M12 17.5h.01",
+  activity: "M3 12h4l3-8 4 16 3-8h4",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
 } as const;
 

@@ -123,6 +123,8 @@ mutate desk desktop/internal/console/redact.go "taze kod isteyen komutun satır�
     "s=s.replace('return maskTypedCodes(args, start)','return args',1)"
 
 echo "== Yazılı ad ve yönetici ayarı =="
+mutate desk desktop/internal/console/gate.go "yayındaki uygulamayı silme kutusu kesintiyi söylemiyor" \
+    "s=s.replace('if key == \"app delete\" && flagOn(inv.Flags[\"live\"]) {','if false {',1)"
 mutate desk desktop/internal/console/gate.go "yazılı ad büyük/küçük harf farkını kabul ediyor" \
     "s=s.replace('if got != want {','if !strings.EqualFold(got, want) {',1)"
 mutate desk desktop/internal/console/gate.go "yönetici ayarı kapalıyken root komutu geçiyor" \

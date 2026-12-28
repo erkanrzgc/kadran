@@ -35,9 +35,11 @@ func TestUpdateValuesMatchRenderer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, rest, _ := strings.Cut(string(src), "const UPDATE_VALUE = /")
-	if got, _, _ := strings.Cut(rest, "/;"); got != updateValue.String() {
-		t.Fatalf("Go=%s TS=%s", updateValue, got)
+	for name, want := range map[string]*regexp.Regexp{"UPDATE_VALUE": updateValue, "COMMON_VALUE": commonValue} {
+		_, rest, _ := strings.Cut(string(src), "const "+name+" = /")
+		if got, _, _ := strings.Cut(rest, "/;"); got != want.String() {
+			t.Errorf("%s: Go=%s TS=%s", name, want, got)
+		}
 	}
 }
 
@@ -131,6 +133,13 @@ func TestRedactLoginAndTotpPositionals(t *testing.T) {
 		{[]string{"app", "update", "--replicas", "2", "web", "a@host", "ABCDE-FGHIJ"}, "app update --replicas 2 web a@host ***"},
 		{[]string{"app", "update", "-www", "123456", "web"}, "app update -www *** web"},
 		{[]string{"app", "update", "-branch", "main", "-code", "123456", "web"}, "app update -branch main -code *** web"},
+		{[]string{"app", "update", "-branch=main", "web", "ABCDEFGHIJ"}, "app update -branch=main web ***"},
+		{[]string{"backup", "create", "abcdefghij"}, "backup create ***"},
+		{[]string{"backup", "create", "-s", "production"}, "backup create -s production"},
+		{[]string{"backup", "create", "-s=production", "ABCDEFGHIJ"}, "backup create -s=production ***"},
+		{[]string{"db", "upgrade", "-timeout", "30m", "storefront", "123456"}, "db upgrade -timeout 30m storefront ***"},
+		{[]string{"app", "update", "-www=1", "web"}, "app update -www=1 web"},
+		{[]string{"app", "update", "-www=123456", "web"}, "app update -www=*** web"},
 		{[]string{"app", "delete", "-branch", "123456", "web"}, "app delete -branch *** web"},
 		{[]string{"app", "delete", "123456", "123456"}, "app delete *** ***"},
 		{[]string{"app", "delete", "-live", "web", "123456"}, "app delete -live web ***"},

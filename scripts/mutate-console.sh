@@ -124,6 +124,8 @@ mutate desk desktop/internal/console/redact.go "taze kod isteyen komutun satır�
 
 mutate desk desktop/internal/console/redact.go "app update satırına yazılan kod arıtılmıyor" \
     "s=s.replace('\"app auto-deploy\": 2, \"app update\": 1,','\"app auto-deploy\": 2,',1)"
+mutate desk desktop/internal/console/redact.go "tiresiz kurtarma kodu geçmişte kalıyor" \
+    "s=s.replace('{5}-?[A-Za','{5}-[A-Za',1)"
 
 echo "== Yazılı ad ve yönetici ayarı =="
 mutate desk desktop/internal/console/gate.go "yayındaki uygulamayı silme kutusu kesintiyi söylemiyor" \

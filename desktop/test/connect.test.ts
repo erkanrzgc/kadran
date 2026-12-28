@@ -24,7 +24,7 @@ test("kadran-client kurulum yapamaz: satır yönetici hesabıyla yazılır", () 
 });
 
 test("adres olmayan yazıdan komut çıkmaz: seçenek, ek komut, boşluk, bozuk port", () => {
-  for (const bad of ["", "  ", "-oProxyCommand=calc", "root@-oProxyCommand=calc", "-x@srv", "srv;calc", "srv calc", "ssh -p 22 srv", "$(calc)", "srv'", "@srv", "root@", "a@b@c", "srv:0", "srv:70000", "srv:abc", "https://srv", "[2001:db8::1", "/run/kadran/api.sock"]) {
+  for (const bad of ["", "  ", "-oProxyCommand=calc", "root@-oProxyCommand=calc", "-x@srv", "-v", "root@-v", "srv;calc", "srv calc", "ssh -p 22 srv", "$(calc)", "srv'", "@srv", "root@", "a@b@c", "srv:0", "srv:70000", "srv:abc", "https://srv", "[2001:db8::1", "/run/kadran/api.sock"]) {
     assert.equal(newMachine(bad), null, bad);
   }
 });

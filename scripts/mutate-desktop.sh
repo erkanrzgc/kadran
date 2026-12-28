@@ -108,6 +108,8 @@ FILES=(
     src/renderer/lib/traffic-poll.ts
     src/renderer/lib/management.ts
     src/renderer/components/settings/UpdateSettings.tsx
+    src/renderer/lib/auto-deploy.ts
+    src/renderer/lib/consoleSession.ts
 )
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -135,6 +137,12 @@ mutate() {
     local file="$1" name="$2" expr="$3"
     [ "$HARNESS" = "$OLCUM" ] || return 0
     olculen=$((olculen + 1))
+    # Listede olmayan dosya geri yüklenmez: mutasyonlar birikir ve betikten sonra da kalır.
+    if [[ " ${FILES[*]} " != *" $file "* ]]; then
+        echo "  !! DOSYA LISTEDE YOK: $file ($name) — ölçüm YAPILMADI"
+        fail=1
+        return
+    fi
     restore
     if ! python -c "
 import io,sys
@@ -765,7 +773,7 @@ mutate_in src/renderer/lib/overview.ts "okunamayan liste \"uygulama yok\" oluyor
 mutate_in src/renderer/lib/overview.ts "cevabı beklenen sunucu ulaşılmış sayılıyor" \
     "s=s.replace('return count(\"loading\") > 0 ?','return count(\"loading\") > 99 ?',1)"
 mutate_in src/renderer/lib/overview.ts "okunamayan yerin dağıtımı sıfır yazıyor" \
-    "s=s.replace('value: none ? \"—\" : String(week)','value: String(week)',1)"
+    "s=s.replace('value: week === 0 ? \"—\" : String(week)','value: String(week)',1)"
 mutate_in src/renderer/lib/overview.ts "okunamayan yer varken dağıtım yok deniyor" \
     "s=s.replace('if (blind > 0) return','if (blind > 99) return',1)"
 mutate_in src/renderer/lib/overview-detail.ts "düşen okumanın site sayısı canlı görünüyor" \
@@ -775,11 +783,13 @@ echo "== Otomatik dağıtım (K-182) =="
 mutate_in src/renderer/lib/auto-deploy.ts "izlenen dal yerine uygulamanın dalı yazılıyor" \
     "s=s.replace('\"unknown\" : \"on\", branch: a.branch','\"unknown\" : \"on\", branch',1)"
 mutate_in src/renderer/lib/auto-deploy.ts "süresi dolan dağıtım sorunsuz görünüyor" \
-    "s=s.replace('\"interrupted\", \"timed_out\"]','\"interrupted\"]',1)"
+    "s=s.replace('  [\"Stopped after 45 minutes. Check the release and deploy manually.\", \"timed_out\"],\n','',1)"
+mutate_in src/renderer/lib/consoleSession.ts "tiresiz kurtarma kodu konsolda görünüyor" \
+    "s=s.replace('{5}-?[A-Za','{5}-[A-Za',1)"
 mutate_in src/renderer/lib/auto-deploy.ts "el değiştiren depo açıklanmıyor" \
     "s=s.replace('if (error === REPLACED) return t(\"auto.repository\");','',1)"
 mutate_in src/renderer/lib/consoleSession.ts "dal adı kod sanılıp gizleniyor" \
-    "s=s.replace('command === \"app update\" && (','command === \"\" && (',1)"
+    "s=s.replace('command === \"app update\" && UPDATE','command === \"\" && UPDATE',1)"
 
 echo "== Canlı trafik (K-180) =="
 mutate_in src/renderer/lib/traffic.ts "bozuk sayı 0 gösteriliyor" \

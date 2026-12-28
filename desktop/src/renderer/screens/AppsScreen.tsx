@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { bridge } from "../bridge.ts";
 import { AutoDeployMark, AutoDeployPanel } from "../components/AutoDeploy.tsx";
@@ -81,13 +81,15 @@ function AppDetail({ target, revision, appId, start, onBack, onDeleted }: { revi
   const [tab, setTab] = useState<Tab>(start);
   const [action, setAction] = useState<AppAction | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
-  const load = useCallback(() => readApp(target, appId), [target, appId]);
+  // at: okuma başlarken konsolda biten komut sayısı.
+  const seen = useRef(revision);
+  useEffect(() => { seen.current = revision; }, [revision]);
+  const load = useCallback(async () => ({ at: seen.current, ...(await readApp(target, appId)) }), [target, appId]);
   const query = useManagementQuery(load);
   // Konsoldaki bir komut dalı ya da otomatik dağıtımı değiştirmiş olabilir: yalnız panel ile Deploy
   // penceresinin dalı yeniden okunur, açık form korunur.
-  const [initial] = useState(revision);
-  const current = query.data?.app ?? null;
-  const loadLatest = useCallback(async () => revision === initial || !current ? current : (await readApp(target, appId)).app, [revision, initial, current, target, appId]);
+  const { app: current = null, at } = query.data ?? {};
+  const loadLatest = useCallback(async () => revision === at || !current ? current : (await readApp(target, appId)).app, [revision, at, current, target, appId]);
   const latest = useManagementQuery(loadLatest);
   const operation = useManagementOperation();
   const toConsole = useConsoleCommand();
@@ -143,7 +145,7 @@ function AppDetail({ target, revision, appId, start, onBack, onDeleted }: { revi
       {message ? <section className="panel" role="status" data-testid="operation-result"><div className="well"><p className="is-ok" style={{ margin: 0 }}>{t(message.key, message.params)}</p>{message.detail ? <p className="operation-message">{message.detail}</p> : null}{message.output ? <details><summary>{t("operation.build_output")}</summary><pre className="log-output mono">{message.output}</pre></details> : null}{message.truncated ? <p className="scope-note">{t("logs.truncated")}</p> : null}</div></section> : null}
       {spec && query.data ? <>
         <section className="panel app-overview"><div className="well"><dl className="kv"><div><dt className="kv-label">{t("apps.active")}</dt><dd className="kv-value mono" data-testid="app-active-release">{active === undefined ? t("apps.active_unknown") : active || t("apps.not_deployed")}</dd></div><div><dt className="kv-label">{t("form.domain")}</dt><dd className="kv-value mono">{spec.domain || t("apps.no_domain")}</dd></div><div><dt className="kv-label">{t("form.replicas")}</dt><dd className="kv-value">{spec.replicas}</dd></div></dl></div></section>
-        {latest.error ? <p role="alert" className="operation-message is-bad">{latest.error}</p>
+        {latest.error ? <section className="panel"><div className="well"><p role="alert" className="operation-message is-bad">{latest.error}</p><button type="button" className="btn btn-ghost" onClick={() => void latest.reload()} data-testid="app-latest-retry"><LineIcon name="refresh" />{t("action.retry")}</button></div></section>
           : latest.data ? <AutoDeployPanel prepare={toConsole} app={latest.data} pending={operation.pending || query.loading} />
           : <p role="status" className="meta">{t("resource.loading")}</p>}
         <div className="app-layout">

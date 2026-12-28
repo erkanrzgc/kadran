@@ -455,10 +455,15 @@ async function managementJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="app-card-hello"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "r2"`, "active release");
   // Konsoldaki komut uygulamanın dalını değiştirdi: Deploy penceresi yeni dalı, panel izlenen dalı yazar (K-182).
-  await withStubs(win, `{ AppGet: (real) => async (...args) => { const data = await real(...args); data.app.spec.git_branch = "staging"; return data; } }`, async () => {
+  await withStubs(win, `{ AppGet: (real) => async (...args) => { const data = await real(...args); data.app.spec.git_branch = "staging"; if (window.breakLatest) throw new Error("connection lost"); return data; } }`, async () => {
     await click(win, toggle);
     await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "app auto-deploy off hello"`, "turning off is prepared");
+    await evaluate(win, "void (window.breakLatest = true)");
     await press(win, "console-input", "Enter");
+    // Okuma koptu: Deploy eski dalla açılmaz, Retry yeniden okur.
+    await waitFor(win, `Boolean(${q('[data-testid="app-latest-retry"]')}) && ${q('[data-testid="app-deploy"]')}?.disabled === true`, "a lost read keeps Deploy closed and offers Retry");
+    await evaluate(win, "void (window.breakLatest = false)");
+    await click(win, '[data-testid="app-latest-retry"]');
     await waitFor(win, `window.calls.length > 0 && ${q('[data-testid="app-deploy"]')}?.disabled === false`, "application read again after the command");
     await click(win, '[data-testid="app-deploy"]');
     await waitFor(win, `${q('[data-testid="deploy-ref"]')}?.value === "staging"`, "Deploy offers the new branch");

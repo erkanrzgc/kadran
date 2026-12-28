@@ -133,8 +133,8 @@ interface Deploys { week: number; failed: number; last: string | undefined }
 export function deploysTile({ week, failed, last }: Deploys, pending: boolean, blind: number): Tile {
   const none = last === undefined;
   if (failed > 0) return { value: String(week), note: "overview.deploys_failed", tone: "warn", count: failed };
-  if (pending && none) return { value: "…", note: "resource.loading", tone: "muted", count: 0 };
-  if (blind > 0) return { value: none ? "—" : String(week), note: "overview.sites_unread", tone: "muted", count: blind };
+  if (pending && week === 0) return { value: "…", note: "resource.loading", tone: "muted", count: 0 };
+  if (blind > 0) return { value: week === 0 ? "—" : String(week), note: "overview.sites_unread", tone: "muted", count: blind };
   return { value: String(week), note: none ? "overview.deploys_none" : week > 0 ? "overview.deploys_last" : "overview.deploys_idle", tone: "muted", count: 0 };
 }
 

@@ -137,6 +137,8 @@ test("the deployment tile never says zero or none for a place it could not read"
   assert.deepEqual(tile(0, 0, undefined, true, 0), { value: "…", note: "resource.loading", tone: "muted", count: 0 });
   assert.deepEqual(tile(0, 0, undefined, false, 1), { value: "—", note: "overview.sites_unread", tone: "muted", count: 1 });
   assert.deepEqual(tile(0, 0, undefined, false, 0), { value: "0", note: "overview.deploys_none", tone: "muted", count: 0 });
+  assert.deepEqual(tile(0, 0, "x", false, 1), { value: "—", note: "overview.sites_unread", tone: "muted", count: 1 });
+  assert.deepEqual(tile(0, 0, "x", true, 0), { value: "…", note: "resource.loading", tone: "muted", count: 0 });
   assert.deepEqual(tile(3, 0, "x", false, 2), { value: "3", note: "overview.sites_unread", tone: "muted", count: 2 });
   assert.deepEqual(tile(3, 1, "x", false, 2), { value: "3", note: "overview.deploys_failed", tone: "warn", count: 1 });
   assert.equal(tile(3, 0, "x", false, 0).note, "overview.deploys_last");

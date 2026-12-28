@@ -76,13 +76,15 @@ function Card({ card, clientVersion, meter, onOpen, onNewApp, onLogin, onEdit }:
             <span className="sag-ad" lang="en">{provider.name || t("fleet.no_provider")}</span>
           </span>
         </span>
-        <span className="kart-acik">{subtitle(card, meter, t)}</span>
       </button>
       <span className="eylem">
         <button type="button" className="icon-btn" title={t("fleet.new_app")} aria-label={t("fleet.new_app")} disabled={card.state !== "ready"} onClick={() => onNewApp(target)} data-testid={`card-new-${target}`}><LineIcon name="plus" size={13} /></button>
         <button type="button" className="icon-btn" title={t("fleet.edit")} aria-label={t("fleet.edit")} onClick={() => onEdit(target)} data-testid={`card-edit-${target}`}><LineIcon name="settings" size={13} /></button>
       </span>
-      {meter ? <ResourceMeters meter={meter} /> : null}
+      <div className="kart-ic">
+        <span className="kart-acik">{subtitle(card, meter, t)}</span>
+        {meter ? <ResourceMeters meter={meter} /> : null}
+      </div>
       <div className="kart-alt">
         {card.state === "totp" ? (
           <button type="button" className="btn btn-ghost" onClick={() => onLogin(name)} data-testid={`login-${target}`}><LineIcon name="lock" />{t("fleet.sign_in", { name })}</button>

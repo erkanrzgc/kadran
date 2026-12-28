@@ -97,6 +97,8 @@ func (a Alarm) valid() bool {
 	switch a.Kind {
 	case "login_lockout", "login_recovery":
 		return fingerprint.MatchString(a.Target)
+	case "auto_deploy_failed":
+		return validID(a.Target)
 	case "heal_exhausted", "backup_failed", "proxy_unreconciled", "disk_low", "database_down", "database_backup", "redis_down", "redis_backup":
 		return validID(a.Target) || a.Target == "kadran.db"
 	}

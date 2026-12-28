@@ -94,7 +94,7 @@ func statusError(resp *http.Response) error {
 		return ErrUnauthorized
 	case code == http.StatusTooManyRequests,
 		code == http.StatusForbidden && (resp.Header.Get("X-RateLimit-Remaining") == "0" || resp.Header.Get("Retry-After") != ""):
-		return ErrRateLimited
+		return rateLimit(resp.Header, time.Now())
 	case code == http.StatusForbidden:
 		return ErrForbidden
 	case code == http.StatusNotFound:

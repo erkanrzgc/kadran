@@ -20,7 +20,7 @@ var errBadBranch = errors.New("github: invalid branch name")
 // validBranch, git check-ref-format kurallarının güvenli bir alt kümesidir.
 // Dönen ad yola güvenle girer (her bölüm ayrıca kaçırılır).
 func validBranch(name string) error {
-	if name == "" || len(name) > maxBranchLen || name == "@" || !utf8.ValidString(name) {
+	if name == "" || len(strings.TrimPrefix(name, "heads/")) > maxBranchLen || name == "@" || !utf8.ValidString(name) {
 		return errBadBranch
 	}
 	if strings.HasPrefix(name, "-") || strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || strings.HasSuffix(name, ".") {
@@ -81,4 +81,21 @@ func (s *Service) ResolveBranch(ctx context.Context, owner, repo, branch string)
 		return "", err
 	}
 	return sha, nil
+}
+
+// RepositoryID adın şu anda gösterdiği GitHub deposunun kimliğini okur.
+func (s *Service) RepositoryID(ctx context.Context, owner, repo string) (int64, error) {
+	if err := validRepoRef(owner, repo); err != nil {
+		return 0, err
+	}
+	var result struct {
+		ID int64 `json:"id"`
+	}
+	if err := s.getJSONAuth(ctx, "/repos/"+owner+"/"+repo, &result); err != nil {
+		return 0, err
+	}
+	if result.ID <= 0 {
+		return 0, errors.New("github: invalid repository id")
+	}
+	return result.ID, nil
 }

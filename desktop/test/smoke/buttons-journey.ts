@@ -1,3 +1,4 @@
+import { BRANDS } from "../../src/renderer/lib/brands.ts";
 import { click, clickCalls, evaluate, expect, fill, id, openServer, pickProvider, prepared, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
 
 const current = (name: string) => `${q(id(name))}?.getAttribute("aria-current") === "page"`;
@@ -5,11 +6,31 @@ const checked = (name: string) => `${q(id(name))}?.getAttribute("aria-checked") 
 const flag = (win: Page, name: string, value: boolean) => evaluate(win, `void (window.${name} = ${value})`);
 const count = (win: Page, method: string) => evaluate<number>(win, `window.calls.filter((c) => c[0] === "${method}").length`);
 
+/**
+ * Pencere yeniden görünmüş gibi: filo o an okunur, bir dakikalık yoklama beklenmez.
+ * O sırada süren bir okuma varsa istek ona katılır ve eski cevabı alır; bu yüzden saniyede bir yinelenir.
+ */
+const readUntil = (win: Page, expr: string, label: string) =>
+  waitFor(win, `(${expr}) || (Date.now() - (window.askedAt ?? 0) > 1000 && (window.askedAt = Date.now(), document.dispatchEvent(new Event("visibilitychange")), false))`, label);
+
 /** Sunucunun kendi sayfaları: Refresh gerçekten yeniden okur, bağlantılar doğru yere gider. */
 async function serverPages(win: Page) {
   await withStubs(win, `{ AlarmsList: null, AppsList: null, AuditList: null, BackupsList: null, UpdateServer: null, AppCreate: null, CopyText: () => () => null,
+    Status: (real) => (...args) => { if (window.locked && args[0] === "fake@test") throw new Error("sign in first: kadran login fake"); return real(...args); },
     AppGet: (real) => (...args) => { if (window.failApp) throw new Error("lost the connection"); return real(...args); } }`, async () => {
     await openServer(win, "fake@test");
+    await waitFor(win, `/^Applications[1-9]/.test(${q(id("nav-apps"))}?.textContent) && ${q(id("nav-alarms"))}.textContent === "Alarms2"`, "counts in the server menu");
+    await waitFor(win, `${q(id("subnav-facts"))}?.textContent.includes("Version") && ${q(`${id("subnav-facts")} [data-meter="memory"][aria-valuenow]`)}`, "load and details under the server menu");
+    expect(await evaluate<boolean>(win, `${q(`${id("nav-github")} path`)}.getAttribute("d") === ${JSON.stringify(BRANDS.github)}`), "the GitHub page has no GitHub logo in the menu");
+    // Sayfa açıkken oturum bitti: ölçerlerin yerinde giriş düğmesi, girince ölçerler geri gelir.
+    await flag(win, "locked", true);
+    await readUntil(win, q(id("subnav-login")), "sign-in button when the session ends");
+    await click(win, id("subnav-login"));
+    await waitFor(win, `${q(id("console-input"))}?.value === "login"`, "sign in from the server menu");
+    await fill(win, id("console-input"), "");
+    await click(win, id("console-close"));
+    await flag(win, "locked", false);
+    await readUntil(win, q(id("subnav-facts")), "details after the sign-in");
     await click(win, id("nav-status"));
     await waitFor(win, `${q(id("server-edit"))}?.disabled === false`, "status page");
     await click(win, id("server-edit"));
@@ -64,7 +85,7 @@ async function serverPages(win: Page) {
 async function lists(win: Page) {
   await click(win, id("rail-alarms"));
   await waitFor(win, q(id("fleet-alarm-server")), "alarm rows");
-  await waitFor(win, `Math.abs(document.querySelector(".rail .nav-pill").getBoundingClientRect().top - ${q(id("rail-alarms"))}.getBoundingClientRect().top) < 1`, "the menu highlight settles on the open page");
+  await waitFor(win, `getComputedStyle(${q(id("rail-alarms"))}).backgroundColor !== getComputedStyle(${q(id("rail-audit"))}).backgroundColor`, "the open page is lit in the menu");
   await click(win, id("fleet-alarm-server"));
   await waitFor(win, current("nav-alarms"), "an alarm opens the server's alarms");
   await click(win, id("rail-audit"));
@@ -99,6 +120,31 @@ async function github(win: Page) {
     await clickCalls(win, id("github-open-device"), "OpenGitHub", "https://github.com/login/device");
     await clickCalls(win, id("github-copy"), "CopyText", "WDJB-MJHT");
     await evaluate(win, "void (delete window.gitHubPending)");
+  });
+}
+
+/** Yeni sunucu: adresten kurulum satırı çıkar, kopyalanır, bitince istemci hesabıyla bağlanılır. */
+async function connectMachine(win: Page) {
+  const step = (n: number) => `${id("connect-steps")} li:nth-child(${n}) ${id("command-copy")}`;
+  await withStubs(win, "{ CopyText: () => () => null, AddServer: () => () => { throw new Error(\"no route to host\"); } }", async () => {
+    await click(win, id("rail-servers"));
+    await click(win, id("server-add"));
+    await waitFor(win, `document.activeElement === ${q(id("connect-address"))} && ${q(id("connect"))}.disabled`, "nothing to connect to yet");
+    await fill(win, id("connect-address"), "root@srv; calc");
+    await waitFor(win, `${q(id("connect-wait"))}?.textContent.includes("not an address") && ${q(id("connect"))}.disabled`, "no command from something that is not an address");
+    await fill(win, id("connect-address"), "ssh ubuntu@203.0.113.8");
+    await waitFor(win, `${q(id("connect-sudo"))}?.textContent.includes("ubuntu")`, "sudo note for another account");
+    await screenshot(win, "connect-machine");
+    await clickCalls(win, step(1), "CopyText", "irm https://raw.githubusercontent.com/erkanrzgc/kadran/main/scripts/get-kadran.ps1 | iex");
+    await clickCalls(win, step(2), "CopyText", "kadran bootstrap -sudo ubuntu@203.0.113.8");
+    await click(win, id("connect"));
+    await waitFor(win, `window.calls.some((c) => c[0] === "AddServer" && c[1].target === "kadran-client@203.0.113.8" && c[1].name === "203.0.113.8")`, "connects as the client account");
+    await waitFor(win, `${q(id("server-error"))}?.textContent.includes("no route to host")`, "the reason stays in the dialog");
+    await click(win, id("connect-existing"));
+    await waitFor(win, `${q(id("target-input"))} && !${q(id("connect-steps"))}`, "a server that already has Kadran needs no steps");
+    await click(win, id("connect-new"));
+    await waitFor(win, `${q(id("connect-address"))}?.value === "ssh ubuntu@203.0.113.8"`, "the typed address is kept");
+    await click(win, id("server-cancel"));
   });
 }
 
@@ -202,6 +248,7 @@ export async function buttonsJourney(win: Page): Promise<void> {
   await serverPages(win);
   await lists(win);
   await github(win);
+  await connectMachine(win);
   await platforms(win);
   await windowButtons(win);
   await crashAndSetup(win);

@@ -45,6 +45,7 @@ type GitAdmin interface {
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
 	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
+	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
 }
 
 // gitAdmin, bagimlilik yoksa FailedPrecondition doner.

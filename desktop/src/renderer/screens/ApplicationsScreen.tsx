@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Profile } from "../bridge.ts";
+import { useNarrow } from "../hooks/useNarrow.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
+import { fleetMarks } from "../lib/auto-deploy.ts";
+import { AutoDeployMark } from "../components/AutoDeploy.tsx";
+import type { FleetCard } from "../lib/fleet.ts";
 import type { Inventory } from "../hooks/useApplications.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
@@ -15,6 +19,8 @@ interface Props {
   /** Başka bir sayfada seçilen uygulama. */
   focus: string | null;
   profiles: readonly Profile[];
+  cards: readonly FleetCard[];
+  prepare: (name: string, line: string) => void;
   onLogin: (name: string) => void;
   onServers: () => void;
   onSettings: (target: string, app: string) => void;
@@ -40,22 +46,13 @@ function Feedback({ data, onLogin }: { data: Data; onLogin: Props["onLogin"] }) 
   </>;
 }
 
-function useNarrow() {
-  const [media] = useState(() => window.matchMedia("(width < 1050px)"));
-  const [narrow, setNarrow] = useState(media.matches);
-  useEffect(() => {
-    const sync = () => setNarrow(media.matches);
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, [media]);
-  return narrow;
-}
-
-function List({ rows, selected, site, select }: {
+function List({ rows, selected, site, select, cards }: {
+  cards: readonly FleetCard[];
   rows: Row[]; selected?: Row; site: Data["site"]; select: (row: Row, open: boolean) => void;
 }) {
   const t = useT();
   const lang = useLanguage();
+  const mark = fleetMarks(cards);
   function move(event: KeyboardEvent<HTMLButtonElement>, i: number) {
     const d = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
     if (!d) return;
@@ -76,6 +73,7 @@ function List({ rows, selected, site, select }: {
         <PlaceTile row={row} />
         <span className="sites-row-label"><strong title={row.name}>{row.name}</strong>
           <span className="meta" title={row.label}>{row.label}</span>
+          <AutoDeployMark mark={mark(row)} />
           {row.seen && <span className="meta">{t("sites.seen", { age: relativeTime(row.seen, site.now, lang) })}</span>}
         </span>
         <span className="sites-age meta">
@@ -142,7 +140,7 @@ export function ApplicationsScreen(props: Props) {
     <div className="sites-split">
       {!single && <section className="sites-browser">
         {controls}
-        {rows.length ? <List rows={rows} site={data.site} selected={row} select={select} /> :
+        {rows.length ? <List cards={props.cards} rows={rows} site={data.site} selected={row} select={select} /> :
           <p className="meta" role="status">{t(data.loading ? "resource.loading" : data.rows.length ? "sites.noMatch" : "sites.empty")}</p>}
         {!data.loading && !rows.length && <button data-testid="sites-servers" className="btn btn-ghost" onClick={props.onServers}>
           <LineIcon name="server" />{t("nav.servers")}</button>}

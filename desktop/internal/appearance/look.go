@@ -32,7 +32,7 @@ func MaterialFor(goos string, windowsBuild int) Material {
 // solidFrame, malzeme yokken çerçevenin opak rengi; tokens.css'teki
 // --frame-solid ile aynı.
 var solidFrame = map[string]RGBA{
-	"dark":  {R: 0x0a, G: 0x0a, B: 0x0a, A: 0xff},
+	"dark":  {R: 0x0d, G: 0x0c, B: 0x13, A: 0xff},
 	"light": {R: 0xed, G: 0xed, B: 0xf0, A: 0xff},
 }
 

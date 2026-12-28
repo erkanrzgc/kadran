@@ -17,12 +17,14 @@ import (
 // runApp, `app` alt komutlarını dağıtır.
 func (c *cli) runApp(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usageError("`app` needs a subcommand: create, update, list, show or delete")
+		return c.usageError("`app` needs a subcommand: create, update, auto-deploy, list, show or delete")
 	}
 
 	switch args[0] {
 	case "create":
 		return c.runAppCreate(ctx, args[1:])
+	case "auto-deploy":
+		return c.runAutoDeploy(ctx, args[1:])
 	case "update":
 		return c.runAppUpdate(ctx, args[1:])
 	case "list":
@@ -33,7 +35,7 @@ func (c *cli) runApp(ctx context.Context, args []string) int {
 		return c.runAppDelete(ctx, args[1:])
 	default:
 		return c.usageError(
-			"unknown app subcommand %q — create, update, list, show or delete", args[0])
+			"unknown app subcommand %q — create, update, auto-deploy, list, show or delete", args[0])
 	}
 }
 
@@ -302,6 +304,7 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	fmt.Fprintf(c.stdout, "%s\n", s.GetAppId())
 	fmt.Fprintf(c.stdout, "  Source   : %s/%s/%s (%s)\n",
 		s.GetGitHost(), s.GetGitOwner(), s.GetGitRepo(), s.GetGitBranch())
+	fmt.Fprintf(c.stdout, "  Auto-deploy: %s\n", autoDeployText(resp.GetApp().GetAutoDeploy()))
 	if d := s.GetDomain(); d != "" {
 		fmt.Fprintf(c.stdout, "  Domain   : %s\n", d)
 	}

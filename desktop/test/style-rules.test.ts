@@ -48,34 +48,29 @@ test("üst çubuk düz: zemin, gölge, yüzme yok; düğmeler sağ köşede", as
   assert.doesNotMatch(await read("tokens.css"), /--bar-/);
 });
 
-test("kenar çubuğunda dolgu ve mor yok; seçili satırın camı kayar, fareyi kayan vurgu izler (7, K-163)", async () => {
+test("menü: zemini yok; seçili satır düz ışıkla belli olur, kayma ve kabartı yok (K-183)", async () => {
   const layout = await read("layout.css");
-  const rail = layout.slice(layout.indexOf(".rail {"), layout.indexOf("}", layout.indexOf(".rail {")));
-  assert.doesNotMatch(rail, /background/);
-  assert.match(layout, /\.nav-item \{[^}]*border-radius: var\(--radius\);/);
-  // Satırların arkasında tek gösterge: seçilen satıra kayar (büyüyerek solma yok).
-  const rule = (sel: string): string => {
-    const at = layout.indexOf(`${sel} {`);
-    assert.ok(at >= 0, sel);
-    return layout.slice(at, layout.indexOf("}", at));
-  };
-  assert.match(rule(".nav-pill"), /background: var\(--pill\);/);
-  assert.match(rule(".nav-hover"), /background: var\(--flat\);/);
-  // İlk yerleşim kaymaz: kayma yalnız gösterge yerine oturduktan sonra (data-ready).
-  assert.doesNotMatch(rule(".nav-pill"), /transition/);
-  assert.doesNotMatch(rule(".nav-hover"), /transition: transform/);
-  assert.match(rule(".nav-pill[data-ready]"), /transition: transform/);
-  assert.match(rule(".nav-hover[data-ready]"), /transition: transform/);
+  assert.doesNotMatch(block(layout, ".rail"), /background/);
+  const row = block(layout, ".nav-item");
+  assert.match(row, /border-radius: var\(--radius-sm\);/);
+  // Yazı ve zemin birlikte solar; yer değiştiren ya da büyüyen bir şey yok.
+  assert.match(row, /transition: color var\(--fade\), background-color var\(--fade\);/);
+  assert.match(await read("tokens.css"), /--fade: 150ms cubic-bezier\(0\.4, 0, 0\.2, 1\);/);
   assert.doesNotMatch(layout, /scale\(/);
-  // Satırın kendisi zemin almaz; zemini gösterge verir (yoksa iki zemin üst üste biner).
-  assert.doesNotMatch(layout, /\.nav-item[^{]*:hover \{[^}]*background/);
-  assert.doesNotMatch(layout, /\.nav-item::before|\.nav-item\.is-active::before/);
-  assert.match(await read("tokens.css"), /--pill: linear-gradient\(180deg,/);
+  assert.match(layout, /\.nav-item\.is-active \{[^}]*background-color: var\(--flat-on\);/);
+  // Seçili satır fare üstündeyken sönmez: üstüne gelme kuralı onu dışarıda bırakır.
+  assert.match(layout, /\.nav-item:not\(:disabled\):not\(\.is-active\):hover \{[^}]*background-color: var\(--flat\);/);
   assert.doesNotMatch(layout, /7317ff|5a12c7|6b16ed|120e1a/);
-  // İki menü de göstergeyi kullanır.
-  for (const file of ["Rail.tsx", "ServerSubnav.tsx"]) {
-    assert.match(await readFile(join(rendererDir, "components", file), "utf8"), /<NavSlider activeKey=/, file);
-  }
+});
+
+test("seçim her yerde aynı ışık: sekme, konsol düğmesi, ayar bölümü, arama satırı (K-183)", async () => {
+  for (const [file, selector] of [
+    ["layout.css", ".tab.is-on"], ["layout.css", ".bar-btn.is-on"], ["management.css", ".detail-tab.is-active"],
+    ["screens.css", ".settings-link.is-on"], ["search.css", '.search-option[aria-selected="true"]'],
+  ] as const) assert.match(block(await read(file), selector), /background: var\(--flat-on\);/, selector);
+  for (const [name, css] of await styles()) assert.doesNotMatch(css, /--pill/, name);
+  // Üstüne gelince seçili sekme sönmez.
+  assert.match(await read("management.css"), /\.detail-tab:hover:not\(:disabled\):not\(\.is-active\) \{/);
 });
 
 const THEME_BLOCKS = [':root[data-theme="dark"]', ':root[data-theme="light"]'];
@@ -91,7 +86,7 @@ test("iki tema da aynı renk adlarını tanımlıyor; bileşende sabit beyaz ya 
   const named = (css: string): string[] => [...css.matchAll(/(--[a-z-]+):/g)].map((m) => m[1]!);
   for (const selector of THEME_BLOCKS) {
     const own = named(block(tokens, selector));
-    for (const name of ["--frame", "--frame-solid", "--sheet", "--sheet-edge", "--sheet-shadow", "--ov", "--fg", "--fg-dim", "--fg-faint", "--line", "--flat", "--menu", "--card-bg", "--pill", "--text-shadow"]) {
+    for (const name of ["--frame", "--frame-solid", "--sheet", "--sheet-edge", "--sheet-shadow", "--ov", "--fg", "--fg-dim", "--fg-faint", "--line", "--flat", "--menu", "--card-bg", "--inner", "--icon", "--flat-on", "--text-shadow"]) {
       assert.ok(own.includes(name), `${selector}: ${name}`);
     }
   }
@@ -140,7 +135,7 @@ test("cam yalnız çerçevede: kenar çubuğu çizgisiz, içerik opak panelde (K
     /\.main > \.stage, \.page-host > \.subnav, \.page-host > \.stage \{ background: var\(--sheet\); border: 1px solid var\(--sheet-edge\); border-radius: var\(--sheet-radius\); box-shadow: var\(--sheet-shadow\); \}/,
   );
   // Dar pencerede ikinci menü üste geçer; kendi kenarlığını silerse panel kenarsız kalır.
-  const narrow = layout.slice(layout.indexOf("@media (max-width: 1050px)"));
+  const narrow = layout.slice(layout.indexOf("@media (width < 1050px)"));
   const narrowSubnav = narrow.slice(narrow.indexOf(".subnav {"), narrow.indexOf("}", narrow.indexOf(".subnav {")));
   assert.ok(narrowSubnav.length > 0);
   assert.doesNotMatch(narrowSubnav, /border/);
@@ -155,7 +150,7 @@ test("cam yalnız çerçevede: kenar çubuğu çizgisiz, içerik opak panelde (K
   }
   // Kullanıcının seçtiği örtüler (6 Kasım): açıkta Windows camının beyaz tonu yeter, koyuda hafif örtü.
   assert.match(block(tokens, ':root[data-theme="light"]'), /--frame: rgb\(244 244 247 \/ 0%\);/);
-  assert.match(block(tokens, ':root[data-theme="dark"]'), /--frame: rgb\(22 22 24 \/ 20%\);/);
+  assert.match(block(tokens, ':root[data-theme="dark"]'), /--frame: rgb\(20 18 30 \/ 20%\);/);
 });
 
 test("düğmeler zıplamaz: üstüne gelince ve basınca yer değiştirmez, yalnız renk geçer", async () => {
@@ -192,7 +187,7 @@ test("saydamlık kapalıysa çerçeve opak", async () => {
 test("yüzen yüzey opak: menü, kutu, bildirim", async () => {
   const tokens = await read("tokens.css");
   // Saydamlık payı ("/ %") olmayan renk: menü camın üstünde de okunur.
-  for (const selector of THEME_BLOCKS) assert.match(block(tokens, selector), /--menu:\s*(oklch|rgb)\([^/)]*\);/, selector);
+  for (const selector of THEME_BLOCKS) assert.match(block(tokens, selector), /--menu:\s*(#[0-9a-f]{6}|(oklch|rgb)\([^/)]*\));/i, selector);
   assert.match(await read("layout.css"), /\.server-menu \{[^}]*background: var\(--menu\)/);
   assert.match(await read("management.css"), /\.operation-dialog \{[^}]*background: var\(--menu\)/);
   assert.match(await read("controls.css"), /\.toast \{[^}]*background: var\(--menu\)/);
@@ -259,22 +254,21 @@ test("metin karakteri simge yok", async () => {
   assert.doesNotMatch(apps, /◇/);
 });
 
-test("K-174: renkler, çizgisiz seçim ve içe çizilen anlık halka", async () => {
+test("K-174, K-183: renkler, çizgisiz seçim ve içe çizilen anlık halka", async () => {
   const tokens = await read("tokens.css");
-  for (const color of ["202124","292B2F","303237","F2F3F5","B4BAC4","99CEFF","EFF1F4","E6EAF0","20242B","525D6B","145CA8"])
+  for (const color of ["15141d","17161f","1E1C28","282636","302E40","F1F0F7","B5B3C4","A9A4FF","EFF1F4","E6EAF0","20242B","525D6B","145CA8"])
     assert.ok(tokens.includes("#" + color), color);
   assert.doesNotMatch(tokens, /--depth/);
   const focus = await read("focus.css");
   assert.match(focus, /outline-offset: -3px/);
   assert.match(focus, /box-shadow 140ms/);
   assert.doesNotMatch(focus, /transition: (all|outline)/);
-  assert.match(await read("layout.css"), /transform 190ms/);
 });
 
-test("derinlik: kart, düğme ve seçili satır gölgeyle kabarır, çizgiyle çevrilmez (K-174)", async () => {
+test("derinlik: kart ve düğme gölgeyle kabarır, çizgiyle çevrilmez (K-174)", async () => {
   const tokens = await read("tokens.css");
   for (const selector of THEME_BLOCKS) {
-    for (const name of ["--card-shadow", "--raise", "--raise-shadow", "--groove", "--pill-shadow"]) assert.ok(block(tokens, selector).includes(`${name}:`), `${selector}: ${name}`);
+    for (const name of ["--card-shadow", "--raise", "--raise-shadow", "--groove"]) assert.ok(block(tokens, selector).includes(`${name}:`), `${selector}: ${name}`);
   }
   const screens = await read("screens.css");
   for (const sel of [".kart", ".well", ".set-card", ".empty-card"]) {

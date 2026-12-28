@@ -22,6 +22,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/api"
 	"github.com/erkanrzgc/kadran/internal/audit"
+	"github.com/erkanrzgc/kadran/internal/autodeploy"
 	"github.com/erkanrzgc/kadran/internal/dbsetup"
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -314,11 +315,26 @@ func run() error {
 	// kaldıran yok (K-169).
 	shutdown, stopSignals := signal.NotifyContext(
 		context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stopSignals()
 
 	// Her döngü BAŞLAMADAN kaydediliyor: damga kayıt anında taze başlıyor
 	// ve watchdog ilk turundan itibaren hepsini görüyor (K-115).
 	beats := liveness.NewRegistry(time.Now)
+	auto := service.AutoDeployLoop()
+	if err := auto.Recover(shutdown); err != nil {
+		stopSignals()
+		return fmt.Errorf("could not recover interrupted auto-deploys: %w", err)
+	}
+	autoBeat := registerLoop(beats, "auto-deploy", autodeploy.Interval)
+	autoDone := make(chan struct{})
+	go func() {
+		defer close(autoDone)
+		auto.Run(shutdown, autoBeat.Mark)
+	}()
+	// Git ve veritabanı bağlantıları kapanmadan önce derlemeyi bitir.
+	defer func() {
+		stopSignals()
+		<-autoDone
+	}()
 
 	// Tampon erken bildirimi saklar. İzleyici recordProxyAlarm'dan
 	// sonra başladığı için bildirimi alarm açılmadan tüketemez.

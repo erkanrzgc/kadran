@@ -10,33 +10,21 @@
 /* Arama: menünün üstünde, alan gibi duran düğme. Pencereyi (Ctrl+K) açar. */
 .rail-search { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 8px 4px; padding: 0 8px 0 10px; font: inherit; color: var(--fg-faint); background: var(--flat); border: 1px solid var(--line-soft); border-radius: var(--radius); cursor: pointer; text-shadow: inherit; transition: color 110ms var(--ease-out), border-color 110ms var(--ease-out); }
 .rail-search:hover { color: var(--fg); border-color: var(--line); }
-.nav { display: flex; flex-direction: column; padding: 8px; gap: 4px; }
+.nav { display: flex; flex-direction: column; padding: 8px; gap: 2px; }
 .rail .nav { flex: 1 0 auto; }
 .rail .nav-item:last-child { margin-top: auto; }
-/* Satır zemin almaz: seçili satırın camını ve üstüne gelme vurgusunu göstergeler verir. */
-.nav-item {
-  position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 10px; font: inherit; font-weight: 500; text-align: left; cursor: pointer;
-  color: var(--fg-dim); background: transparent; border: 0; border-radius: var(--radius); text-shadow: inherit; transition: color 110ms var(--ease-out);
-}
-.nav-item:not(:disabled):hover { color: var(--fg); }
-.nav-item.is-active { color: var(--fg); }
 /*
- * Seçili satırın camı ve üstüne gelme vurgusu (K-163, kullanıcının seçtiği 7):
- * satırların arkasında birer gösterge, NavSlider yerlerini ölçer. Cam seçilen
- * satıra kayar, vurgu fareyi satırdan satıra kayarak izler. İlk yerleşimde
- * kayma yok (data-ready yokken geçiş yok); K-161'deki büyüyerek solma kalktı.
+ * Seçili satır düz ve hafif aydınlanır (K-183): kabartı ve kayma yok; zemin, yazı
+ * ve simge birlikte, 150 ms'de solarak değişir.
  */
-.nav-pill { position: absolute; top: 0; left: 0; z-index: 1; border-radius: var(--radius); pointer-events: none; opacity: 0; background: var(--pill); box-shadow: var(--pill-shadow); }
-.nav-hover { position: absolute; top: 0; left: 0; z-index: 0; border-radius: var(--radius); pointer-events: none; opacity: 0; background: var(--flat); transition: opacity 110ms var(--ease-out); }
-/* Pencere daralırken ölçü bir kare geriden gelir; gösterge o karede de kabı taşırmaz. */
-.nav-pill, .nav-hover { max-width: calc(100% - 16px); }
-.nav-pill.is-on, .nav-hover.is-on { opacity: 1; }
-.nav-pill[data-ready] { transition: transform 190ms var(--ease-out), width 190ms var(--ease-out), height 190ms var(--ease-out); }
-.nav-hover[data-ready] { transition: transform 130ms var(--ease-out), width 130ms var(--ease-out), height 130ms var(--ease-out), opacity 110ms var(--ease-out); }
-.nav-previous { animation: fade-out 190ms var(--ease-out); }
-.nav-enter { animation: fade-in 190ms var(--ease-out); }
-@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.nav-item {
+  position: relative; display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px; font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+  color: var(--fg-dim); background-color: transparent; border: 0; border-radius: var(--radius-sm); text-shadow: inherit; transition: color var(--fade), background-color var(--fade);
+}
+.nav-item > svg { color: var(--icon); transition: color var(--fade); }
+.nav-item:not(:disabled):not(.is-active):hover { color: var(--fg); background-color: var(--flat); }
+.nav-item.is-active { color: var(--fg); background-color: var(--flat-on); }
+.nav-item:not(:disabled):hover > svg, .nav-item.is-active > svg { color: var(--fg); }
 .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nav-count { margin-left: auto; height: 18px; padding: 0 6px; line-height: 18px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--fg-faint); border-radius: 999px; }
 .nav-count.is-alert { font-weight: 600; color: var(--warn); background: rgba(251, 210, 78, 0.16); }
@@ -53,7 +41,7 @@
 .topbar { height: 32px; flex: none; display: flex; align-items: center; gap: 4px; padding-left: 4px; min-width: 0; }
 .bar-btn { width: 28px; height: 24px; flex: none; display: grid; place-items: center; padding: 0; color: var(--fg-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 .bar-btn:hover { color: var(--fg); background: rgb(var(--ov) / 0.1); }
-.bar-btn.is-on { color: var(--fg); background: var(--pill); box-shadow: var(--pill-shadow); }
+.bar-btn.is-on { color: var(--fg); background: var(--flat-on); }
 .server-menu-box { position: relative; flex: none; }
 .server-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; min-width: 208px; max-width: 360px; max-height: 256px; overflow: auto; display: flex; flex-direction: column; gap: 1px;
@@ -68,7 +56,7 @@
 
 .tabs { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 0; overflow: auto hidden; scrollbar-width: none; }
 .tab { display: flex; align-items: center; flex: none; max-width: 220px; height: 28px; color: var(--fg-dim); border-radius: var(--radius-sm); }
-.tab.is-on { color: var(--fg); background: var(--pill); box-shadow: var(--pill-shadow); }
+.tab.is-on { color: var(--fg); background: var(--flat-on); }
 .tab-main { display: flex; align-items: center; gap: 8px; height: 100%; min-width: 0; padding: 0 6px 0 6px; font: inherit; font-weight: 500; color: inherit; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; }
 .tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-close { display: grid; place-items: center; width: 18px; height: 18px; margin-right: 5px; padding: 0; color: var(--fg-faint); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
@@ -89,7 +77,16 @@
 .server-who strong { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .server-health { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; }
 .server-health > span { color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.subnav { position: relative; width: 188px; flex: none; padding: 8px 0 12px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+/* Menünün altındaki yük ve künye; çift çerçevenin iç yüzeyi. */
+.server-facts { display: grid; gap: 10px; margin: 14px 8px 0; padding: 12px 10px; font-size: 12px; background: var(--inner); border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--line-soft); }
+.server-facts .meta { margin: 0; font-size: 12px; }
+.server-facts .meters + dl { padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.server-facts dl { display: grid; gap: 6px; margin: 0; }
+.server-facts dl > div { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.server-facts dt { flex: none; color: var(--fg-faint); }
+.server-facts dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-variant-numeric: tabular-nums; }
+.title-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.subnav { position: relative; width: 212px; flex: none; padding: 8px 0 12px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
 /* İçerik opak panelde; cam yalnız çevresinde kalır (K-163). */
 .main > .stage, .page-host > .subnav, .page-host > .stage { background: var(--sheet); border: 1px solid var(--sheet-edge); border-radius: var(--sheet-radius); box-shadow: var(--sheet-shadow); }
@@ -100,13 +97,13 @@
 .empty-title { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
 .empty-body { margin: 0; color: var(--fg-faint); line-height: 1.5; }
 
-@media (max-width: 1050px) {
+@media (width < 1050px) {
   .page-host { flex-direction: column; }
   .subnav { width: auto; flex: none; display: flex; align-items: center; padding: 4px 16px; overflow: auto hidden; scrollbar-width: none; }
   .server-head { flex: none; padding: 4px 12px 4px 0; }
   .server-head .rozet { width: 24px; height: 24px; border-radius: var(--radius-sm); }
   .server-head .rozet svg { width: 13px; height: 13px; }
-  .server-who strong { display: none; }
+  .server-who strong, .server-facts { display: none; }
   .subnav .nav { flex-direction: row; padding: 0; gap: 4px; }
   .subnav .nav-item { width: auto; flex: none; height: 32px; }
 }

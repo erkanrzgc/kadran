@@ -44,13 +44,15 @@ var sessionChoices = []string{"ssh", "7d", "8h"}
 // gösterilen konum değeri sayısı. Fazladan yazılan ve koda benzeyen sözcük
 // *** olur; hedef gibi ötekiler görünür kalır.
 var codeCommands = map[string]int{
+	"app auto-deploy": 2, "app update": 1,
 	"app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
 	"db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
 	"redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
 }
 
-// codeShape: rakamlar (6 haneli kod, boşluklu da) ya da XXXXX-XXXXX.
-var codeShape = regexp.MustCompile(`^([0-9 ]+|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})$`)
+// codeShape: rakamlar (6 haneli kod, boşluklu da) ya da kurtarma kodu. Sunucu
+// kurtarma kodunu tiresiz de kabul eder (internal/totp/recovery.go).
+var codeShape = regexp.MustCompile(`^([0-9 ]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$`)
 
 // appName, sunucunun kabul ettiği uygulama adı (internal/api/appvalidate.go).
 // Kod biçiminde olup buna uymayan ilk sözcük uygulama olamaz: o da gizlenir.
@@ -60,12 +62,20 @@ var appName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 // (-code, -recovery); ardındaki sözcük uygulama adı sayılmaz.
 var codeFlag = regexp.MustCompile(`(?i)^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$`)
 
+// commonValue: bütün komutlarda değer alan bayraklar (sunucu adı, süre).
+var commonValue = regexp.MustCompile(`^--?(s|timeout)$`)
+
+// updateValue: `app update`in değer alan bayrakları. Değerleri (dal adı, sayı)
+// koda benzeyebilir ama kod değildir; konum değeri de sayılmaz.
+var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|volume|volume-rm)$`)
+
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {
 	if start+1 >= len(args) {
 		return args
 	}
-	plain, ok := codeCommands[args[start]+" "+args[start+1]]
+	command := args[start] + " " + args[start+1]
+	plain, ok := codeCommands[command]
 	if !ok {
 		return args
 	}
@@ -73,14 +83,27 @@ func maskTypedCodes(args []string, start int) []string {
 	first := plain > 0
 	for i := start + 2; i < len(out); i++ {
 		name, value, joined := strings.Cut(out[i], "=")
+		if commonValue.MatchString(name) || (command == "app update" && updateValue.MatchString(name)) {
+			if !joined {
+				i++
+			}
+			continue
+		}
 		isCode := codeShape.MatchString(out[i])
 		switch {
 		case isCode && codeFlag.MatchString(args[i-1]):
 			out[i] = redacted
 		case strings.HasPrefix(out[i], "-"):
-			if joined && codeShape.MatchString(value) {
+			// Tek karakter kod olamaz: `-www=1` geçmişten yeniden çalışabilsin.
+			if joined && len(value) > 1 && codeShape.MatchString(value) {
 				out[i] = name + "=" + redacted
 			}
+		case command == "app auto-deploy" && plain == 2:
+			// İlk konum on/off, uygulama adı ikinci konumda.
+			if isCode {
+				out[i] = redacted
+			}
+			plain--
 		case plain > 0:
 			if first && isCode && !appName.MatchString(out[i]) {
 				out[i] = redacted

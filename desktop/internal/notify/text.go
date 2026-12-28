@@ -28,6 +28,7 @@ var (
 	english = words{
 		one: "New alarm on %s", many: "%d new alarms", more: "and %d more", unknown: "New alarm",
 		kinds: map[string]string{
+			"auto_deploy_failed": "Auto-deploy needs attention",
 			"heal_exhausted":     "Kadran could not keep it running",
 			"backup_failed":      "The server backup failed",
 			"proxy_unreconciled": "The traffic settings could not be applied",
@@ -43,6 +44,7 @@ var (
 	turkish = words{
 		one: "Yeni alarm: %s", many: "%d yeni alarm", more: "ve %d tane daha", unknown: "Yeni alarm",
 		kinds: map[string]string{
+			"auto_deploy_failed": "Otomatik dağıtımı kontrol edin",
 			"heal_exhausted":     "Kadran uygulamayı ayakta tutamadı",
 			"backup_failed":      "Sunucu yedeği alınamadı",
 			"proxy_unreconciled": "Trafik ayarları uygulanamadı",
@@ -59,7 +61,7 @@ var (
 
 // appKinds, hedefi uygulama adı olan türler. Ötekilerin hedefi (parmak izi,
 // iç adlar) kilit ekranında da görünebilen bildirime yazılmaz.
-var appKinds = map[string]bool{"heal_exhausted": true, "database_down": true, "database_backup": true, "redis_down": true, "redis_backup": true}
+var appKinds = map[string]bool{"auto_deploy_failed": true, "heal_exhausted": true, "database_down": true, "database_backup": true, "redis_down": true, "redis_backup": true}
 
 func dictionary(language string) words {
 	if language == "tr" {

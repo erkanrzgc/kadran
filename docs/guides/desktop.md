@@ -25,7 +25,7 @@ Bugün yalnız Windows'ta derlenir ve çalışır (Wails, K-165). Gerekenler: Go
 1. Sunucuyu README'deki kurulumla hazırla; yönetici açık anahtarın `kadran-client` kullanıcısına kaydedilmiş olsun.
 2. Bu bilgisayarda OpenSSH kurulu olmalı. Parola korumalı anahtarın varsa önce ssh-agent'a ekle.
 3. Sunucunun SSH host anahtarını sağlayıcı konsolu veya güvenilir bir kanaldan doğrula, sonra OpenSSH'nin bilinen sunucu kaydını hazırla. Masaüstü `BatchMode=yes` kullanır: ilk güven veya parola istemi açmaz.
-4. **Sunucular** ekranında **Sunucu ekle**'ye bas, `kadran-client@sunucu` veya `kadran-client@sunucu:2222` hedefini yaz. Profil adı bu bilgisayarda saklanır. Hata metni kimlik, host güveni veya ağ sorununu ayırt etmek için korunur.
+4. **Sunucular** ekranında **Makine bağla** düğmesine bas. Sunucuda Kadran yoksa **Yeni sunucu** sekmesinde adresi yaz (`root@sunucu`): pencere kurulum komutunu hazırlar, sen kopyalayıp bu bilgisayarın terminalinde çalıştırırsın, bitince **Bağlan** dersin. Kadran komutu kendisi çalıştırmaz. Sunucuda Kadran varsa **Kadran kurulu** sekmesinde `kadran-client@sunucu` veya `kadran-client@sunucu:2222` hedefini yaz. Profil adı bu bilgisayarda saklanır. Hata metni kimlik, host güveni veya ağ sorununu ayırt etmek için korunur.
 
 Sunucu listesi CLI ile ortaktır (K-162): `kadran server add` ile eklenen sunucu, pencereye dönünce kart olarak görünür; masaüstünde eklenen de `kadran status -s <ad>` ile kullanılır. Liste yapılandırma dizininde durur (`%AppData%\kadran\servers.json`, Linux'ta `~/.config/kadran/servers.json`) ve anahtar, parola ya da jeton taşımaz. Electron sürümündeki eski profil listesinin bu dosyaya bir kez taşınması Wails sürümünde yok (K-165); eski `profiles.json` olduğu yerde durur.
 

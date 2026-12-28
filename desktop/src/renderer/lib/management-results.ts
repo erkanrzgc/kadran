@@ -1,4 +1,5 @@
 /** Validate the fields the renderer consumes, rather than treating TypeScript as a runtime check. */
+import { validAutoDeploy } from "./auto-deploy.ts";
 import { backupDate, validID } from "./databases.ts";
 type ObjectValue = Record<string, unknown>;
 const object = (v: unknown): v is ObjectValue => !!v && typeof v === "object" && !Array.isArray(v);
@@ -24,9 +25,11 @@ function database(v: unknown) {
 function app(v: unknown): boolean {
   if (!object(v) || !object(v.spec) || !uint(v.release_count) || !time(v.created_at) || !time(v.updated_at)) return false;
   const s = v.spec;
-  return texts(s, ["app_id", "git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path", "health_path", "domain"])
+  return text(s.app_id) && validID(s.app_id)
+    && texts(s, ["git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path", "health_path", "domain"])
     && uint(s.container_port) && uint(s.replicas) && object(s.limits) && u64(s.limits.memory_bytes) && uint(s.limits.cpu_millis) && uint(s.limits.blkio_weight)
-    && stringMap(s.env) && stringMap(s.build_args) && array(s.volumes, volume);
+    && stringMap(s.env) && stringMap(s.build_args) && array(s.volumes, volume)
+    && validAutoDeploy(v.auto_deploy);
 }
 const release = (v: unknown) => object(v) && texts(v, ["release_id", "app_id", "commit_sha", "status", "image_id", "detail"]) && time(v.started_at) && time(v.finished_at);
 const alarm = (v: unknown) => object(v) && texts(v, ["id", "kind", "target", "severity", "detail"]) && unix(v.since_unix);

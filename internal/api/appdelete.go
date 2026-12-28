@@ -68,6 +68,11 @@ func (s *Server) DeleteApp(
 	if err := s.proveDelete(ctx, live != ""); err != nil {
 		return nil, err
 	}
+	// Yarım kalan silme uygulamayı yeniden yayına sokmamalı.
+	if err := s.store.DisableAutoDeploy(ctx, appID); err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
+	s.clearAutoAlarm(ctx, appID)
 	if live != "" {
 		if err := s.takeOffline(ctx, app); err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)

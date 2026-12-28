@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
-import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, press, q, screenshot, text, waitFor } from "./page.ts";
+import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
 import { applicationsJourney } from "./applications-journey.ts";
 import { recordClicks, unclicked } from "./button-inventory.ts";
@@ -49,7 +49,7 @@ async function writeSharedServers(change: (servers: unknown[]) => unknown[]): Pr
   await replaceFile(`${file}.new`, file);
 }
 
-/** Hiç uygulama satırı yokken yenilemek bilinen sorunu gizlemez, "her şey yolunda" yazmaz. */
+/** Hiç uygulama satırı yokken okunamayan yer "0 uygulama" olmaz; yenilemek bilinen sorunu gizlemez, "her şey yolunda" yazmaz. */
 async function emptyFleetRefresh(win: Page): Promise<void> {
   const needs = q('[data-testid="overview-needs"]');
   await evaluate(win, `(() => {
@@ -63,11 +63,11 @@ async function emptyFleetRefresh(win: Page): Promise<void> {
   try {
     await click(win, '[data-testid="rail-overview"]');
     await click(win, '[data-testid="overview-refresh"]');
-    await waitFor(win, `${q('[data-testid="overview-apps"] strong')}?.textContent === "0 / 0" && ${needs}?.textContent.includes("totp needs a sign-in")`, "a fleet without applications");
+    await waitFor(win, `${q('[data-testid="overview-apps"] strong')}?.textContent === "—" && ${q('[data-testid="overview-apps"]')}.textContent.includes("could not be read") && ${needs}?.textContent.includes("totp needs a sign-in")`, "unread places are not zero applications");
     await evaluate(win, `void (window.go.bridge.Bridge.AppsOverview = (() => { const read = window.go.bridge.Bridge.AppsOverview;
       return async (...args) => { await new Promise((done) => window.heldOverviews.push(done)); return read(...args); }; })())`);
     await click(win, '[data-testid="overview-refresh"]');
-    await waitFor(win, `window.heldOverviews.length > 0 && ${q('[data-testid="overview-apps"] strong')}?.textContent === "…"`, "a refresh in progress");
+    await waitFor(win, `window.heldOverviews.length > 0 && ${q('[data-testid="overview-deployments"] strong')}?.textContent === "…"`, "a refresh in progress");
     expect(await evaluate<boolean>(win, `Boolean(${needs}?.textContent.includes("totp needs a sign-in"))`), "refreshing hides a known problem");
   } finally {
     await evaluate(win, "(() => { window.freeOverview(); delete window.freeOverview; delete window.heldOverviews; })()");
@@ -95,23 +95,17 @@ async function signInShot(win: Page, theme: string): Promise<void> {
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings after the sign-in card");
 }
 
-/**
- * Seçili satırın camı tek bir kayan gösterge (K-163, kullanıcının seçtiği 7):
- * görünür, cam dolgulu ve seçili satırın tam üstünde durmalı.
- */
-async function pillOnActive(win: Page, scope: string): Promise<void> {
-  const pill = q(`${scope} .nav-pill`);
-  const active = q(`${scope} .nav-item.is-active`);
+/** Menüde tek satır seçili ve yalnız onun zemini aydınlık (K-183). */
+async function activeRowLit(win: Page, scope: string): Promise<void> {
   await waitFor(
     win,
     `(() => {
-      const p = ${pill}, a = ${active};
-      if (!p || !a) return false;
-      const r = p.getBoundingClientRect(), s = a.getBoundingClientRect();
-      return getComputedStyle(p).opacity === "1" && getComputedStyle(p).backgroundImage.includes("linear-gradient")
-        && Math.abs(r.top - s.top) <= 1 && Math.abs(r.left - s.left) <= 1 && Math.abs(r.width - s.width) <= 1 && Math.abs(r.height - s.height) <= 1;
+      const rows = [...document.querySelectorAll(${JSON.stringify(`${scope} .nav-item`)})];
+      const on = rows.filter((row) => row.classList.contains("is-active"));
+      const lit = (row) => getComputedStyle(row).backgroundColor !== "rgba(0, 0, 0, 0)";
+      return on.length === 1 && lit(on[0]) && rows.every((row) => row === on[0] || row.matches(":hover") || !lit(row));
     })()`,
-    `${scope}: the glass pill does not sit on the selected row`,
+    `${scope}: not exactly one lit row, or it is not the selected one`,
   );
 }
 
@@ -167,7 +161,7 @@ async function themeJourney(win: Page): Promise<void> {
   await railwayJourney(win, "light");
   await win.resize(1280, 820);
   await click(win, '[data-testid="theme-dark"]');
-  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(10, 10, 10)" && ${sheet} === "rgb(20, 20, 20)"`, "dark: solid frame, dark panel");
+  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(13, 12, 19)" && ${sheet} === "rgb(21, 20, 29)"`, "dark: solid frame, dark panel");
   await waitFor(win, `getComputedStyle(document.documentElement).colorScheme === "dark"`, "native dark controls");
 
   await evaluate(win, `window.dispatchEvent(new Event("blur"))`);
@@ -207,7 +201,7 @@ async function fleetJourney(win: Page): Promise<void> {
   expect((await text(win, '[data-testid="card-fake@noalarms"]')).includes("alarms unknown"), "card with unreadable alarms does not say so");
   const providers = await evaluate<string[]>(win, `[...document.querySelectorAll('[data-testid="server-groups"] > [data-provider]')].map((s) => s.dataset.provider)`);
   expect(providers[0] === "hetzner" && providers[1] === "hetzner" && providers.at(-1) === "", `provider order: ${providers.join(",")}`);
-  expect((await text(win, '[data-testid="card-fake@test"]')).includes("2 applications"), "card does not show the real application count");
+  expect((await text(win, '[data-testid="card-fake@test"]')).includes("6 applications"), "card does not show the real application count");
   // Canlı ölçerler (K-166): bağlı kartta üçü, değerler sahte sayaçların farkından
   // (CPU %35, bellek %57, disk %45); disk yüzdesi alt yazıda ikinci kez yok.
   const meter = (name: string) => q(`[data-testid="card-fake@test"] [data-meter="${name}"] .meter-value`);
@@ -218,7 +212,7 @@ async function fleetJourney(win: Page): Promise<void> {
   // Eski sunucu (yöntem yok): ölçer yok, bildirim de yok.
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="card-fake@noalarms"] [data-testid="meters"]')})`)), "old server shows meters");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="toast"]')})`)), "meter polling raised a toast");
-  await pillOnActive(win, ".rail");
+  await activeRowLit(win, ".rail");
   await noHorizontalOverflow(win, "servers");
   await screenshot(win, "servers-1280x820");
 
@@ -233,8 +227,8 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `!${card("fake@cli")}`, "server removed from the CLI disappears on focus");
 
   await click(win, '[data-testid="rail-alarms"]');
-  await waitFor(win, q('[data-testid="fleet-alarm-row"]'), "merged alarms");
-  await pillOnActive(win, ".rail");
+  await waitFor(win, `${q('[data-testid="fleet-alarms"]')}?.textContent.includes("Auto-deploy needs attention")`, "merged alarms");
+  await activeRowLit(win, ".rail");
   await waitFor(win, `${q('[data-testid="fleet-unread"]')}?.textContent.includes("noalarms")`, "server with unreadable alarms named");
   const badge = await text(win, '[data-testid="rail-alarms"] .nav-count');
   expect(Number(badge) >= 1, `alarm badge is not a count: ${badge}`);
@@ -284,6 +278,7 @@ async function fleetJourney(win: Page): Promise<void> {
   await fill(win, '[data-testid="provider-search"]', "hetz");
   await press(win, "provider-search", "Enter");
   await waitFor(win, `${q('[data-testid="server-provider"]')}?.dataset.value === "hetzner"`, "Enter picks the found provider");
+  await click(win, '[data-testid="connect-existing"]');
   await fill(win, '[data-testid="target-input"]', "fake@down");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${q('[data-testid="server-error"]')}?.textContent.includes("Connection refused")`, "add failure shown in the dialog");
@@ -292,6 +287,7 @@ async function fleetJourney(win: Page): Promise<void> {
 
   // TOTP isteyen sunucu yerinde: kaydedilir, kart giriş ister.
   await click(win, '[data-testid="server-add"]');
+  await click(win, '[data-testid="connect-existing"]');
   await fill(win, '[data-testid="target-input"]', "fake@totp-new");
   await click(win, '[data-testid="connect"]');
   await waitFor(win, `${card("fake@totp-new")}`, "TOTP server added");
@@ -424,13 +420,57 @@ async function githubJourney(win: Page): Promise<void> {
 async function managementJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-apps"]');
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application cards");
-  await pillOnActive(win, ".subnav");
+  await activeRowLit(win, ".subnav");
   await checkWordmark(win);
   const sheetFill = await evaluate<string>(win, `getComputedStyle(${q(".page-host > .stage")}).backgroundColor`);
   expect(sheetFill === "rgb(247, 248, 250)", `application cards are not on the opaque panel: ${sheetFill}`);
   await screenshot(win, "apps-1280x820");
+  const panel = '[data-testid="auto-deploy"]';
+  const toggle = '[data-testid="app-auto-deploy"]';
+  for (const [app, label, command] of [
+    ["legacy", "Unknown on this older server", ""],
+    ["external", "Unavailable", ""],
+    ["failed", "Build failed", "off"],
+    ["draft", "Turn on", "on"],
+    ["paused", "Turn on again", "on"],
+  ] as const) {
+    await waitFor(win, q(`[data-testid="app-card-${app}"]`), app);
+    await click(win, `[data-testid="app-card-${app}"]`);
+    await waitFor(win, `${q(panel)}?.textContent.includes("${label}")`, label);
+    if (app === "failed") expect((await text(win, panel)).includes("bbbbbbbbbbbb") && (await text(win, panel)).includes("rate limit"), "missing attempt or check error");
+    if (command) {
+      if (command === "on") expect((await text(win, panel)).includes("Anyone who can push to main"), "missing push warning");
+      await click(win, toggle);
+      await prepared(win, `app auto-deploy ${command} ${app}`, "fake");
+      if (app === "paused") {
+        await click(win, '[data-testid="app-auto-deploy-disable"]');
+        await prepared(win, "app auto-deploy off paused", "fake");
+      }
+    } else {
+      expect(await evaluate<boolean>(win, `!${q(toggle)}`), "unsupported app offers a change");
+    }
+    await click(win, '[data-testid="apps-back"]');
+  }
+  await waitFor(win, q('[data-testid="app-card-hello"]'), "application cards after automatic deploys");
   await click(win, '[data-testid="app-card-hello"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "r2"`, "active release");
+  // Konsoldaki komut uygulamanın dalını değiştirdi: Deploy penceresi yeni dalı, panel izlenen dalı yazar (K-182).
+  await withStubs(win, `{ AppGet: (real) => async (...args) => { const data = await real(...args); data.app.spec.git_branch = "staging"; if (window.breakLatest) throw new Error("connection lost"); return data; } }`, async () => {
+    await click(win, toggle);
+    await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "app auto-deploy off hello"`, "turning off is prepared");
+    await evaluate(win, "void (window.breakLatest = true)");
+    await press(win, "console-input", "Enter");
+    // Okuma koptu: Deploy eski dalla açılmaz, Retry yeniden okur.
+    await waitFor(win, `Boolean(${q('[data-testid="app-latest-retry"]')}) && ${q('[data-testid="app-deploy"]')}?.disabled === true`, "a lost read keeps Deploy closed and offers Retry");
+    await evaluate(win, "void (window.breakLatest = false)");
+    await click(win, '[data-testid="app-latest-retry"]');
+    await waitFor(win, `window.calls.length > 0 && ${q('[data-testid="app-deploy"]')}?.disabled === false`, "application read again after the command");
+    await click(win, '[data-testid="app-deploy"]');
+    await waitFor(win, `${q('[data-testid="deploy-ref"]')}?.value === "staging"`, "Deploy offers the new branch");
+    expect((await text(win, panel)).includes("On · main"), "the panel does not name the watched branch");
+    await click(win, '[data-testid="operation-cancel"]');
+    await click(win, '[data-testid="console-close"]');
+  });
   await click(win, '[data-testid="app-tab-configuration"]');
   // Yayındaki uygulama: silme komutu yalnız konsola yazılır, pencere açılmaz (K-181).
   await click(win, '[data-testid="app-delete"]');
@@ -517,7 +557,7 @@ async function managementJourney(win: Page): Promise<void> {
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="app-card-demo"]')})`)), "deleted definition still exists");
 
   await click(win, '[data-testid="nav-alarms"]');
-  await waitFor(win, q('[data-testid="alarm-row"]'), "alarm list");
+  await waitFor(win, `${q('[data-testid="alarm-row"]')}?.textContent.includes("Auto-deploy needs attention")`, "automatic deploy alarm");
   await noHorizontalOverflow(win, "alarms at 760x520");
   await click(win, '[data-testid="nav-backups"]');
   await waitFor(win, q('[data-testid="backup-row"]'), "backup list");

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"time"
 
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/codes"
@@ -111,6 +112,19 @@ func (c *Client) ResolveBranch(ctx context.Context, owner, repo, branch string) 
 	return resp.GetCommitSha(), nil
 }
 
+func (c *Client) RepositoryID(ctx context.Context, owner, repo string) (int64, error) {
+	ctx, cancel := context.WithTimeout(ctx, resolveTimeout)
+	defer cancel()
+	resp, err := c.rpc.GetRepositoryID(ctx, &kadranv1.GetRepositoryIDRequest{Owner: owner, Repo: repo})
+	if err != nil {
+		return 0, mapError(err)
+	}
+	if resp.GetRepositoryId() <= 0 {
+		return 0, status.Error(codes.Internal, "invalid GitHub repository ID")
+	}
+	return resp.GetRepositoryId(), nil
+}
+
 // mapError, kadran-git hatasini kadrand'in KENDI sabit metniyle eslar.
 // Gelen durum mesajina hic bakilmaz.
 //
@@ -136,7 +150,15 @@ func mapError(err error) error {
 	case codes.FailedPrecondition:
 		return status.Error(codes.FailedPrecondition, "GitHub connection needs attention: run kadran github status")
 	case codes.ResourceExhausted:
-		return status.Error(codes.ResourceExhausted, "GitHub rate limit reached, retry later")
+		limited := status.New(codes.ResourceExhausted, "GitHub rate limit reached, retry later")
+		for _, detail := range st.Details() {
+			if info, ok := detail.(*errdetails.RetryInfo); ok && info.GetRetryDelay().IsValid() {
+				if timed, e := limited.WithDetails(&errdetails.RetryInfo{RetryDelay: info.GetRetryDelay()}); e == nil {
+					return timed.Err()
+				}
+			}
+		}
+		return limited.Err()
 	case codes.InvalidArgument:
 		return status.Error(codes.InvalidArgument, "invalid repository or branch name")
 	case codes.Canceled:

@@ -50,7 +50,7 @@ export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp
           <h1 className="title">{t("nav.servers")}</h1>
           <p className="meta" data-testid="fleet-summary">{summary}</p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add"><LineIcon name="plus" />{t("fleet.add")}</button>
+        <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add"><LineIcon name="machine" />{t("fleet.add")}</button>
       </header>
       <section data-testid="servers-section">
         {profiles.length === 0 ? <SetupHelp /> : null}

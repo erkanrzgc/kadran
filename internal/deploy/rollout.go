@@ -493,7 +493,7 @@ func (r *Rollout) switchTraffic(ctx context.Context, app store.App, releaseID st
 
 	res, err := r.rec.Reconcile(ctx)
 	if err != nil {
-		return err
+		return ProxyError{Err: err}
 	}
 	// Atlanan ad bir hata değil (domain rotaları yerinde) ama sessiz kalmamalı.
 	WarnSkippedRedirects(res.SkippedRedirects)
@@ -502,7 +502,7 @@ func (r *Rollout) switchTraffic(ctx context.Context, app store.App, releaseID st
 	// eski sürümün rotası duruyor (ya da hiç rota yok). Eski konteynerleri
 	// burada durdurmak, siteyi DÜŞÜRÜRDÜ. Boşaltmaya hiç girilmiyor.
 	if _, ourAppSkipped := res.Skipped[app.ID]; ourAppSkipped {
-		return SkippedError{Result: res}
+		return ProxyError{Err: SkippedError{Result: res}}
 	}
 
 	drainErr := r.drainStale(ctx, app.ID, releaseID)
@@ -516,6 +516,12 @@ func (r *Rollout) switchTraffic(ctx context.Context, app store.App, releaseID st
 	}
 	return errors.Join(skippedErr, drainErr)
 }
+
+// ProxyError, etkin sürüm yazıldıktan sonra vekilin doğrulanamadığını bildirir.
+type ProxyError struct{ Err error }
+
+func (e ProxyError) Error() string { return e.Err.Error() }
+func (e ProxyError) Unwrap() error { return e.Err }
 
 // DrainError, dağıtımın BAŞARILI olduğunu ama eski sürümün
 // durdurulamadığını bildirir.

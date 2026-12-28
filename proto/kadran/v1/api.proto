@@ -66,6 +66,8 @@ service KadranService {
   // UpdateAppRequest'te alan alan yazılı.
   rpc UpdateApp(UpdateAppRequest) returns (UpdateAppResponse);
 
+  rpc SetAutoDeploy(SetAutoDeployRequest) returns (SetAutoDeployResponse);
+
   // ListApps, tanımlı uygulamaları döner.
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse);
 
@@ -329,7 +331,7 @@ message AlarmInfo {
   // Alarmın kimliği: "tür:hedef" (ör. "heal_exhausted:pfprobe").
   string id = 1;
 
-  // Alarm türü: heal_exhausted, backup_failed, proxy_unreconciled,
+  // Alarm türü: heal_exhausted, auto_deploy_failed, backup_failed, proxy_unreconciled,
   // disk_low, database_down, database_backup, redis_down, redis_backup, login_lockout,
   // login_recovery.
   string kind = 2;
@@ -768,6 +770,31 @@ message App {
   // Şimdiye kadar üretilmiş sürüm sayısı. Sıradaki sürümün adı bundan
   // türetilir ("r" + (count+1)).
   uint32 release_count = 4;
+  // Eski sunucuda alan yoktur.
+  AutoDeploy auto_deploy = 5;
+}
+
+message SetAutoDeployRequest {
+  string app_id = 1;
+  bool enabled = 2;
+}
+
+message SetAutoDeployResponse {
+  AutoDeploy auto_deploy = 1;
+}
+
+message AutoDeploy {
+  bool enabled = 1;
+  string branch = 2;
+  bool paused = 3;
+  string seen_sha = 4;
+  google.protobuf.Timestamp checked_at = 5;
+  string attempt_sha = 6;
+  string release_id = 7;
+  string outcome = 8;
+  string detail = 9;
+  google.protobuf.Timestamp attempted_at = 10;
+  string check_error = 11;
 }
 
 // ReleaseStatus, bir sürümün yaşam döngüsündeki yeridir.

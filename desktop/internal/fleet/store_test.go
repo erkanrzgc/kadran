@@ -43,6 +43,17 @@ func TestPlatform(t *testing.T) {
 	}
 }
 
+func TestAutoDeployAlarmTarget(t *testing.T) {
+	a := Alarm{Kind: "auto_deploy_failed", Target: "blog", Severity: "ALARM_SEVERITY_WARNING", Since: 123}
+	if !a.valid() {
+		t.Fatal("uygulama alarmı reddedildi")
+	}
+	a.Target = "kadran.db"
+	if a.valid() {
+		t.Fatal("uygulama adı olmayan hedef kabul edildi")
+	}
+}
+
 func TestSnapshot(t *testing.T) {
 	dir := t.TempDir()
 	s := New(dir)

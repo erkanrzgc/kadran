@@ -137,7 +137,8 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Alarm delivery** *(optional)* | Alarms, offsite failures and core-service crashes go to [Telegram](deploy/notify/README.md). The daemon still has no network and cannot read the bot token. A real alarm arrived within 34 s; a killed daemon was reported in 69 s while the site answered 937 of 937 requests |
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
-| **CI deploys** | Deploy-only SSH keys scoped to named apps; a GitHub Actions workflow that deploys on every push ([below](#continuous-deployment)) |
+| **Automatic deploys** | [Watch a GitHub branch](#automatic-deploys-from-github) for new commits without a workflow or webhook. Off by default. |
+| **CI deploys** | Deploy-only SSH keys scoped to named apps and a [GitHub Actions example](#continuous-deployment) |
 | **Glass desktop management** | Apps, definitions, release history, deploy/rollback, bounded log snapshots, alarms, control-database backups, every app's Postgres and Redis, and audit details, starting from a card for every saved server. English/Turkish; light and dark themes, both with a glass sidebar that shows your desktop blurred behind it and content on opaque panels. [Download for Windows](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) (from v0.19.0) or build it in `desktop/`. [Desktop guide](docs/guides/desktop.md) |
 | **Desktop console** | A bottom panel (Ctrl+`) that runs the CLI's own commands under a server screen. Reads run directly, changes and dangerous commands go through the same native confirmation as the buttons, root commands stay off until you enable them, and `totp enable` shows its secret in a card that is never saved. It is not a shell |
 | **Typed proxy boundary** | Rootless `kadran-proxy` accepts only bounded domain/IP/port route sets. The daemon cannot reach raw Caddy admin or request file placeholders. [Upgrade guide](docs/guides/quality-upgrade.md) |
@@ -299,6 +300,7 @@ variables, visible through `docker inspect` on the host.
 |---|---|
 | `status` | Server and daemon status |
 | `app create\|update\|list\|show\|delete` | Manage app definitions (`delete -live` for an app that is live: it needs TOTP and a new code) |
+| `app auto-deploy on\|off <app> [target]` | Watch or stop watching the app’s GitHub branch. `app show <app>` reports the last attempt. |
 | `deploy <app>` | Build a commit and switch traffic to it; `-commit <sha>` pins one |
 | `rollback <app>` | Switch traffic back to the previous release |
 | `logs [-f] <app>` | Stream the live release's output |
@@ -696,6 +698,21 @@ kadran github disconnect your-server
 
 ## Continuous deployment
 
+### Automatic deploys from GitHub
+
+Connect GitHub through `kadran-git` even for a public github.com repository.
+An admin can run `kadran app auto-deploy on site kadran-client@your-server` or prepare the command in **Applications**.
+**Anyone who can push to the branch can run code on the server.**
+
+Enabling records the current tip without deploying it. Kadran checks roughly once a minute and may skip intermediate pushes.
+It skips commits with an existing release for this app, including failed builds. After an interruption, check the live release and deploy manually.
+An automatic deploy is stopped after 45 minutes, and nothing is deployed if the repository name starts to point to another GitHub repository.
+To watch a different branch, run `on` again after changing it. Use `off` even if GitHub is disconnected.
+
+### Deploy from GitHub Actions
+
+Use the workflow below when a CI job should decide when to deploy.
+
 A CI key can be limited to deploying named apps. The role sits in the same line as the key,
 so there is no second list to drift:
 
@@ -817,8 +834,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
 - **Desktop management has explicit limits.** Every state-changing action (create,
   change, deploy, rollback, delete, backup) asks for a native confirmation in the main
   process that defaults to Cancel, one dialog at a time. Logs are bounded snapshots,
-  build output is shown after completion, and deleting a live app is handed to the
-  console, which asks for a new code. Restore, pruning and advanced integrations remain
+  and build output is shown after completion. The desktop prepares automatic deploy changes
+  and live app deletion in the console. You run the command there. Restore, pruning and advanced integrations remain
   documented CLI/admin flows.
 - **Some stored values are still in Turkish.** The CLI, the install output, the errors the
   server sends back, its journal lines and alarm texts are English. The desktop app is English
@@ -834,8 +851,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
 - **TOTP is a sign-in, not a per-action check.** With 8-hour sign-ins a session covers every admin
   call, destructive ones included; only turning TOTP off, replacing its secret, changing the
   sign-in length and deleting a live app ask for a fresh code. With 7-day sign-ins, deletes, restores, database upgrades,
-  manual backups and GitHub connection changes ask too; reading app variables, changing app
-  settings and deploying do not. Tokens cannot be revoked one by one: `logout` deletes the local copy, and invalidating
+  manual backups, GitHub connection changes, toggling automatic deploys and changing a watched
+  branch also require a fresh code. Tokens cannot be revoked one by one: `logout` deletes the local copy, and invalidating
   all of them takes a re-enroll, a different sign-in length or `totp reset`. The desktop asks for
   codes in its console.
 - **Single node.** No rate limiting on app traffic, no Cloudflare integration.
@@ -849,7 +866,7 @@ Tracked in the open rather than hidden. Each is a real limitation today.
 | — | Operations: env vars, scaling, pruning, log caps | ✅ done |
 | 2 | Cloudflare (DNS/WAF/DNS-01), secret vault, one-click services, volumes, TOTP | 🔨 volumes, the secret vault and TOTP done |
 | 3 | Metrics, alerting, PTY bridge, file manager, editor | 🔨 alarms, Telegram delivery, crash notices and an external heartbeat done |
-| 4 | Webhook receiver, deploy-on-push, cron manager | 🔨 deploy-on-push through CI with deploy-only keys and private GitHub repositories (device flow) done |
+| 4 | Webhook receiver, deploy-on-push, cron manager | 🔨 GitHub branch polling, CI with deploy-only keys and private GitHub repositories (device flow) done |
 | 5 | Offsite backups, Litestream, warm standby, DNS failover | 🔨 hourly local + encrypted offsite snapshots and volume backups done |
 | 6 | Multi-node: `kadrand --mode=agent`, mTLS gRPC | ⏳ |
 

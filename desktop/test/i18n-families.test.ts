@@ -12,6 +12,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
 import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
@@ -62,6 +63,10 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "action.${}": actions,
     "db.${}": ["db", "redis", "running", "stopped", "creating", "deleting", "upgrade", "delete"],
     "db.resume_${}": ["creating", "deleting"],
+    "auto.outcome.${}": outcomes,
+    "auto.mark.${}": ["on", "failed", "paused", "unknown"],
+    "auto.state.${}": ["on", "off", "paused", "older", "unavailable"],
+    "auto.action.${}": ["on", "off", "again"],
     "outcome.${}": [...OUTCOME_KEYS, "unspecified"],
     "alarm.${}": protoEnum(proto, "AlarmSeverity"),
     "release.${}": protoEnum(proto, "ReleaseStatus"),

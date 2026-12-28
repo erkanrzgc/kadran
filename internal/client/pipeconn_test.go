@@ -216,6 +216,10 @@ func (s *stubService) CreateApp(context.Context, *kadranv1.CreateAppRequest) (*k
 	return &kadranv1.CreateAppResponse{}, nil
 }
 
+func (s *stubService) SetAutoDeploy(context.Context, *kadranv1.SetAutoDeployRequest) (*kadranv1.SetAutoDeployResponse, error) {
+	return &kadranv1.SetAutoDeployResponse{}, nil
+}
+
 func (s *stubService) UpdateApp(context.Context, *kadranv1.UpdateAppRequest) (*kadranv1.UpdateAppResponse, error) {
 	return &kadranv1.UpdateAppResponse{}, nil
 }

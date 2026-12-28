@@ -13746,3 +13746,81 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
 - **Masaüstünde düğme komutu konsola yazar.** Kod zaten orada sorulur; ayrı bir onay penceresi iki kez onaylatırdı.
 - Aynı gerçek kurulumda denendi: düz silme, TOTP kapalıyken `-live` ve yanlış kod siteyi açık bıraktı; doğru kodla rota, iki konteyner ve
   kayıtlar kalktı, denetim zinciri sağlam.
+
+## K-182 — Otomatik dağıtım (2026-12-28)
+
+- `app auto-deploy on <app>` için github.com deposu, kadran-git ve yeniden bağlantı gerektirmeyen bir GitHub bağlantısı gerekir.
+  Sunucu uygulama kilidini alınca önce `heads/<dal>` ucunu, ardından GitHub depo kimliğini okur. İkisini tek UPDATE ile kaydeder.
+  Kimlik pozitif olmalıdır. Eski kadran-git bu çağrıyı desteklemiyorsa izleme açılamaz.
+- Açma isteği yöneticinin daha önce gördüğü dala bağlı değildir. Bu arada başka bir yönetici dalı değiştirirse
+  komut çıktısı ve panel gerçekten izlenen dalı gösterir. İzleme açıldıktan sonra uygulamanın dalı izlenen daldan
+  farklıysa yoklama durur. Sunucu, sahip veya depo adı değişince izleme kapanır ve depo kimliği sıfırlanır.
+  `app auto-deploy off <app>` bağlantı gerektirmez ve kimliği sıfırlar.
+- Döngü her uygun uygulamanın kilidini en çok beş saniye bekler. Süre dolarsa sorgu, kayıt veya ek bekleme olmadan
+  sıradaki uygulamaya geçer. Kilit altında ayarı yeniden okur ve izleme etkinse dal ucunu bir kez sorgular.
+  Silme işlemi rota veya konteynerlere dokunmadan önce izlemeyi kapatır. Aynı adla yeniden kurulan uygulamada
+  yeni kayıt esas alınır. Sorgu hatalarındaki bekleme uygulamanın örneğine ve ayar kuşağına bağlıdır.
+- Elle dağıtım ve geri alma görülen ucu ve kuşağı korur. Uç değiştiğinde o SHA için herhangi bir sürüm kaydı varsa
+  döngü ucu kaydeder ve dağıtımı atlar. Bu kural başarısız derlemeleri ve geri alınmış sürümleri de kapsar.
+  Kilidi beklerken elle dağıtılan yeni uç için eski commit yayımlanmaz.
+- Yalnız yeni bir dağıtım başlayacaksa döngü uç sorgusundan sonra, ucu kaydetmeden önce depo kimliğini okur.
+  Kimlik okunamazsa denetim başarısız olur. Kayıtlı kimlik sıfırsa veya kimlik değişmişse aynı uyarı
+  `check_error` alanına ve otomatik dağıtım alarmına yazılır. Her iki durumda da uç kaydedilmez ve dağıtım başlamaz.
+  Derleyici kaynak kodunu SHA ile aldığı için yürütücünün izin listesi değişmedi.
+- Otomatik dağıtımdan önce uç ve `running` tek SQL yazısıyla kaydedilir. Yalnız `Deploy` çağrısına 45 dakika tanınır.
+  Süre dolduğunda sonuç `timed_out` olur ve döngü sıradaki uygulamaya geçer. Üst bağlam iptal edilirse sonuç
+  `interrupted` olur ve tur durur. İki durumda da `success`, `drain_failed` ve `proxy_pending` korunur.
+  SQLite dosyasını kapatıp açan testte sürüm kimliği korundu, sonuç `interrupted` oldu ve aynı uç için derleyici çağrılmadı.
+- GitHub hız sınırında bekleme süresi gRPC `RetryInfo` ile taşınır. Döngü en çok bir saat, süre yoksa beş dakika bekler.
+- Gerçek kurulumda denendi (28 Aralık, atılacak bir Debian makinesi, tek uygulama; dal ucunu ve hataları veren bir GitHub taklidi,
+  kaynak kodu gerçek GitHub'dan):
+  - Yeni commit 25 sn sonra görüldü, 66. saniyede yayındaydı; o sırada siteye giden 949 isteğin hepsi yanıt aldı.
+  - Bozuk derlemede, derleme sırasında kadrand yeniden başlatılınca ve `kill -9` ile öldürülünce eski sürüm yayında kaldı, aynı commit
+    bir daha denenmedi.
+  - Hız sınırında bekleme bitene dek yeni istek gitmedi. Başka depoyu gösteren ad dağıtılmadı ve alarm açtı; kapatıp açınca sürdü.
+  - Elle dağıtım kilidi tutarken 80 saniyede hiç sorgu gitmedi; bu arada gelip geri alınan commit hiç dağıtılmadı.
+  - Süre sınırı 75 saniyeye indirilmiş derlemeyle ölçüldü: hiç bitmeyen kaynak indirmesi `timed_out` ve alarmla kapandı, hemen ardından
+    elle dağıtım 43 saniyede bitti.
+  - Docker 29.1.3 iptal edilen derlemenin git sürecini öldürmüyor: takılan indirme, sunucu bağlantıyı bırakana dek 171 saniye yaşadı.
+    Bağlantı hâlâ asılıyken başlatılan yeni dağıtım 46 saniyede yayına girdi, yani kuyruğu tutmuyor. Bilinen kusur olarak kaldı.
+    Süren `RUN` adımı ise istemci kopunca 2 saniye içinde öldü.
+  - `kill -9` ile yarım kalan sürüm listede "building" kalır (otomatik ve elle dağıtımda ölçüldü). Yayını ve sonraki dağıtımı etkilemez.
+- Masaüstünde Applications satırındaki işaret filo yoklamasından, ayrıntı ve geçmiş aynı `AppGet` yanıtından gelir.
+  Eski sunucuda alan yoksa durum bilinmiyor olarak gösterilir. Düğmeler seçili sunucunun konsoluna komutu yazar.
+  Kullanıcı çalıştırınca mevcut onay ve kod denetimleri uygulanır.
+
+## K-183 — Dolu Overview, yeni simgeler ve düz seçim ışığı (2026-12-28)
+
+Kullanıcı arayüzü boş ve sert buldu; ServerOS'un renklerini, dolu simgelerini ve seçim animasyonunu beğendi. ServerOS AGPL-3.0:
+yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
+
+- **Koyu tema hafif mor-lacivert.** Bütün griler aynı tona çekildi; cam kenar çubuğu ve cam çerçeve kaldı (koyuluk %20).
+  Ölçülen karşıtlık: soluk yazı 8,2, odak halkası 8,2, düğmedeki beyaz yazı en az 4,9, grafik renkleri en az 4,6.
+- **Simgeler Phosphor 2.1.1 (MIT).** Elle çizilen simgeler bırakıldı. `scripts/vendor-icons.mjs` sabit sürümü sha256 kilidiyle indirir ve
+  tek dosya üretir; çalışma zamanı bağımlılığı yok, lisans metni bildirim dosyasında. 36 çizimin yolu paketteki ile GitHub'daki
+  ana dalda birebir aynıydı. Yer ve konu dolu, eylem kalın çizgi. `>_` işareti Kadran'ın kendi çizimi olarak kaldı.
+- **Seçim kaymıyor.** Kabarık ve kayan gösterge (K-163) kalktı: seçili satırın zemini, yazısı ve simgesi 150 ms'de birlikte aydınlanır.
+  Sekme, ayar bölümü ve arama satırı aynı ışığı kullanır. Ölçüm yapan bileşen ve hesabı silindi.
+- **Overview gerçek veriyle dolu.** Altı karo, dikkat isteyenler, canlı trafik, siteler tablosu (sorunlu olan önce, en çok sekiz satır),
+  sunucular ve platformlar, son dağıtımlar, son işlemler, sertifikalar, yedekler.
+- **Okunamayan değer sıfır ya da "sorun yok" sayılmaz.** İlk sürüm giriş isteyen sunucuya "0 uygulama", girişsiz platforma "Connected",
+  hiç okunamayan listeye "All working" yazıyordu; düşen okumanın eski trafiğini de canlı gösteriyordu (Codex buldu). Şimdi "—" ya da
+  nedeni yazar. Sunucu yalnız en çok istek alan 50 uygulamayı bildirir: listede olmayan site 51. sıradaysa "—" kalır, 0 yazılmaz.
+- **Dağıtım karosu uygulama sayar, dağıtım değil.** Her uygulamanın yalnız son dağıtımı bilinir; bütün geçmişi okumak uygulama başına ayrı
+  bir istektir ve açılış sayfasında küçük sunucuyu yorar. Tam liste Deployments sayfasında.
+- **Kart çift çerçeveli.** Başlık ve alt satır dışta, içerik kendi yüzeyinde. Şimdilik Overview, Servers ve sunucu menüsünde.
+- **Sunucu menüsü** sayıları, yükü (CPU, bellek, disk) ve künyeyi gösterir; GitHub satırında GitHub'ın kendi logosu var. Oturum yoksa
+  ölçerlerin yerinde giriş düğmesi durur.
+- Kırmızı durum etiketi kendi zemininde 4,48, satırın üstüne gelince 4,03 karşıtlıktaydı; yazı rengine yaklaştırıldı, en az 4,86.
+- Dağıtım karosu da aynı kurala uyar: bir yer okunamadıysa ve bu hafta bilinen dağıtım yoksa "0" değil "—" yazar; "Needs attention"
+  o durumda "her şey yolunda" yerine kaç yerin okunamadığını söyler.
+- Konsolda biten komuttan sonra uygulama sayfası dalı yeniden okur, açık form korunur. Okuma düşerse Deploy kapalı kalır, yanında Retry
+  durur: eski dalla dağıtım penceresi açılmaz.
+- Dar pencerede sunucu menüsünün ölçerleri gizlidir ve artık sorulmaz. Durum sayfası açıkken menü kendi okumasını sürdürür (5 saniyede
+  bir, uygulamasız); aynı sayıyı iki yer okur, bilerek bırakıldı.
+- **"Add server" yerine "Connect machine", içinde iki yol.** Yeni sunucuda adres yazılır, kurulum satırı ondan üretilir (`root` ise
+  `kadran bootstrap`, başka hesapsa `-sudo`) ve kopyalanır; bitince Connect aynı makineye `kadran-client` ile bağlanır. Kadran kurulumu
+  kendisi çalıştırmaz ve "bekleniyor" demez: sunucuda onu haber verecek bir şey yok. Seçenek, boşluk ya da kabuk karakteri taşıyan
+  yazıdan komut üretilmez. Kurulu sunucu için eski tek alan ikinci sekmede durur.
+- Duman testinin bir koşusu CPU ölçerini beklerken düştü, aynı kod sonraki koşuda geçti. Neden kanıtlanmadı; üstü örtülen pencerede
+  yoklamalar durduğu için zaman aşımı iletisi artık pencerenin gizli olup olmadığını söyler.

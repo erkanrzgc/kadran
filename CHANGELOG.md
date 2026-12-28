@@ -5,6 +5,22 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Automatic deploys (K-182).** After upgrading the server, use `kadran app auto-deploy on|off <app> [target]` to watch a GitHub branch.
+  Applications shows the last check and deploy attempt and prepares the command in the console.
+  Automatic deploys have a 45-minute limit. Before starting one, Kadran checks that the GitHub repository ID
+  matches the one saved when you enabled auto-deploy.
+
+### Changed
+
+- **A fuller Overview (K-183).** Six live figures at the top, what needs attention, live traffic, every site in one table with its answer
+  time, requests, last deployment and certificate, then servers, recent activity and backups.
+- New icons (Phosphor, MIT), a dark theme with a slight violet tone, and a soft highlight that fades instead of sliding.
+- A server's own menu shows counts, CPU, memory and disk, and the server's details. GitHub has its own logo.
+- "Add server" is now "Connect machine". Type the address of a new server and copy the exact install command for it.
+- The desktop console also hides a recovery code that was typed without its dash, and codes typed after `app update`.
+
 ## v0.26.0 — 2026-12-28
 
 Watch the traffic of your sites live (K-180), and delete an app that is still live (K-181). Upgrade the servers to use both; the

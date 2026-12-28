@@ -43,6 +43,7 @@ var desktopRef = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,254}$`)
 var fullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 type managementParams struct {
+	Enabled      *bool           `json:"enabled,omitempty"`
 	Engine       string          `json:"engine,omitempty"`
 	Target       string          `json:"target"`
 	AppID        string          `json:"app_id,omitempty"`
@@ -72,6 +73,9 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 		allowed["app_id"] = true
 	case "apps.create":
 		allowed["spec"] = true
+	case "apps.autoDeploy":
+		allowed["app_id"] = true
+		allowed["enabled"] = true
 	case "apps.update":
 		allowed["app_id"] = true
 		allowed["update"] = true
@@ -122,6 +126,9 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 		if !desktopAppID.MatchString(spec.AppId) {
 			return p, errors.New("invalid app_id")
 		}
+	}
+	if method == "apps.autoDeploy" && p.Enabled == nil {
+		return p, errors.New("enabled is required")
 	}
 	if method == "apps.update" {
 		var update kadranv1.UpdateAppRequest
@@ -179,6 +186,12 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 				return nil, errors.New("invalid app spec")
 			}
 			resp, err := rpc.CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: &spec})
+			if err != nil {
+				return nil, err
+			}
+			return ProtoToJSON(resp)
+		case "apps.autoDeploy":
+			resp, err := rpc.SetAutoDeploy(ctx, &kadranv1.SetAutoDeployRequest{AppId: p.AppID, Enabled: *p.Enabled})
 			if err != nil {
 				return nil, err
 			}

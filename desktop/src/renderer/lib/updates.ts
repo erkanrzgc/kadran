@@ -10,7 +10,7 @@ export function checkOutcome(installed: string, latest: string): "current" | "av
 }
 
 /** PowerShell'de tek parça; tipografik tek tırnaklar da ona göre tırnaktır, hepsi çiftlenir. */
-const quoted = (value: string): string => (/^[A-Za-z0-9][\w.@:-]*$/.test(value) ? value : `'${value.replace(/['‘’‚‛]/g, "$&$&")}'`);
+export const quoted = (value: string): string => (/^[A-Za-z0-9][\w.@:-]*$/.test(value) ? value : `'${value.replace(/['‘’‚‛]/g, "$&$&")}'`);
 
 /**
  * Kullanıcının terminalde (PowerShell) çalıştıracağı yükseltme satırı. Yönetici

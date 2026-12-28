@@ -85,18 +85,25 @@ export function isRootLine(line: string): boolean {
 
 /** Taze kod istenebilen komutlar ve düz kalan konum değeri sayısı; Go'daki codeCommands ile aynı. */
 const CODE_COMMANDS: Record<string, number> = {
+  "app auto-deploy": 2, "app update": 1,
   "app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
   "db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
   "redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
 };
-const CODE_SHAPE = /^["']?([0-9]+|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})["']?$/;
+const CODE_SHAPE = /^["']?([0-9]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})["']?$/;
 
 const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
+/** Bütün komutlarda değer alan bayraklar; Go'daki commonValue ile aynı. */
+const COMMON_VALUE = /^--?(s|timeout)$/;
+/** `app update`in değer alan bayrakları; değerleri kod değildir. Go'daki updateValue ile aynı. */
+const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|volume|volume-rm)$/;
 const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
 
 function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): string {
-  let plain = CODE_COMMANDS[`${words[at]?.[0]} ${words[at + 1]?.[0]}`];
+  const command = `${words[at]?.[0]} ${words[at + 1]?.[0]}`;
+  let plain = CODE_COMMANDS[command];
   if (plain === undefined) return line;
+  const takesValue = (flag: string) => COMMON_VALUE.test(flag) || (command === "app update" && UPDATE_VALUE.test(flag));
   let out = "";
   let from = 0;
   let first = plain > 0;
@@ -104,11 +111,19 @@ function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): st
   for (const m of words.slice(at + 2)) {
     const w = m[0];
     const eq = w.indexOf("=");
+    if (takesValue(previous) || takesValue(eq < 0 ? w : w.slice(0, eq))) {
+      previous = takesValue(previous) ? "" : w;
+      continue;
+    }
     let masked = w;
     const isCode = CODE_SHAPE.test(w);
     if (isCode && CODE_FLAG.test(previous)) masked = "***";
     else if (w.startsWith("-")) {
-      if (eq >= 0 && CODE_SHAPE.test(w.slice(eq + 1))) masked = `${w.slice(0, eq)}=***`;
+      // Tek karakter kod olamaz: `-www=1` olduğu gibi kalır.
+      if (eq >= 0 && w.length > eq + 2 && CODE_SHAPE.test(w.slice(eq + 1))) masked = `${w.slice(0, eq)}=***`;
+    } else if (command === "app auto-deploy" && plain === 2) {
+      if (isCode) masked = "***";
+      plain--;
     } else if (plain > 0) {
       if (first && isCode && !APP_NAME.test(w)) masked = "***";
       first = false;

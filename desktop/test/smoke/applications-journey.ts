@@ -1,4 +1,4 @@
-import { click, evaluate, expect, fill, noHorizontalOverflow, q, screenshot, waitFor, type Page } from "./page.ts";
+import { click, evaluate, expect, fill, noHorizontalOverflow, prepared, q, screenshot, waitFor, type Page } from "./page.ts";
 
 const id = (name: string) => `[data-testid="${name}"]`;
 const row = (place: string, name = "hello") => id("fleet-app-row") + `[data-place="${place}"][data-name="${name}"]`;
@@ -112,6 +112,15 @@ async function serverActions(win: Page, theme: string) {
     ${q(id("sites-last"))}?.textContent.includes("eeeeeee") && ${detail}.textContent.includes("Postgres")`, "live versus failed");
   await noHorizontalOverflow(win, "Applications " + theme);
   await screenshot(win, "applications-" + theme);
+  await waitFor(win, `${q(row(test))}?.textContent.includes("Auto on") && ${q(id("auto-deploy"))}?.textContent.includes("On · main")`, "automatic deploy status");
+  await choose(win, test, "draft");
+  await waitFor(win, `${q(id("auto-deploy"))}?.textContent.includes("Anyone who can push to main")`, "push warning on Applications");
+  await click(win, id("app-auto-deploy"));
+  await prepared(win, "app auto-deploy on draft", "fake");
+  await choose(win, test);
+  await waitFor(win, `${q(id("auto-deploy"))}?.textContent.includes("On · main")`, "back to running application");
+  await click(win, id("app-auto-deploy"));
+  await prepared(win, "app auto-deploy off hello", "fake");
   await click(win, id("sites-open"));
   await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await click(win, id("sites-logs"));
@@ -180,6 +189,7 @@ async function stored(win: Page, theme: string) {
   await waitFor(win, q(id("login-fake@totp")), "sign-in notice");
   await login(win, "login-fake@totp");
   await choose(win, locked);
+  expect(await evaluate<boolean>(win, `!${q(id("auto-deploy"))}`), "stored application offers automatic deploys");
   await waitFor(win, `${detail}.textContent.includes("Seen 2 hours ago") && ${detail}.textContent.includes("Redis")`, "stored data");
   for (const kind of ["deploy", "rollback", "logs", "settings"]) await login(win, "sites-" + kind);
   expect(await evaluate<boolean>(win, `!window.siteCalls.some(([method, target]) => target === "fake@totp" &&
@@ -224,6 +234,7 @@ async function platforms(win: Page) {
   for (const vercel of [true, false]) {
     await click(win, id("rail-apps"));
     await choose(win, vercel ? "vercel" : "railway", vercel ? "demo.site" : "web");
+    expect(await evaluate<boolean>(win, `!${q(id("auto-deploy"))}`), "platform offers automatic deploys");
     await click(win, id("sites-open"));
     await called(win, vercel ? "OpenVercel" : "OpenRailway", vercel ? "demo.site" : "shop/production/web");
     await click(win, id("sites-platform"));

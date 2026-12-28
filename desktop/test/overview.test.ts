@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Row, SiteResult } from "../src/renderer/lib/applications.ts";
-import { alarmTile, attention, byDay, certificate, deploymentsOf, siteSummary, stillChecking, type Deployment } from "../src/renderer/lib/overview.ts";
+import { alarmTile, attention, byDay, certificate, deploymentsOf, deploysTile, serversTile, sitesTile, siteSummary, stillChecking, type Deployment } from "../src/renderer/lib/overview.ts";
 import { cardOf } from "../src/renderer/lib/fleet.ts";
 
 const NOW = Date.parse("2026-12-28T12:00:00Z");
@@ -89,6 +89,32 @@ test("no alarms is only said when every server's list was read", () => {
   assert.equal(alarmTile([cardOf(profile, { status, alarms: alarmList("ALARM_SEVERITY_WARNING", "ALARM_SEVERITY_CRITICAL") })]).tone, "bad");
 });
 
+test("the site tile never calls unread places fine", () => {
+  const all = { total: 3, ok: 3, problems: 0, unknown: 0 };
+  const none = { total: 0, ok: 0, problems: 0, unknown: 0 };
+  assert.deepEqual(sitesTile(all, false, 0), { value: "3 / 3", note: "overview.sites_ok", tone: "ok", count: 0 });
+  assert.deepEqual(sitesTile(all, false, 2), { value: "3 / 3", note: "overview.sites_unread", tone: "muted", count: 2 });
+  assert.deepEqual(sitesTile(all, true, 0), { value: "3 / 3", note: "resource.loading", tone: "muted", count: 0 });
+  assert.deepEqual(sitesTile(none, true, 0), { value: "…", note: "resource.loading", tone: "muted", count: 0 });
+  assert.deepEqual(sitesTile(none, false, 1), { value: "—", note: "overview.sites_unread", tone: "muted", count: 1 });
+  assert.deepEqual(sitesTile(none, false, 0), { value: "0", note: "overview.sites_none", tone: "muted", count: 0 });
+  assert.deepEqual(sitesTile({ total: 3, ok: 1, problems: 1, unknown: 1 }, true, 2), { value: "1 / 3", note: "overview.sites_problem", tone: "warn", count: 1 });
+  assert.deepEqual(sitesTile({ total: 3, ok: 1, problems: 0, unknown: 2 }, false, 2), { value: "1 / 3", note: "overview.sites_unknown", tone: "ok", count: 2 });
+});
+
+test("servers still being read are not called reachable", () => {
+  const ready = cardOf(profile, { status, alarms: alarmList() });
+  const waiting = cardOf({ name: "new", target: "root@three" }, {});
+  const locked = cardOf({ name: "gcp", target: "root@two" }, { failure: "sign in with \"kadran login\"" });
+  const down = cardOf({ name: "old", target: "root@four" }, { failure: "timeout" });
+  assert.deepEqual([locked.state, down.state], ["totp", "unreachable"]);
+  assert.deepEqual(serversTile([ready]), { value: "1 / 1", note: "overview.servers_ok", tone: "ok", count: 0 });
+  assert.deepEqual(serversTile([ready, waiting]), { value: "1 / 2", note: "resource.loading", tone: "muted", count: 0 });
+  assert.deepEqual(serversTile([ready, waiting, locked]), { value: "1 / 3", note: "fleet.sum_sign_in", tone: "warn", count: 1 });
+  assert.deepEqual(serversTile([ready, locked, down]), { value: "1 / 3", note: "fleet.sum_failed", tone: "bad", count: 1 });
+  assert.deepEqual(serversTile([]), { value: "0", note: "overview.servers_none", tone: "muted", count: 0 });
+});
+
 test("an unreadable alarm list needs a look; alarms of a half-readable server stay", () => {
   const needs = (data: Parameters<typeof cardOf>[1]) => attention({ rows: [], checks: new Map(), cards: [cardOf(profile, data)], offline: false, now: NOW }).map((x) => x.text);
   assert.deepEqual(needs({ status, alarmsFailure: "internal error" }), ["attention.alarms_unread"]);
@@ -104,4 +130,17 @@ test("nothing is called fine before the first reads end", () => {
   assert.equal(stillChecking(false, [ready], [site({})], new Map(), true), false);
   assert.equal(stillChecking(false, [ready], [site({ checkable: false })], new Map(), false), false);
   assert.equal(stillChecking(true, [ready], [site({})], new Map([["web", open]]), true), true);
+});
+
+test("the deployment tile never says zero or none for a place it could not read", () => {
+  const tile = (week: number, failed: number, last: string | undefined, pending: boolean, blind: number) => deploysTile({ week, failed, last }, pending, blind);
+  assert.deepEqual(tile(0, 0, undefined, true, 0), { value: "…", note: "resource.loading", tone: "muted", count: 0 });
+  assert.deepEqual(tile(0, 0, undefined, false, 1), { value: "—", note: "overview.sites_unread", tone: "muted", count: 1 });
+  assert.deepEqual(tile(0, 0, undefined, false, 0), { value: "0", note: "overview.deploys_none", tone: "muted", count: 0 });
+  assert.deepEqual(tile(0, 0, "x", false, 1), { value: "—", note: "overview.sites_unread", tone: "muted", count: 1 });
+  assert.deepEqual(tile(0, 0, "x", true, 0), { value: "…", note: "resource.loading", tone: "muted", count: 0 });
+  assert.deepEqual(tile(3, 0, "x", false, 2), { value: "3", note: "overview.sites_unread", tone: "muted", count: 2 });
+  assert.deepEqual(tile(3, 1, "x", false, 2), { value: "3", note: "overview.deploys_failed", tone: "warn", count: 1 });
+  assert.equal(tile(3, 0, "x", false, 0).note, "overview.deploys_last");
+  assert.equal(tile(0, 0, "x", false, 0).note, "overview.deploys_idle");
 });

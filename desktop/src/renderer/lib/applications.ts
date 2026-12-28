@@ -150,11 +150,12 @@ export type Tone = "bad" | "warn" | "ok" | "muted";
 
 /**
  * Kırmızı: site çalışmıyor. Sarı: site ayakta ama ilgi istiyor (son dağıtım
- * düşmüş, beklenmeyen yanıt). Soluk: güncel bilgi yok (oturum bitmiş, kayıtlı satır).
+ * düşmüş, beklenmeyen yanıt). Soluk: güncel bilgi yok (oturum bitmiş ya da kayıtlı satır, site de ölçülmemiş).
  */
 export function tone(row: Row, result?: SiteResult): Tone {
   if (result?.state === "no_answer" || result?.state === "error" || result?.state === "certificate_problem") return "bad";
-  if (row.locked || row.seen) return "muted";
+  // Kayıtlı durum eskidir ama sitenin yanıtı şimdi ölçüldü.
+  if (row.locked || row.seen) return result?.state === "open" ? "ok" : result ? "warn" : "muted";
   if (bad.has(row.state)) return "bad";
   if (row.last?.state === "failed" || result?.state === "responds") return "warn";
   if (row.state === "live" || row.state === "READY" || row.state === "SUCCESS" || result) return "ok";

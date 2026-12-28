@@ -272,6 +272,7 @@ func TestDangerousMethods(t *testing.T) {
 		kadranv1.KadranService_CreateBackup_FullMethodName,
 		kadranv1.KadranService_BackupDatabase_FullMethodName,
 		kadranv1.KadranService_BackupRedis_FullMethodName,
+		kadranv1.KadranService_SetAutoDeploy_FullMethodName,
 	}
 	n := 0
 	for _, v := range freshCode {

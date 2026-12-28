@@ -20,6 +20,8 @@ export interface FleetMeter {
   cpu: number | null;
   memory: number | null;
   disk: number | null;
+  /** Makinenin açık kaldığı süre, saniye. */
+  uptime: number | null;
 }
 
 export function useFleetResources(targets: readonly string[], intervalMs: number): ReadonlyMap<string, FleetMeter> {
@@ -52,7 +54,7 @@ export function useFleetResources(targets: readonly string[], intervalMs: number
         const r = rates(prev.get(target) ?? null, snap);
         prev.set(target, snap);
         const h = snap.host;
-        update(target, { cpu: r.cpu, memory: percentUsed(h.memoryTotal, h.memoryAvailable), disk: percentUsed(h.diskTotal, h.diskAvailable) });
+        update(target, { cpu: r.cpu, memory: percentUsed(h.memoryTotal, h.memoryAvailable), disk: percentUsed(h.diskTotal, h.diskAvailable), uptime: h.uptime });
       } catch (err) {
         if (stopped) return;
         if (resourceFailure(err) === "unsupported") unsupported.add(target);

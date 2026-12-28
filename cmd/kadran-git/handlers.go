@@ -5,8 +5,10 @@ import (
 	"errors"
 	"io"
 
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/erkanrzgc/kadran/internal/github"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -21,6 +23,7 @@ type gitService interface {
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
 	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
+	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
 	Decide(ctx context.Context, owner, repo string) (github.Decision, error)
 	Tarball(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
 }
@@ -49,7 +52,14 @@ func statusFor(err error) error {
 	case errors.Is(err, github.ErrReconnect), errors.Is(err, github.ErrNotConnected):
 		return status.Error(codes.FailedPrecondition, "GitHub is not connected: reconnect GitHub")
 	case errors.Is(err, github.ErrRateLimited):
-		return status.Error(codes.ResourceExhausted, "GitHub rate limit reached")
+		st := status.New(codes.ResourceExhausted, "GitHub rate limit reached")
+		var limit *github.RateLimitError
+		if errors.As(err, &limit) {
+			if timed, e := st.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(limit.Delay)}); e == nil {
+				return timed.Err()
+			}
+		}
+		return st.Err()
 	}
 	return status.Error(codes.Unknown, "GitHub request failed")
 }
@@ -83,9 +93,21 @@ func (a *adminServer) DisconnectGit(ctx context.Context, _ *kadranv1.DisconnectG
 	return &kadranv1.DisconnectGitResponse{}, nil
 }
 
+func (a *adminServer) GetRepositoryID(ctx context.Context, req *kadranv1.GetRepositoryIDRequest) (*kadranv1.GetRepositoryIDResponse, error) {
+	owner, repo := req.GetOwner(), req.GetRepo()
+	if !github.ValidRepoRef(owner, repo) {
+		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")
+	}
+	id, err := a.svc.RepositoryID(ctx, owner, repo)
+	if err != nil {
+		return nil, statusFor(err)
+	}
+	return &kadranv1.GetRepositoryIDResponse{RepositoryId: id}, nil
+}
+
 // ResolveBranch bir ERİŞİM DENETİMİ DEĞİLDİR. Derlemeler Decide → Tarball
-// yolundan geçer; ResolveBranch yalnız yöneticiye açık bir kadrand çağrısı
-// için dalı commit karmasına çevirir.
+// yolundan geçer; ResolveBranch yönetici istekleri ve otomatik
+// dağıtım için dalı commit karmasına çevirir.
 func (a *adminServer) ResolveBranch(ctx context.Context, req *kadranv1.ResolveBranchRequest) (*kadranv1.ResolveBranchResponse, error) {
 	if !github.ValidRepoRef(req.GetOwner(), req.GetRepo()) {
 		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")

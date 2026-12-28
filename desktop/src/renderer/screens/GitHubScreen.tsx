@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { bridge } from "../bridge.ts";
+import { BrandGlyph, BrandTile } from "../components/BrandTile.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { GitHubDisconnectDialog } from "../components/GitHubDisconnectDialog.tsx";
 import { KeyValues } from "../components/KeyValues.tsx";
@@ -20,7 +21,7 @@ const MANAGE_AUTHORIZATIONS = "https://github.com/settings/apps/authorizations";
 
 export function GitHubScreen({ target }: { target: string | null }) {
   const t = useT();
-  if (!target) return <EmptyState icon="branch" title={t("sub.github")} body={t("apps.connect_first")} />;
+  if (!target) return <EmptyState icon="github" title={t("sub.github")} body={t("apps.connect_first")} />;
   return <GitHub target={target} />;
 }
 
@@ -49,7 +50,7 @@ function GitHub({ target }: { target: string }) {
   const { view } = gh;
   const [confirming, setConfirming] = useState(false);
   const refresh = <RefreshButton disabled={!view.loaded || gh.busy} onClick={gh.reload} testId="github-refresh" />;
-  const head = <header className="stage-head resource-head"><div><h1 className="title">{t("sub.github")}</h1><p className="meta">{t("github.subtitle")}</p></div>{view.unsupported ? null : refresh}</header>;
+  const head = <header className="stage-head resource-head"><div className="title-brand"><BrandTile icon="github" color="#24292f" /><div><h1 className="title">{t("sub.github")}</h1><p className="meta">{t("github.subtitle")}</p></div></div>{view.unsupported ? null : refresh}</header>;
   const c = view.connection;
   let body;
   if (!view.loaded) body = <p className="meta" role="status">{t("resource.loading")}</p>;
@@ -84,7 +85,7 @@ function GitHubBody({ connection: c, view, gh, onDisconnect }: BodyProps) {
       <div className="well">
         {rejectedNotice(c) ? <p className="operation-message is-warn" role="alert" data-testid="github-reconnect-rejected">{t("github.reconnect_rejected")}</p> : null}
         <p className={c.state === "failed" ? "operation-message is-bad" : "meta"} role={c.state === "failed" ? "alert" : "status"} data-testid="github-message">{message}</p>
-        <div className="form-actions"><button type="button" className="btn btn-primary" disabled={gh.busy} onClick={() => void gh.connect()} data-testid="github-connect"><LineIcon name="link" />{gh.busy ? t("github.connecting") : t("github.connect")}</button></div>
+        <div className="form-actions"><button type="button" className="btn btn-primary" disabled={gh.busy} onClick={() => void gh.connect()} data-testid="github-connect"><BrandGlyph icon="github" />{gh.busy ? t("github.connecting") : t("github.connect")}</button></div>
       </div>
     </section>
   );
@@ -124,7 +125,7 @@ function Pending({ connection: c, busy, onConnect }: { connection: GitHubConnect
         </div>
         {expired ? null : <p className="meta" role="status" data-testid="github-waiting">{t("github.waiting")}</p>}
         {left !== null ? <p className="hint" data-testid="github-remaining">{expired ? t("github.expired") : t("github.expires_in", { time: formatRemaining(left) })}</p> : null}
-        {expired ? <div className="form-actions"><button type="button" className="btn btn-primary" disabled={busy} onClick={onConnect} data-testid="github-connect"><LineIcon name="link" />{busy ? t("github.connecting") : t("github.connect")}</button></div> : null}
+        {expired ? <div className="form-actions"><button type="button" className="btn btn-primary" disabled={busy} onClick={onConnect} data-testid="github-connect"><BrandGlyph icon="github" />{busy ? t("github.connecting") : t("github.connect")}</button></div> : null}
       </div>
     </section>
   );
@@ -137,7 +138,7 @@ function Connected({ connection: c, busy, onDisconnect, onReconnect }: { connect
     <section className="panel" data-testid="github-connected">
       <div className="well gh-connected">
         <KeyValues testId="github-account" rows={[{ label: t("github.account"), value: c.login, mono: true }, { label: t("github.installations"), value: String(c.installations.length) }]} />
-        {c.reconnectRequired ? <div><p className="operation-message is-warn" role="alert" data-testid="github-reconnect">{t("github.reconnect_required")}</p><div className="form-actions"><button type="button" className="btn btn-primary" disabled={busy} onClick={onReconnect} data-testid="github-reconnect-button"><LineIcon name="link" />{t("github.reconnect")}</button></div></div> : null}
+        {c.reconnectRequired ? <div><p className="operation-message is-warn" role="alert" data-testid="github-reconnect">{t("github.reconnect_required")}</p><div className="form-actions"><button type="button" className="btn btn-primary" disabled={busy} onClick={onReconnect} data-testid="github-reconnect-button"><BrandGlyph icon="github" />{t("github.reconnect")}</button></div></div> : null}
         {c.hasAllRepositories ? <p className="scope-banner is-warn" role="alert" data-testid="github-all-warning">{t("github.all_warning")}</p> : null}
         {c.installations.length === 0 ? <p className="meta" data-testid="github-no-installation">{t("github.no_installation")}</p> : null}
         <div className="gh-installations">{c.installations.map((i) => <Installation key={i.account} installation={i} />)}</div>

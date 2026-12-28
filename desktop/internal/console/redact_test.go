@@ -1,9 +1,47 @@
 package console
 
 import (
+	"maps"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+func TestCodeCommandsMatchRenderer(t *testing.T) {
+	src, err := os.ReadFile("../../src/renderer/lib/consoleSession.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(src), "const CODE_COMMANDS")
+	table, _, _ := strings.Cut(rest, "};")
+	entries := regexp.MustCompile(`"([^"]+)":\s*([0-9]+)`).FindAllStringSubmatch(table, -1)
+	renderer := make(map[string]int)
+	for _, entry := range entries {
+		n, err := strconv.Atoi(entry[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		renderer[entry[1]] = n
+	}
+	if renderer["app auto-deploy"] != 2 || !maps.Equal(renderer, codeCommands) {
+		t.Fatalf("Go=%v TS=%v", codeCommands, renderer)
+	}
+}
+
+func TestUpdateValuesMatchRenderer(t *testing.T) {
+	src, err := os.ReadFile("../../src/renderer/lib/consoleSession.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]*regexp.Regexp{"UPDATE_VALUE": updateValue, "COMMON_VALUE": commonValue} {
+		_, rest, _ := strings.Cut(string(src), "const "+name+" = /")
+		if got, _, _ := strings.Cut(rest, "/;"); got != want.String() {
+			t.Errorf("%s: Go=%s TS=%s", name, want, got)
+		}
+	}
+}
 
 func TestRedact(t *testing.T) {
 	args := []string{"app", "create", "-env", "A=1", "-env=B=2", "--env", "C=3", "--env=D", "web"}
@@ -86,6 +124,23 @@ func TestRedactLoginAndTotpPositionals(t *testing.T) {
 		{[]string{"kadran", "github", "disconnect", "ABCDE-FGHIJ"}, "kadran github disconnect ***"},
 		{[]string{"github", "connect", "-recovery=abcde-fghij"}, "github connect -recovery=***"},
 		{[]string{"app", "delete", "hello-world"}, "app delete hello-world"},
+		{[]string{"app", "auto-deploy", "on", "hello-world", "123456"}, "app auto-deploy on hello-world ***"},
+		{[]string{"kadran", "app", "auto-deploy", "off", "web", "abcde-fghij"}, "kadran app auto-deploy off web ***"},
+		{[]string{"app", "auto-deploy", "on", "123456"}, "app auto-deploy on ***"},
+		{[]string{"app", "auto-deploy", "abcde-fghij", "123456"}, "app auto-deploy *** ***"},
+		{[]string{"app", "update", "-branch=login-fixes", "web"}, "app update -branch=login-fixes web"},
+		{[]string{"app", "update", "-branch", "login-fixes", "web", "123456"}, "app update -branch login-fixes web ***"},
+		{[]string{"app", "update", "--replicas", "2", "web", "a@host", "ABCDE-FGHIJ"}, "app update --replicas 2 web a@host ***"},
+		{[]string{"app", "update", "-www", "123456", "web"}, "app update -www *** web"},
+		{[]string{"app", "update", "-branch", "main", "-code", "123456", "web"}, "app update -branch main -code *** web"},
+		{[]string{"app", "update", "-branch=main", "web", "ABCDEFGHIJ"}, "app update -branch=main web ***"},
+		{[]string{"backup", "create", "abcdefghij"}, "backup create ***"},
+		{[]string{"backup", "create", "-s", "production"}, "backup create -s production"},
+		{[]string{"backup", "create", "-s=production", "ABCDEFGHIJ"}, "backup create -s=production ***"},
+		{[]string{"db", "upgrade", "-timeout", "30m", "storefront", "123456"}, "db upgrade -timeout 30m storefront ***"},
+		{[]string{"app", "update", "-www=1", "web"}, "app update -www=1 web"},
+		{[]string{"app", "update", "-www=123456", "web"}, "app update -www=*** web"},
+		{[]string{"app", "delete", "-branch", "123456", "web"}, "app delete -branch *** web"},
 		{[]string{"app", "delete", "123456", "123456"}, "app delete *** ***"},
 		{[]string{"app", "delete", "-live", "web", "123456"}, "app delete -live web ***"},
 		{[]string{"app", "delete", "-recovery", "abcde-fghij", "web"}, "app delete -recovery *** web"},

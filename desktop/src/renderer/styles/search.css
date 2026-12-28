@@ -11,7 +11,7 @@
 .search-list:empty { display: none; }
 .search-group { margin: 10px 8px 4px; font-size: 12px; font-weight: 500; color: var(--fg-faint); }
 .search-option { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 8px; border-radius: var(--radius); cursor: pointer; }
-.search-option[aria-selected="true"] { background: var(--pill); box-shadow: var(--pill-shadow); }
+.search-option[aria-selected="true"] { background: var(--flat-on); }
 .search-label { flex: none; max-width: 60%; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-detail { min-width: 0; margin-left: auto; font-size: 12px; color: var(--fg-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-none { margin: 0; padding: 22px 16px; color: var(--fg-dim); overflow-wrap: anywhere; }

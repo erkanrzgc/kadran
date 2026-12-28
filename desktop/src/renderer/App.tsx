@@ -379,7 +379,7 @@ export function App() {
               ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} onSettings={requestApp} onTraffic={openTraffic} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
+                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} prepare={prepare} onSettings={requestApp} onTraffic={openTraffic} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
@@ -399,7 +399,7 @@ export function App() {
           ) : (
             <ConsoleCommandContext.Provider value={runInConsole}>
             <div className="page-host">
-              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={showServerPage} />
+              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={showServerPage} card={cards.find((c) => c.profile.target === active) ?? null} onLogin={onLogin} />
               <main className="stage">
                 {/* Bağlantı kurulmadan ekran veri istemez: bağlanamayan sunucuda tek bildirim çıksın. */}
                 {!ready ? (
@@ -409,7 +409,7 @@ export function App() {
                 ) : serverView === "audit" ? (
                   <AuditScreen target={server.state.target} />
                 ) : serverView === "apps" ? (
-                  <AppsScreen key={`${server.state.target}:${deletedRevisions[activeName ?? ""] ?? 0}:${appPick}`} target={server.state.target} request={appRequest?.target === active ? appRequest : null} onStarted={appsStarted} />
+                  <AppsScreen revision={consoleRevisions[activeName ?? ""] ?? 0} key={`${server.state.target}:${deletedRevisions[activeName ?? ""] ?? 0}:${appPick}`} target={server.state.target} request={appRequest?.target === active ? appRequest : null} onStarted={appsStarted} />
                 ) : serverView === "github" ? (
                   <GitHubScreen key={`${server.state.target}:${consoleRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} />
                 ) : serverView === "alarms" ? (

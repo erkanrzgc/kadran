@@ -41,6 +41,7 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_BackupRedis_FullMethodName:    true,
 	// Tamamlanan yeni bağlantı eskisinin yerine geçer.
 	kadranv1.KadranService_StartGitHubConnect_FullMethodName: true,
+	kadranv1.KadranService_SetAutoDeploy_FullMethodName:      true,
 
 	// Kodu işleyicisi istiyor (proveDelete): canlı uygulamada her seçenekte.
 	kadranv1.KadranService_DeleteApp_FullMethodName: false,

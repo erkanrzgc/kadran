@@ -40,13 +40,17 @@ func (s *Server) recordAction(
 	outcome audit.Outcome,
 	detail string,
 ) error {
+	return s.recordAs(ctx, actorFromContext(ctx), action, target, params, outcome, detail)
+}
+
+func (s *Server) recordAs(ctx context.Context, actor audit.Actor, action, target string, params map[string]string, outcome audit.Outcome, detail string) error {
 	paramsJSON, err := audit.MarshalParams(redactSensitive(params))
 	if err != nil {
 		return status.Errorf(codes.Internal, "could not encode audit parameters: %v", err)
 	}
 
 	rec := audit.Record{
-		Actor:      actorFromContext(ctx),
+		Actor:      actor,
 		Action:     action,
 		Target:     target,
 		ParamsJSON: paramsJSON,
@@ -89,6 +93,10 @@ func (s *Server) completed(
 	ctx context.Context, action, target string,
 	params map[string]string, opErr error,
 ) error {
+	return s.completedAs(ctx, actorFromContext(ctx), action, target, params, opErr)
+}
+
+func (s *Server) completedAs(ctx context.Context, actor audit.Actor, action, target string, params map[string]string, opErr error) error {
 	outcome, detail := audit.OutcomeSuccess, ""
 	if opErr != nil {
 		outcome = audit.OutcomeFailure
@@ -98,7 +106,7 @@ func (s *Server) completed(
 		// sır geri alınamaz. Ayrıntı çağırana döner.
 		detail = "operation failed (detail returned to the caller, not recorded)"
 	}
-	if err := s.recordAction(ctx, action, target, params, outcome, detail); err != nil {
+	if err := s.recordAs(ctx, actor, action, target, params, outcome, detail); err != nil {
 		return err
 	}
 	return opErr

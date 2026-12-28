@@ -3,7 +3,7 @@ import { useState } from "react";
 import { DeploymentRows } from "../components/DeploymentRows.tsx";
 import { PlaceSelect } from "../components/PlaceSelect.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
-import { isFailedRelease } from "../components/ReleaseState.tsx";
+import { isFailedRelease } from "../lib/releases.ts";
 import { Segmented } from "../components/Segmented.tsx";
 import { useDeployments } from "../hooks/useDeployments.ts";
 import { useInventory } from "../hooks/useInventory.ts";

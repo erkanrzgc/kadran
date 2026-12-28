@@ -48,6 +48,32 @@ async function writeSharedServers(change: (servers: unknown[]) => unknown[]): Pr
   await replaceFile(`${file}.new`, file);
 }
 
+/** Hiç uygulama satırı yokken yenilemek bilinen sorunu gizlemez, "her şey yolunda" yazmaz. */
+async function emptyFleetRefresh(win: Page): Promise<void> {
+  const needs = q('[data-testid="overview-needs"]');
+  await evaluate(win, `(() => {
+    const go = window.go.bridge.Bridge;
+    const { AppsOverview, VercelProjects, RailwayServices } = go;
+    const held = window.heldOverviews = [];
+    window.freeOverview = () => { Object.assign(go, { AppsOverview, VercelProjects, RailwayServices }); held.forEach((done) => done()); };
+    go.VercelProjects = async () => ({ projects: [], incomplete: false });
+    go.RailwayServices = async () => ({ services: [], incomplete: false });
+  })()`);
+  try {
+    await click(win, '[data-testid="rail-overview"]');
+    await click(win, '[data-testid="overview-refresh"]');
+    await waitFor(win, `${q('[data-testid="overview-apps"] strong')}?.textContent === "0 / 0" && ${needs}?.textContent.includes("totp needs a sign-in")`, "a fleet without applications");
+    await evaluate(win, `void (window.go.bridge.Bridge.AppsOverview = (() => { const read = window.go.bridge.Bridge.AppsOverview;
+      return async (...args) => { await new Promise((done) => window.heldOverviews.push(done)); return read(...args); }; })())`);
+    await click(win, '[data-testid="overview-refresh"]');
+    await waitFor(win, `window.heldOverviews.length > 0 && ${q('[data-testid="overview-apps"] strong')}?.textContent === "…"`, "a refresh in progress");
+    expect(await evaluate<boolean>(win, `Boolean(${needs}?.textContent.includes("totp needs a sign-in"))`), "refreshing hides a known problem");
+  } finally {
+    await evaluate(win, "(() => { window.freeOverview(); delete window.freeOverview; delete window.heldOverviews; })()");
+  }
+  await click(win, '[data-testid="overview-refresh"]');
+}
+
 async function signInShot(win: Page, theme: string): Promise<void> {
   await openServer(win, "fake@test");
   // Son açılan sunucu sayfası hatırlanıyor.
@@ -280,6 +306,8 @@ async function fleetJourney(win: Page): Promise<void> {
     await evaluate(win, 'window.dispatchEvent(new Event("focus"))');
     await waitFor(win, `!${card("fake@test")} && ${card("fake@totp-new")}`, "only locked profiles");
     expect(!(await text(win, '[data-testid="fleet-summary"]')).includes("application"), "unknown count shown");
+    await emptyFleetRefresh(win);
+    await click(win, '[data-testid="rail-servers"]');
     await click(win, '[data-testid="login-fake@totp"]');
     await waitFor(win, `${q(input)}?.value === "login" && !${q(input)}.readOnly && ${q('[data-testid="console-prompt"]')}.textContent.includes("totp ›")`, "login prepared for totp");
     await fill(win, input, "status");

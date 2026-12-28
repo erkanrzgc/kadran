@@ -146,8 +146,8 @@ export function ApplicationsScreen(props: Props) {
         {!data.loading && !rows.length && <button data-testid="sites-servers" className="btn btn-ghost" onClick={props.onServers}>
           <LineIcon name="server" />{t("nav.servers")}</button>}
       </section>}
-      {row && (!narrow || single) && <ApplicationDetail key={JSON.stringify([row.key, data.version, row.seen, row.locked, server?.revisions?.get(row.key)])}
-        {...props} {...data.site} row={row} result={data.site.checks.get(row.key)} busy={data.ops.busy.has(row.key)}
+      {row && (!narrow || single) && <ApplicationDetail key={JSON.stringify([row.key, row.seen, row.locked])}
+        revision={`${data.version}:${server?.revisions?.get(row.key) ?? 0}`} {...props} {...data.site} row={row} result={data.site.checks.get(row.key)} busy={data.ops.busy.has(row.key)}
         links={server?.links.filter(d => d.id === row.name) ?? []} />}
     </div>
   </div>;

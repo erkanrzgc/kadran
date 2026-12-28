@@ -90,6 +90,13 @@ async function serverActions(win: Page, theme: string) {
   await waitFor(win, 'window.siteCalls.filter(c => c[0] === "AppLogs").length === 2', "refresh logs");
   await click(win, id("sites-deploy"));
   await waitFor(win, q(id("operation-cancel")), "cancel deployment");
+  // Liste arkada yenilenirken açık onay kutusu ve yazılan ad kaybolmaz; geçmiş yeniden okunur.
+  await fill(win, id("operation-confirmation"), "hel");
+  await evaluate(win, `void (window.siteCalls.length = 0, ${q(id("sites-refresh"))}.click())`);
+  await called(win, "AppsOverview", "fake@test");
+  await called(win, "AppGet", "fake@test", "hello");
+  await waitFor(win, `${q(id("sites-live"))}?.textContent.includes("bbbbbbb")`, "history after a refresh");
+  expect(await evaluate<boolean>(win, `${q(id("operation-confirmation"))}?.value === "hel"`), "a refresh closed the open dialog");
   await click(win, id("operation-cancel"));
   expect(await evaluate<boolean>(win, '!window.siteCalls.some(c => c[0] === "AppDeploy")'), "cancel sent deployment");
   for (const kind of ["deploy", "rollback"]) {

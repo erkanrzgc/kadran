@@ -22,6 +22,8 @@ interface Props {
   ready: boolean;
   result?: SiteResult;
   busy: boolean;
+  /** Değişince geçmiş yeniden okunur; açık onay kutusu ve günlük yerinde kalır. */
+  revision: string;
   onLogin: (name: string) => void;
   onSettings: (target: string, app: string) => void;
   onPlatform: (platform: Platform) => void;
@@ -176,6 +178,6 @@ export function ApplicationDetail(props: Props) {
       <strong>{t(`db.${db.engine}`)}</strong>
       <span className="meta">{t(`db.${db.state}`)}{db.seen && " · " + seen(db.seen)}</span>
     </div>)}
-    {fresh && <History row={row} now={now} />}
+    {fresh && <History key={props.revision} row={row} now={now} />}
   </article>;
 }

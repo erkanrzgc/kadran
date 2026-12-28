@@ -162,7 +162,7 @@ export function OverviewScreen(props: Props) {
             tone={servers.failed > 0 ? "bad" : servers.signIn > 0 ? "warn" : "ok"}
             note={servers.failed > 0 ? t("fleet.sum_failed", { count: servers.failed }) : servers.signIn > 0 ? t("fleet.sum_sign_in", { count: servers.signIn }) : t("overview.servers_ok")} />
         </div>
-        <Needs items={waiting ? [] : needs} checking={stillChecking(unread, cards, rows, site.checks, site.ready)} onGo={props.onGo} />
+        <Needs items={needs} checking={stillChecking(unread, cards, rows, site.checks, site.ready)} onGo={props.onGo} />
         <Section title={t("overview.infrastructure")} icon="server" view="servers" onNavigate={onNavigate}>
           <ServerCards cards={cards} clientVersion={props.clientVersion} meters={meters} onOpen={props.onOpen} onNewApp={props.onNewApp} onLogin={props.onLogin} onEdit={props.onEdit} platforms={props.platforms} onPlatform={props.onPlatform} />
         </Section>

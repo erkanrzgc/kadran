@@ -64,6 +64,7 @@ scripts/mutate-scaledown.sh 24
 scripts/mutate-servers.sh 147
 scripts/mutate-supervisor.sh 37
 scripts/mutate-totp.sh 630
+scripts/mutate-traffic.sh 390
 scripts/mutate-units.sh 36
 scripts/mutate-volumes.sh 68
 scripts/mutate-watchdog.sh 236

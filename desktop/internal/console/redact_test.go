@@ -87,6 +87,7 @@ func TestRedactLoginAndTotpPositionals(t *testing.T) {
 		{[]string{"github", "connect", "-recovery=abcde-fghij"}, "github connect -recovery=***"},
 		{[]string{"app", "delete", "hello-world"}, "app delete hello-world"},
 		{[]string{"app", "delete", "123456", "123456"}, "app delete *** ***"},
+		{[]string{"app", "delete", "-live", "web", "123456"}, "app delete -live web ***"},
 		{[]string{"app", "delete", "-recovery", "abcde-fghij", "web"}, "app delete -recovery *** web"},
 		{[]string{"app", "delete", "ABCDE-FGHIJ", "web"}, "app delete *** web"},
 		{[]string{"db", "delete", "-skip-backup", "hello-world"}, "db delete -skip-backup hello-world"},

@@ -53,6 +53,7 @@ export const SEARCH_PAGES = [
   { view: "domains", icon: "globe" },
   { view: "servers", icon: "server" },
   { view: "backups", icon: "archive" },
+  { view: "traffic", icon: "activity" },
   { view: "alarms", icon: "bell" },
   { view: "audit", icon: "shield" },
 ] as const satisfies readonly { view: FleetView; icon: LineIconName }[];

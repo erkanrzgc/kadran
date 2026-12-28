@@ -30,6 +30,8 @@ export interface Appearance {
   consoleHeight: number;
   /** Yeni alarmda Windows bildirimi. */
   notifications: boolean;
+  /** Traffic sayfasında ziyaretçi adresleri. */
+  visitorIps: boolean;
 }
 
 /**
@@ -53,5 +55,6 @@ export function defaultAppearance(): Appearance {
     consoleOpen: false,
     consoleHeight: 240,
     notifications: true,
+    visitorIps: true,
   };
 }

@@ -1,0 +1,32 @@
+/* Canlı trafik (K-180). */
+.traffic-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.traffic-pick .sel { width: 180px; text-overflow: ellipsis; }
+.traffic-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.traffic-chart .chart { display: grid; margin-top: 0; }
+.traffic-chart .chart-svg { grid-row: 2; height: 150px; }
+.traffic-chart .chart-legend { margin: 0 0 12px; }
+.traffic-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--fg-faint); }
+
+.traffic-lists { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+.traffic-lists > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.share-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.share-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 5px 12px; }
+.share-label { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.share-label > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-label .cell-faint { flex: none; max-width: 50%; font-size: 12px; }
+.share-value { font-variant-numeric: tabular-nums; }
+.share-track { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
+.share-track i { display: block; height: 100%; border-radius: 3px; background: var(--series-1); transform-origin: left center; transition: transform 300ms var(--ease-out); }
+.share-track .is-ok { background: var(--ok); }
+.share-track .is-warn { background: var(--warn); }
+.share-track .is-bad { background: var(--bad); }
+
+.sites-traffic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+.sites-traffic .traffic-chart .chart-svg { height: 64px; }
+.sites-traffic .btn { font-size: 12px; padding: 0 9px; }
+
+@media (width < 900px) {
+  .traffic-lists { grid-template-columns: minmax(0, 1fr); }
+}
+/* IPv6 adresi kesilmez: yarım adres başka birini gösterir. */
+[data-testid="traffic-visitors"] .cell-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }

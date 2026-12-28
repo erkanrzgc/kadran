@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -124,6 +125,15 @@ func (f *fakeExec) StopRelease(
 	_ context.Context, appID, releaseID string, grace time.Duration,
 ) (uint32, error) {
 	f.stopCalls = append(f.stopCalls, appID+"/"+releaseID)
+	f.stopGraces = append(f.stopGraces, grace)
+	if f.stopErr != nil {
+		return 0, f.stopErr
+	}
+	return 1, nil
+}
+
+func (f *fakeExec) StopReplica(_ context.Context, appID, releaseID string, index uint32, grace time.Duration) (uint32, error) {
+	f.stopCalls = append(f.stopCalls, fmt.Sprintf("%s/%s#%d", appID, releaseID, index))
 	f.stopGraces = append(f.stopGraces, grace)
 	if f.stopErr != nil {
 		return 0, f.stopErr

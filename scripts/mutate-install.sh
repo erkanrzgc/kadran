@@ -109,6 +109,21 @@ fi
 
 echo "== Göç sırası: aracı soketi kadrand'dan önce (B2/I4) =="
 
+mutate_in "$INST" "eski Caddy ikilisi kabul ediliyor (bütün siteler rotasız kalır)" \
+    "s=s.replace('| grep -Fqx \"\$module\" || die','| grep -Fqx \"\$module\" || true || die',1)"
+
+mutate_in "$INST" "Caddy ikilisi hiç denetlenmiyor" \
+    "s=s.replace('\ncaddy_modulleri_denetle \"\$caddy_deneme\"\n','\n',1)"
+
+mutate_in "$INST" "Caddy ikilisi yerine konduktan SONRA denetleniyor" \
+    "x='caddy_modulleri_denetle \"\$caddy_deneme\"\n'; s=s.replace(x,'',1); s=s.replace('\nsay \"installed into','\n'+x+'say \"installed into',1)"
+
+mutate_in "$INST" "Caddy ikilisi göç eski kurulumu durdurduktan SONRA denetleniyor" \
+    "x='caddy_modulleri_denetle \"\$caddy_deneme\"\n'; s=s.replace(x,'',1); s=s.replace('\nstep \"Groups and users\"\n','\n'+x+'step \"Groups and users\"\n',1)"
+
+mutate_in "$INST" "denetim yeni yerine kurulu eski ikiliye bakıyor" \
+    "s=s.replace('\"\$STAGE/kadran-caddy\" \"\$caddy_deneme\"','\"\$LIB_DIR/kadran-caddy\" \"\$caddy_deneme\"',1)"
+
 mutate_in "$INST" "göçte aracı önhazırlığı hiç çağrılmıyor" \
     "s=s.replace('    # başlamadan ÖNCE var olmalı (B2/I4).\n    vekil_araci_onhazirla\n','    # başlamadan ÖNCE var olmalı (B2/I4).\n',1)"
 

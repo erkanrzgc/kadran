@@ -37,6 +37,7 @@ const load = (name) => JSON.parse(readFileSync(join(here, name), "utf8"));
 const status = load("status.json");
 const verify = load("verify.json");
 const resourcesBase = load("resources.json");
+const trafficBase = load("traffic.json");
 const template = load("audit-record.json");
 // Hata biçimi gerçek sidecar'dan: internal/sidecar/error_test.go bu altın dosyayı üretir/denetler.
 // `message` sabit sınıf adı, gerçek sebep `data`'dadır.
@@ -185,6 +186,23 @@ function resourceUsage(params) {
 }
 
 /**
+ * Canlı trafik (K-180): gerçek yanıtın biçimi (traffic.json, Go üretir). Adresler
+ * yalnız istenince döner ve görülme anı şimdiye göredir; uygulama seçilirse liste
+ * ona iner.
+ */
+function traffic(params) {
+  const mine = (row) => !params.app_id || row.app_id === params.app_id;
+  const seen = Math.floor(Date.now() / 1000) - 4;
+  return {
+    ...trafficBase,
+    at_unix_ms: String(Date.now()),
+    pages: trafficBase.pages.filter(mine),
+    apps: trafficBase.apps.filter(mine),
+    visitors: params.include_visitors ? trafficBase.visitors.filter(mine).map((v) => ({ ...v, seen_unix: String(seen) })) : [],
+  };
+}
+
+/**
  * GitHub bağlantısı (K-167): hedef başına küçük bir durum makinesi. Yanıtların
  * biçimi gerçek protojson'dur (internal/sidecar/github_linux_test.go aynı alanları
  * gerçek gRPC'den doğrular). Sıra: bağlı değil -> (connect) -> bekliyor, bekliyor
@@ -268,6 +286,11 @@ rl.on("line", (line) => {
       if (params.target === "fake@noalarms") { reply(rpcFail("call", "rpc error: code = Unimplemented desc = unknown method GetResourceUsage for service kadran.v1.KadranService")); return; }
       if (flakyConnected.has(params.target)) { reply(rpcFail("call", FLAKY_MESSAGE)); return; }
       reply({ result: resourceUsage(params) });
+      return;
+    case "traffic":
+      if (params.target === "fake@noalarms") { reply(rpcFail("call", "rpc error: code = Unimplemented desc = unknown method GetTraffic for service kadran.v1.KadranService")); return; }
+      if (flakyConnected.has(params.target)) { reply(rpcFail("call", FLAKY_MESSAGE)); return; }
+      reply({ result: traffic(params) });
       return;
     case "audit.list":
       reply({ result: auditList(params) });

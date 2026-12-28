@@ -17,6 +17,7 @@ import "./styles/layout.css";
 import "./styles/screens.css";
 import "./styles/management.css";
 import "./styles/resources.css";
+import "./styles/traffic.css";
 import "./styles/applications.css";
 import "./styles/overview.css";
 import "./styles/search.css";

@@ -262,6 +262,7 @@ func run() error {
 	service, err := api.NewServer(api.ServerOptions{
 		Store: db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
 		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
+		Traffic: proxy,
 	})
 	if err != nil {
 		return err

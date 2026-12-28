@@ -4,17 +4,20 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"time"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
+	"github.com/erkanrzgc/kadran/internal/totp"
 )
 
 // deleteGrace, silmeden önce konteynere SIGTERM ile SIGKILL arasında
@@ -25,40 +28,11 @@ import (
 // aradaki fark yalnızca operatörün beklediği birkaç saniye.
 const deleteGrace = 10 * time.Second
 
-// DeleteApp, uygulamayı ve izlerini kaldırır — canlı sürümü yoksa.
+// DeleteApp, uygulamayı ve izlerini kaldırır.
 //
-// ── Sıra ────────────────────────────────────────────────────────────
-//
-//	canlılık kontrolü → veritabanı kontrolü → konteynerleri durdur+sil
-//	→ KAYITLARI sil
-//
-// Kayıtlar EN SONA bırakılıyor ve bu taşıyıcı bir karar: konteyner
-// adları `app_id`/`release_id`'den türüyor, yani veritabanı satırı o
-// konteynerlere ulaşmanın TEK yolu. Önce satırı silseydik ve konteyner
-// kaldırma yarıda kalsaydı, geriye kimsenin adını bilemediği çalışan
-// konteynerler kalırdı.
-//
-// Bu yüzden konteyner kaldırma başarısız olursa kayıtlar SİLİNMİYOR ve
-// hata dönüyor: komut yeniden çalıştırılabilir, ikinci deneme daha az
-// konteyner bulur ve tamamlar. Her adım "zaten yok"a dayanıklı —
-// `StopRelease` ve `RemoveRelease` sıfır etkilenende hata döndürmüyor,
-// sayı döndürüyor.
-//
-// ── Uzlaştırma neden YOK ────────────────────────────────────────────
-//
-// Ters vekil yapılandırması `ActiveDeployments`'tan üretiliyor. Canlı
-// sürümü olmayan bir uygulama orada zaten görünmüyor, yani silmeden
-// önce de sonra da yapılandırmada adı geçmiyor. Uzlaştırmak gereksiz
-// bir yazma olurdu — ve gereksiz değil, RİSKLİ: `Reconcile` bütün
-// yapılandırmayı sıfırdan kurup yüklüyor, yani sağlıklı uygulamaları da
-// yeniden yazıyor.
-//
-// ── Gözetmen neden karışmıyor ───────────────────────────────────────
-//
-// health.Supervisor yalnızca `ActiveDeployments`'ı izliyor. Canlı sürümü
-// olan bir uygulamayı silmeye çalışsaydık, konteynerleri durdurduğumuz
-// anda gözetmen onları ~6 saniyede geri getirir ve bizimle yarışırdı.
-// Canlılık kontrolü o yarışı BAŞLAMADAN bitiriyor.
+// Sıra: ucuz retler → kod → rota → konteynerler → kayıtlar. Retler kodu
+// harcamaz: kurtarma kodu tek kullanımlık. Rota kalkmadan uygulama canlı sayılır
+// ve yineleme yine kod ister; sonra düşen silme aynı komutla sürer.
 func (s *Server) DeleteApp(
 	ctx context.Context, req *kadranv1.DeleteAppRequest,
 ) (*kadranv1.DeleteAppResponse, error) {
@@ -73,52 +47,31 @@ func (s *Server) DeleteApp(
 	}
 	defer release()
 
-	// Tanim SILMEDEN ONCE okunuyor ve TUTULUYOR: kayit gidince hangi
-	// hacimlerin diskte kaldigini soyleyebilecek kimse kalmaz.
+	// Tanım silmeden önce okunuyor: kayıt gidince hangi hacimlerin diskte
+	// kaldığını söyleyebilecek kimse kalmaz.
 	app, err := s.store.GetApp(ctx, appID)
 	if err != nil {
 		_ = s.recordAction(ctx, action, tgt, params, auditFailure, "app not found")
 		return nil, appError(err)
 	}
-
-	// Canlılık BURADA da bakılıyor, deponun içinde de. Buradaki erken
-	// kontrol operatöre konteynerlere dokunulmadan net bir hata veriyor;
-	// depodaki kontrol ise değişmezi işlemin içinde koruyor (araya bir
-	// dağıtım girerse). İkisi aynı şeyi iki farklı sebeple yapıyor.
-	if live, err := s.store.ActiveDeployment(ctx, appID); err == nil {
-		params["live_release_id"] = live.ReleaseID
-		cause := fmt.Errorf(
-			"the app has a live release (%s) — deleting it would cut traffic. "+
-				"Deleting live apps will come with the TOTP gate",
-			live.ReleaseID)
-		// ⚠ `s.denied()` KULLANILMIYOR: o her zaman InvalidArgument
-		// döndürüyor ve burası bir argüman hatası DEĞİL. İstek kusursuz;
-		// izin vermeyen şey sistemin DURUMU. Aynı ayrım `appError`'da
-		// ErrNoDeployment için de yapılıyor.
-		//
-		// Fark pratik: InvalidArgument gören bir istemci isteği düzeltmeye
-		// çalışır, FailedPrecondition gören ise önce durumu değiştirmesi
-		// gerektiğini bilir — ki burada yapılacak şey tam olarak budur.
-		_ = s.recordAction(ctx, action, tgt, params, audit.OutcomeDenied, cause.Error())
-		return nil, status.Error(codes.FailedPrecondition, cause.Error())
-	} else if !errors.Is(err, store.ErrNoDeployment) {
-		// Only a confirmed absence of an active release permits deletion.
-		// A database/query failure leaves traffic ownership unknown.
-		return nil, s.completed(ctx, action, tgt, params, appError(err))
+	live, err := s.checkDeletable(ctx, appID, req.GetLive())
+	if live != "" {
+		params["live_release_id"] = live
 	}
-
-	// Veritabanı ListReplicas'ta görünmüyor, yani aşağıdaki kaldırma ona
-	// dokunmaz. Ama kayıtlar silinince ona ulaşan app_id de giderdi: çalışan,
-	// sahipsiz bir veritabanı kalırdı (K-171). Okunamıyorsa var olup olmadığı
-	// bilinmiyor; o da silmeye izin değildir.
-	service, command, err := s.attachedDatabase(ctx, appID)
+	if errors.Is(err, errDeleteRefused) {
+		_ = s.recordAction(ctx, action, tgt, params, audit.OutcomeDenied, err.Error())
+		return nil, status.Error(codes.FailedPrecondition, err.Error())
+	}
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, appError(err))
 	}
-	if service != "" {
-		cause := fmt.Errorf("the app has a %s — remove it first with: %s %s", service, command, appID)
-		_ = s.recordAction(ctx, action, tgt, params, audit.OutcomeDenied, cause.Error())
-		return nil, status.Error(codes.FailedPrecondition, cause.Error())
+	if err := s.proveDelete(ctx, live != ""); err != nil {
+		return nil, err
+	}
+	if live != "" {
+		if err := s.takeOffline(ctx, app); err != nil {
+			return nil, s.completed(ctx, action, tgt, params, err)
+		}
 	}
 
 	removed, err := s.removeContainers(ctx, appID)
@@ -142,6 +95,11 @@ func (s *Server) DeleteApp(
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, err)
 	}
+	// Gözetmen yalnız canlı uygulamalara bakıyor; silinenin açık alarmını kimse
+	// kapatmazdı. Alarm uygulamanın sırası tutulurken açılır: buradan sonra açılmaz.
+	if s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindHealExhausted+":"+appID)
+	}
 	params["releases_deleted"] = strconv.FormatUint(uint64(counts.Releases), 10)
 	params["deployments_deleted"] = strconv.FormatUint(uint64(counts.Deployments), 10)
 
@@ -155,6 +113,78 @@ func (s *Server) DeleteApp(
 		DeploymentsDeleted: counts.Deployments,
 		VolumesKept:        kept,
 	}, nil
+}
+
+// errDeleteRefused, sistemin durumu yüzünden reddedilen silme. İstek kusursuz
+// olduğu için kod InvalidArgument değil FailedPrecondition.
+var errDeleteRefused = errors.New("not deleted")
+
+const msgLiveNeedsTOTP = "deleting a live app needs a code from your authenticator app, and TOTP is off on this server: run kadran totp enable first"
+
+// checkDeletable, canlı sürümü (yoksa boş) döner ve silinemeyecek uygulamayı
+// errDeleteRefused ile reddeder. Okunamayan durum silmeye izin değildir.
+func (s *Server) checkDeletable(ctx context.Context, appID string, allowLive bool) (string, error) {
+	live := ""
+	switch dep, err := s.store.ActiveDeployment(ctx, appID); {
+	case err == nil:
+		live = dep.ReleaseID
+	case !errors.Is(err, store.ErrNoDeployment):
+		return "", err
+	}
+	if live != "" && !allowLive {
+		return live, fmt.Errorf("%w: the app has a live release (%s) and deleting it takes the site offline. "+
+			"To do that anyway: kadran app delete -live %s (upgrade kadran if it has no -live option)", errDeleteRefused, live, appID)
+	}
+	// Veritabanı ListReplicas'ta görünmüyor. Kayıtlar silinince ona ulaşan
+	// app_id de giderdi: çalışan, sahipsiz bir veritabanı kalırdı (K-171).
+	service, command, err := s.attachedDatabase(ctx, appID)
+	if err != nil {
+		return live, err
+	}
+	if service != "" {
+		return live, fmt.Errorf("%w: the app has a %s — remove it first with: %s %s", errDeleteRefused, service, command, appID)
+	}
+	return live, nil
+}
+
+// proveDelete, silmenin istediği taze kodu denetler: canlı uygulamada her
+// oturum seçeneğinde, ötekinde yalnız 7 günlük oturumda (K-177). TOTP kapalıyken
+// canlı uygulama silinemez (K-181).
+func (s *Server) proveDelete(ctx context.Context, live bool) error {
+	st, err := s.readTOTP(ctx)
+	if err != nil {
+		return err
+	}
+	if !st.Enabled() {
+		if live {
+			return status.Error(codes.FailedPrecondition, msgLiveNeedsTOTP)
+		}
+		return nil
+	}
+	// Uygulamanın sırası beklenirken oturum seçeneği değişmiş olabilir: kapıdan
+	// geçen jeton bu okumada artık geçersizdir.
+	caller, _ := callerFromContext(ctx)
+	if err := s.verifySession(ctx, caller.Identity, kadranv1.KadranService_DeleteApp_FullMethodName, st); err != nil {
+		return err
+	}
+	if !live && st.Policy == totp.PolicyEightHours {
+		return nil
+	}
+	return s.demandFreshCode(ctx, caller.Identity.Fingerprint, st)
+}
+
+// takeOffline, rotayı vekilden kaldırır, sonra canlı sürümü kapatır. Rota
+// dururken silinen konteyner, alan adını 502'ye düşürürdü.
+//
+// Alan adı boş kayıtta da vekile gidilir: `app update -domain ""` kaydı önce
+// yazar, vekile ulaşamadıysa eski rota hâlâ orada.
+func (s *Server) takeOffline(ctx context.Context, app store.App) error {
+	closeRelease := func(ctx context.Context) error { return s.store.ClearActiveRelease(ctx, app.ID) }
+	if err := s.reconciler.TakeOffline(ctx, app.ID, closeRelease); err != nil {
+		// Unavailable değil: masaüstü onu kopan bağlantı sayıp SSH'ı kapatıyor.
+		return status.Errorf(codes.Internal, "not deleted: %s could not be taken off the reverse proxy. Cause: %v", app.ID, err)
+	}
+	return nil
 }
 
 // attachedDatabase, uygulamanın Postgres'ini ya da Redis'ini ve onu kaldıran
@@ -198,22 +228,21 @@ func (s *Server) removeContainers(ctx context.Context, appID string) (uint32, er
 		return 0, fmt.Errorf("could not list containers: %w", err)
 	}
 
-	seen := map[string]struct{}{}
-	releases := make([]string, 0, len(reps))
+	replicas := map[string][]uint32{}
 	for _, r := range reps {
-		if _, ok := seen[r.ReleaseID]; ok {
-			continue
-		}
-		seen[r.ReleaseID] = struct{}{}
-		releases = append(releases, r.ReleaseID)
+		replicas[r.ReleaseID] = append(replicas[r.ReleaseID], r.Index)
 	}
-	// Sıra belirleyici olsun: aynı girdi aynı denetim kaydını üretmeli.
-	sort.Strings(releases)
 
 	var removed uint32
-	for _, relID := range releases {
-		if _, err := s.exec.StopRelease(ctx, appID, relID, deleteGrace); err != nil {
-			return removed, fmt.Errorf("could not stop release %s: %w", relID, err)
+	// Sıra belirleyici olsun: aynı girdi aynı denetim kaydını üretmeli.
+	for _, relID := range slices.Sorted(maps.Keys(replicas)) {
+		// Replikalar tek tek: executor çağrısının süresi TEK kapanmaya göre.
+		// StopRelease onları o süre içinde art arda durdururdu; kapanmaya
+		// direnen yedi replika çağrıyı yarıda bırakırdı.
+		for _, index := range replicas[relID] {
+			if _, err := s.exec.StopReplica(ctx, appID, relID, index, deleteGrace); err != nil {
+				return removed, fmt.Errorf("could not stop release %s: %w", relID, err)
+			}
 		}
 		n, err := s.exec.RemoveRelease(ctx, appID, relID)
 		if err != nil {

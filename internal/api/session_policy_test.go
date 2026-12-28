@@ -55,15 +55,17 @@ func (d *totpDuzenek) kodla(anahtar string, degerler ...string) context.Context 
 }
 
 func (d *totpDuzenek) sil(ctx context.Context) error {
-	_, err := d.istemci(yonetici).DeleteApp(ctx, &kadranv1.DeleteAppRequest{AppId: "yok"})
+	_, err := d.istemci(yonetici).DeleteDatabase(ctx, &kadranv1.DeleteDatabaseRequest{AppId: "yok"})
 	return err
 }
 
-// gectiMi: kapıdan geçen istek işleyiciye varır; uygulama olmadığı için orada
-// NotFound döner.
+// gectiMi: kapıdan geçen istek işleyiciye varır; sahte veritabanı işi başarılı
+// der.
 func gectiMi(t *testing.T, err error) {
 	t.Helper()
-	durumMesaj(t, err, codes.NotFound, "")
+	if err != nil {
+		t.Errorf("kapıdan geçmedi: %v", err)
+	}
 }
 
 func (d *totpDuzenek) listele(jeton string) error {
@@ -206,7 +208,7 @@ func TestEightHourSessionNeedsNoFreshCode(t *testing.T) {
 func TestUnknownPolicyAsksForFreshCode(t *testing.T) {
 	d := totpKur(t)
 	err := d.srv.checkFreshCode(context.Background(), yonetici.Fingerprint,
-		kadranv1.KadranService_DeleteApp_FullMethodName, store.TOTPState{Policy: "forever"})
+		kadranv1.KadranService_DeleteDatabase_FullMethodName, store.TOTPState{Policy: "forever"})
 	durumMesaj(t, err, codes.Unauthenticated, msgNeedsFreshCode)
 }
 
@@ -254,7 +256,6 @@ func TestEveryMethodIsClassified(t *testing.T) {
 
 func TestDangerousMethods(t *testing.T) {
 	want := []string{
-		kadranv1.KadranService_DeleteApp_FullMethodName,
 		kadranv1.KadranService_DeleteDatabase_FullMethodName,
 		kadranv1.KadranService_RestoreDatabase_FullMethodName,
 		kadranv1.KadranService_UpgradeDatabase_FullMethodName,

@@ -1,0 +1,35 @@
+{
+  "match": [
+    {
+      "host": [
+        "a.example.com"
+      ]
+    }
+  ],
+  "handle": [
+    {
+      "handler": "kadran_traffic",
+      "key": "0123456789abcdef0123456789abcdef"
+    },
+    {
+      "handler": "encode",
+      "encodings": {
+        "gzip": {},
+        "zstd": {}
+      },
+      "prefer": [
+        "zstd",
+        "gzip"
+      ]
+    },
+    {
+      "handler": "reverse_proxy",
+      "upstreams": [
+        {
+          "dial": "172.18.0.2:80"
+        }
+      ]
+    }
+  ],
+  "terminal": true
+}

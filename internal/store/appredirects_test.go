@@ -304,6 +304,14 @@ func TestActiveDeploymentsCarryNames(t *testing.T) {
 	if err != nil {
 		t.Fatalf("tek dağıtım okunamadı: %v", err)
 	}
+	// Trafik anahtarı iki yerde de aynı andan türer (K-180).
+	app, err := s.GetApp(ctx, "site")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if app.CreatedAt.IsZero() || !deps[0].AppCreatedAt.Equal(app.CreatedAt) || !one.AppCreatedAt.Equal(app.CreatedAt) {
+		t.Errorf("oluşturulma anı: uygulama %v, dağıtım %v ve %v", app.CreatedAt, deps[0].AppCreatedAt, one.AppCreatedAt)
+	}
 	if !one.WWW || !reflect.DeepEqual(one.Redirects, []string{"old.example.org"}) {
 		t.Errorf("tek dağıtım adları: WWW=%v Redirects=%v", one.WWW, one.Redirects)
 	}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { TrafficScreen, type TrafficFocus } from "./screens/TrafficScreen.tsx";
 import { VercelScreen } from "./screens/VercelScreen.tsx";
 import { DatabasesScreen } from "./screens/DatabasesScreen.tsx";
 import { bridge, type Profile } from "./bridge.ts";
@@ -15,7 +16,7 @@ import { useT } from "./i18n/I18nProvider.tsx";
 import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
-import { bump, isLoginLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { bump, isLoginLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useApplications } from "./hooks/useApplications.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
@@ -222,6 +223,7 @@ export function App() {
   const { installed, check: checkPlatforms } = usePlatforms();
   /** Başka bir sayfadan seçilen uygulama; Applications o satırla açılır. */
   const [focusApp, setFocusApp] = useState<{ key: string; pick: number } | null>(null);
+  const [focusTraffic, setFocusTraffic] = useState<(TrafficFocus & { pick: number }) | null>(null);
   const [platformTabs, setPlatformTabs] = useState<Platform[]>([]);
   const openPlatform = (platform: Platform) => {
     setDialog(null);
@@ -235,6 +237,7 @@ export function App() {
   // Hazırlanan bir komut konsolda bitince o sunucununki artar: verisi yeniden okunur.
   const [consoleRevisions, setConsoleRevisions] = useState<Record<string, number>>({});
   const [signInRevisions, setSignInRevisions] = useState<Record<string, number>>({});
+  const [sessionRevisions, setSessionRevisions] = useState<Record<string, number>>({});
   // Ayrı sayaç: uygulama sayfasındaki yarım form başka bir komut bitince silinmesin.
   const [deletedRevisions, setDeletedRevisions] = useState<Record<string, number>>({});
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
@@ -254,6 +257,7 @@ export function App() {
     onFinish: (line, name, exit, prepared) => {
       if (prepared) setConsoleRevisions((all) => bump(all, name));
       if (isSignInLine(line)) setSignInRevisions((all) => bump(all, name));
+      if (isSessionLine(line)) setSessionRevisions((all) => bump(all, name));
       if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevisions((all) => bump(all, name));
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.
       if (exit !== 0 || !isLoginLine(line)) return;
@@ -335,6 +339,7 @@ export function App() {
   const databases = [...inventory.servers.values()].reduce((sum, s) => sum + s.links.length, 0);
   // Her seçim yeni bir sayı alır: sayfa açıkken başka sunucudaki aynı adlı uygulama da seçilir.
   const openApp = (key: string) => { setFocusApp((last) => ({ key, pick: (last?.pick ?? 0) + 1 })); navigate("apps"); };
+  const openTraffic = (target: string, app: string) => { setFocusTraffic((last) => ({ target, app, pick: (last?.pick ?? 0) + 1 })); navigate("traffic"); };
   const go = (to: Destination) => (to.to === "app" ? openApp(to.key) : to.to === "login" ? onLogin(to.name) : void openServer(to.target, to.view));
   const openFound = (found: SearchTarget) => {
     setSearching(false);
@@ -374,13 +379,15 @@ export function App() {
               ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} onSettings={requestApp} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
+                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} onSettings={requestApp} onTraffic={openTraffic} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
                 <VercelScreen />
               ) : view === "railway" ? (
                 <RailwayScreen />
+              ) : view === "traffic" ? (
+                <TrafficScreen key={focusTraffic?.pick ?? 0} focus={focusTraffic} profiles={profiles} cards={cards} sessions={sessionRevisions} onLogin={onLogin} onServers={listProps.onServers} />
               ) : view === "alarms" ? (
                 <FleetAlarms {...listProps} />
               ) : view === "audit" ? (

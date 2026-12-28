@@ -51,6 +51,8 @@ type Appearance struct {
 	ConsoleHeight int  `json:"consoleHeight"`
 	// Notifications, yeni alarmda Windows bildirimi (K-179).
 	Notifications bool `json:"notifications"`
+	// VisitorIPs, Traffic sayfasında ziyaretçi adresleri istenir ve gösterilir (K-180).
+	VisitorIPs bool `json:"visitorIps"`
 }
 
 // Defaults, varsayılan ayarlar: İngilizce, açık tema, gömülü yazı tipleri.
@@ -65,6 +67,7 @@ func Defaults() Appearance {
 		ConsoleOpen:   false,
 		ConsoleHeight: DefaultConsoleHeight,
 		Notifications: true,
+		VisitorIPs:    true,
 	}
 }
 
@@ -143,5 +146,6 @@ func Sanitize(raw json.RawMessage) Appearance {
 		ConsoleHeight: clampConsoleHeight(o["consoleHeight"]),
 		// Alanı olmayan eski dosyada açık: yalnız açık bir "false" kapatır.
 		Notifications: o["notifications"] != false,
+		VisitorIPs:    o["visitorIps"] != false,
 	}
 }

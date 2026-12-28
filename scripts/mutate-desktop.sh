@@ -103,6 +103,9 @@ FILES=(
     src/renderer/lib/overview.ts
     src/renderer/lib/search.ts
     src/renderer/lib/updates.ts
+    src/renderer/lib/traffic.ts
+    src/renderer/lib/traffic-poll.ts
+    src/renderer/lib/management.ts
     src/renderer/components/settings/UpdateSettings.tsx
 )
 BAKDIR=$(mktemp -d)
@@ -208,7 +211,7 @@ mutate_in src/renderer/styles/layout.css "kapat düğmesi köşeden içeride (bo
 
 echo "== Tema geçişi =="
 mutate_in src/renderer/lib/theme-switch.ts "tema kaydı bekliyor (cam arayüzden geç döner)" \
-    "s=s.replace('return next.theme !== prev.theme ? 0 : SAVE_DELAY_MS;','return SAVE_DELAY_MS;',1)"
+    "s=s.replace('next.theme !== prev.theme || ','',1)"
 mutate_in src/renderer/lib/theme-switch.ts "geçişte animasyonlar kapanmıyor (ekran parça parça döner)" \
     "s=s.replace('  root.classList.add(SWITCHING_CLASS);\n','',1)"
 mutate_in src/renderer/lib/theme-switch.ts "animasyonlar hiç geri açılmıyor" \
@@ -734,6 +737,51 @@ mutate_in src/renderer/lib/updates.ts "tipografik tırnaklı ad kabukta bölün�
     "s=s.replace('value.replace(/[\\'‘’‚‛]/g, \"\$&\$&\")','value.replaceAll(\"\\'\", \"\\'\\'\")',1)"
 mutate_in src/renderer/lib/updates.ts "yönetici hedefi yokken -s öneriliyor" \
     "s=s.replace('return hasAdmin ?','return name ?',1)"
+
+echo "== Canlı trafik (K-180) =="
+mutate_in src/renderer/lib/traffic.ts "bozuk sayı 0 gösteriliyor" \
+    "s=s.replace('value >= 0) return value;\\n  throw new Error(INVALID);','value >= 0) return value;\\n  return 0;',1)"
+mutate_in src/renderer/lib/traffic.ts "yön değiştiren karakterli yol satırı başka gösteriyor" \
+    "s=s.replace(' && !/[\\\\p{C}\\\\p{Zl}\\\\p{Zp}]/u.test(s)','',1)"
+mutate_in src/renderer/lib/traffic.ts "istek yokken hata oranı %0 yazıyor" \
+    "s=s.replace('(serverErrors / total) * 100 : null','(serverErrors / total) * 100 : 0',1)"
+mutate_in src/renderer/lib/traffic.ts "ölçülmemiş süre 0 ms görünüyor" \
+    "s=s.replace('averageUs: t.timed > 0 ? t.averageUs : null','averageUs: t.averageUs',1)"
+mutate_in src/renderer/lib/traffic.ts "eski sunucuda yükseltin yerine hata yazıyor" \
+    "s=s.replace('return \"unsupported\";','return \"failed\";',1)"
+mutate_in src/renderer/lib/traffic.ts "oturum bitince sayılar ekranda kalıyor" \
+    "s=s.replace('state === \"failed\" && view.readAt !== null','view.readAt !== null',1)"
+mutate_in src/renderer/lib/traffic.ts "okuma düşünce adresler ekranda kalıyor" \
+    "s=s.replace('...trafficView.hide(view), state','...view, state',1)"
+mutate_in src/renderer/lib/traffic-poll.ts "pencere gizlenince yoldaki yanıt adresleri geri getiriyor" \
+    "s=s.replace('forget() {\\n      turn += 1;','forget() {',1)"
+mutate_in src/renderer/lib/traffic-poll.ts "pencere gizlenince adresler silinmiyor" \
+    "s=s.replace('      apply(trafficView.hide);\\n','',1)"
+mutate_in src/renderer/lib/traffic-poll.ts "kapanan sayfaya yanıt yazılıyor" \
+    "s=s.replace('stop() {\\n      turn += 1;','stop() {',1)"
+mutate_in src/renderer/lib/traffic-poll.ts "oturum istenirken sormayı sürdürüyor" \
+    "s=s.replace('if (failure !== \"failed\") stopped = true;','',1)"
+mutate_in src/renderer/lib/traffic-poll.ts "eski istek yenisinin kilidini açıyor" \
+    "s=s.replace('if (mine === turn) busy = false;','busy = false;',1)"
+mutate_in src/renderer/lib/theme-switch.ts "adresleri gizlemek geç kaydediliyor" \
+    "s=s.replace(' || next.visitorIps !== prev.visitorIps','',1)"
+mutate_in src/renderer/lib/theme-switch.ts "görünümü sıfırlamak gizlenen adresleri açıyor" \
+    "s=s.replace(', visitorIps: current.visitorIps','',1)"
+mutate_in src/renderer/lib/consoleTarget.ts "çıkış yapılınca trafik sayfası yenilenmiyor" \
+    "s=s.replace(' || words[0] === \"logout\"','',1)"
+mutate_in src/renderer/lib/consoleTarget.ts "tırnaklı çıkış trafik sayfasını yenilemiyor" \
+    "s=s.replace('line.replace(/[\"\']/g, \"\")','line',1)"
+mutate_in src/renderer/lib/management.ts "yayındaki uygulama düz onayla siliniyor" \
+    "s=s.replace('=== \"\" ? \"dialog\" : \"console\"','=== \"\" ? \"dialog\" : \"dialog\"',1)"
+mutate_in src/renderer/lib/traffic.ts "dakikalar önceki sayılar ekranda kalıyor" \
+    "s=s.replace('now - view.readAt <= STALE_MS','now >= view.readAt',1)"
+mutate_in src/renderer/lib/traffic.ts "gizlenen adresler ekrandan silinmiyor" \
+    "s=s.replace('visitors: [] }','visitors: view.traffic.visitors }',1)"
+
+mutate_go internal/appearance/appearance.go "kapatılan ziyaretçi adresleri yeniden açılıyor" \
+    "s=s.replace('o[\"visitorIps\"] != false','o[\"visitorIps\"] != \"\"',1)"
+mutate_go internal/bridge/bridge.go "gizliyken de adres isteniyor" \
+    "s=s.replace('\"include_visitors\": includeVisitors','\"include_visitors\": includeVisitors || true',1)"
 
 echo "== Düğmeler (K-179) =="
 mutate_in src/renderer/components/settings/UpdateSettings.tsx "adsız düğme test edilmeden giriyor" \

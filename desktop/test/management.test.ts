@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { canDeleteApp, confirmationMatches, createRequestScope, draftToSpec, editableUpdate, newAppDraft, specToDraft, validateAppDraft } from "../src/renderer/lib/management.ts";
+import { confirmationMatches, createRequestScope, deletePath, draftToSpec, editableUpdate, newAppDraft, specToDraft, validateAppDraft } from "../src/renderer/lib/management.ts";
 
 function validDraft() {
   return { ...newAppDraft(), appId: "hello", gitOwner: "team", gitRepo: "site" };
@@ -67,12 +67,12 @@ test("redacted environment names remain unchanged until explicit replacement or 
   assert.equal(validateAppDraft({ ...draft, envText: "MODE=", envRemoveText: "MODE" }), "form.invalid_env_remove");
 });
 
-test("destructive confirmation is exact and unknown/live release prevents deletion", () => {
+test("destructive confirmation is exact; a live app is deleted from the console and an unknown one from nowhere", () => {
   assert.equal(confirmationMatches("hello", "hello"), true);
   assert.equal(confirmationMatches("hello", " Hello "), false);
-  assert.equal(canDeleteApp({ active_release_id: "" }), true);
-  assert.equal(canDeleteApp({ active_release_id: "r3" }), false);
-  assert.equal(canDeleteApp({}), false);
+  assert.equal(deletePath({ active_release_id: "" }), "dialog");
+  assert.equal(deletePath({ active_release_id: "r3" }), "console");
+  assert.equal(deletePath({}), "unknown");
 });
 
 test("request scope discards old-server responses and errors without reporting success", async () => {

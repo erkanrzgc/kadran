@@ -6,6 +6,7 @@ import { EmptyState } from "../components/EmptyState.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { OperationDialog, type AppAction } from "../components/OperationDialog.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
+import { useConsoleCommand } from "../hooks/useConsoleCommand.ts";
 import { useManagementOperation } from "../hooks/useManagementOperation.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { logsBody } from "../lib/logs-view.ts";
@@ -13,7 +14,7 @@ import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { isCancelled } from "../../shared/management.ts";
 import { formatTime } from "../lib/format.ts";
 import type { Params } from "../lib/i18n.ts";
-import { canDeleteApp, draftToSpec, editableUpdate, type AppDraft } from "../lib/management.ts";
+import { deletePath, draftToSpec, editableUpdate, type AppDraft } from "../lib/management.ts";
 import type { AppDeletePayload } from "../lib/types.ts";
 
 type Tab = "deployments" | "logs" | "configuration";
@@ -79,6 +80,7 @@ function AppDetail({ target, appId, start, onBack, onDeleted }: { target: string
   const load = useCallback(() => bridge.appGet(target, appId), [target, appId]);
   const query = useManagementQuery(load);
   const operation = useManagementOperation();
+  const toConsole = useConsoleCommand();
   const spec = query.data?.app?.spec;
   const active = query.data?.active_release_id;
   // Yerel kutuda vazgeçilince modal kapanır; "vazgeçildi" iletisi ekranda kalır.
@@ -101,7 +103,7 @@ function AppDetail({ target, appId, start, onBack, onDeleted }: { target: string
       if (!result) return;
       setMessage({ key: "operation.rolled_back", params: { from: result.from_release_id, to: result.to_release_id }, detail: result.recreated ? t("operation.recreated") : undefined });
     } else {
-      if (!canDeleteApp(query.data)) return;
+      if (deletePath(query.data) !== "dialog") return;
       const result = await operation.run(() => bridge.appDelete(target, appId, confirmation), closeDialog, `app delete ${appId}`);
       if (!result) return;
       onDeleted(result);
@@ -138,7 +140,7 @@ function AppDetail({ target, appId, start, onBack, onDeleted }: { target: string
         <div className="app-content">{tab === "deployments" ? <section className="panel"><div className="panel-head"><h2 className="section-title">{t("apps.history")}</h2><RefreshButton disabled={operation.pending} onClick={() => void query.reload()} testId="app-detail-refresh" /></div><div className="well"><p className="scope-note" style={{ marginTop: 0 }}>{t("apps.build_status_note")}</p><div className="release-list">
           {query.data.releases.length === 0 ? <p className="meta">{t("apps.no_releases")}</p> : null}
           {query.data.releases.map((release) => <details className="release-row" key={release.release_id} data-testid={`release-${release.release_id}`}><summary><span className="mono">{release.release_id}</span><span className="release-commit mono">{release.commit_sha.slice(0, 12)}</span><span className={`badge is-${release.status === "RELEASE_STATUS_FAILED" ? "bad" : release.status === "RELEASE_STATUS_BUILT" ? "ok" : "warn"}`}>{t(`release.${release.status}`)}</span>{active === release.release_id ? <span className="pill is-ok">{t("apps.live")}</span> : null}</summary><dl className="rows"><div className="row"><dt>{t("release.commit")}</dt><dd className="mono">{release.commit_sha}</dd></div><div className="row"><dt>{t("release.image")}</dt><dd className="mono">{release.image_id || t("release.no_image")}</dd></div><div className="row"><dt>{t("release.started")}</dt><dd>{formatTime(release.started_at, language)}</dd></div><div className="row"><dt>{t("release.finished")}</dt><dd>{formatTime(release.finished_at, language)}</dd></div><div className="row"><dt>{t("release.detail")}</dt><dd className="operation-message">{release.detail || "—"}</dd></div></dl></details>)}
-        </div></div></section> : tab === "logs" ? <AppLogs target={target} appId={appId} /> : <section className="panel"><div className="panel-head"><h2 className="section-title">{t("apps.tab_configuration")}</h2></div><div className="well"><AppForm original={spec} pending={operation.pending} error={operation.error} onSave={(draft) => void update(draft)} /><div className="danger-zone"><h3>{t("apps.delete_title")}</h3><p className="scope-note">{active === undefined ? t("apps.delete_unknown") : active ? t("apps.delete_live") : t("apps.delete_scope")}</p><button type="button" className="btn btn-danger" disabled={!canDeleteApp(query.data) || operation.pending} onClick={() => { operation.clearError(); setAction("delete"); }} data-testid="app-delete"><LineIcon name="trash" />{t("action.delete")}</button></div></div></section>}</div>
+        </div></div></section> : tab === "logs" ? <AppLogs target={target} appId={appId} /> : <section className="panel"><div className="panel-head"><h2 className="section-title">{t("apps.tab_configuration")}</h2></div><div className="well"><AppForm original={spec} pending={operation.pending} error={operation.error} onSave={(draft) => void update(draft)} /><div className="danger-zone"><h3>{t("apps.delete_title")}</h3><p className="scope-note">{active === undefined ? t("apps.delete_unknown") : active ? t("apps.delete_live") : t("apps.delete_scope")}</p><button type="button" className="btn btn-danger" disabled={deletePath(query.data) === "unknown" || operation.pending} onClick={() => { operation.clearError(); if (active) toConsole(`app delete -live ${appId}`); else setAction("delete"); }} data-testid="app-delete"><LineIcon name="trash" />{t("action.delete")}</button></div></div></section>}</div>
         </div>
       </> : null}
       {action && spec ? <OperationDialog action={action} appId={appId} branch={spec.git_branch} pending={operation.pending} error={operation.error} onConfirm={(ref, confirmation) => void execute(ref, confirmation)} onClose={() => setAction(null)} /> : null}

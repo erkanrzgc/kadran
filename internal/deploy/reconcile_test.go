@@ -40,6 +40,7 @@ type fakeProxy struct {
 	// live, Current'ın döndürdüğü canlı yapılandırma (Repair testleri).
 	live       *proxydrv.Config
 	currentErr error
+	loadErr    error
 }
 
 func (f *fakeProxy) Current(context.Context) (*proxydrv.Config, error) {
@@ -51,6 +52,9 @@ func (f *fakeProxy) Current(context.Context) (*proxydrv.Config, error) {
 
 func (f *fakeProxy) Load(_ context.Context, cfg *proxydrv.Config) error {
 	f.calls++
+	if f.loadErr != nil {
+		return f.loadErr
+	}
 	f.loaded = cfg
 	return nil
 }
@@ -416,5 +420,77 @@ func TestInvalidDomainAppIsSkippedNotFatal(t *testing.T) {
 		if res.Skipped[id] == "" {
 			t.Errorf("%s atlandı olarak raporlanmadı: %v", id, res.Skipped)
 		}
+	}
+}
+
+// ── Uygulamayı yayından kaldırma (K-181) ─────────────────────────────
+
+func ikiCanli() (fakeDeployments, fakeReplicas) {
+	return fakeDeployments{
+			{AppID: "blog", ReleaseID: "r1", Domain: "blog.example.com", WWW: true, ContainerPort: 8080, Replicas: 1},
+			{AppID: "komsu", ReleaseID: "r1", Domain: "komsu.example.com", ContainerPort: 8080, Replicas: 1},
+		}, fakeReplicas{byApp: map[string][]execclient.Replica{
+			"blog": {running("blog", "r1", 0, "172.18.0.2")}, "komsu": {running("komsu", "r1", 0, "172.18.0.3")},
+		}}
+}
+
+func TestTakeOfflineRemovesOnlyThatRouteBeforeClosing(t *testing.T) {
+	d, r := ikiCanli()
+	p := &fakeProxy{}
+	rc := mustReconciler(t, d, r, p)
+	if _, err := rc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := hosts(t, p.loaded); len(got["blog.example.com"]) == 0 {
+		t.Fatalf("başlangıçta rota yok: %v", got)
+	}
+	kapandi := false
+	if err := rc.TakeOffline(t.Context(), "blog", func(context.Context) error {
+		kapandi = true
+		got := hosts(t, p.loaded)
+		for ad := range got {
+			if strings.Contains(ad, "blog") {
+				t.Errorf("kayıt kapanırken rota duruyor: %v", got)
+			}
+		}
+		if len(got["komsu.example.com"]) != 1 {
+			t.Errorf("komşunun rotası gitti: %v", got)
+		}
+		if len(rc.gate) != 1 {
+			t.Error("kilit bırakılmış: araya giren onarım rotayı geri koyardı")
+		}
+		return nil
+	}); err != nil || !kapandi {
+		t.Fatalf("kaldırılamadı: %v", err)
+	}
+}
+
+// Sağlıksız uygulamanın canlı rotası normalde taşınır; yayından kaldırılırken
+// taşınmaz.
+func TestTakeOfflineDropsTheRouteOfASickApp(t *testing.T) {
+	d, r := ikiCanli()
+	p := &fakeProxy{}
+	if _, err := mustReconciler(t, d, r, p).Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p.live = p.loaded
+	r.byApp["blog"] = nil
+	if err := mustReconciler(t, d, r, p).TakeOffline(t.Context(), "blog", func(context.Context) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if got := hosts(t, p.loaded); len(got["blog.example.com"]) != 0 {
+		t.Errorf("hasta uygulamanın rotası duruyor: %v", got)
+	}
+}
+
+func TestTakeOfflineKeepsTheReleaseWhenTheProxyFails(t *testing.T) {
+	d, r := ikiCanli()
+	p := &fakeProxy{loadErr: errors.New("connection refused")}
+	err := mustReconciler(t, d, r, p).TakeOffline(t.Context(), "blog", func(context.Context) error {
+		t.Error("rota dururken kayıt kapandı")
+		return nil
+	})
+	if err == nil {
+		t.Error("vekil hatası yutuldu")
 	}
 }

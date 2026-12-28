@@ -39,18 +39,28 @@ export function setRunning(t: ConsoleTarget, running: boolean): ConsoleTarget {
   return running ? (t.running ? t : { ...t, running: true }) : nextTarget(t, { kind: "done" });
 }
 
+/** Satırın sözcükleri, `kadran` ön eki olmadan. Konsol tırnaklı yazılanı da aynı komut sayar (line.go). */
+function commandWords(line: string): string[] {
+  const words = line.replace(/["']/g, "").trim().split(/\s+/);
+  return words[0] === "kadran" ? words.slice(1) : words;
+}
+
 /** Satır `login` mi (yalnız görünüm: başarıdan sonra GUI yeniden bağlanmayı dener). */
 export function isLoginLine(line: string): boolean {
-  const words = line.trim().split(/\s+/);
-  if (words[0] === "kadran") words.shift();
+  const words = commandWords(line);
   return words[0] === "login";
 }
 
 /** Satır giriş ayarını değiştirebilir mi: elle yazılsa da Sign-in kartı yeniden okunur. */
 export function isSignInLine(line: string): boolean {
-  const words = line.trim().split(/\s+/);
-  if (words[0] === "kadran") words.shift();
+  const words = commandWords(line);
   return (words[0] === "session" && words[1] === "policy") || (words[0] === "totp" && ["enable", "disable", "reset"].includes(words[1] ?? ""));
+}
+
+/** Satır oturumu açıp kapatabilir mi: canlı trafik baştan okunur. */
+export function isSessionLine(line: string): boolean {
+  const words = commandWords(line);
+  return words[0] === "login" || words[0] === "logout" || isSignInLine(line);
 }
 
 /** Sunucu başına sayaç: bir sunucuda biten komut öbürünün yarım formunu silmesin. */

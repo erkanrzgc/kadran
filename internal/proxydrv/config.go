@@ -55,7 +55,41 @@ type Logging struct {
 }
 
 type LogConfig struct {
-	Level string `json:"level,omitempty"`
+	Level   string      `json:"level,omitempty"`
+	Encoder *LogEncoder `json:"encoder,omitempty"`
+}
+
+// LogEncoder, günlük satırının biçimi. Kullanılan tek değer defaultLogging'dir.
+type LogEncoder struct {
+	Format string               `json:"format"`
+	Wrap   *LogEncoder          `json:"wrap,omitempty"`
+	Fields map[string]LogFilter `json:"fields,omitempty"`
+}
+
+type LogFilter struct {
+	Filter string `json:"filter"`
+}
+
+// defaultLogging, Caddy'nin tek günlük ayarı.
+//
+// Uygulamaya ulaşılamayınca Caddy hata satırına isteğin TAMAMINI ekler:
+// ziyaretçinin adresi, sorgu metniyle birlikte yol ve başlıklar. O alan ve
+// sertifika doğrulama isteğinin yolu ile tarayıcısı silinir. Adresler iletinin
+// içinde de geçebildiği için "kadran" biçimi (build/caddy/privatelog) satırın
+// bütününden siler. Hatanın kendisi (hangi arka uç, neden) kalır. Gerçek Caddy
+// ile sınanır: build/caddy/privacy_test.go.
+//
+// Açılış dosyası (deploy/caddy/config.json) aynı değeri taşır; taşımasaydı
+// SafeRoutes ilk okumayı reddederdi.
+func defaultLogging() *Logging {
+	return &Logging{Logs: map[string]LogConfig{"default": {
+		Level: "INFO",
+		Encoder: &LogEncoder{
+			Format: "filter",
+			Wrap:   &LogEncoder{Format: "kadran"},
+			Fields: map[string]LogFilter{"request": {Filter: "delete"}, "uri": {Filter: "delete"}, "user_agent": {Filter: "delete"}},
+		},
+	}}}
 }
 
 type Apps struct {
@@ -121,6 +155,9 @@ type Handler struct {
 	// reddeder ve o an canlı olan bütün rotalar düşer.
 	Encodings map[string]struct{} `json:"encodings,omitempty"`
 	Prefer    []string            `json:"prefer,omitempty"`
+
+	// kadran_traffic
+	Key string `json:"key,omitempty"`
 }
 
 // Upstream, vekilin bağlanacağı arka uçtur.
@@ -164,6 +201,9 @@ type AppRoute struct {
 	AppID     string
 	Domain    string
 	Upstreams []Upstream
+	// Traffic, uygulamanın trafik sayaçlarının anahtarı (TrafficKey). Boşsa
+	// sayılmaz.
+	Traffic string
 	// Redirects, bu rotanın Domain alanına 308 ile yönlenen adlardır (verilen
 	// sırayla). Her ad geçerli bir alan adı olmalı ve hiçbir domaine ya da
 	// başka bir yönlendirmeye eşit olmamalı; aksi hâlde BuildConfig hata verir.
@@ -224,10 +264,8 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 	}
 
 	cfg := &Config{
-		Admin: opts.Admin,
-		Logging: &Logging{
-			Logs: map[string]LogConfig{"default": {Level: "INFO"}},
-		},
+		Admin:   opts.Admin,
+		Logging: defaultLogging(),
 	}
 	if len(opts.Routes) == 0 {
 		return cfg, nil
@@ -238,6 +276,7 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 
 	out := make([]Route, 0, len(routes))
 	seen := make(map[string]string, len(routes))
+	counted := make(map[string]string, len(routes))
 	for _, r := range routes {
 		if r.Domain == "" {
 			// Alan adı olmayan uygulama geçerli — yalnızca iç ağdan
@@ -256,15 +295,27 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 				"no upstream for %s — a route that sends traffic nowhere "+
 					"would silently turn the app into a 502", r.AppID)
 		}
+		var handle []Handler
+		if r.Traffic != "" {
+			if !validTrafficKey(r.Traffic) {
+				return nil, fmt.Errorf("invalid traffic key for %q", r.Domain)
+			}
+			if prev, dup := counted[r.Traffic]; dup {
+				return nil, fmt.Errorf("traffic key of %q is already used by %q", r.Domain, prev)
+			}
+			counted[r.Traffic] = r.Domain
+			// En önde: ziyaretçinin gördüğü son hâli sayar.
+			handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic})
+		}
 		out = append(out, Route{
 			Match: []Match{{Host: []string{r.Domain}}},
-			Handle: []Handler{
+			Handle: append(handle,
 				// ⚠ SIRA TAŞIYICI: encode, reverse_proxy'den ÖNCE.
 				// Sonra gelseydi hiç çalışmazdı — vekil yanıtı çoktan
 				// yazmış olurdu.
 				encodeHandler(),
-				{Handler: "reverse_proxy", Upstreams: r.Upstreams},
-			},
+				Handler{Handler: "reverse_proxy", Upstreams: r.Upstreams},
+			),
 			Terminal: true,
 		})
 	}

@@ -36,6 +36,14 @@ func (f *fakeReconciler) Reconcile(context.Context) (deploy.Result, error) {
 	return f.result, f.err
 }
 
+func (f *fakeReconciler) TakeOffline(ctx context.Context, _ string, closeRelease func(context.Context) error) error {
+	f.calls++
+	if f.err != nil {
+		return f.err
+	}
+	return closeRelease(ctx)
+}
+
 func newUpdateServer(t *testing.T, rec *fakeReconciler) (*Server, *store.Store) {
 	t.Helper()
 

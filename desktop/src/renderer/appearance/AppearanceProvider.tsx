@@ -7,7 +7,7 @@ import { errorText } from "../lib/errors.ts";
 import { listLocalFonts, registerFamily } from "../lib/font-loader.ts";
 import { resolveStack } from "../lib/font-stack.ts";
 import { groupFaces, strongerWeight, type Face } from "../lib/fonts.ts";
-import { saveDelay, switchTheme } from "../lib/theme-switch.ts";
+import { resetLook, saveDelay, switchTheme } from "../lib/theme-switch.ts";
 import { useToast } from "../toast/ToastProvider.tsx";
 
 /** Kararlı boş liste: efekt bağımlılığı her çizimde değişmesin. */
@@ -119,12 +119,15 @@ export function AppearanceProvider({ initial, children }: { initial: AppearanceB
     (patch: Partial<Appearance>) => {
       const next: Appearance = { ...latest.current, ...patch };
       const delay = saveDelay(latest.current, next);
+      const sameTheme = next.theme === latest.current.theme;
       latest.current = next;
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
-      if (delay > 0) {
+      if (sameTheme) {
+        // Bekletilmez: gizlenen ziyaretçi adresleri tıklandığı anda kalkmalı.
         setAppearance(next);
-        timer.current = setTimeout(() => save(next), delay);
+        if (delay > 0) timer.current = setTimeout(() => save(next), delay);
+        else save(next);
         return;
       }
       // Tema: panel camdan geç dönüyordu, çünkü renkler ancak arayüzün tamamı
@@ -138,8 +141,7 @@ export function AppearanceProvider({ initial, children }: { initial: AppearanceB
     [save],
   );
 
-  // Sıfırlama görünüm içindir; kapatılmış bildirimleri geri açmaz.
-  const reset = useCallback(() => update({ ...initial.defaults, notifications: latest.current.notifications }), [update, initial.defaults]);
+  const reset = useCallback(() => update(resetLook(initial.defaults, latest.current)), [update, initial.defaults]);
 
   const value = useMemo<AppearanceApi>(
     () => ({ appearance, defaults: initial.defaults, theme, glassAvailable: initial.material !== "none", families, fontsListed, update, reset }),

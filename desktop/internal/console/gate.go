@@ -302,11 +302,15 @@ func firstOf(values []string) string {
 	return values[0]
 }
 
-// effectKey, komut yolunun etki anahtarı; prune'ın dry-run kipi ayrı.
+// effectKey, komut yolunun etki anahtarı; prune'ın dry-run ve app delete'in
+// live kipi ayrı.
 func effectKey(inv cli.Invocation) string {
 	key := strings.Join(inv.Path, " ")
 	if key == "prune" && inv.Class == cli.ClassChange {
 		return "prune -dry-run"
+	}
+	if key == "app delete" && flagOn(inv.Flags["live"]) {
+		return "app delete -live"
 	}
 	return key
 }

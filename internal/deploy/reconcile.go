@@ -150,8 +150,30 @@ func (rc *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 	defer rc.release()
+	return rc.apply(ctx, "")
+}
 
-	p, err := rc.plan(ctx)
+// TakeOffline, uygulamanın rotasını kaldırır; canlı vekil bunu doğrulayınca
+// closeRelease'i çağırır (K-181). İkisi aynı kilit altında: arada koşan Repair,
+// kayıtta hâlâ canlı görünen uygulamanın rotasını geri koyardı.
+//
+// Rota kalkmazsa closeRelease çağrılmaz ve uygulama canlı sayılmaya devam eder.
+// closeRelease düşerse kayıt yine canlı der ve sonraki Repair rotayı geri koyar.
+func (rc *Reconciler) TakeOffline(ctx context.Context, appID string, closeRelease func(context.Context) error) error {
+	if err := rc.acquire(ctx); err != nil {
+		return err
+	}
+	defer rc.release()
+	if _, err := rc.apply(ctx, appID); err != nil {
+		return err
+	}
+	return closeRelease(ctx)
+}
+
+// apply, except dışındaki uygulamaların rotalarını vekile yükler. Kilidi
+// çağıran tutar.
+func (rc *Reconciler) apply(ctx context.Context, except string) (Result, error) {
+	p, err := rc.plan(ctx, except)
 	if err != nil {
 		return p.res, err
 	}
@@ -222,7 +244,7 @@ func (rc *Reconciler) Repair(ctx context.Context) (RepairResult, error) {
 	}
 	defer rc.release()
 
-	p, err := rc.plan(ctx)
+	p, err := rc.plan(ctx, "")
 	if err != nil {
 		return RepairResult{}, err
 	}
@@ -278,6 +300,7 @@ func (rc *Reconciler) release() { <-rc.gate }
 type plan struct {
 	routes         []proxydrv.AppRoute
 	skippedDomains map[string]string   // uygulama → alan adı (atlananlar)
+	traffic        map[string]string   // uygulama → trafik sayaçlarının anahtarı
 	skippedNames   map[string][]string // uygulama → İSTENEN yönlendirme adları (atlananlar)
 	// uygulama → çalışan replikalar (yalnız iyileştirmesi sürenlerde dolu)
 	skippedRunning map[string][]proxydrv.Upstream
@@ -350,7 +373,7 @@ func (p plan) carrySkippedRoutes(live *proxydrv.Config) []proxydrv.AppRoute {
 				redirects = append(redirects, name)
 			}
 		}
-		routes = append(routes, proxydrv.AppRoute{AppID: appID, Domain: domain, Upstreams: ups, Redirects: redirects})
+		routes = append(routes, proxydrv.AppRoute{AppID: appID, Domain: domain, Upstreams: ups, Traffic: p.traffic[appID], Redirects: redirects})
 	}
 	return routes
 }
@@ -373,8 +396,9 @@ func stillRunning(live, running []proxydrv.Upstream) []proxydrv.Upstream {
 }
 
 // plan'ı kurar. Çağıran rc.gate'i tutmalı.
-func (rc *Reconciler) plan(ctx context.Context) (plan, error) {
-	p := plan{skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
+// except adlı uygulama hiç yokmuş gibi davranılır.
+func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
+	p := plan{traffic: map[string]string{}, skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
 		skippedRunning: map[string][]proxydrv.Upstream{},
 		res:            Result{Skipped: map[string]string{}, SkippedRedirects: map[string]string{}},
 		domains:        map[string]string{}, redirectTo: map[string]string{}}
@@ -385,12 +409,13 @@ func (rc *Reconciler) plan(ctx context.Context) (plan, error) {
 	}
 
 	// AppID sırası: çakışmada ilk gelen kazanır, sonuç kararlı olsun.
-	deps = slices.Clone(deps)
+	deps = slices.DeleteFunc(slices.Clone(deps), func(d store.Deployment) bool { return d.AppID == except })
 	sort.SliceStable(deps, func(i, j int) bool { return deps[i].AppID < deps[j].AppID })
 	for _, d := range deps {
 		if d.Domain != "" {
 			p.domains[d.Domain] = d.AppID
 		}
+		p.traffic[d.AppID] = proxydrv.TrafficKey(d.AppID, d.AppCreatedAt)
 	}
 
 	p.routes = make([]proxydrv.AppRoute, 0, len(deps))
@@ -430,6 +455,7 @@ func (rc *Reconciler) plan(ctx context.Context) (plan, error) {
 			AppID:     d.AppID,
 			Domain:    d.Domain,
 			Upstreams: ups,
+			Traffic:   p.traffic[d.AppID],
 			Redirects: redirects,
 		})
 		p.res.Routed = append(p.res.Routed, d.AppID)

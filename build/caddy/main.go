@@ -69,9 +69,14 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/caddytls/standardstek"
 	_ "github.com/caddyserver/caddy/v2/modules/filestorage"
 
+	// ── Trafik sayaçları (K-180): yalnız bellekte ───────────────────
+	_ "github.com/erkanrzgc/kadran/build/caddy/traffic"
+
 	// ── Günlükleme ──────────────────────────────────────────────────
 	_ "github.com/caddyserver/caddy/v2/modules/caddyhttp/logging"
 	_ "github.com/caddyserver/caddy/v2/modules/logging"
+	// JSON biçimi, ziyaretçi adresleri silinmiş (K-180).
+	_ "github.com/erkanrzgc/kadran/build/caddy/privatelog"
 )
 
 // ── KASTEN DIŞARIDA BIRAKILANLAR ────────────────────────────────────

@@ -141,6 +141,24 @@ func (d *Dispatcher) Dispatch(ctx context.Context, method string, params json.Ra
 			return ProtoToJSON(resp)
 		})
 
+	case "traffic":
+		// Canlı trafik (K-180). app_id boşsa bütün uygulamalar.
+		var p struct {
+			targetParams
+			AppID           string `json:"app_id"`
+			IncludeVisitors bool   `json:"include_visitors"`
+		}
+		if err := decodeParams(params, &p); err != nil {
+			return nil, &Error{Code: CodeInvalidParams, Message: err.Error()}
+		}
+		return d.withConn(ctx, params, func(ctx context.Context, conn *client.Client) (any, error) {
+			resp, err := conn.RPC().GetTraffic(ctx, &kadranv1.GetTrafficRequest{AppId: p.AppID, IncludeVisitors: p.IncludeVisitors})
+			if err != nil {
+				return nil, err
+			}
+			return ProtoToJSON(resp)
+		})
+
 	case "audit.list":
 		var p struct {
 			targetParams

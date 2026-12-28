@@ -11,6 +11,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/connproto"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/totp"
 )
 
@@ -62,6 +63,14 @@ func (s *Server) CheckSession(ctx context.Context, id connproto.Identity, method
 	if !st.Enabled() {
 		return nil
 	}
+	if err := s.verifySession(ctx, id, method, st); err != nil {
+		return err
+	}
+	return s.checkFreshCode(ctx, id.Fingerprint, method, st)
+}
+
+// verifySession, çağrının jetonunu okunmuş TOTP durumuna göre doğrular.
+func (s *Server) verifySession(ctx context.Context, id connproto.Identity, method string, st store.TOTPState) error {
 	if id.Fingerprint == "" {
 		return sessionDenied(id, method, "no key identity", msgSessionNoKey)
 	}
@@ -82,7 +91,7 @@ func (s *Server) CheckSession(ctx context.Context, id connproto.Identity, method
 	if c.Generation != st.Generation || !s.now().Before(c.Expires) {
 		return sessionDenied(id, method, "expired session token", msgSessionExpired)
 	}
-	return s.checkFreshCode(ctx, id.Fingerprint, method, st)
+	return nil
 }
 
 // prevKeyToken, jetonun bir önceki imza anahtarıyla aynı anahtar için

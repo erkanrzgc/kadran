@@ -14,6 +14,7 @@ import { isCancelled, type Cancellable } from "../shared/management.ts";
 import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type GitHubPrompt } from "./lib/github.ts";
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
+import { parseTraffic, type Traffic } from "./lib/traffic.ts";
 import type { AuditListPayload, StatusPayload, VerifyPayload, VersionPayload } from "./lib/types.ts";
 import { parseSignIn, type SignIn } from "./lib/sign-in.ts";
 import * as rw from "./lib/railway.ts";
@@ -87,6 +88,8 @@ export interface KadranBridge {
   status(target: string): Promise<StatusPayload>;
   /** Canlı kaynak kullanımı (K-166); biçim denetlenmiş anlık görüntü. */
   resources(target: string, includeApps: boolean): Promise<ResourceSnapshot>;
+  /** Son dakikanın istekleri; appId boşsa bütün uygulamalar. */
+  traffic(target: string, appId: string, includeVisitors: boolean): Promise<Traffic>;
   auditList(target: string, afterSeq: number, limit: number): Promise<AuditListPayload>;
   auditVerify(target: string): Promise<VerifyPayload>;
   signIn(target: string): Promise<SignIn>;
@@ -165,6 +168,7 @@ interface GoBridge {
   OpenRelease(): Promise<void>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
+  Traffic(target: string, appId: string, includeVisitors: boolean): Promise<unknown>;
   AuditList(target: string, afterSeq: number, limit: number): Promise<unknown>;
   AuditVerify(target: string): Promise<unknown>;
   SessionStatus(target: string): Promise<unknown>;
@@ -281,6 +285,7 @@ export const bridge: KadranBridge = {
   openRelease: () => call((go) => go.OpenRelease()),
   status: (target) => call((go) => go.Status(target)),
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),
+  traffic: (target, appId, includeVisitors) => call<unknown>((go) => go.Traffic(target, appId, includeVisitors)).then(parseTraffic),
   auditList: (target, afterSeq = 0, limit = 50) => call((go) => go.AuditList(target, afterSeq, limit)),
   auditVerify: (target) => call((go) => go.AuditVerify(target)),
   signIn: (target) => call((go) => go.SessionStatus(target)).then(parseSignIn),

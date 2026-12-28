@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
@@ -378,4 +379,32 @@ func TestRolloutLogsSkippedRedirects(t *testing.T) {
 			t.Errorf("günlükte %q yok:\n%s", want, buf)
 		}
 	})
+}
+
+// Rotası üretilen de, atlanıp canlı rotası taşınan da kendi sayacıyla gider.
+func TestReconcileCountsTrafficPerApp(t *testing.T) {
+	born := time.Unix(1_800_000_000, 5)
+	deps := fakeDeployments{
+		{AppID: "site", ReleaseID: "r2", Domain: "example.com", ContainerPort: 8080, Replicas: 1, AppCreatedAt: born},
+		{AppID: "blog", ReleaseID: "r1", Domain: "blog.example.com", ContainerPort: 8080, Replicas: 1, AppCreatedAt: born.Add(1)},
+	}
+	live := canli(t, proxydrv.AppRoute{AppID: "site", Domain: "example.com", Upstreams: []proxydrv.Upstream{{Dial: "172.18.0.5:8080"}}})
+	reps := fakeReplicas{byApp: map[string][]execclient.Replica{"site": {running("site", "r1", 0, "172.18.0.5")}, "blog": {running("blog", "r1", 0, "172.18.0.6")}}}
+	proxy := &fakeProxy{live: live}
+	res, err := mustReconciler(t, deps, reps, proxy).Reconcile(context.Background())
+	if err != nil || res.Skipped["site"] == "" {
+		t.Fatalf("%v, atlanan %v", err, res.Skipped)
+	}
+	set, err := proxydrv.SafeRoutes(proxy.loaded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range set.Routes {
+		got[r.Domain] = r.Traffic
+	}
+	want := map[string]string{"example.com": proxydrv.TrafficKey("site", born), "blog.example.com": proxydrv.TrafficKey("blog", born.Add(1))}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("anahtarlar %v, beklenen %v", got, want)
+	}
 }

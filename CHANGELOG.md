@@ -5,6 +5,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.26.0 — 2026-12-28
+
 Watch the traffic of your sites live (K-180), and delete an app that is still live (K-181). Upgrade the servers to use both; the
 reverse proxy restarts once during the upgrade.
 
@@ -18,7 +20,9 @@ reverse proxy restarts once during the upgrade.
 
 ### Changed
 
-- The reverse proxy writes its log in Kadran's own format, without visitors' addresses, query strings or headers.
+- The reverse proxy writes its log in Kadran's own format, without visitors' addresses, query strings or headers. Up to v0.25.0 a request
+  that failed because the app did not answer was written to the server's journal with all three. Only the server's administrators can read
+  it; the journal deletes old lines by itself.
 - The installer checks the new reverse proxy before it stops or replaces anything on the server.
 
 ## v0.25.0 — 2026-12-28

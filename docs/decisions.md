@@ -13707,6 +13707,7 @@ Kullanıcı isteği: sunucuya gelen trafik canlı görünsün, **ziyaretçilerin
 - **Adres bağlantıdan okunur.** `X-Forwarded-For` uydurulabilir. Cloudflare arkasındaki sitede Cloudflare'in adresi görünür, sayfa bunu yazar.
 - **Ters vekilin günlüğünde istek ayrıntısı yoktur.** Kendi günlük biçimimiz (`build/caddy/privatelog`) ziyaretçinin adresini, sorgu
   metnini ve başlıkları yazmaz. 172.16/12 kalır: ulaşılamayan konteyneri o söyler ve internetten gelen bir ziyaretçinin adresi olamaz.
+  v0.25.0 ve öncesinde uygulamaya ulaşılamayan istek sunucunun günlüğüne bu üçüyle yazılıyordu; onu yalnız sunucunun yöneticileri okur.
 - **Ölçülmeyen şey sayı olarak gösterilmez.** Süresi ölçülen yanıt yoksa süre yazılmaz; 4xx sayısı kısaltılmış kod listesinden değil
   sayaçtan gelir; bir dakikadan uzun yanıtta p95 "bir dakikadan uzun" der. Reddedilen CONNECT uzun bağlantı sayılmaz.
 - **Okuma hatası `Internal` döner**, `Unavailable` değil: sidecar `Unavailable` görünce ortak SSH bağlantısını kapatıyor ve o sırada süren

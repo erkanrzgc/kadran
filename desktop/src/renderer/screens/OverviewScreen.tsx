@@ -18,6 +18,7 @@ import { useFleetTraffic } from "../hooks/useFleetTraffic.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useRecentRecords } from "../hooks/useRecentRecords.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
+import { alarmTitle } from "../lib/auto-deploy.ts";
 import type { FleetCard } from "../lib/fleet.ts";
 import { formatCount, formatUnix, humanBytes, relativeTime } from "../lib/format.ts";
 import { answerTimes, dailyDeployments, mergeTraffic, missingTraffic, statusBar } from "../lib/overview-detail.ts";
@@ -60,7 +61,7 @@ function Needs({ items, checking, onGo }: { items: ReturnType<typeof attention>;
       {shown.map(({ key, tone, text, params, go }) => (
         <li key={key}>
           <i className={`dot is-${tone}`} aria-hidden="true" />
-          <span>{t(text, params)}</span>
+          <span>{t(text, typeof params.kind === "string" ? { ...params, kind: alarmTitle(params.kind, t) } : params)}</span>
           {go ? <button type="button" className="btn btn-ghost" onClick={() => onGo(go)} data-testid="overview-go"><LineIcon name="next" />{t(go.to === "login" ? "overview.sign_in" : "overview.open")}</button> : null}
         </li>
       ))}

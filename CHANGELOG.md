@@ -5,6 +5,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Automatic deploys (K-182).** After upgrading the server, use `kadran app auto-deploy on|off <app> [target]` to watch a GitHub branch.
+  Applications shows the last check and deploy attempt and prepares the command in the console.
+
 ### Changed
 
 - **A fuller Overview (K-183).** Six live figures at the top, what needs attention, live traffic, every site in one table with its answer

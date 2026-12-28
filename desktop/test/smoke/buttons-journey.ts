@@ -19,7 +19,7 @@ async function serverPages(win: Page) {
     Status: (real) => (...args) => { if (window.locked && args[0] === "fake@test") throw new Error("sign in first: kadran login fake"); return real(...args); },
     AppGet: (real) => (...args) => { if (window.failApp) throw new Error("lost the connection"); return real(...args); } }`, async () => {
     await openServer(win, "fake@test");
-    await waitFor(win, `/^Applications[1-9]/.test(${q(id("nav-apps"))}?.textContent) && ${q(id("nav-alarms"))}.textContent === "Alarms1"`, "counts in the server menu");
+    await waitFor(win, `/^Applications[1-9]/.test(${q(id("nav-apps"))}?.textContent) && ${q(id("nav-alarms"))}.textContent === "Alarms2"`, "counts in the server menu");
     await waitFor(win, `${q(id("subnav-facts"))}?.textContent.includes("Version") && ${q(`${id("subnav-facts")} [data-meter="memory"][aria-valuenow]`)}`, "load and details under the server menu");
     expect(await evaluate<boolean>(win, `${q(`${id("nav-github")} path`)}.getAttribute("d") === ${JSON.stringify(BRANDS.github)}`), "the GitHub page has no GitHub logo in the menu");
     // Sayfa açıkken oturum bitti: ölçerlerin yerinde giriş düğmesi, girince ölçerler geri gelir.

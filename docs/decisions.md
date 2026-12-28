@@ -13747,7 +13747,7 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
 - Aynı gerçek kurulumda denendi: düz silme, TOTP kapalıyken `-live` ve yanlış kod siteyi açık bıraktı; doğru kodla rota, iki konteyner ve
   kayıtlar kalktı, denetim zinciri sağlam.
 
-## K-182 — Otomatik dağıtımın sunucu tarafı (2026-12-28)
+## K-182 — Otomatik dağıtım (2026-12-28)
 
 - `app auto-deploy on <app>` uygulama sırasını alıp `heads/<dal>` ucunu taban olarak kaydeder. Dal değişince izleme durur.
   Yalnız açmak için github.com deposu, kadran-git ve yeniden bağlantı gerektirmeyen bir GitHub bağlantısı gerekir.
@@ -13763,6 +13763,9 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
   sürüm kimliği korundu, sonuç `interrupted` oldu ve aynı uç için derleyici çağrılmadı.
 - GitHub hız sınırında bekleme süresi gRPC `RetryInfo` ile taşınır. Döngü en çok bir saat, süre yoksa beş dakika bekler.
   Yerel testlerde sahte Git ve executor kullanıldı. Gerçek kurulum denemesi bekliyor.
+- Masaüstünde Applications satırındaki işaret filo yoklamasından, ayrıntı ve geçmiş aynı `AppGet` yanıtından gelir.
+  Eski sunucuda alan yoksa durum bilinmiyor olarak gösterilir. Düğmeler seçili sunucunun konsoluna komutu yazar.
+  Kullanıcı çalıştırınca mevcut onay ve kod denetimleri uygulanır.
 
 ## K-183 — Dolu Overview, yeni simgeler ve düz seçim ışığı (2026-12-28)
 

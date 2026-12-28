@@ -11,6 +11,18 @@ import (
 	"testing"
 )
 
+func TestAutoDeployAlarmText(t *testing.T) {
+	for lang, want := range map[string]string{
+		"en": "blog: Auto-deploy needs attention",
+		"tr": "blog: Otomatik dağıtımı kontrol edin",
+	} {
+		_, body := message(lang, []found{{server: "test", alarm: Alarm{Kind: "auto_deploy_failed", Target: "blog"}}})
+		if body != want {
+			t.Errorf("%s: %q", lang, body)
+		}
+	}
+}
+
 type fixture struct {
 	on       bool
 	language string

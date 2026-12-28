@@ -77,10 +77,20 @@ let verificationCalls = 0;
 let backupCalls = 0;
 const resourceCalls = new Map();
 const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
-const app = (spec) => ({ spec, created_at: "2026-10-10T12:00:00Z", updated_at: "2026-10-11T12:00:00Z", release_count: 2 });
+const off = { enabled: false, branch: "", paused: false, seen_sha: "", checked_at: null, attempt_sha: "", release_id: "", outcome: "", detail: "", attempted_at: null, check_error: "" };
+const on = { ...off, enabled: true, branch: "main", seen_sha: "b".repeat(40), checked_at: "2026-10-10T13:00:00Z" };
+const buildError = "Build failed. Check the release and deploy manually.";
+const app = (spec) => ({ spec, auto_deploy: off, created_at: "2026-10-10T12:00:00Z", updated_at: "2026-10-11T12:00:00Z", release_count: 2 });
 // Like the real API, values are never returned to the renderer.
 const publicApp = (value) => ({ ...value, spec: { ...value.spec, env: Object.fromEntries(Object.keys(value.spec.env).map((key) => [key, ""])) } });
-const apps = new Map([["hello", app(appSpec("hello"))], ["draft", { ...app(appSpec("draft")), release_count: 0 }]]);
+const apps = new Map([
+  ["hello", { ...app(appSpec("hello")), auto_deploy: on }],
+  ["draft", { ...app(appSpec("draft")), release_count: 0 }],
+  ["paused", { ...app(appSpec("paused")), auto_deploy: { ...on, paused: true, branch: "previous", seen_sha: "" } }],
+  ["failed", { ...app(appSpec("failed")), auto_deploy: { ...on, attempt_sha: on.seen_sha, outcome: "build_failed", detail: buildError, attempted_at: on.checked_at, check_error: "GitHub rate limit reached." } }],
+  ["legacy", { ...app(appSpec("legacy")), auto_deploy: undefined }],
+  ["external", app({ ...appSpec("external"), git_host: "git.example.org" })],
+]);
 const releases = ["r2", "r1"].map((id) => ({ release_id: id, app_id: "hello", commit_sha: (id === "r2" ? "b" : "a").repeat(40), status: "RELEASE_STATUS_BUILT", image_id: "sha256:" + "c".repeat(64), started_at: "2026-10-10T12:00:00Z", finished_at: "2026-10-10T12:00:10Z", detail: "Health gate passed" }));
 let activeRelease = "r2";
 const backups = [{ path: "/var/lib/kadran/backups/kadran-20261010T120000Z.db", bytes: "262144", taken_unix: "1791633600" }];
@@ -343,6 +353,9 @@ rl.on("line", (line) => {
       if (!current) { reply(rpcFail("call", "application not found")); return; }
       const { env_remove = [], volume_remove = [], env = {}, volumes = [], ...scalars } = params.update;
       current.spec = { ...current.spec, ...scalars, env: { ...current.spec.env, ...env }, volumes: [...current.spec.volumes.filter((v) => !volume_remove.includes(v.name) && !volumes.some((n) => n.name === v.name)), ...volumes] };
+      if (current.auto_deploy?.enabled && scalars.git_branch) {
+        current.auto_deploy = { ...current.auto_deploy, paused: current.auto_deploy.branch !== scalars.git_branch, seen_sha: "" };
+      }
       for (const key of env_remove) delete current.spec.env[key];
       reply({ result: { app: publicApp(current), proxy_detail: "Domain route reconciled", env_detail: "Environment applies on next deploy", volume_detail: "" } });
       return;
@@ -374,7 +387,9 @@ rl.on("line", (line) => {
       return;
     case "alarms.list":
       if (params.target === "fake@noalarms") { reply(rpcFail("call", "alarm store unavailable")); return; }
-      reply({ result: { alarms: [{ id: "disk_low:host", kind: "disk_low", target: "host", severity: "ALARM_SEVERITY_WARNING", since_unix: "1791633600", detail: "Disk space is below the configured threshold; inspect application volumes and images." }], delivery_is_local_only: true } });
+      reply({ result: { alarms: [
+        { id: "auto_deploy_failed:failed", kind: "auto_deploy_failed", target: "failed", severity: "ALARM_SEVERITY_WARNING", since_unix: "1791633600", detail: buildError },
+        { id: "disk_low:host", kind: "disk_low", target: "host", severity: "ALARM_SEVERITY_WARNING", since_unix: "1791633600", detail: "Disk space is below the configured threshold; inspect application volumes and images." }], delivery_is_local_only: true } });
       return;
     case "backups.list":
       reply({ result: { backups, keep: 7 } });

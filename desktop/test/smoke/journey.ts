@@ -14,7 +14,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
-import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, press, q, screenshot, text, waitFor } from "./page.ts";
+import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
 import { applicationsJourney } from "./applications-journey.ts";
 import { recordClicks, unclicked } from "./button-inventory.ts";
@@ -201,7 +201,7 @@ async function fleetJourney(win: Page): Promise<void> {
   expect((await text(win, '[data-testid="card-fake@noalarms"]')).includes("alarms unknown"), "card with unreadable alarms does not say so");
   const providers = await evaluate<string[]>(win, `[...document.querySelectorAll('[data-testid="server-groups"] > [data-provider]')].map((s) => s.dataset.provider)`);
   expect(providers[0] === "hetzner" && providers[1] === "hetzner" && providers.at(-1) === "", `provider order: ${providers.join(",")}`);
-  expect((await text(win, '[data-testid="card-fake@test"]')).includes("2 applications"), "card does not show the real application count");
+  expect((await text(win, '[data-testid="card-fake@test"]')).includes("6 applications"), "card does not show the real application count");
   // Canlı ölçerler (K-166): bağlı kartta üçü, değerler sahte sayaçların farkından
   // (CPU %35, bellek %57, disk %45); disk yüzdesi alt yazıda ikinci kez yok.
   const meter = (name: string) => q(`[data-testid="card-fake@test"] [data-meter="${name}"] .meter-value`);
@@ -227,7 +227,7 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `!${card("fake@cli")}`, "server removed from the CLI disappears on focus");
 
   await click(win, '[data-testid="rail-alarms"]');
-  await waitFor(win, q('[data-testid="fleet-alarm-row"]'), "merged alarms");
+  await waitFor(win, `${q('[data-testid="fleet-alarms"]')}?.textContent.includes("Auto-deploy needs attention")`, "merged alarms");
   await activeRowLit(win, ".rail");
   await waitFor(win, `${q('[data-testid="fleet-unread"]')}?.textContent.includes("noalarms")`, "server with unreadable alarms named");
   const badge = await text(win, '[data-testid="rail-alarms"] .nav-count');
@@ -425,6 +425,33 @@ async function managementJourney(win: Page): Promise<void> {
   const sheetFill = await evaluate<string>(win, `getComputedStyle(${q(".page-host > .stage")}).backgroundColor`);
   expect(sheetFill === "rgb(247, 248, 250)", `application cards are not on the opaque panel: ${sheetFill}`);
   await screenshot(win, "apps-1280x820");
+  const panel = '[data-testid="auto-deploy"]';
+  const toggle = '[data-testid="app-auto-deploy"]';
+  for (const [app, label, command] of [
+    ["legacy", "Unknown on this older server", ""],
+    ["external", "Unavailable", ""],
+    ["failed", "Build failed", "off"],
+    ["draft", "Turn on", "on"],
+    ["paused", "Turn on again", "on"],
+  ] as const) {
+    await waitFor(win, q(`[data-testid="app-card-${app}"]`), app);
+    await click(win, `[data-testid="app-card-${app}"]`);
+    await waitFor(win, `${q(panel)}?.textContent.includes("${label}")`, label);
+    if (app === "failed") expect((await text(win, panel)).includes("bbbbbbbbbbbb") && (await text(win, panel)).includes("rate limit"), "missing attempt or check error");
+    if (command) {
+      if (command === "on") expect((await text(win, panel)).includes("Anyone who can push to main"), "missing push warning");
+      await click(win, toggle);
+      await prepared(win, `app auto-deploy ${command} ${app}`, "fake");
+      if (app === "paused") {
+        await click(win, '[data-testid="app-auto-deploy-disable"]');
+        await prepared(win, "app auto-deploy off paused", "fake");
+      }
+    } else {
+      expect(await evaluate<boolean>(win, `!${q(toggle)}`), "unsupported app offers a change");
+    }
+    await click(win, '[data-testid="apps-back"]');
+  }
+  await waitFor(win, q('[data-testid="app-card-hello"]'), "application cards after automatic deploys");
   await click(win, '[data-testid="app-card-hello"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "r2"`, "active release");
   await click(win, '[data-testid="app-tab-configuration"]');
@@ -513,7 +540,7 @@ async function managementJourney(win: Page): Promise<void> {
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="app-card-demo"]')})`)), "deleted definition still exists");
 
   await click(win, '[data-testid="nav-alarms"]');
-  await waitFor(win, q('[data-testid="alarm-row"]'), "alarm list");
+  await waitFor(win, `${q('[data-testid="alarm-row"]')}?.textContent.includes("Auto-deploy needs attention")`, "automatic deploy alarm");
   await noHorizontalOverflow(win, "alarms at 760x520");
   await click(win, '[data-testid="nav-backups"]');
   await waitFor(win, q('[data-testid="backup-row"]'), "backup list");

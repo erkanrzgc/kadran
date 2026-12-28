@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { isCancelled } from "../../shared/management.ts";
 import { bridge } from "../bridge.ts";
 import { AppTraffic } from "../components/AppTraffic.tsx";
+import { AutoDeployPanel } from "../components/AutoDeploy.tsx";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { OperationDialog } from "../components/OperationDialog.tsx";
 import { ReleaseState } from "../components/ReleaseState.tsx";
-import { readHistory } from "../hooks/appHistory.ts";
+import { readDetail } from "../hooks/appHistory.ts";
 import { operations } from "../hooks/useApplications.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useResources } from "../hooks/useResources.ts";
@@ -25,6 +26,7 @@ interface Props {
   busy: boolean;
   /** Değişince geçmiş yeniden okunur; açık onay kutusu ve günlük yerinde kalır. */
   revision: string;
+  prepare: (name: string, line: string) => void;
   onLogin: (name: string) => void;
   onSettings: (target: string, app: string) => void;
   onTraffic: (target: string, app: string) => void;
@@ -138,10 +140,8 @@ function ReleaseInfo({ release, now }: { release: Release; now: number }) {
   </div>;
 }
 
-function History({ row, now }: Pick<Props, "row" | "now">) {
+function History({ data, loading, error, now }: { data?: Release[]; loading: boolean; error: string | null; now: number }) {
   const t = useT();
-  const load = useCallback(() => readHistory(row), [row.key]);
-  const { data, loading, error } = useManagementQuery(load);
   return <section className="sites-history" data-testid="sites-history">
     <h3 className="section-title">{t("sites.history")}</h3>
     {!data?.length && <p className="meta">{t(loading ? "resource.loading" : error ? "sites.historyFailed" : "apps.no_releases")}</p>}
@@ -170,7 +170,9 @@ export function ApplicationDetail(props: Props) {
   const t = useT();
   const lang = useLanguage();
   const seen = (time: string) => t("sites.seen", { age: relativeTime(time, now, lang) });
-  const fresh = !row.seen && row.state !== "failed";
+  const fresh = !row.locked && !row.seen && row.state !== "failed";
+  const load = useCallback(async () => fresh ? readDetail(row) : null, [fresh, row.key, props.revision]);
+  const { data, loading, error } = useManagementQuery(load);
   return <article className="kart sites-detail" data-testid="sites-detail" data-place={row.place} data-name={row.name} data-key={row.key}>
     <header className="sites-identity">
       <PlaceTile row={row} />
@@ -180,6 +182,8 @@ export function ApplicationDetail(props: Props) {
     <div className="mono sites-address">{row.domain || t(row.state === "failed" ? "sites.failed" : "sites.noDomain")}</div>
     <Actions {...props} />
     <Versions row={row} now={now} />
+    {fresh && row.profile && data?.app && <AutoDeployPanel app={data.app} pending={props.busy}
+      prepare={line => props.prepare(row.label, line)} />}
     {row.app && <>
       <div className="sites-source"><BrandTile icon="github" color="#24292f" size="sm" />
         <strong>{row.app.repository}</strong><span className="mono">{row.app.branch}</span></div>
@@ -194,6 +198,6 @@ export function ApplicationDetail(props: Props) {
       <strong>{t(`db.${db.engine}`)}</strong>
       <span className="meta">{t(`db.${db.state}`)}{db.seen && " · " + seen(db.seen)}</span>
     </div>)}
-    {fresh && <History key={props.revision} row={row} now={now} />}
+    {fresh && <History data={data?.releases} loading={loading} error={error} now={now} />}
   </article>;
 }

@@ -1,26 +1,30 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { bridge } from "../bridge.ts";
+import { AutoDeployMark, AutoDeployPanel } from "../components/AutoDeploy.tsx";
 import { AppForm } from "../components/AppForm.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { OperationDialog, type AppAction } from "../components/OperationDialog.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
+import { readApp } from "../hooks/appHistory.ts";
 import { useConsoleCommand } from "../hooks/useConsoleCommand.ts";
 import { useManagementOperation } from "../hooks/useManagementOperation.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
+import { autoView, branchCommand } from "../lib/auto-deploy.ts";
 import { logsBody } from "../lib/logs-view.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { isCancelled } from "../../shared/management.ts";
 import { formatTime } from "../lib/format.ts";
 import type { Params } from "../lib/i18n.ts";
 import { deletePath, draftToSpec, editableUpdate, type AppDraft } from "../lib/management.ts";
-import type { AppDeletePayload } from "../lib/types.ts";
+import type { AppDeletePayload, ManagedApp } from "../lib/types.ts";
 
 type Tab = "deployments" | "logs" | "configuration";
 interface Message { key: string; params?: Params; detail?: string; output?: string; truncated?: boolean }
 
 interface AppsProps {
+  revision: number;
   target: string | null;
   /** Başka bir sayfadan istenen: `app` varsa onun ayarları, yoksa yeni uygulama formu. */
   request?: { app?: string } | null;
@@ -28,7 +32,7 @@ interface AppsProps {
   onStarted?: () => void;
 }
 
-export function AppsScreen({ target, request = null, onStarted }: AppsProps) {
+export function AppsScreen({ target, revision, request = null, onStarted }: AppsProps) {
   const t = useT();
   const [selected, setSelected] = useState<string | null>(request?.app ?? null);
   const [tab, setTab] = useState<Tab>(request?.app ? "configuration" : "deployments");
@@ -38,7 +42,7 @@ export function AppsScreen({ target, request = null, onStarted }: AppsProps) {
   }, [request, onStarted]);
   const [deleted, setDeleted] = useState<AppDeletePayload | null>(null);
   if (!target) return <EmptyState icon="layers" title={t("apps.no_target")} body={t("apps.connect_first")} />;
-  if (selected) return <AppDetail key={`${target}:${selected}`} target={target} appId={selected} start={tab} onBack={() => setSelected(null)} onDeleted={(result) => { setDeleted(result); setSelected(null); }} />;
+  if (selected) return <AppDetail revision={revision} key={`${target}:${selected}`} target={target} appId={selected} start={tab} onBack={() => setSelected(null)} onDeleted={(result) => { setDeleted(result); setSelected(null); }} />;
   return <AppsList target={target} creating={creating} deleted={deleted} onCreate={setCreating} onSelect={(id) => { setCreating(false); setDeleted(null); setTab("deployments"); setSelected(id); }} />;
 }
 
@@ -63,7 +67,7 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
         {query.loading ? <p className="meta" role="status">{t("resource.loading")}</p> : query.data?.apps.length === 0 ? <div className="resource-empty"><h3>{t("apps.empty_title")}</h3><p className="meta">{t("apps.empty_body")}</p></div> : null}
         <div className="resource-grid">
           {query.data?.apps.map((app) => app.spec ? <button type="button" className="resource-card" key={app.spec.app_id} onClick={() => onSelect(app.spec!.app_id)} data-testid={`app-card-${app.spec.app_id}`}>
-            <span className="resource-card-top"><span className="ikon"><LineIcon name="layers" /></span><span className="kart-text"><span className="resource-card-title">{app.spec.app_id}</span><span className="resource-card-domain mono">{app.spec.git_owner}/{app.spec.git_repo}</span><span className="resource-card-domain">{app.spec.domain || t("apps.no_domain")}</span></span></span><span className="resource-card-foot"><span>{t("apps.branch", { branch: app.spec.git_branch })}</span><span>{t("apps.releases", { count: app.release_count })}</span></span>
+            <span className="resource-card-top"><span className="ikon"><LineIcon name="layers" /></span><span className="kart-text"><span className="resource-card-title">{app.spec.app_id} <AutoDeployMark mark={autoView(app).mark} /></span><span className="resource-card-domain mono">{app.spec.git_owner}/{app.spec.git_repo}</span><span className="resource-card-domain">{app.spec.domain || t("apps.no_domain")}</span></span></span><span className="resource-card-foot"><span>{t("apps.branch", { branch: app.spec.git_branch })}</span><span>{t("apps.releases", { count: app.release_count })}</span></span>
           </button> : null)}
         </div></div>
       </section>
@@ -71,13 +75,28 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
   );
 }
 
-function AppDetail({ target, appId, start, onBack, onDeleted }: { target: string; appId: string; start: Tab; onBack: () => void; onDeleted: (result: AppDeletePayload) => void }) {
+// Komut bitince yalnız dağıtım panelini yenile, açık formu koru.
+function ServerAutoDeploy({ app, target, revision, pending }: {
+  app: ManagedApp; target: string; revision: number; pending: boolean;
+}) {
+  const t = useT();
+  const prepare = useConsoleCommand();
+  const [initial] = useState(revision);
+  const load = useCallback(async () => revision === initial ? app : (await readApp(target, app.spec.app_id)).app,
+    [revision, initial, target, app]);
+  const { data, error } = useManagementQuery(load);
+  if (error) return <p role="alert" className="operation-message is-bad">{error}</p>;
+  if (!data) return <p role="status" className="meta">{t("resource.loading")}</p>;
+  return <AutoDeployPanel prepare={prepare} app={data} pending={pending} />;
+}
+
+function AppDetail({ target, revision, appId, start, onBack, onDeleted }: { revision: number; target: string; appId: string; start: Tab; onBack: () => void; onDeleted: (result: AppDeletePayload) => void }) {
   const t = useT();
   const language = useLanguage();
   const [tab, setTab] = useState<Tab>(start);
   const [action, setAction] = useState<AppAction | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
-  const load = useCallback(() => bridge.appGet(target, appId), [target, appId]);
+  const load = useCallback(() => readApp(target, appId), [target, appId]);
   const query = useManagementQuery(load);
   const operation = useManagementOperation();
   const toConsole = useConsoleCommand();
@@ -118,7 +137,7 @@ function AppDetail({ target, appId, start, onBack, onDeleted }: { target: string
     // Değişen alan yoksa sunucuya boş güncelleme gitmez (sunucu onu reddeder).
     const changes = editableUpdate(draft, spec);
     if (!changes) { setMessage({ key: "operation.no_changes" }); return; }
-    const result = await operation.run(() => bridge.appUpdate(target, appId, changes));
+    const result = await operation.run(() => bridge.appUpdate(target, appId, changes), undefined, branchCommand(appId, changes));
     if (!result) return;
     setMessage({ key: "operation.saved", detail: [result.proxy_detail, result.env_detail, result.volume_detail].filter(Boolean).join("\n") });
     await query.reload();
@@ -133,6 +152,7 @@ function AppDetail({ target, appId, start, onBack, onDeleted }: { target: string
       {message ? <section className="panel" role="status" data-testid="operation-result"><div className="well"><p className="is-ok" style={{ margin: 0 }}>{t(message.key, message.params)}</p>{message.detail ? <p className="operation-message">{message.detail}</p> : null}{message.output ? <details><summary>{t("operation.build_output")}</summary><pre className="log-output mono">{message.output}</pre></details> : null}{message.truncated ? <p className="scope-note">{t("logs.truncated")}</p> : null}</div></section> : null}
       {spec && query.data ? <>
         <section className="panel app-overview"><div className="well"><dl className="kv"><div><dt className="kv-label">{t("apps.active")}</dt><dd className="kv-value mono" data-testid="app-active-release">{active === undefined ? t("apps.active_unknown") : active || t("apps.not_deployed")}</dd></div><div><dt className="kv-label">{t("form.domain")}</dt><dd className="kv-value mono">{spec.domain || t("apps.no_domain")}</dd></div><div><dt className="kv-label">{t("form.replicas")}</dt><dd className="kv-value">{spec.replicas}</dd></div></dl></div></section>
+        <ServerAutoDeploy target={target} revision={revision} app={query.data.app} pending={operation.pending || query.loading} />
         <div className="app-layout">
         <nav className="detail-tabs" aria-label={t("apps.tabs")}>
           {(["deployments", "logs", "configuration"] as const).map((name) => <button type="button" className={tab === name ? "detail-tab is-active" : "detail-tab"} key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)} disabled={operation.pending} data-testid={`app-tab-${name}`}>{t(`apps.tab_${name}`)}</button>)}

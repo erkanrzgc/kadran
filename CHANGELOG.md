@@ -5,6 +5,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.27.0 — 2026-12-28
+
+A new look for the desktop app (K-183), and automatic deploys from a GitHub branch (K-182). Upgrade the servers to use automatic
+deploys.
+
 ### Added
 
 - **Automatic deploys (K-182).** After upgrading the server, use `kadran app auto-deploy on|off <app> [target]` to watch a GitHub branch.

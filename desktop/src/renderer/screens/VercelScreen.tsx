@@ -5,6 +5,7 @@ import { BrandTile } from "../components/BrandTile.tsx";
 import { CommandLine } from "../components/CommandLine.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useOperations } from "../hooks/useOperations.ts";
@@ -79,7 +80,7 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
       <BrandTile icon="vercel" color={PLATFORMS.vercel.color} />
       <div className="kart-kim">
         <div className="kart-ad"><span title={site.name}>{site.name}</span></div>
-        {site.address && <button className="vc-address" title={site.address} onClick={open}>{site.address}</button>}
+        {site.address && <button className="vc-address" title={site.address} onClick={open} data-testid="vc-address">{site.address}</button>}
       </div>
     </div>
     {site.production ? <Release row={site.production} /> : <p className="meta">{t("vc.none")}</p>}
@@ -90,7 +91,7 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
     </div>}
     {failed && <p role="alert">{t("vc.openError")}</p>}
     <div className="kart-alt head-actions">
-      <button className="btn btn-ghost" disabled={!site.address} onClick={open}>{t("vc.open")}</button>
+      <button className="btn btn-ghost" disabled={!site.address} onClick={open} data-testid="vc-open">{t("vc.open")}</button>
       <button className="btn btn-ghost" data-testid="vc-more" aria-expanded={expanded} onClick={() => toggle(!expanded)}>{t("vc.history")}</button>
       {site.production && <button className="btn btn-ghost" data-testid="vc-redeploy" aria-disabled={busy}
         onClick={() => change(site.name, "redeploy")}>{t(busy ? "vc.working" : "vc.redeploy")}</button>}
@@ -106,7 +107,7 @@ export function VercelScreen() {
   return <div className="screen">
     <header className="resource-head">
       <div><h1 className="title">{PLATFORMS.vercel.name}</h1><p className="meta">{t("vc.note")}</p></div>
-      <button className="btn btn-ghost" ref={refresh} data-testid="vc-refresh" onClick={() => { clearNotices(); void reload(); }}>{t("status.refresh")}</button>
+      <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="vc-refresh" />
     </header>
     {notices.length > 0 && <Notices notices={notices} id="vc-result" />}
     {data?.incomplete && data.projects.length > 0 && <p className="fleet-note" role="status">{t("vc.partial")}</p>}

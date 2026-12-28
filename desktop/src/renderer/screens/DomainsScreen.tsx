@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { bridge } from "../bridge.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { tone, type Row, type SiteResult, type Tone } from "../lib/applications.ts";
@@ -55,13 +56,13 @@ export function DomainsScreen({ onApp }: { onApp: (key: string) => void }) {
     <div className="screen" data-testid="screen-domains">
       <header className="resource-head">
         <div><h1 className="title">{t("nav.domains")}</h1><p className="meta">{t("domains.subtitle")}</p></div>
-        <button type="button" className="btn btn-ghost" onClick={refresh} data-testid="domains-refresh"><LineIcon name="refresh" />{t("status.refresh")}</button>
+        <RefreshButton onClick={refresh} testId="domains-refresh" />
       </header>
       {site.offline ? <p className="fleet-note" role="status">{t("sites.offline")}</p> : null}
       <label className="list-search"><LineIcon name="search" size={15} />
         <input type="search" className="field" placeholder={t("domains.search")} aria-label={t("domains.search")} value={search} onChange={(e) => setSearch(e.target.value)} data-testid="domains-search" /></label>
       {shown.length === 0 ? <p className="meta" role="status" data-testid="domains-empty">{t(loading ? "resource.loading" : named.length > 0 ? "sites.noMatch" : "domains.empty")}</p> : (
-        <div className="well is-flush"><div className="table-wrap"><table className="data-table domain-table" data-testid="domains-table">
+        <div className="well is-flush"><div className="table-wrap"><table className="data-table stack-table domain-table" data-testid="domains-table">
           <thead><tr><th scope="col">{t("domains.col_domain")}</th><th scope="col">{t("domains.col_site")}</th><th scope="col">{t("domains.col_certificate")}</th><th scope="col">{t("domains.col_dns")}</th><th scope="col"><span className="visually-hidden">{t("sites.openSite")}</span></th></tr></thead>
           <tbody>{shown.map((row) => {
             const result = site.checks.get(row.key);

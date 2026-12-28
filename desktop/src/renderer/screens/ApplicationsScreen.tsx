@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Profile } from "../bridge.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { Notices } from "../components/Notices.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import type { Inventory } from "../hooks/useApplications.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
@@ -134,8 +135,7 @@ export function ApplicationsScreen(props: Props) {
     <header className="stage-head resource-head">
       {single ? <button className="btn btn-ghost sites-back" data-testid="sites-back" onClick={back}>
         <LineIcon name="back" />{t("nav.apps")}</button> : <h1 className="title">{t("nav.apps")} <span className="meta">{rows.length}</span></h1>}
-      <button className="btn btn-ghost" data-testid="sites-refresh" ref={data.ops.refresh} onClick={data.refresh}>
-        <LineIcon name="refresh" />{t("status.refresh")}</button>
+      <RefreshButton ref={data.ops.refresh} onClick={data.refresh} testId="sites-refresh" />
     </header>
     <Feedback data={data} onLogin={props.onLogin} />
     <div className="sites-split">

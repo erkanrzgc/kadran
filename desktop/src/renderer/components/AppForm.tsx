@@ -36,7 +36,7 @@ export function AppForm({ original, pending, error, onSave, onCancel }: { origin
       {submitted && validation ? <p className="operation-message is-bad" role="alert" data-testid="form-validation">{t(validation)}</p> : null}
       {error ? <p className="operation-message is-bad" role="alert" data-testid="form-error">{error}</p> : null}
       <div className="form-actions">
-        {onCancel ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancel}>{t("action.cancel")}</button> : null}
+        {onCancel ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancel} data-testid="app-form-cancel">{t("action.cancel")}</button> : null}
         <button type="submit" className="btn btn-primary" disabled={pending} data-testid="app-save">{pending ? t("operation.running") : original ? t("action.save") : t("action.create")}</button>
       </div>
     </form>

@@ -62,7 +62,7 @@ export function FleetResults({ rows, loading, unread, id, icon, empty, onLogin =
         </div>
       ) : null}
       {onServers && (state === "empty" || state === "unreachable") ? (
-        <button type="button" className="btn btn-ghost" onClick={onServers}>{t("fleet.view_servers")}</button>
+        <button type="button" className="btn btn-ghost" onClick={onServers} data-testid="fleet-view-servers">{t("fleet.view_servers")}</button>
       ) : null}
     </div>
   );

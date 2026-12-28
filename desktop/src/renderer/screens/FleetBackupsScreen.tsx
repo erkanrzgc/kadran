@@ -1,6 +1,7 @@
 import type { Profile } from "../bridge.ts";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { useFleetBackups, type ServerBackups } from "../hooks/useFleetBackups.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { formatTime, humanBytes, relativeTime } from "../lib/format.ts";
@@ -64,7 +65,7 @@ export function FleetBackupsScreen({ profiles, revision, onOpen, onLogin, onData
     <div className="screen" data-testid="screen-fleet-backups">
       <header className="resource-head">
         <div><h1 className="title">{t("nav.backups")}</h1><p className="meta">{t("backups.fleet_subtitle")}</p></div>
-        <button type="button" className="btn btn-ghost" disabled={loading} onClick={() => void reload()} data-testid="backups-refresh"><LineIcon name="refresh" />{t("status.refresh")}</button>
+        <RefreshButton disabled={loading} onClick={() => void reload()} testId="backups-refresh" />
       </header>
       {loading ? <p className="meta" role="status">{t("resource.loading")}</p> : profiles.length === 0 ? <p className="meta">{t("settings.no_servers")}</p>
         : <div className="izgara">{data?.map((server) => <ServerCard key={server.profile.target} server={server} onOpen={onOpen} onLogin={onLogin} onDatabases={onDatabases} />)}</div>}

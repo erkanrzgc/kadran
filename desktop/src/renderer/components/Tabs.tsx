@@ -36,7 +36,7 @@ function Tab({ id, name, title, on, tile, tone, onSelect, onClose }: TabProps) {
   const t = useT();
   return (
     <div className={on ? "tab is-on" : "tab"} data-testid={`tab-${id}`}>
-      <button type="button" className="tab-main" title={title} aria-current={on ? "page" : undefined} onClick={onSelect}>
+      <button type="button" className="tab-main" title={title} aria-current={on ? "page" : undefined} onClick={onSelect} data-testid={`tab-open-${id}`}>
         {tile}
         <span className="tab-name">{name}</span>
         {tone ? <span className={`dot is-${tone}`} aria-hidden="true" /> : null}

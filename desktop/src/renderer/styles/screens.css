@@ -62,6 +62,8 @@
 .data-table td { white-space: nowrap; }
 /* Uzun değer sütunu daraltır; kısa sütunlar (işlem, durum, zaman) satır kırmaz. */
 .data-table .cell-fit { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.data-table .cell-name { max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.cell-name .row-button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .data-table .cell-wrap { white-space: normal; overflow-wrap: anywhere; min-width: 180px; }
 .data-table .cell-strong { font-weight: 600; }
 .data-table .cell-dim { color: var(--fg-dim); }

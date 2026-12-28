@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AuditTable } from "../components/AuditTable.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { OutcomeBar } from "../components/OutcomeBar.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { Segmented } from "../components/Segmented.tsx";
 import { useAudit } from "../hooks/useAudit.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
@@ -84,9 +85,7 @@ export function AuditScreen({ target }: { target: string | null }) {
               ))}
             </select>
           </label>
-          <button type="button" className="btn btn-ghost" onClick={() => void audit.loadNewest()}>
-            {t("status.refresh")}
-          </button>
+          <RefreshButton onClick={() => void audit.loadNewest()} testId="audit-refresh" />
         </div>
 
         <div className="well is-flush">

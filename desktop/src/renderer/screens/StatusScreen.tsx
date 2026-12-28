@@ -4,6 +4,7 @@ import { AuditTable } from "../components/AuditTable.tsx";
 import { ChainCard } from "../components/ChainCard.tsx";
 import { KeyValues } from "../components/KeyValues.tsx";
 import type { Profile } from "../bridge.ts";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { ResourcePanel } from "../components/ResourcePanel.tsx";
 import { SignInCard } from "../components/SignInCard.tsx";
 import { Sparkline } from "../components/Sparkline.tsx";
@@ -159,9 +160,7 @@ export function StatusScreen({ server, profile, revision, onEdit, onSeeAll }: { 
               <i className={live ? "live-dot is-on" : "live-dot"} aria-hidden="true" />
               {t("status.live")}
             </label>
-            <button type="button" className="btn btn-ghost" disabled={refreshing} onClick={() => void reload()} data-testid="refresh">
-              {t("status.refresh")}
-            </button>
+            <RefreshButton disabled={refreshing} onClick={() => void reload()} testId="refresh" />
           </div>
         </div>
         <div className="well">

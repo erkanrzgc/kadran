@@ -17,6 +17,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, press, q, screenshot, text, waitFor } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
 import { applicationsJourney } from "./applications-journey.ts";
+import { recordClicks, unclicked } from "./button-inventory.ts";
+import { buttonsJourney } from "./buttons-journey.ts";
+import { databaseJourney } from "./databases-journey.ts";
 import { overviewJourney } from "./overview-journey.ts";
 import { railwayJourney } from "./railway-journey.ts";
 import { vercelJourney } from "./vercel-journey.ts";
@@ -88,35 +91,6 @@ export async function checkWordmark(win: Page): Promise<void> {
   expect(mark.offCenter <= 1, `wordmark is not centered in the sidebar: ${mark.offCenter}px off`);
   // KADRAN panelin üst kenarının 16 px altından başlar (kullanıcı, 6 Kasım).
   expect(mark.offPanel <= 2, `wordmark is not 16px below the panel top: ${mark.offPanel}px off`);
-}
-
-async function databaseJourney(win: Page, theme: string) {
-  const card = '[data-testid="db-fake@test-hello-db"]';
-  const input = '[data-testid="console-input"]';
-  await click(win, '[data-testid="rail-databases"]');
-  await waitFor(win, q(card), "Postgres card");
-  await noHorizontalOverflow(win, "database cards " + theme);
-  await screenshot(win, "databases-" + theme);
-  if (theme === "light") {
-    const more = card + " .db-more > button";
-    await click(win, more);
-    await waitFor(win, q(".db-menu"), "More opened");
-    await evaluate(win, `${q(more)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
-    await waitFor(win, `!${q(".db-menu")} && document.activeElement === ${q(more)}`, "Escape returns focus");
-    await click(win, '[data-testid="db-new"]');
-    await waitFor(win, `${q("dialog select:last-of-type")} && document.querySelectorAll("dialog select")[2]?.value === "redis"`, "existing engine excluded");
-    await click(win, 'dialog button[type="button"]');
-    await click(win, card + ' [data-testid="db-backups"]');
-    const restore = card + ' [data-testid="db-restore"]';
-    await waitFor(win, q(restore), "database backup");
-    await noHorizontalOverflow(win, "database backups at 760x520");
-    await click(win, restore);
-    await waitFor(win, `${q(input)}?.value === "db restore hello 20261226T223000Z" && ${q('[data-testid="console-prompt"]')}.textContent.includes("fake ›")`, "restore prepared on fake");
-    await fill(win, input, "");
-    await click(win, '[data-testid="console-close"]');
-  }
-  await click(win, '[data-testid="nav-settings"]');
-  await waitFor(win, q('[data-testid="screen-settings"]'), "settings after databases");
 }
 
 /**
@@ -623,6 +597,7 @@ export async function journey(win: Page): Promise<void> {
   const fonts = await evaluate<number>(win, "window.queryLocalFonts ? queryLocalFonts().then((l) => l.length) : -1");
   expect(fonts > 0, `font list is empty or missing (${fonts}); the local-fonts permission may be denied`);
 
+  await recordClicks(win);
   await fleetJourney(win);
   await openServer(win, "fake@test");
   await waitFor(win, `${q('[data-testid="health"]')}?.textContent === "Attention required"`, "health pill");
@@ -723,5 +698,9 @@ export async function journey(win: Page): Promise<void> {
   const toast = await evaluate<string>(win, `${downToast}.textContent`);
   expect(toast.startsWith("Bağlanılamadı: could not connect: ssh: connect to host down"), `toast text: ${toast}`);
   expect(toast.includes("authorized_keys"), "toast text was cut");
+  await dismissToasts(win);
+  await buttonsJourney(win);
+  const missed = await unclicked(win);
+  expect(missed.length === 0, `buttons no step has pressed: ${missed.join(", ")}`);
 }
 

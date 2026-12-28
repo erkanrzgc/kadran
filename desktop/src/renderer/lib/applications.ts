@@ -1,5 +1,5 @@
 import type { Profile } from "../bridge.ts";
-import { engines, type DatabaseApp, type Engine } from "./databases.ts";
+import { engines, type Backup, type DatabaseApp, type Engine } from "./databases.ts";
 import { PLATFORMS, type Platform } from "./providers.ts";
 import type { Service } from "./railway.ts";
 import type { Project } from "./vercel.ts";
@@ -25,11 +25,14 @@ export interface OverviewApp extends SavedApp {
   live?: Release;
 }
 export interface Link { id: string; engine: Engine; state: string; seen?: string }
+/** Bu bilgisayarda saklanan son veritabanı bilgisi; içerik ya da parola yok. */
+export interface SavedDatabase { id: string; engine: Engine; state: "running" | "stopped" | "creating" | "deleting"; memory: string; last?: Backup }
+export interface SavedAlarm { kind: string; target: string; severity: string; since_unix: string }
 interface List<T> { rows: T[]; seen: string }
-export interface FleetSnapshot { apps?: List<SavedApp>; databases?: List<Link> }
+export interface FleetSnapshot { apps?: List<SavedApp>; databases?: List<SavedDatabase>; alarms?: List<SavedAlarm> }
 
 export function linksFor(live: DatabaseApp[] | null, saved: FleetSnapshot): Link[] {
-  const previous = saved.databases?.rows.map(d => ({ ...d, seen: saved.databases?.seen })) ?? [];
+  const previous = saved.databases?.rows.map(({ id, engine, state }) => ({ id, engine, state, seen: saved.databases?.seen })) ?? [];
   if (!live) return previous;
   return live.flatMap(({ id, ...data }) => engines.flatMap<Link>(engine => {
     const state = data[engine].state;

@@ -23,7 +23,7 @@ export function Toast() {
   return (
     <div className="toast" role="status" aria-live="polite" data-testid="toast">
       <p className="toast-text">{t(message.key, message.params)}</p>
-      <button type="button" className="toast-close" aria-label={t("toast.dismiss")} onClick={dismiss}>
+      <button type="button" className="toast-close" aria-label={t("toast.dismiss")} onClick={dismiss} data-testid="toast-dismiss">
         ×
       </button>
     </div>

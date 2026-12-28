@@ -4,6 +4,7 @@ import type { Profile } from "../bridge.ts";
 import { DeploymentRows } from "../components/DeploymentRows.tsx";
 import type { FleetView } from "../components/Rail.tsx";
 import { LineIcon, type LineIconName } from "../components/LineIcon.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { isFailedRelease } from "../components/ReleaseState.tsx";
 import { ServerCards } from "../components/ServerCards.tsx";
 import { SetupHelp } from "../components/SetupHelp.tsx";
@@ -146,7 +147,7 @@ export function OverviewScreen(props: Props) {
     <div className="screen overview" data-testid="screen-overview">
       <header className="resource-head">
         <div><h1 className="title">{t("nav.overview")}</h1><p className="meta">{t("overview.subtitle")}</p></div>
-        <button type="button" className="btn btn-ghost" onClick={refresh} data-testid="overview-refresh"><LineIcon name="refresh" />{t("status.refresh")}</button>
+        <RefreshButton onClick={refresh} testId="overview-refresh" />
       </header>
       {empty ? <SetupHelp /> : <>
         <div className="ov-tiles">

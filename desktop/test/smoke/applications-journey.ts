@@ -28,7 +28,8 @@ export async function installSites(win: Page) {
       const seen = new Date(Date.now() - 7260000).toISOString();
       return { apps: { seen, rows: [{ name: "hello", domain: "old.example.org", branch: "old",
         repository: "saved", replicas: 2, releaseCount: 0 }] },
-        databases: { seen, rows: [{ id: "hello", engine: "redis", state: "running" }] } };
+        databases: { seen, rows: [{ id: "hello", engine: "redis", state: "running", memory: "4194304", last: { name: "20261226T223000Z", size: "4096" } }] },
+        alarms: { seen, rows: [{ kind: "disk_low", target: "hello", severity: "ALARM_SEVERITY_CRITICAL", since_unix: "1766900000" }] } };
     });
     stub("CheckSite", () => window.sitesDown ? { state: "no_answer", durationMs: 5000 }
       : { state: "open", code: 200, durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });

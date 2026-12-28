@@ -85,14 +85,17 @@ button.ov-line:hover .ov-line-name { text-decoration: underline; text-underline-
   .dep-commit { grid-column: 2 / -1; grid-row: 2; }
   .dep-time { grid-column: 3; grid-row: 1; }
   .dep-row .release-state { grid-column: 2 / -1; grid-row: 3; }
-  /* Alan adı satırı: adres ve düğme üstte, üç bilgi altında yan yana. */
-  .domain-table thead { display: none; }
-  .domain-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); }
-  .domain-table tr:last-child { border-bottom: 0; }
-  .domain-table td { height: auto; padding: 0; border: 0; }
-  .domain-table td:first-child { flex: 1 1 calc(100% - 60px); min-width: 0; }
+  /* Dar pencerede satır alta kırılır, tablo yana taşmaz. */
+  .stack-table, .stack-table tbody { display: block; }
+  .stack-table thead { display: none; }
+  .stack-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); }
+  .stack-table tr:last-child { border-bottom: 0; }
+  .data-table.stack-table td { height: auto; min-width: 0; max-width: 100%; padding: 0; border: 0; }
+  /* Alan adı: adres ve düğme üstte, üç bilgi altında yan yana. */
+  .domain-table td:first-child { flex: 1 1 calc(100% - 60px); }
   .domain-table td:last-child { order: 1; }
   .domain-table td:nth-child(n + 2):nth-child(-n + 4) { order: 2; }
+  .alarm-table .cell-wrap { flex: 1 1 100%; }
   .domain-cell { min-width: 0; max-width: 100%; }
   .domain-cell > span:last-child { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 }

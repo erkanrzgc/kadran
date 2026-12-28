@@ -4,6 +4,7 @@ import { bridge } from "../bridge.ts";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { GitHubDisconnectDialog } from "../components/GitHubDisconnectDialog.tsx";
 import { KeyValues } from "../components/KeyValues.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { Tile } from "../components/Tile.tsx";
 import { useGitHub } from "../hooks/useGitHub.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
@@ -46,7 +47,7 @@ function GitHub({ target }: { target: string }) {
   const gh = useGitHub(target);
   const { view } = gh;
   const [confirming, setConfirming] = useState(false);
-  const refresh = <button type="button" className="btn btn-ghost" disabled={!view.loaded || gh.busy} onClick={gh.reload} data-testid="github-refresh">{t("status.refresh")}</button>;
+  const refresh = <RefreshButton disabled={!view.loaded || gh.busy} onClick={gh.reload} testId="github-refresh" />;
   const head = <header className="stage-head resource-head"><div><h1 className="title">{t("sub.github")}</h1><p className="meta">{t("github.subtitle")}</p></div>{view.unsupported ? null : refresh}</header>;
   const c = view.connection;
   let body;
@@ -141,8 +142,8 @@ function Connected({ connection: c, busy, onDisconnect, onReconnect }: { connect
         <div className="gh-installations">{c.installations.map((i) => <Installation key={i.account} installation={i} />)}</div>
         <div className="form-actions">
           {c.installUrl ? <button type="button" className="btn btn-ghost" onClick={() => open(c.installUrl ?? "")} data-testid="github-open-install">{t("github.open_install")}</button> : null}
-          <button type="button" className="btn btn-ghost" onClick={() => open(MANAGE_INSTALLATIONS)}>{t("github.manage_installations")}</button>
-          <button type="button" className="btn btn-ghost" onClick={() => open(MANAGE_AUTHORIZATIONS)}>{t("github.manage_authorizations")}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => open(MANAGE_INSTALLATIONS)} data-testid="github-manage-installations">{t("github.manage_installations")}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => open(MANAGE_AUTHORIZATIONS)} data-testid="github-manage-authorizations">{t("github.manage_authorizations")}</button>
         </div>
         <div className="danger-zone">
           <h3>{t("github.disconnect_title")}</h3>

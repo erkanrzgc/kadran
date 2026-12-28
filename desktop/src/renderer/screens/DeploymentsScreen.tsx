@@ -1,8 +1,8 @@
 import { useState } from "react";
 
 import { DeploymentRows } from "../components/DeploymentRows.tsx";
-import { LineIcon } from "../components/LineIcon.tsx";
 import { PlaceSelect } from "../components/PlaceSelect.tsx";
+import { RefreshButton } from "../components/RefreshButton.tsx";
 import { isFailedRelease } from "../components/ReleaseState.tsx";
 import { Segmented } from "../components/Segmented.tsx";
 import { useDeployments } from "../hooks/useDeployments.ts";
@@ -26,7 +26,7 @@ export function DeploymentsScreen({ onApp }: { onApp: (key: string) => void }) {
     <div className="screen" data-testid="screen-deployments">
       <header className="resource-head">
         <div><h1 className="title">{t("nav.deployments")}</h1><p className="meta">{t("deployments.subtitle")}</p></div>
-        <button type="button" className="btn btn-ghost" onClick={refresh} data-testid="deployments-refresh"><LineIcon name="refresh" />{t("status.refresh")}</button>
+        <RefreshButton onClick={refresh} testId="deployments-refresh" />
       </header>
       <div className="list-filters">
         <PlaceSelect rows={rows} value={place} onChange={setPlace} testId="deployments-place" />

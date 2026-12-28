@@ -45,6 +45,8 @@ export async function waitForRoot(win: Page): Promise<boolean> {
   }
 }
 
+export const id = (name: string): string => `[data-testid="${name}"]`;
+
 export const q = (selector: string): string => `document.querySelector(${JSON.stringify(selector)})`;
 
 export async function waitFor(win: Page, expr: string, label: string, timeoutMs = 15_000): Promise<void> {
@@ -103,7 +105,7 @@ export async function screenshot(win: Page, name: string): Promise<void> {
 }
 
 export async function dismissToasts(win: Page): Promise<void> {
-  await evaluate(win, `document.querySelectorAll(".toast-close").forEach((b) => b.click())`);
+  await evaluate(win, `document.querySelectorAll('[data-testid="toast-dismiss"]').forEach((b) => b.click())`);
 }
 
 /**
@@ -146,4 +148,44 @@ export async function openHealthy(win: Page, target: string): Promise<void> {
 
 export function expect(cond: boolean, message: string): void {
   if (!cond) throw new Error(message);
+}
+
+/**
+ * Köprü yöntemlerini `run` boyunca sahtesiyle değiştirir ve çağrıları
+ * window.calls'a yazar. `stubs` bir JS nesnesidir: `{ Ad: (gerçek) => (...args) => değer }`;
+ * null yalnız kaydeder.
+ */
+export async function withStubs(win: Page, stubs: string, run: () => Promise<void>): Promise<void> {
+  await evaluate(win, `(() => {
+    const go = window.go.bridge.Bridge;
+    const original = {};
+    window.calls = [];
+    for (const [name, make] of Object.entries(${stubs})) {
+      original[name] = go[name];
+      const fn = make ? make(original[name]) : original[name];
+      go[name] = async (...args) => { window.calls.push([name, ...args]); return fn(...args); };
+    }
+    window.restoreStubs = () => { Object.assign(go, original); delete window.calls; delete window.restoreStubs; };
+  })()`);
+  try {
+    await run();
+  } finally {
+    await evaluate(win, "window.restoreStubs()");
+  }
+}
+
+/** withStubs içinde: düğmeye basar ve o basışın bu çağrıyı yaptığını doğrular (args baştan karşılaştırılır). */
+export async function clickCalls(win: Page, selector: string, method: string, ...args: (string | number)[]): Promise<void> {
+  await evaluate(win, "void (window.calls.length = 0)");
+  await click(win, selector);
+  const wanted = JSON.stringify([method, ...args]);
+  await waitFor(win, `window.calls.some((c) => JSON.stringify(c.slice(0, ${args.length + 1})) === ${JSON.stringify(wanted)})`, `${selector} calls ${wanted}`);
+}
+
+/** Komut konsola yazıldı, çalışmadı; satırı siler ve konsolu kapatır. */
+export async function prepared(win: Page, line: string, server: string): Promise<void> {
+  const input = id("console-input");
+  await waitFor(win, `${q(input)}?.value === ${JSON.stringify(line)} && ${q(id("console-prompt"))}?.textContent.includes(${JSON.stringify(server + " ›")})`, `"${line}" prepared on ${server}`);
+  await fill(win, input, "");
+  await click(win, id("console-close"));
 }

@@ -13656,13 +13656,16 @@ Tasarım: [2026-12-27-oturum-secenekleri-design.md](specs/2026-12-27-oturum-sece
 
 ## K-179 — Masaüstü: girişsiz görünen, dolu sayfalar (2026-12-28)
 
-Tasarım: [2026-12-28-masaustu-uygulamalar-design.md](specs/2026-12-28-masaustu-uygulamalar-design.md). Kodu Claude ve Codex yazdı; her
-parçayı öteki inceledi.
+Tasarım: [2026-12-28-masaustu-uygulamalar-design.md](specs/2026-12-28-masaustu-uygulamalar-design.md). Kodun ilk parçasını Codex,
+kalanını Claude yazdı; bütününü Codex inceledi (kritik yok, 4 yüksek, 11 orta, 6 düşük; hepsi düzeltildi).
 
 - **Oturum dolunca sayfa boşalmaz** (kullanıcı isteği). Sunucuda hiçbir şey açılmadı: PC son okuduğu listeyi DPAPI ile şifreli saklar ve
   yaşını yazar. Alanlar tek tek kopyalanır; ortam değişkeni, günlük, jeton ve alarm metni dosyaya girmez. 30 gün sonra silinir.
 - **"Site açık mı" PC'den ölçülür.** Alan adı sunucudan geldiği için güvenilmez: özel ve yerel adreslere bağlanılmaz, denetim bağlanılan
   adreste yapılır, yönlendirme izlenmez.
+  - Düğme ekranda yazan alan adıyla çağırır; sunucudaki ad bu arada değiştiyse Kadran açmaz, "listeyi yenile" der.
+- **"Alarm yok" ve "her şey yolunda" yalnız okunduysa yazılır.** Durum, uygulamalar ve alarmlar ayrı ayrı okunur: biri düşünce ötekilerin
+  sonucu atılmaz, okunamayan liste boş liste sayılmaz.
 - **Sertifika günü ve DNS yeri aynı ölçümden gelir.** Araya vekil giren alan adı "başka yere bakıyor" çıkar; bu hata sayılmaz.
 - **Bütün sayfalar aynı envanteri okur.** Önce her sayfa kendi okuyordu ve aynı siteyi farklı gösterebiliyordu.
 - **Yeni sürüm yalnız düğmeyle sorulur.** Kadran github.com'a kendiliğinden bağlanmaz. Son sürüm adresinin yönlendirmesi okunur, etiketi
@@ -13670,6 +13673,7 @@ parçayı öteki inceledi.
 - **Bildirim bildirim alanındaki simgeyle gösterilir**, Wails'in toast'ıyla değil: o, çalışan ikilinin yolunu COM sunucusu olarak kayıt
   defterine yazıyor ve metni kaçışsız XML'e koyuyor. Yoklama Go'da, dakikada bir; pencere küçükken de sürer.
   - Sunucunun ilk okuması başlangıç noktasıdır, açık alarmlar bildirilmez. Düşen okuma bilineni silmez. Tur başına tek bildirim.
+  - Alarm kimliği ve başlangıç zamanıyla tanınır: kapanıp yeniden açılan alarm yeniden bildirilir.
   - Parmak izi ve bilinmeyen tür bildirime yazılmaz: kilit ekranında görünebilir.
   - Ölçüldü (Windows 11, ekran kilitli): Windows üç denemede de "gösterildi" iletisini verdi, ~8 ms. Gözle bakılmadı.
 - **Her düğmenin testi var** (kullanıcı isteği). Duman testi kaynaktaki bütün düğmeleri sayar; basılmayan, adsız ya da simgesiz düğme

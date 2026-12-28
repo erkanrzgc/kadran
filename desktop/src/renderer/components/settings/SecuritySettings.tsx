@@ -10,6 +10,7 @@ import { useToast } from "../../toast/ToastProvider.tsx";
 import { BrandTile } from "../BrandTile.tsx";
 import { Segmented } from "../Segmented.tsx";
 import { SetRow } from "../SetRow.tsx";
+import { LineIcon } from "../LineIcon.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -30,9 +31,9 @@ function SignInLine({ profile, onOpen, onLogin }: { profile: Profile } & Omit<Pr
       <BrandTile icon={view.icon} color={view.color} ink={view.ink} size="sm" />
       <div className="set-label"><strong>{profile.name}</strong><span>{t(state)}</span></div>
       {locked ? (
-        <button type="button" className="btn btn-ghost" onClick={() => onLogin(profile.name)} data-testid={`security-login-${profile.target}`}>{t("fleet.sign_in", { name: profile.name })}</button>
+        <button type="button" className="btn btn-ghost" onClick={() => onLogin(profile.name)} data-testid={`security-login-${profile.target}`}><LineIcon name="lock" />{t("fleet.sign_in", { name: profile.name })}</button>
       ) : (
-        <button type="button" className="btn btn-ghost" disabled={!data} onClick={() => onOpen(profile.target)} data-testid={`security-change-${profile.target}`}>{t("security.change")}</button>
+        <button type="button" className="btn btn-ghost" disabled={!data} onClick={() => onOpen(profile.target)} data-testid={`security-change-${profile.target}`}><LineIcon name="clock" />{t("security.change")}</button>
       )}
     </div>
   );
@@ -73,7 +74,7 @@ function StoredList() {
         />
       </SetRow>
       <SetRow title={t("security.clear")} hint={t("security.clear_hint")}>
-        <button type="button" className="btn btn-ghost" disabled={busy || on !== true} onClick={() => void run(bridge.clearFleet, "security.cleared")} data-testid="stored-clear">{t("security.clear_action")}</button>
+        <button type="button" className="btn btn-ghost" disabled={busy || on !== true} onClick={() => void run(bridge.clearFleet, "security.cleared")} data-testid="stored-clear"><LineIcon name="trash" />{t("security.clear_action")}</button>
       </SetRow>
     </div>
   );

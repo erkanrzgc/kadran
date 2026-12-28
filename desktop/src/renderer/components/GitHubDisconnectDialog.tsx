@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useT } from "../i18n/I18nProvider.tsx";
 import { DISCONNECT_WORD, canDisconnect } from "../lib/github.ts";
+import { LineIcon } from "./LineIcon.tsx";
 
 interface Props {
   pending: boolean;
@@ -40,7 +41,7 @@ export function GitHubDisconnectDialog({ pending, error, onConfirm, onClose }: P
         {error ? <p className="operation-message is-bad" role="alert" data-testid="github-disconnect-error">{error}</p> : null}
         <div className="form-actions">
           <button className="btn btn-ghost" type="button" disabled={pending} onClick={onClose} data-testid="github-disconnect-cancel">{t("action.cancel")}</button>
-          <button className="btn btn-danger" type="submit" disabled={pending || !ready} data-testid="github-disconnect-submit">{pending ? t("operation.running") : t("github.disconnect")}</button>
+          <button className="btn btn-danger" type="submit" disabled={pending || !ready} data-testid="github-disconnect-submit"><LineIcon name="close" />{pending ? t("operation.running") : t("github.disconnect")}</button>
         </div>
       </form>
     </dialog>

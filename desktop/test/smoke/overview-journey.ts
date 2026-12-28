@@ -136,6 +136,7 @@ export async function overviewJourney(win: Page, theme: string) {
       await noHorizontalOverflow(win, `${name} narrow ${theme}`);
     }
     await click(win, id("rail-overview"));
+    expect(await evaluate<boolean>(win, `[...document.querySelectorAll(".rail .nav-label")].every((el) => el.scrollWidth <= el.clientWidth)`), "a menu name is cut off in a narrow window");
     await screenshot(win, `overview-narrow-${theme}`);
   } finally {
     await evaluate(win, "window.restoreSites()");

@@ -27,6 +27,13 @@ const PATHS = {
   overview: "M4 4h7v8H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 14h7v6H4z",
   archive: "M4 4h16v5H4zM5.5 9v11h13V9M10 13h4",
   check: "M5 12.5l4.5 4.5L19 7.5",
+  copy: "M9 9h11v11H9zM5.5 15H4V4h11v1.5",
+  more: "M4.5 12a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0M11.5 12a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0M18.5 12a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  play: "M7 5l12 7-12 7z",
+  next: "M9 5l7 7-7 7",
+  edit: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM13.5 7l3.5 3.5",
+  alert: "M12 4l9.5 16h-19zM12 10v4.5M12 17.5h.01",
   list: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01",
 } as const;
 

@@ -50,8 +50,8 @@ function ServerCard({ server, onOpen, onLogin, onDatabases }: { server: ServerBa
       ) : null}
       <div className="kart-alt head-actions">
         {failure === "totp" ? <button type="button" className="btn btn-ghost" onClick={() => onLogin(profile.name)} data-testid={`backups-login-${profile.target}`}><LineIcon name="lock" />{t("fleet.sign_in", { name: profile.name })}</button>
-          : <button type="button" className="btn btn-ghost" disabled={failure !== null} onClick={() => onOpen(profile.target)} data-testid={`backups-open-${profile.target}`}>{t("backups.open")}</button>}
-        {databases && databases.length + missing.length > 0 ? <button type="button" className="btn btn-ghost" onClick={onDatabases} data-testid={`backups-databases-${profile.target}`}>{t("nav.databases")}</button> : null}
+          : <button type="button" className="btn btn-ghost" disabled={failure !== null} onClick={() => onOpen(profile.target)} data-testid={`backups-open-${profile.target}`}><LineIcon name="archive" />{t("backups.open")}</button>}
+        {databases && databases.length + missing.length > 0 ? <button type="button" className="btn btn-ghost" onClick={onDatabases} data-testid={`backups-databases-${profile.target}`}><LineIcon name="database" />{t("nav.databases")}</button> : null}
       </div>
     </article>
   );

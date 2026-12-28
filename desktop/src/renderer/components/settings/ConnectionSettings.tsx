@@ -11,6 +11,7 @@ import { failure as railwayFailure } from "../../lib/railway.ts";
 import { failure as vercelFailure } from "../../lib/vercel.ts";
 import { BrandTile } from "../BrandTile.tsx";
 import { CommandLine } from "../CommandLine.tsx";
+import { LineIcon } from "../LineIcon.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -34,7 +35,7 @@ function PlatformLine({ platform, state, command, onOpen }: LineProps) {
     <div className="set-line" data-testid={`connection-${platform}`}>
       <BrandTile icon={icon} color={color} size="sm" />
       <div className="set-label"><strong>{name}</strong><span>{state}</span>{command ? <CommandLine command={command} /> : null}</div>
-      {onOpen ? <button type="button" className="btn btn-ghost" onClick={onOpen} data-testid={`connection-open-${platform}`}>{t("connections.open")}</button> : null}
+      {onOpen ? <button type="button" className="btn btn-ghost" onClick={onOpen} data-testid={`connection-open-${platform}`}><LineIcon name="next" />{t("connections.open")}</button> : null}
     </div>
   );
 }
@@ -67,7 +68,7 @@ function GitHubLine({ profile, onGitHub }: { profile: Profile; onGitHub: (target
     <div className="set-line" data-testid={`connection-github-${profile.target}`}>
       <BrandTile icon="github" color="#24292f" size="sm" />
       <div className="set-label"><strong>{profile.name}</strong><span>{state}</span></div>
-      <button type="button" className="btn btn-ghost" onClick={() => onGitHub(profile.target)} data-testid={`connection-open-github-${profile.target}`}>{t("connections.open")}</button>
+      <button type="button" className="btn btn-ghost" onClick={() => onGitHub(profile.target)} data-testid={`connection-open-github-${profile.target}`}><LineIcon name="next" />{t("connections.open")}</button>
     </div>
   );
 }

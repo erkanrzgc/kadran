@@ -14,6 +14,7 @@ import { errorText } from "../lib/errors.ts";
 import { Operations } from "../lib/operations.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { failure, isBad, operationFailure, stateKey, type Service } from "../lib/railway.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 type Change = "deploy" | "restart";
 type Panel = "deployments" | "logs";
@@ -77,7 +78,7 @@ function Logs({ id }: { id: string }) {
     <pre className="rw-logs mono" tabIndex={0} aria-label={t("rw.logs")} data-testid="rw-logs">
       {data.map((line, i) => <span key={i}><time>{new Date(line.at).toLocaleTimeString(language)}</time> {line.message}{"\n"}</span>)}
     </pre>
-    <button type="button" className="btn btn-ghost" onClick={() => void reload()} data-testid="rw-reload-logs">{t("rw.reloadLogs")}</button>
+    <button type="button" className="btn btn-ghost" onClick={() => void reload()} data-testid="rw-reload-logs"><LineIcon name="refresh" />{t("rw.reloadLogs")}</button>
   </section>;
 }
 
@@ -99,11 +100,11 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
     {service.deployedAt > 0 ? <State state={service.stopped ? "STOPPED" : service.state} at={service.deployedAt} /> : <p className="meta">{t("rw.none")}</p>}
     {failed && <p role="alert">{t("vc.openError")}</p>}
     <div className="kart-alt head-actions">
-      <button type="button" className="btn btn-ghost" disabled={!service.address} onClick={open} data-testid="rw-open">{t("vc.open")}</button>
-      <button type="button" className="btn btn-ghost" data-testid="rw-history" aria-expanded={panel === "deployments"} onClick={() => toggle("deployments")}>{t("vc.history")}</button>
-      <button type="button" className="btn btn-ghost" data-testid="rw-open-logs" aria-expanded={panel === "logs"} onClick={() => toggle("logs")}>{t("rw.logs")}</button>
-      <button type="button" className="btn btn-ghost" data-testid="rw-deploy" aria-disabled={busy} onClick={() => change(service, "deploy")}>{t(busy ? "vc.working" : "rw.deploy")}</button>
-      {service.deployedAt > 0 && <button type="button" className="btn btn-ghost" data-testid="rw-restart" aria-disabled={busy} onClick={() => change(service, "restart")}>{t("rw.restart")}</button>}
+      <button type="button" className="btn btn-ghost" disabled={!service.address} onClick={open} data-testid="rw-open"><LineIcon name="external" />{t("vc.open")}</button>
+      <button type="button" className="btn btn-ghost" data-testid="rw-history" aria-expanded={panel === "deployments"} onClick={() => toggle("deployments")}><LineIcon name="clock" />{t("vc.history")}</button>
+      <button type="button" className="btn btn-ghost" data-testid="rw-open-logs" aria-expanded={panel === "logs"} onClick={() => toggle("logs")}><LineIcon name="list" />{t("rw.logs")}</button>
+      <button type="button" className="btn btn-ghost" data-testid="rw-deploy" aria-disabled={busy} onClick={() => change(service, "deploy")}><LineIcon name="deploy" />{t(busy ? "vc.working" : "rw.deploy")}</button>
+      {service.deployedAt > 0 && <button type="button" className="btn btn-ghost" data-testid="rw-restart" aria-disabled={busy} onClick={() => change(service, "restart")}><LineIcon name="refresh" />{t("rw.restart")}</button>}
     </div>
     {panel === "deployments" && <Deployments id={service.key} />}
     {panel === "logs" && <Logs id={service.key} />}

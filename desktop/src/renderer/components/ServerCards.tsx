@@ -85,7 +85,7 @@ function Card({ card, clientVersion, meter, onOpen, onNewApp, onLogin, onEdit }:
       {meter ? <ResourceMeters meter={meter} /> : null}
       <div className="kart-alt">
         {card.state === "totp" ? (
-          <button type="button" className="btn btn-ghost" onClick={() => onLogin(name)} data-testid={`login-${target}`}>{t("fleet.sign_in", { name })}</button>
+          <button type="button" className="btn btn-ghost" onClick={() => onLogin(name)} data-testid={`login-${target}`}><LineIcon name="lock" />{t("fleet.sign_in", { name })}</button>
         ) : (
           <>
             <span>{card.appCount !== null ? t("fleet.app_count", { count: card.appCount }) : "—"}</span>

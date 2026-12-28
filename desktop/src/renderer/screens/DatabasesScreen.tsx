@@ -9,6 +9,7 @@ import { useT } from "../i18n/I18nProvider.tsx";
 import { databaseReader, engines, type AppRow, type Prepare } from "../lib/databases.ts";
 import { errorText } from "../lib/errors.ts";
 import { classifyFailure, type UnreadServer } from "../lib/fleet.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -71,7 +72,7 @@ export function DatabasesScreen(props: Props) {
         </div>
         <div className="head-actions">
           <RefreshButton disabled={loading} onClick={() => { setAdding(false); void reload(); }} testId="db-refresh" />
-          <button className="btn btn-primary" data-testid="db-new" disabled={!available.length} onClick={() => setAdding(true)}>{t("db.new")}</button>
+          <button className="btn btn-primary" data-testid="db-new" disabled={!available.length} onClick={() => setAdding(true)}><LineIcon name="plus" />{t("db.new")}</button>
         </div>
       </header>
       {failed.map(({ app, engine }) => <p className="fleet-note" key={app.target + ":" + app.id + engine}>{t("db.failed", { server: app.server, app: app.id, engine: t(`db.${engine}`) })}</p>)}
@@ -82,7 +83,7 @@ export function DatabasesScreen(props: Props) {
           {stored.map(({ server, database, seen }) => <StoredDatabaseCard key={server.target + ":" + database.id + ":" + database.engine} database={database} server={server.name} target={server.target} seen={seen} onLogin={server.reason === "totp" ? () => props.onLogin(server.name) : undefined} />)}
         </div>
       </FleetResults>
-      {data && !apps.length && !data.unread.length && props.profiles.length > 0 && <div><button className="btn btn-ghost" onClick={props.onApps} data-testid="db-apps">{t("db.apps")}</button></div>}
+      {data && !apps.length && !data.unread.length && props.profiles.length > 0 && <div><button className="btn btn-ghost" onClick={props.onApps} data-testid="db-apps"><LineIcon name="layers" />{t("db.apps")}</button></div>}
       <p className="meta">{t("db.hint")}</p>
       {adding && available.length > 0 && <DatabaseDialog apps={available} prepare={props.prepare} close={() => setAdding(false)} />}
     </div>

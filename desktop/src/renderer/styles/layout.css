@@ -96,6 +96,7 @@
 
 /* Boş durum */
 .empty-state { margin: auto; max-width: 448px; text-align: center; padding: 40px 20px; }
+.empty-icon { display: inline-grid; place-items: center; width: 48px; height: 48px; margin-bottom: 14px; border-radius: 14px; color: var(--fg-dim); background: var(--raise); box-shadow: var(--raise-shadow); }
 .empty-title { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
 .empty-body { margin: 0; color: var(--fg-faint); line-height: 1.5; }
 
@@ -111,7 +112,6 @@
 }
 
 @media (max-width: 820px) {
-  .rail { width: 184px; }
   .stage { padding: 14px; }
   .win-btn { width: 36px; }
 }

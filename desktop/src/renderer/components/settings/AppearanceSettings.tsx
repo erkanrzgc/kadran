@@ -9,6 +9,7 @@ import { LANGUAGES } from "../../lib/languages.ts";
 import { FontPicker } from "../FontPicker.tsx";
 import { Segmented } from "../Segmented.tsx";
 import { SetRow } from "../SetRow.tsx";
+import { LineIcon } from "../LineIcon.tsx";
 
 /** Tema, dil ve yazı tipleri; hepsi bu bilgisayarda kalır. */
 export function AppearanceSettings() {
@@ -72,7 +73,7 @@ export function AppearanceSettings() {
             : t("font.unavailable")}
         </p>
         <SetRow title={t("settings.reset_group")} hint={t("settings.reset_hint")}>
-          <button type="button" className="btn btn-ghost" onClick={reset} data-testid="reset">{t("settings.reset")}</button>
+          <button type="button" className="btn btn-ghost" onClick={reset} data-testid="reset"><LineIcon name="rollback" />{t("settings.reset")}</button>
         </SetRow>
       </div>
     </section>

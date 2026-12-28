@@ -1,4 +1,5 @@
 import type { Profile } from "../bridge.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
 import { OperationsTable } from "../components/OperationsTable.tsx";
 import { useInventory } from "../hooks/useInventory.ts";
@@ -42,7 +43,7 @@ export function FleetAlarms({ cards, onOpen, onLogin, onServers }: ListProps) {
                 <tr key={`${card.profile.target}:${alarm.id}`} data-testid="fleet-alarm-row">
                   <td className="cell-name" title={card.profile.name}><button type="button" className="row-button" onClick={() => onOpen(card.profile.target, "alarms")} data-testid="fleet-alarm-server">{card.profile.name}</button></td>
                   <td className="mono">{alarm.kind} · {alarm.target}</td>
-                  <td><span className={`badge is-${alarm.severity === "ALARM_SEVERITY_CRITICAL" ? "bad" : "warn"}`}><i className="pill-dot" aria-hidden="true" />{t(`alarm.${alarm.severity}`)}</span></td>
+                  <td><span className={`badge is-${alarm.severity === "ALARM_SEVERITY_CRITICAL" ? "bad" : "warn"}`}><LineIcon name="alert" size={13} />{t(`alarm.${alarm.severity}`)}</span></td>
                   <td className="cell-dim cell-wrap">{alarm.detail}</td>
                   <td className="cell-dim">{formatUnix(alarm.since_unix, language)}</td>
                 </tr>
@@ -51,7 +52,7 @@ export function FleetAlarms({ cards, onOpen, onLogin, onServers }: ListProps) {
                 <tr className="is-stored" key={`${server.target}:${alarm.kind}:${alarm.target}`} data-testid="fleet-alarm-stored">
                   <td className="cell-name" title={server.name}>{server.name}</td>
                   <td className="mono">{alarm.kind} · {alarm.target}</td>
-                  <td><span className="badge is-muted"><i className="pill-dot" aria-hidden="true" />{t(`alarm.${alarm.severity}`)}</span></td>
+                  <td><span className="badge is-muted"><LineIcon name="alert" size={13} />{t(`alarm.${alarm.severity}`)}</span></td>
                   <td className="cell-dim cell-wrap">{t("sites.seen", { age: relativeTime(seen, Date.now(), language) })}</td>
                   <td className="cell-dim">{formatUnix(alarm.since_unix, language)}</td>
                 </tr>

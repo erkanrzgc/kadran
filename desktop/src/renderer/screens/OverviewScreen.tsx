@@ -84,7 +84,7 @@ function Needs({ items, onGo }: { items: ReturnType<typeof attention>; onGo: (to
         <li key={key}>
           <i className={`dot is-${tone}`} aria-hidden="true" />
           <span>{t(text, params)}</span>
-          {go ? <button type="button" className="btn btn-ghost" onClick={() => onGo(go)} data-testid="overview-go">{t(go.to === "login" ? "overview.sign_in" : "overview.open")}</button> : null}
+          {go ? <button type="button" className="btn btn-ghost" onClick={() => onGo(go)} data-testid="overview-go"><LineIcon name="next" />{t(go.to === "login" ? "overview.sign_in" : "overview.open")}</button> : null}
         </li>
       ))}
       {items.length > NEEDS_ROWS ? <li><button type="button" className="ov-more" aria-expanded={all} onClick={() => setAll(!all)} data-testid="overview-needs-all">{t(all ? "overview.fewer" : "overview.show_all", { count: items.length })}</button></li> : null}

@@ -8,10 +8,11 @@ import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { formatUnix, humanBytes } from "../lib/format.ts";
 import type { BackupCreatePayload } from "../lib/types.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 export function BackupsScreen({ target }: { target: string | null }) {
   const t = useT();
-  if (!target) return <EmptyState title={t("backups.title")} body={t("apps.connect_first")} />;
+  if (!target) return <EmptyState icon="archive" title={t("backups.title")} body={t("apps.connect_first")} />;
   return <BackupList target={target} />;
 }
 
@@ -29,7 +30,7 @@ function BackupList({ target }: { target: string }) {
     setCreated(result);
     await query.reload();
   };
-  return <div className="screen" data-testid="screen-backups"><header className="stage-head resource-head"><div><h1 className="title">{t("backups.title")}</h1><p className="meta">{t("backups.subtitle")}</p></div><button type="button" className="btn btn-primary" disabled={operation.pending} onClick={() => void create()} data-testid="backup-create">{operation.pending ? t("operation.running") : t("backups.create")}</button></header>
+  return <div className="screen" data-testid="screen-backups"><header className="stage-head resource-head"><div><h1 className="title">{t("backups.title")}</h1><p className="meta">{t("backups.subtitle")}</p></div><button type="button" className="btn btn-primary" disabled={operation.pending} onClick={() => void create()} data-testid="backup-create"><LineIcon name="archive" />{operation.pending ? t("operation.running") : t("backups.create")}</button></header>
     <p className="scope-banner" data-testid="backups-scope">{t("backups.volumes_excluded")}</p>
     {operation.notice ? <p className="scope-note" role="status" data-testid="operation-notice">{operation.notice}</p> : null}
     {operation.error ? <p className="operation-message is-bad" role="alert" data-testid="backup-error">{operation.error}</p> : null}

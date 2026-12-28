@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { CommandLine } from "./CommandLine.tsx";
+import { LineIcon } from "./LineIcon.tsx";
 
 interface Props {
   platform: Platform;
@@ -26,8 +27,8 @@ export function PlatformSetup({ platform, installed, onCheck, onOpen, onClose }:
     {!installed && checked ? <p className="dialog-error" role="alert">{t("platform.missing", { name })}</p> : null}
     <div className="form-actions">
       <button className="btn btn-ghost" type="button" onClick={onClose} data-testid="platform-cancel">{t("action.cancel")}</button>
-      {installed ? <button className="btn btn-primary" type="button" onClick={onOpen} data-testid="platform-open">{t("platform.open", { name })}</button>
-        : <button className="btn btn-primary" type="button" onClick={() => void onCheck().then(() => setChecked(true))} data-testid="platform-check">{t("platform.check")}</button>}
+      {installed ? <button className="btn btn-primary" type="button" onClick={onOpen} data-testid="platform-open"><LineIcon name="external" />{t("platform.open", { name })}</button>
+        : <button className="btn btn-primary" type="button" onClick={() => void onCheck().then(() => setChecked(true))} data-testid="platform-check"><LineIcon name="refresh" />{t("platform.check")}</button>}
     </div>
   </div>;
 }

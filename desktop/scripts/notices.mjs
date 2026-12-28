@@ -1,8 +1,8 @@
 /**
  * THIRD_PARTY_NOTICES.txt'i üretir: Kadran'ın telif satırı ve lisansı, ikiliye
  * bağlanan her Go modülünün ve Go'nun kendi lisansı, arayüze gömülen her
- * çalışma zamanı paketinin lisans metni, Geist (OFL) ve Coolify'dan uyarlanan
- * tasarım dili (Apache-2.0). Paketlenmiş uygulamanın yanına konur
+ * çalışma zamanı paketinin lisans metni, Geist (OFL), simple-icons'tan alınan
+ * marka logoları (CC0) ve Coolify'dan uyarlanan tasarım dili (Apache-2.0). Paketlenmiş uygulamanın yanına konur
  * (scripts/dist.ts). WebView2 Windows'la geliyor, pakete girmiyor.
  *
  * Lisans dosyası bulunamayan bir paket ya da modül varsa betik DURUR.
@@ -54,6 +54,7 @@ for (const [path, p] of Object.entries(lock.packages)) {
   sections.push(`${name}@${p.version} — ${p.license}\n\n${(await licenseText(join(desktop, path))).trim()}`);
 }
 sections.push(`Geist and Geist Mono — OFL-1.1\n\n${(await readFile(join(desktop, "src", "renderer", "fonts", "OFL.txt"), "utf8")).trim()}`);
+sections.push(`Simple Icons (https://github.com/simple-icons/simple-icons) — CC0-1.0\n\nThe provider and service logos come from Simple Icons, which releases them under CC0 1.0\nUniversal (public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/\n\nThe logos and names are trademarks of their owners. Kadran shows them only to name the\nservice it connects to; it is not affiliated with or endorsed by any of them.`);
 sections.push(`Coolify (https://github.com/coollabsio/coolify) — Apache-2.0\nCopyright coolLabs\n\nThe desktop layout, measurements and component anatomy are adapted from Coolify's design\nlanguage (DESIGN.md). Colors, icons and the logo are Kadran's own. The license text is the\nApache License 2.0 reproduced in the first section of this file.`);
 
 await mkdir(dirname(out), { recursive: true });

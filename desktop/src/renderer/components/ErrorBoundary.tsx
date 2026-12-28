@@ -2,6 +2,7 @@ import { Component, type ReactNode } from "react";
 
 import { useT } from "../i18n/I18nProvider.tsx";
 import { WindowButtons } from "./WindowButtons.tsx";
+import { LineIcon } from "./LineIcon.tsx";
 
 function Crashed({ message, onRetry }: { message: string; onRetry: () => void }) {
   const t = useT();
@@ -16,7 +17,7 @@ function Crashed({ message, onRetry }: { message: string; onRetry: () => void })
             <div className="empty-state" role="alert" data-testid="crashed">
               <h1 className="empty-title">{t("crash.title")}</h1>
               <p className="empty-body mono">{message}</p>
-              <p><button type="button" className="btn btn-ghost" onClick={onRetry} data-testid="crash-retry">{t("action.retry")}</button></p>
+              <p><button type="button" className="btn btn-ghost" onClick={onRetry} data-testid="crash-retry"><LineIcon name="refresh" />{t("action.retry")}</button></p>
             </div>
           </main>
         </div>

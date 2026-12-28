@@ -18,6 +18,8 @@ export interface Button {
   /** data-testid; şablonlu adın ("card-edit-${target}") sabit başı. Adsızsa null. */
   id: string | null;
   prefix: boolean;
+  /** Kutulu düğme (`btn`) ama içinde simge yok. */
+  bare: boolean;
 }
 
 type Name = Pick<Button, "id" | "prefix"> | "forwarded";
@@ -50,7 +52,9 @@ export async function sourceButtons(): Promise<Button[]> {
     const source = ts.createSourceFile(file, await readFile(join(root, file), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const add = (node: ts.Node, name: Name): void => {
       if (name === "forwarded") return;
-      found.push({ where: `${file.replaceAll("\\", "/")}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`, ...name });
+      const element = node.parent;
+      const bare = ts.isJsxElement(element) && ts.isJsxOpeningElement(node) && /className=[^>]*["' ]btn[ "']/.test(node.getText()) && !/<(LineIcon|Brand\w+)\b/.test(element.getText());
+      found.push({ bare, where: `${file.replaceAll("\\", "/")}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`, ...name });
     };
     const visit = (node: ts.Node): void => {
       if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && TAGS.has(node.tagName.getText())) add(node, elementName(node));

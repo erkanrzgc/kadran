@@ -1,4 +1,5 @@
 import { useT } from "../../i18n/I18nProvider.tsx";
+import { LineIcon } from "../LineIcon.tsx";
 
 interface Props {
   /** Kart içeriği; kapalıyken null: o zaman hiçbir şey çizilmez, metin DOM'da kalmaz. */
@@ -27,6 +28,7 @@ export function SecretCard({ content, onClose, maxHeight }: Props) {
       </pre>
       <div className="console-card-foot">
         <button type="button" className="btn btn-primary" onClick={onClose} data-testid="console-card-saved">
+          <LineIcon name="check" />
           {t("console.card_saved")}
         </button>
       </div>

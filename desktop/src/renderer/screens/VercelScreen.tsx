@@ -14,6 +14,7 @@ import { errorText } from "../lib/errors.ts";
 import { Operations } from "../lib/operations.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { failure, isBad, stateKey, type Deployment, type Project } from "../lib/vercel.ts";
+import { LineIcon } from "../components/LineIcon.tsx";
 
 type Operation = "redeploy" | "promote" | { rollback: string };
 type Change = (name: string, op: Operation) => void;
@@ -65,7 +66,7 @@ function History({ name, busy, change }: { name: string } & Actions) {
     {data.map(row => <div key={row.id}>
       <Release row={row} />
       {row.rollbackEligible && <button className="btn btn-ghost" data-testid="vc-rollback" aria-disabled={busy}
-        onClick={() => change(name, { rollback: row.id })}>{t("vc.rollback")}</button>}
+        onClick={() => change(name, { rollback: row.id })}><LineIcon name="rollback" />{t("vc.rollback")}</button>}
     </div>)}
   </section>;
 }
@@ -87,14 +88,14 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
     {site.autoAssignCustomDomains === false && <div data-testid="vc-paused">
       <p role="status"><span aria-hidden="true">⚠ </span>{t("vc.paused")}</p>
       <button className="btn btn-ghost" data-testid="vc-promote" aria-disabled={busy}
-        onClick={() => change(site.name, "promote")}>{t("vc.promote")}</button>
+        onClick={() => change(site.name, "promote")}><LineIcon name="deploy" />{t("vc.promote")}</button>
     </div>}
     {failed && <p role="alert">{t("vc.openError")}</p>}
     <div className="kart-alt head-actions">
-      <button className="btn btn-ghost" disabled={!site.address} onClick={open} data-testid="vc-open">{t("vc.open")}</button>
-      <button className="btn btn-ghost" data-testid="vc-more" aria-expanded={expanded} onClick={() => toggle(!expanded)}>{t("vc.history")}</button>
+      <button className="btn btn-ghost" disabled={!site.address} onClick={open} data-testid="vc-open"><LineIcon name="external" />{t("vc.open")}</button>
+      <button className="btn btn-ghost" data-testid="vc-more" aria-expanded={expanded} onClick={() => toggle(!expanded)}><LineIcon name="clock" />{t("vc.history")}</button>
       {site.production && <button className="btn btn-ghost" data-testid="vc-redeploy" aria-disabled={busy}
-        onClick={() => change(site.name, "redeploy")}>{t(busy ? "vc.working" : "vc.redeploy")}</button>}
+        onClick={() => change(site.name, "redeploy")}><LineIcon name="refresh" />{t(busy ? "vc.working" : "vc.redeploy")}</button>}
     </div>
     {expanded && <History name={site.name} busy={busy} change={change} />}
   </article>;

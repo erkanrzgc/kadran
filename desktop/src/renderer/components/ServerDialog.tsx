@@ -6,6 +6,7 @@ import type { Installed } from "../hooks/usePlatforms.ts";
 import { PROVIDERS, isPlatform, type Platform } from "../lib/providers.ts";
 import { PlatformSetup } from "./PlatformSetup.tsx";
 import { OTHER, ProviderPicker } from "./ProviderPicker.tsx";
+import { LineIcon } from "./LineIcon.tsx";
 
 /** Go tarafındaki sınırla aynı (guard.MaxProvider). */
 const MAX_PROVIDER = 64;
@@ -86,7 +87,7 @@ export function ServerDialog({ profile, pending, error, onSubmit, onClose, insta
         {error ? <p className="dialog-error" role="alert" data-testid="server-error">{error}</p> : null}
         <div className="form-actions">
           <button className="btn btn-ghost" type="button" disabled={pending} onClick={onClose} data-testid="server-cancel">{t("action.cancel")}</button>
-          <button className="btn btn-primary" type="submit" disabled={pending || !value} data-testid="connect">{pending ? t("rail.connecting") : profile ? t("fleet.save") : t("rail.connect")}</button>
+          <button className="btn btn-primary" type="submit" disabled={pending || !value} data-testid="connect"><LineIcon name="check" />{pending ? t("rail.connecting") : profile ? t("fleet.save") : t("rail.connect")}</button>
         </div>
         </>}
       </form>

@@ -49,7 +49,7 @@ function Backups({ app: { target, id }, engine, command }: { app: AppRow; engine
   return data.backups.map((backup) => (
     <div className="db-row" key={backup.name}>
       <BackupLabel backup={backup} />
-      <button className="btn btn-ghost" data-testid="db-restore" onClick={() => command("restore", backup.name)}>{t("db.restore")}</button>
+      <button className="btn btn-ghost" data-testid="db-restore" onClick={() => command("restore", backup.name)}><LineIcon name="rollback" />{t("db.restore")}</button>
     </div>
   ));
 }
@@ -62,10 +62,10 @@ function More({ command }: { command: Command }) {
   return (
     <div className="db-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}
       onKeyDown={(e) => { if (open && e.key === "Escape") { e.preventDefault(); close(); } }}>
-      <button ref={trigger} className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="db-more">{t("db.more")}</button>
+      <button ref={trigger} className="btn btn-ghost" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="db-more"><LineIcon name="more" />{t("db.more")}</button>
       {open && <div className="db-menu">
         {(["upgrade", "delete"] as const).map((action) => (
-          <button className="btn btn-ghost" key={action} onClick={() => { close(); command(action); }} data-testid={`db-menu-${action}`}>{t(`db.${action}`)}</button>
+          <button className="btn btn-ghost" key={action} onClick={() => { close(); command(action); }} data-testid={`db-menu-${action}`}><LineIcon name={action === "delete" ? "trash" : "deploy"} />{t(`db.${action}`)}</button>
         ))}
       </div>}
     </div>
@@ -84,10 +84,10 @@ export function DatabaseCard({ app, engine, prepare }: { app: AppRow; engine: En
       <Facts last={last} memory={memory} />
       <div className="kart-alt head-actions">
         {state === "creating" || state === "deleting" ?
-          <button className="btn btn-ghost" onClick={() => command(state === "creating" ? "create" : "delete")} data-testid="db-resume">{t(`db.resume_${state}`)}</button>
+          <button className="btn btn-ghost" onClick={() => command(state === "creating" ? "create" : "delete")} data-testid="db-resume"><LineIcon name="play" />{t(`db.resume_${state}`)}</button>
           : <>
-            {state === "running" && <button className="btn btn-ghost" onClick={() => command("backup")} data-testid="db-backup">{t("db.backup")}</button>}
-            <button className="btn btn-ghost" data-testid="db-backups" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t("db.backups")}</button>
+            {state === "running" && <button className="btn btn-ghost" onClick={() => command("backup")} data-testid="db-backup"><LineIcon name="archive" />{t("db.backup")}</button>}
+            <button className="btn btn-ghost" data-testid="db-backups" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><LineIcon name="list" />{t("db.backups")}</button>
             <More command={command} />
           </>}
       </div>
@@ -158,7 +158,7 @@ export function DatabaseDialog({ apps, prepare, close }: { apps: AppRow[]; prepa
         <p className="meta">{t("db.hint")}</p>
         <div className="form-actions">
           <button type="button" className="btn btn-ghost" onClick={close} data-testid="db-cancel">{t("action.cancel")}</button>
-          <button type="submit" className="btn btn-primary" data-testid="db-prepare">{t("db.prepare")}</button>
+          <button type="submit" className="btn btn-primary" data-testid="db-prepare"><LineIcon name="terminal" />{t("db.prepare")}</button>
         </div>
       </form>
     </dialog>

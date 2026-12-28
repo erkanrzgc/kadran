@@ -10,8 +10,12 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - **A new desktop console (K-184).** It floats over the page instead of pushing it. Every command is its own block with its server,
   duration and result, and you can copy, fold or stop it. Commands are suggested as you type; typing alone never connects to a server.
 - Vercel, Railway, database, backup and application cards use the same two-layer look as the server cards.
-- **Neutral dark theme again (K-186).** The violet tint is gone. Everything you can select lights up the same way: background, text and icon
-  fade together. An application's sections are now tabs with icons at the top.
+- **A new layout for every page (K-186).** A bar at the top shows where you are and holds the page's buttons. A server's sections are tabs
+  with icons, its CPU, memory and disk are round gauges, and a column on the right sums up the server. Cards, tables and settings share
+  one look.
+- **Neutral dark theme again.** The violet tint is gone. Everything you can select lights up the same way: background, text and icon
+  fade together.
+- New icons inside the pages (Reicon, MIT). The sidebar keeps its own.
 
 ## v0.27.0 — 2026-12-28
 

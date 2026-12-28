@@ -2,6 +2,7 @@ import type { Profile } from "../bridge.ts";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 import { useFleetBackups, type ServerBackups } from "../hooks/useFleetBackups.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { formatTime, humanBytes, relativeTime } from "../lib/format.ts";
@@ -66,10 +67,11 @@ export function FleetBackupsScreen({ profiles, revision, onOpen, onLogin, onData
   const { data, loading, reload } = useFleetBackups(profiles, String(revision));
   return (
     <div className="screen" data-testid="screen-fleet-backups">
-      <header className="resource-head">
-        <div><h1 className="title">{t("nav.backups")}</h1><p className="meta">{t("backups.fleet_subtitle")}</p></div>
-        <RefreshButton disabled={loading} onClick={() => void reload()} testId="backups-refresh" />
-      </header>
+      <PageHead icon="archive" title={t("nav.backups")} note={t("backups.fleet_subtitle")}>
+        <div className="head-actions">
+          <RefreshButton disabled={loading} onClick={() => void reload()} testId="backups-refresh" />
+        </div>
+      </PageHead>
       {loading ? <p className="meta" role="status">{t("resource.loading")}</p> : profiles.length === 0 ? <p className="meta">{t("settings.no_servers")}</p>
         : <div className="izgara">{data?.map((server) => <ServerCard key={server.profile.target} server={server} onOpen={onOpen} onLogin={onLogin} onDatabases={onDatabases} />)}</div>}
       <p className="meta">{t("backups.volumes_note")}</p>

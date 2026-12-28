@@ -1,21 +1,11 @@
 /* Overview, Deployments, Domains, Backups (K-179, K-183). */
-.overview { gap: 12px; }
-.overview .title { font-size: 22px; line-height: 28px; }
 .overview .btn { height: 28px; font-size: 12px; }
+.overview .page-head .btn { height: 32px; font-size: 13px; }
 
-/* Çift çerçeveli kart: dışta başlık, içte kendi yüzeyi. İç köşe = dış köşe - boşluk. */
-.ov-section, .ov-tiles { min-width: 0; padding: 4px; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); }
-.ov-section { display: flex; flex-direction: column; }
-.ov-body { flex: 1; min-width: 0; overflow: hidden; border-radius: var(--radius-sm); background: var(--inner); box-shadow: 0 0 0 1px var(--line-soft); }
-.ov-body > .meta { margin: 0; padding: 12px; }
-.ov-head { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 6px 2px 10px; }
-.ov-head .section-title { display: flex; align-items: center; gap: 8px; color: var(--fg); }
-.ov-head .section-title svg { color: var(--fg-dim); }
-.ov-note { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--fg-faint); }
+.ov-tiles { min-width: 0; padding: 5px; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); }
 .ov-more { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font: inherit; font-size: 12px; font-weight: 500; color: var(--fg-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 .ov-more:hover { color: var(--fg); background: var(--flat); }
-.ov-head .ov-more { margin-left: auto; }
-.ov-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.ov-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--page-gap); }
 
 /* Altı sayı tek kartta, aralarında ince çizgi. */
 .ov-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; }
@@ -30,7 +20,7 @@
 .ov-tile:hover .ov-tile-head { color: var(--fg); }
 .ov-tile-head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-tile-value { display: flex; align-items: baseline; gap: 5px; min-width: 0; font-size: 12px; color: var(--fg-faint); white-space: nowrap; }
-.ov-tile strong { font-size: 22px; line-height: 30px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
+.ov-tile strong { font-size: 22px; line-height: 30px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
 .ov-tile-chart { display: flex; align-items: flex-end; height: 24px; margin: 2px 0 4px; }
 .ov-tile-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--fg-faint); }
 .ov-tile[data-level="ok"] .ov-tile-note { color: var(--ok); }
@@ -62,21 +52,19 @@
 .ov-live .traffic-chart .chart-svg { height: 72px; }
 .ov-live .share-list { gap: 8px; }
 
-.ov-badge { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--fg-dim); background: var(--flat); border-radius: 6px; }
-.ov-badge.is-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
-.ov-badge.is-warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.ov-badge { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line-soft); border-radius: 7px; }
+.ov-badge.is-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 16%, transparent); }
+.ov-badge.is-warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 16%, transparent); }
 /* Düz kırmızı kendi zemininde 4,48 kalıyordu; yazı rengine yaklaşınca en az 4,86. */
-.ov-badge.is-bad { color: color-mix(in srgb, var(--bad) 80%, var(--fg)); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.ov-badge.is-bad { color: color-mix(in srgb, var(--bad) 80%, var(--fg)); background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: color-mix(in srgb, var(--bad) 18%, transparent); }
 
-.ov-table th { height: 34px; padding: 0 12px; font-size: 12px; }
+.ov-table th { height: 38px; padding: 0 12px; }
 .ov-table td { height: 44px; padding: 5px 12px; font-size: 13px; }
-.ov-table tbody tr { transition: background-color var(--fade); }
-.ov-table tbody tr:hover { background: var(--flat); }
 .ov-th { display: inline-flex; align-items: center; gap: 6px; }
 .ov-site { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; padding: 0; font: inherit; font-size: 13px; color: inherit; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; }
 .ov-site > span:last-child { display: grid; min-width: 0; }
 .ov-site strong, .ov-site span span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-site strong { font-weight: 600; }
+.ov-site strong { font-weight: 500; }
 .ov-site span span { font-size: 12px; color: var(--fg-faint); }
 .ov-site:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .ov-answer { display: grid; gap: 4px; width: 84px; font-size: 12px; }
@@ -128,7 +116,7 @@ button.ov-line:hover .ov-line-name { text-decoration: underline; text-underline-
 .dep-row + .dep-row { border-top: 1px solid var(--line-soft); }
 .dep-app, .dep-time { display: grid; min-width: 0; }
 .dep-app > *, .dep-commit > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dep-app strong { font-weight: 600; }
+.dep-app strong { font-weight: 500; }
 .dep-app > span, .dep-time > span { font-size: 12px; color: var(--fg-faint); }
 .dep-commit { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg-dim); }
 .dep-commit .mono { font-size: 12px; }
@@ -138,7 +126,7 @@ button.ov-line:hover .ov-line-name { text-decoration: underline; text-underline-
 .release-state .dot.is-warn, .cert .dot.is-warn { color: var(--warn); }
 .release-state .dot.is-bad, .cert .dot.is-bad { color: var(--bad); }
 .release-state .dot.is-muted, .cert .dot.is-muted { color: var(--fg-faint); }
-.release-state[data-level="bad"], .cert[data-level="bad"] { color: var(--bad); font-weight: 600; }
+.release-state[data-level="bad"], .cert[data-level="bad"] { color: var(--bad); font-weight: 500; }
 .cert[data-level="warn"] { color: var(--warn); }
 .dep-day { display: grid; gap: 8px; }
 

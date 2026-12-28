@@ -13,9 +13,8 @@
 @keyframes console-in { from { transform: translateY(12px); } }
 /* Kartın altında kalan son satırlar kaydırılıp görülebilir. */
 /* Klavyeyle geçilen ya da kaydırılan düğme panelin altında kalmaz. */
-.main > .stage, .page-host > .stage, .page-host > .subnav { scroll-padding-bottom: var(--console-space, 0px); }
-.main > .stage::after, .page-host > .stage::after { content: ""; flex: none; height: var(--console-space, 0px); margin-top: -24px; }
-@media (width >= 1050px) { .page-host > .subnav::after { content: ""; display: block; height: var(--console-space, 0px); } }
+.main > .stage { scroll-padding-top: var(--head-height); scroll-padding-bottom: var(--console-space, 0px); }
+.main > .stage::after { content: ""; flex: none; height: var(--console-space, 0px); margin-top: calc(var(--page-gap) * -1); }
 
 /* Sürükleme tutamacı: üst kenarda 10 px tutulur, ortasında ince bir çizgi. */
 .console-grip { position: absolute; top: -3px; left: 24px; right: 24px; height: 10px; z-index: 2; cursor: ns-resize; touch-action: none; }

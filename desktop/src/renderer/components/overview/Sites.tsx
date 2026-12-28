@@ -5,8 +5,8 @@ import { requestsOf } from "../../lib/overview-detail.ts";
 import { certificate } from "../../lib/overview.ts";
 import type { TrafficView } from "../../lib/traffic.ts";
 import { PlaceTile } from "../../screens/ApplicationDetail.tsx";
-import { LineIcon, type LineIconName } from "../LineIcon.tsx";
 import { ReleaseState } from "../ReleaseState.tsx";
+import { Th } from "../Th.tsx";
 
 export const SITE_ROWS = 8;
 /** Bu sürenin üstündeki yanıt yavaştır; çubuk da burada dolar. */
@@ -22,10 +22,6 @@ interface Props {
 
 const STATUS: Record<Tone, string> = { ok: "overview.site_ok", warn: "overview.site_warn", bad: "overview.site_bad", muted: "overview.site_unknown" };
 
-function Head({ icon, label }: { icon: LineIconName; label: string }) {
-  return <th scope="col"><span className="ov-th"><LineIcon name={icon} size={14} />{label}</span></th>;
-}
-
 /** Bütün siteler tek tabloda, sorunlu olan önce. */
 export function Sites({ rows, checks, traffic, now, onApp }: Props) {
   const t = useT();
@@ -35,8 +31,8 @@ export function Sites({ rows, checks, traffic, now, onApp }: Props) {
     <div className="table-wrap">
       <table className="data-table ov-table" data-testid="overview-sites">
         <thead><tr>
-          <Head icon="layers" label={t("overview.col_site")} /><Head icon="activity" label={t("overview.col_status")} /><Head icon="clock" label={t("overview.col_answer")} />
-          <Head icon="globe" label={t("overview.col_requests")} /><Head icon="deploy" label={t("overview.col_deploy")} /><Head icon="lock" label={t("overview.col_certificate")} />
+          <Th icon="layers" label={t("overview.col_site")} /><Th icon="activity" label={t("overview.col_status")} /><Th icon="clock" label={t("overview.col_answer")} />
+          <Th icon="globe" label={t("overview.col_requests")} /><Th icon="deploy" label={t("overview.col_deploy")} /><Th icon="lock" label={t("overview.col_certificate")} />
         </tr></thead>
         <tbody>{shown.map((row) => {
           const result = checks.get(row.key);

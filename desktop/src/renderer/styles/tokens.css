@@ -24,7 +24,25 @@
   --accent-bottom: #5a12c7;
   --accent-fg: #ffffff;
 
-  --radius-card: 12px;
+  /* Sayfa çerçevesi: yan boşluk, parçalar arası, üst şerit. */
+  --page-x: 24px;
+  --page-gap: 14px;
+  --head-height: 52px;
+
+  /* Kadranın yüzü iki temada da koyu; yay soldan sağa açılır. */
+  --gauge-face: #0b0c0e;
+  --gauge-ink: #ededed;
+  --gauge-label: #9a9a9a;
+  --sky-from: #3b9cff;
+  --sky-to: #80bfff;
+  --green-from: #3ec46d;
+  --green-to: #82d9a0;
+  --teal-from: #14b8a6;
+  --teal-to: #99f6e4;
+  --amber-from: #f0943c;
+  --amber-to: #f5b980;
+
+  --radius-card: 14px;
   --radius: 10px;
   --radius-sm: 8px;
   --radius-xs: 4px;
@@ -68,8 +86,8 @@
   --menu: oklch(25.2% 0 0);
 
   --card-bg: #202124;
-  /* Derinlik: üstten ışık (iç çizgi) ve yumuşak gölge; kart, düğme ve seçili satır aynı dili konuşur. */
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px rgb(255 255 255 / 4%), 0 2px 4px rgb(0 0 0 / 22%), 0 10px 24px rgb(0 0 0 / 22%);
+  /* Kart ince çizgiyle ayrılır; düğme üstten ışık ve kısa gölgeyle kabarır. */
+  --card-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 1px 2px rgb(0 0 0 / 40%);
   --raise: linear-gradient(180deg, #34363B, #2A2C30);
   --raise-hover: linear-gradient(180deg, #3C3F45, #313338);
   --raise-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 0 0 1px rgb(0 0 0 / 28%), 0 1px 3px rgb(0 0 0 / 32%);
@@ -100,7 +118,7 @@
   /* Açık: buzlu beyazı Windows camının tonu veriyor, örtü yok (kullanıcı seçti, K-163). */
   --frame: rgb(244 244 247 / 0%);
   --frame-solid: #ededf0;
-  --sheet: #f7f8fa;
+  --sheet: #fbfcfd;
   --inner: #FFFFFF;
   --sheet-edge: rgb(0 0 0 / 8%);
   --sheet-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);
@@ -119,9 +137,9 @@
   --flat-on: rgb(0 0 0 / 8%);
   --menu: oklch(96% 0 0);
 
-  --card-bg: #FFFFFF;
-  /* Derinlik: üstten ışık (iç çizgi) ve yumuşak gölge; kart, düğme ve seçili satır aynı dili konuşur. */
-  --card-shadow: 0 0 0 1px rgb(20 30 50 / 6%), 0 1px 2px rgb(20 30 50 / 5%), 0 8px 20px rgb(20 30 50 / 6%);
+  --card-bg: #F1F3F6;
+  /* Kart ince çizgiyle ayrılır; düğme üstten ışık ve kısa gölgeyle kabarır. */
+  --card-shadow: 0 0 0 1px rgb(20 30 50 / 8%), 0 1px 2px rgb(20 30 50 / 5%);
   --raise: linear-gradient(180deg, #FFFFFF, #F3F5F8);
   --raise-hover: linear-gradient(180deg, #F7F9FB, #E8ECF1);
   --raise-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgb(20 30 50 / 10%), 0 1px 3px rgb(20 30 50 / 10%);

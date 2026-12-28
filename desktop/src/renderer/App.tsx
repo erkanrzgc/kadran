@@ -8,7 +8,7 @@ import { ConsolePanel } from "./components/console/ConsolePanel.tsx";
 import { Rail, type FleetView } from "./components/Rail.tsx";
 import { SearchDialog } from "./components/SearchDialog.tsx";
 import { ServerDialog, type ServerDraft } from "./components/ServerDialog.tsx";
-import { ServerSubnav, type ServerView } from "./components/ServerSubnav.tsx";
+import { ServerPage, type ServerView } from "./components/ServerPage.tsx";
 import { Tabs } from "./components/Tabs.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { useAppearance } from "./appearance/AppearanceProvider.tsx";
@@ -355,6 +355,7 @@ export function App() {
       case "theme": return updateAppearance({ theme: appearance.theme === "dark" ? "light" : "dark" });
     }
   };
+  const activeCard = cards.find((c) => c.profile.target === active) ?? null;
   const ready = active !== null && server.state.target === active && server.state.status !== null;
 
   return (
@@ -383,9 +384,9 @@ export function App() {
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
-                <VercelScreen />
+                <VercelScreen onServers={listProps.onServers} />
               ) : view === "railway" ? (
-                <RailwayScreen />
+                <RailwayScreen onServers={listProps.onServers} />
               ) : view === "traffic" ? (
                 <TrafficScreen key={focusTraffic?.pick ?? 0} focus={focusTraffic} profiles={profiles} cards={cards} sessions={sessionRevisions} onLogin={onLogin} onServers={listProps.onServers} />
               ) : view === "alarms" ? (
@@ -398,14 +399,12 @@ export function App() {
             </main>
           ) : (
             <ConsoleCommandContext.Provider value={runInConsole}>
-            <div className="page-host">
-              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={showServerPage} card={cards.find((c) => c.profile.target === active) ?? null} onLogin={onLogin} />
-              <main className="stage">
+              <ServerPage view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={showServerPage} onServers={() => navigate("servers")} card={activeCard} onLogin={onLogin}>
                 {/* Bağlantı kurulmadan ekran veri istemez: bağlanamayan sunucuda tek bildirim çıksın. */}
                 {!ready ? (
                   <p className="meta" role="status" data-testid="server-loading">{t("resource.loading")}</p>
                 ) : serverView === "status" ? (
-                  <StatusScreen server={server} profile={currentProfile} revision={signInRevisions[activeName ?? ""] ?? 0} onEdit={editServer} onSeeAll={() => showServerPage("audit")} />
+                  <StatusScreen server={server} profile={currentProfile} revision={signInRevisions[activeName ?? ""] ?? 0} onEdit={editServer} card={activeCard} onNavigate={showServerPage} />
                 ) : serverView === "audit" ? (
                   <AuditScreen target={server.state.target} />
                 ) : serverView === "apps" ? (
@@ -417,8 +416,7 @@ export function App() {
                 ) : (
                   <BackupsScreen key={`${server.state.target}:${consoleRevisions[activeName ?? ""] ?? 0}`} target={server.state.target} />
                 )}
-              </main>
-            </div>
+              </ServerPage>
             </ConsoleCommandContext.Provider>
           )}
           <ConsolePanel promptFocus={promptFocus} api={consoleApi} profiles={profiles} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />

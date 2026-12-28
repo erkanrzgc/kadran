@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { bridge } from "../bridge.ts";
-import { BrandGlyph, BrandTile } from "../components/BrandTile.tsx";
+import { BrandGlyph } from "../components/BrandTile.tsx";
 import { EmptyState } from "../components/EmptyState.tsx";
 import { GitHubDisconnectDialog } from "../components/GitHubDisconnectDialog.tsx";
 import { KeyValues } from "../components/KeyValues.tsx";
@@ -13,6 +13,7 @@ import { errorText } from "../lib/errors.ts";
 import { formatRemaining, inlineError, pendingExpired, rejectedNotice, remainingSeconds, type GitHubConnection, type GitHubInstallation } from "../lib/github.ts";
 import { useToast } from "../toast/ToastProvider.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { HeadActions } from "../components/HeadActions.tsx";
 
 const COPIED_MS = 2000;
 const TICK_MS = 1000;
@@ -49,8 +50,6 @@ function GitHub({ target }: { target: string }) {
   const gh = useGitHub(target);
   const { view } = gh;
   const [confirming, setConfirming] = useState(false);
-  const refresh = <RefreshButton disabled={!view.loaded || gh.busy} onClick={gh.reload} testId="github-refresh" />;
-  const head = <header className="stage-head resource-head"><div className="title-brand"><BrandTile icon="github" color="#24292f" /><div><h1 className="title">{t("sub.github")}</h1><p className="meta">{t("github.subtitle")}</p></div></div>{view.unsupported ? null : refresh}</header>;
   const c = view.connection;
   let body;
   if (!view.loaded) body = <p className="meta" role="status">{t("resource.loading")}</p>;
@@ -59,7 +58,8 @@ function GitHub({ target }: { target: string }) {
   else body = <GitHubBody connection={c} view={view} gh={gh} onDisconnect={() => setConfirming(true)} />;
   return (
     <div className="screen" data-testid="screen-github">
-      {head}
+      {view.unsupported ? null : <HeadActions><RefreshButton disabled={!view.loaded || gh.busy} onClick={gh.reload} testId="github-refresh" /></HeadActions>}
+      <p className="meta">{t("github.subtitle")}</p>
       {inlineError(view.error, c !== null, confirming) ? <p className="operation-message is-bad" role="alert" data-testid="github-error">{view.error}</p> : null}
       {gh.notice ? <p className="scope-note" role="status" data-testid="operation-notice">{gh.notice}</p> : null}
       {body}

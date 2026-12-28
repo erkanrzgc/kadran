@@ -15,6 +15,7 @@ import { Operations } from "../lib/operations.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { failure, isBad, stateKey, type Deployment, type Project } from "../lib/vercel.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 type Operation = "redeploy" | "promote" | { rollback: string };
 type Change = (name: string, op: Operation) => void;
@@ -103,15 +104,16 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
   </article>;
 }
 
-export function VercelScreen() {
+export function VercelScreen({ onServers }: { onServers: () => void }) {
   const t = useT();
   const { data, error, loading, reload } = useInventory().vercel;
   const { refresh, busy, notices, clearNotices } = useOperations(operations, reload);
   return <div className="screen">
-    <header className="resource-head">
-      <div><h1 className="title">{PLATFORMS.vercel.name}</h1><p className="meta">{t("vc.note")}</p></div>
-      <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="vc-refresh" />
-    </header>
+    <PageHead icon="vercel" parents={[{ label: t("nav.servers"), onOpen: onServers, testId: "crumb-servers" }]} title={PLATFORMS.vercel.name} note={t("vc.note")}>
+      <div className="head-actions">
+        <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="vc-refresh" />
+      </div>
+    </PageHead>
     {notices.length > 0 && <Notices notices={notices} id="vc-result" />}
     {data?.incomplete && data.projects.length > 0 && <p className="fleet-note" role="status">{t("vc.partial")}</p>}
     {error ? <Problem message={error} /> : <FleetResults id="vercel" icon="globe" empty={data?.incomplete ? "vc.partial" : "vc.empty"}

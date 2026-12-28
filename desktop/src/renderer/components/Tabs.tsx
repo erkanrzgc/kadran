@@ -5,7 +5,7 @@ import { useT } from "../i18n/I18nProvider.tsx";
 import type { FleetCard } from "../lib/fleet.ts";
 import { PLATFORMS, providerView, type Platform } from "../lib/providers.ts";
 import { BrandTile } from "./BrandTile.tsx";
-import { LineIcon } from "./LineIcon.tsx";
+import { GlassIcon } from "./LineIcon.tsx";
 
 interface Props {
   tabs: readonly string[];
@@ -41,7 +41,7 @@ function Tab({ id, name, title, on, tile, tone, onSelect, onClose }: TabProps) {
         <span className="tab-name">{name}</span>
         {tone ? <span className={`dot is-${tone}`} aria-hidden="true" /> : null}
       </button>
-      <button type="button" className="tab-close" aria-label={t("tabs.close", { name })} title={t("tabs.close", { name })} onClick={onClose} data-testid={`tab-close-${id}`}><LineIcon name="close" size={12} /></button>
+      <button type="button" className="tab-close" aria-label={t("tabs.close", { name })} title={t("tabs.close", { name })} onClick={onClose} data-testid={`tab-close-${id}`}><GlassIcon name="close" size={12} /></button>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { Operations } from "../lib/operations.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { failure, isBad, operationFailure, stateKey, type Service } from "../lib/railway.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 type Change = "deploy" | "restart";
 type Panel = "deployments" | "logs";
@@ -113,15 +114,16 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
   </article>;
 }
 
-export function RailwayScreen() {
+export function RailwayScreen({ onServers }: { onServers: () => void }) {
   const t = useT();
   const { data, error, loading, reload } = useInventory().railway;
   const { refresh, busy, notices, clearNotices } = useOperations(operations, reload);
   return <div className="screen" data-testid="screen-railway">
-    <header className="resource-head">
-      <div><h1 className="title">{PLATFORMS.railway.name}</h1><p className="meta">{t("rw.note")}</p></div>
-      <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="rw-refresh" />
-    </header>
+    <PageHead icon="railway" parents={[{ label: t("nav.servers"), onOpen: onServers, testId: "crumb-servers" }]} title={PLATFORMS.railway.name} note={t("rw.note")}>
+      <div className="head-actions">
+        <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="rw-refresh" />
+      </div>
+    </PageHead>
     {notices.length > 0 && <Notices notices={notices} id="rw-result" />}
     {data?.incomplete && data.services.length > 0 && <p className="fleet-note" role="status">{t("rw.partial")}</p>}
     {error ? <Problem message={error} /> : <FleetResults id="railway" icon="layers" empty={data?.incomplete ? "rw.partial" : "rw.empty"}

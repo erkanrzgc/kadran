@@ -13850,13 +13850,33 @@ yeni düğme.
 - Varsayılan yükseklik 240'tan 340'a çıktı; kayıtta tam 240 duran değer hiç seçilmemiş sayılır. En küçük pencerede (520 px) panel 308'e
   iner ki gizli kart üstüne sığsın.
 
-## K-186 — Nötr koyu renkler ve ortak seçim ışığı (2026-12-28)
+## K-186 — Nötr renkler, yeni sayfa düzeni ve Reicon simgeleri (2026-12-28)
 
 Kullanıcı K-183'ün mor-lacivert tonunu beğenmedi ("eski rengine geri çevirelim"), ServerOS'un yerleşimini, düğmelerini ve seçim ışığını
-istedi. ServerOS AGPL-3.0: görünüşü örnek alınır, kodu, simgeleri ve görselleri alınmaz; buradaki her satır Kadran'ındır.
+istedi: "onların tasarımı, bizim rengimiz, cam menü kalsın".
 
-- **Koyu tema yeniden nötr gri** (K-174'ün değerleri). Mor yalnız ana düğmede kalır. Grafik renkleri ve açık tema değişmedi.
+**İzin.** ServerOS deposu AGPL-3.0. Kurucusu Dylan 28 Aralık 2026'da kullanıcıya e-postayla, telif hakkı kendisinde olan panel arayüz
+kodunu Apache-2.0 ile kullanma, değiştirme ve dağıtma izni verdi; ikinci e-postada adını anmanın gerekmediğini yazdı. İzin yalnız onun
+yazdığı satırları kapsar: başka katkıcıların dokunduğu dosyalar (`DashBreadcrumb`, `DashTab`, `DashTh`, `MachineShow`), sunucu kodu, ad,
+logo ve görseller alınmadı. `Gauge.tsx` onun `GaugeDial` bileşeninden uyarlandı; ölçüler (kart, sekme, düğme, tablo) onun
+bileşenlerinden, yazılan kod Kadran'ındır.
+
+**Kararlar:**
+- **Koyu tema yeniden nötr gri** (K-174'ün değerleri). Mor yalnız ana düğmede kalır. Grafik renkleri değişmedi. Açık temada
+  sayfa zemini #fbfcfd, kartın dış yüzeyi #F1F3F6 oldu: iki kat beyaz üstünde ayırt edilmiyordu.
 - **Seçilebilen her şey tek kurala bağlı:** menü, sekme, ayar bölümü, arama sonucu ve uygulama satırı zemini, yazıyı ve simgeyi birlikte
   150 ms'de değiştirir (`--fade`). Önceden 110, 130 ve 150 ms karışıktı. Hiçbir şey kaymaz ve büyümez (kullanıcı, 6 Kasım).
 - **Yazı tipi aynı kaldı:** ikisi de Geist. Harf aralığı -0,01em oldu, eş aralıklı yazıda sıfır: sütunlar bozulmasın.
-- **Uygulama ayrıntısının bölümleri** solda sütun değil, üstte simgeli sekme.
+- **Her sayfanın üstünde yapışkan şerit** (`PageHead`): solda simge ve yol, sağda sayfanın düğmeleri. Büyük başlıklar kalktı.
+- **Sunucunun ikinci sol menüsü kalktı** (`ServerSubnav`). Bölümler üstte simgeli sekme (`PageTabs`); açılış sayfasının sağında yük, bölümlere
+  geçiş ve künye (`ServerSide`). Uygulama açılınca aynı yerde uygulamanın kendi sekmeleri durur, sunucuya yoldan dönülür.
+- **Her bölüm aynı çift çerçeveli kart** (`Panel`): dış köşe 14 px, iç yüzey 10 px, aradaki boşluk 5 px. Denetimler 8 px. Ayarlar da bu kartta.
+- **CPU, bellek ve disk yuvarlak kadran** (`Gauge`). Kadranın yüzü iki temada da koyudur, sayının karşıtlığı değişmesin.
+- **Tablo başlıkları simgeli**, sütunlar ince çizgiyle ayrılır. 820 px'in altında başlık simgeleri gizlenir: 760 px'te uygulama tablosu
+  kutusundan 9 px taşıyordu (duman testi yakaladı).
+- **İki simge seti.** Sayfaların içi Reicon 1.2.7 (MIT, `@iconify-json/reicon`). Cam çerçeve (menü, arama, sekmeler) Phosphor'da kaldı:
+  kullanıcı "camdakiler kalsın" dedi. Sayfanın üst şeridi de menüdeki simgeyi taşır, aynı sayfa iki simgeyle görünmesin.
+  `scripts/vendor-icons.mjs` ikisini de SHA-256 ile doğrular; iki lisans metni de pakete girer.
+- **Sayfa kendi konum kabı** (`.stage { position: relative }`). Gizli erişilebilirlik metinleri sayfanın dışına taşıp pencereyi 18 px
+  kaydırılabilir yapıyordu; duman testi konsolun düğmesini bildirimin altında bulunca görüldü.
+- **Düğme basınca küçülmez.** ServerOS'ta küçülüyor; kullanıcının 6 Kasım kararı geçerli.

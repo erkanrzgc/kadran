@@ -230,7 +230,7 @@ mutate_in src/renderer/styles/tokens.css "malzemesiz sistemde çerçeve saydam k
 mutate_in src/renderer/styles/tokens.css "saydamlık kapalıyken çerçeve cam kalıyor" \
     "s=s.replace('  :root { --shell: var(--frame-solid); }\n','',1)"
 mutate_in src/renderer/styles/layout.css "içerik paneli saydam (masaüstü içerikte görünüyor)" \
-    "s=s.replace('.page-host > .stage { background: var(--sheet);','.page-host > .stage { background: transparent;',1)"
+    "s=s.replace('.main > .stage { background: var(--sheet);','.main > .stage { background: transparent;',1)"
 mutate_in src/renderer/styles/layout.css "kapat düğmesi köşeden içeride (boşluk üst çubuğu da kapsıyor)" \
     "s=s.replace('.main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }','.main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 var(--frame-gap) var(--frame-gap) 0; }',1)"
 

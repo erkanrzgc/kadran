@@ -12,6 +12,7 @@ import { failure as vercelFailure } from "../../lib/vercel.ts";
 import { BrandTile } from "../BrandTile.tsx";
 import { CommandLine } from "../CommandLine.tsx";
 import { LineIcon } from "../LineIcon.tsx";
+import { Panel } from "../Panel.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -78,21 +79,15 @@ export function ConnectionSettings({ profiles, installed, onPlatform, onGitHub }
   const missing = (platform: Platform) => <PlatformLine platform={platform} state={t(installed[platform] === null ? "resource.loading" : "connections.not_installed")} command={installed[platform] === null ? null : PLATFORMS[platform].install} onOpen={null} />;
   return (
     <>
-      <section>
-        <h2 className="section-title">{t("connections.platforms")}</h2>
-        <div className="set-card">
+      <Panel icon="link" title={t("connections.platforms")}>
           <p className="hint">{t("connections.platforms_hint")}</p>
           {installed.vercel ? <Vercel onOpen={() => onPlatform("vercel")} /> : missing("vercel")}
           {installed.railway ? <Railway onOpen={() => onPlatform("railway")} /> : missing("railway")}
-        </div>
-      </section>
-      <section>
-        <h2 className="section-title">{t("sub.github")}</h2>
-        <div className="set-card">
+      </Panel>
+      <Panel icon="branch" title={t("sub.github")}>
           <p className="hint">{t("connections.github_hint")}</p>
           {profiles.length === 0 ? <span className="empty">{t("settings.no_servers")}</span> : profiles.map((p) => <GitHubLine key={p.target} profile={p} onGitHub={onGitHub} />)}
-        </div>
-      </section>
+      </Panel>
     </>
   );
 }

@@ -12,6 +12,7 @@ import { useToast } from "../../toast/ToastProvider.tsx";
 import { BrandTile } from "../BrandTile.tsx";
 import { CommandLine } from "../CommandLine.tsx";
 import { LineIcon } from "../LineIcon.tsx";
+import { Panel } from "../Panel.tsx";
 
 type Check = { latest: string } | { error: string } | "running" | null;
 
@@ -27,7 +28,7 @@ function AppUpdate({ version }: { version: VersionPayload | null }) {
   const done = check !== null && check !== "running" ? check : null;
   const outcome = done && "latest" in done && version ? checkOutcome(version.version, done.latest) : null;
   return (
-    <div className="set-card">
+    <div>
       <p className="hint">{t("updates.app_hint")}</p>
       <div className="set-line">
         <div className="set-label">
@@ -63,17 +64,11 @@ export function UpdateSettings({ version, cards }: { version: VersionPayload | n
   const t = useT();
   return (
     <>
-      <section>
-        <h2 className="section-title">{t("updates.app")}</h2>
-        <AppUpdate version={version} />
-      </section>
-      <section>
-        <h2 className="section-title">{t("updates.servers")}</h2>
-        <div className="set-card">
+      <Panel icon="refresh" title={t("updates.app")}><AppUpdate version={version} /></Panel>
+      <Panel icon="server" title={t("updates.servers")}>
           <p className="hint">{t("updates.servers_hint")}</p>
           {cards.length === 0 ? <span className="empty">{t("settings.no_servers")}</span> : cards.map((card) => <ServerVersion key={card.profile.target} card={card} client={version?.version ?? null} />)}
-        </div>
-      </section>
+      </Panel>
     </>
   );
 }

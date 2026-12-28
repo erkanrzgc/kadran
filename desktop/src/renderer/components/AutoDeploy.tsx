@@ -21,8 +21,8 @@ export function AutoDeployPanel({ app, pending, prepare }: {
   return (
     <section className="panel" data-testid="auto-deploy">
       <div className="panel-head">
-        <h2 className="section-title">{t("auto.title")}</h2>
-        <span className="meta operation-message">{t(`auto.state.${state}`, { branch })}</span>
+        <h2 className="section-title"><LineIcon name="branch" />{t("auto.title")}</h2>
+        <span className="panel-note">{t(`auto.state.${state}`, { branch })}</span>
         {action && <div className="panel-actions">
           <button type="button" className="btn btn-ghost" data-testid="app-auto-deploy" disabled={pending}
             onClick={() => prepare(`app auto-deploy ${action === "off" ? "off" : "on"} ${spec.app_id}`)}>

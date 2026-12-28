@@ -8,6 +8,7 @@ import { useToast } from "../../toast/ToastProvider.tsx";
 import { LineIcon } from "../LineIcon.tsx";
 import { Segmented } from "../Segmented.tsx";
 import { SetRow } from "../SetRow.tsx";
+import { Panel } from "../Panel.tsx";
 
 /** Yeni alarmda Windows bildirimi. Yoklama Go'da: pencere gizliyken de sürer. */
 export function NotificationSettings() {
@@ -23,9 +24,7 @@ export function NotificationSettings() {
       .finally(() => setSending(false));
   };
   return (
-    <section>
-      <h2 className="section-title">{t("notifications.title")}</h2>
-      <div className="set-card">
+    <Panel icon="bell" title={t("notifications.title")}>
         <SetRow title={t("notifications.toggle")} hint={t("notifications.toggle_hint")}>
           <Segmented
             label={t("notifications.toggle")}
@@ -38,7 +37,6 @@ export function NotificationSettings() {
           <button type="button" className="btn btn-ghost" disabled={sending} onClick={send} data-testid="notifications-test"><LineIcon name="bell" />{t("notifications.test_action")}</button>
         </SetRow>
         <p className="hint">{t("notifications.limits")}</p>
-      </div>
-    </section>
+    </Panel>
   );
 }

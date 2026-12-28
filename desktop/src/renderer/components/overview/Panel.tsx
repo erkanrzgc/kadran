@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useT } from "../../i18n/I18nProvider.tsx";
 import type { FleetView } from "../Rail.tsx";
 import { LineIcon, type LineIconName } from "../LineIcon.tsx";
+import { Panel as Card } from "../Panel.tsx";
 
 interface Props {
   icon: LineIconName;
@@ -15,17 +16,9 @@ interface Props {
   children: ReactNode;
 }
 
-/** Çift çerçeveli bölüm: dışta başlık, içte kendi yüzeyi olan içerik. */
+/** Overview kartı: ortak bölüm kartı, başlığında tam sayfaya geçiş. */
 export function Panel({ icon, title, note, view, onNavigate, children }: Props) {
   const t = useT();
-  return (
-    <section className="ov-section">
-      <div className="ov-head">
-        <h2 className="section-title"><LineIcon name={icon} />{title}</h2>
-        {note ? <span className="ov-note">{note}</span> : null}
-        {view && onNavigate ? <button type="button" className="ov-more" onClick={() => onNavigate(view)} data-testid={`overview-more-${view}`}>{t("overview.all")}<LineIcon name="next" size={12} /></button> : null}
-      </div>
-      <div className="ov-body">{children}</div>
-    </section>
-  );
+  const all = view && onNavigate ? <button type="button" className="ov-more" onClick={() => onNavigate(view)} data-testid={`overview-more-${view}`}>{t("overview.all")}<LineIcon name="next" size={12} /></button> : null;
+  return <Card icon={icon} title={title} note={note} actions={all} flush>{children}</Card>;
 }

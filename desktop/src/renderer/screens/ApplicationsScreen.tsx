@@ -14,6 +14,7 @@ import { tone, visibleRows, type Row } from "../lib/applications.ts";
 import { relativeTime } from "../lib/format.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { ApplicationDetail, PlaceTile } from "./ApplicationDetail.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 interface Props {
   /** Başka bir sayfada seçilen uygulama. */
@@ -123,7 +124,7 @@ export function ApplicationsScreen(props: Props) {
     if (!selected && row) { setKey(row.key); setDetail(false); }
   }, [selected, row?.key]);
   useEffect(() => {
-    if (single) root.current?.querySelector<HTMLButtonElement>(".sites-back")?.focus();
+    if (single) root.current?.querySelector<HTMLButtonElement>('[data-testid="sites-back"]')?.focus();
   }, [single]);
   const back = () => {
     setDetail(false);
@@ -131,11 +132,11 @@ export function ApplicationsScreen(props: Props) {
   };
   const server = row?.profile && data.servers.get(row.profile.target);
   return <div className="screen sites" ref={root} data-testid="screen-fleet-apps">
-    <header className="stage-head resource-head">
-      {single ? <button className="btn btn-ghost sites-back" data-testid="sites-back" onClick={back}>
-        <LineIcon name="back" />{t("nav.apps")}</button> : <h1 className="title">{t("nav.apps")} <span className="meta">{rows.length}</span></h1>}
-      <RefreshButton ref={data.ops.refresh} onClick={data.refresh} testId="sites-refresh" />
-    </header>
+    <PageHead icon="layers" parents={single ? [{ label: t("nav.apps"), onOpen: back, testId: "sites-back" }] : []} title={single ? selected.name : t("nav.apps")} note={single ? undefined : String(rows.length)}>
+      <div className="head-actions">
+        <RefreshButton ref={data.ops.refresh} onClick={data.refresh} testId="sites-refresh" />
+      </div>
+    </PageHead>
     <Feedback data={data} onLogin={props.onLogin} />
     <div className="sites-split">
       {!single && <section className="sites-browser">

@@ -56,6 +56,7 @@ for (const [path, p] of Object.entries(lock.packages)) {
 sections.push(`Geist and Geist Mono — OFL-1.1\n\n${(await readFile(join(desktop, "src", "renderer", "fonts", "OFL.txt"), "utf8")).trim()}`);
 sections.push(`Simple Icons (https://github.com/simple-icons/simple-icons) — CC0-1.0\n\nThe provider and service logos come from Simple Icons, which releases them under CC0 1.0\nUniversal (public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/\n\nThe logos and names are trademarks of their owners. Kadran shows them only to name the\nservice it connects to; it is not affiliated with or endorsed by any of them.`);
 sections.push(`Phosphor Icons (https://github.com/phosphor-icons/core) — MIT\n\n${(await readFile(join(desktop, "scripts", "phosphor-LICENSE.txt"), "utf8")).trim()}`);
+sections.push(`Reicon (https://github.com/dqev/reicon) — MIT\n\n${(await readFile(join(desktop, "scripts", "reicon-LICENSE.txt"), "utf8")).trim()}`);
 sections.push(`Coolify (https://github.com/coollabsio/coolify) — Apache-2.0\nCopyright coolLabs\n\nThe desktop layout, measurements and component anatomy are adapted from Coolify's design\nlanguage (DESIGN.md). Colors and the logo are Kadran's own. The license text is the\nApache License 2.0 reproduced in the first section of this file.`);
 
 await mkdir(dirname(out), { recursive: true });

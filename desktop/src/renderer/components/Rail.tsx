@@ -3,7 +3,7 @@ import { railVersion, versionLabel } from "../lib/format.ts";
 import { isPlatform, type Platform } from "../lib/providers.ts";
 import type { VersionPayload } from "../lib/types.ts";
 import { BrandWordmark } from "./BrandWordmark.tsx";
-import { LineIcon } from "./LineIcon.tsx";
+import { GlassIcon } from "./LineIcon.tsx";
 import { NavButton } from "./NavButton.tsx";
 
 export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "traffic" | "alarms" | "audit" | "settings";
@@ -38,7 +38,7 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
         <BrandWordmark label={t("brand.logo")} />
       </div>
       <button type="button" className="rail-search" title={t("search.hint")} onClick={onSearch} data-testid="search-open">
-        <LineIcon name="search" size={14} />
+        <GlassIcon name="search" size={14} />
         <span>{t("search.open")}</span>
       </button>
       <nav className="nav" aria-label={t("nav.label")}>

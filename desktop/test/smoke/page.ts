@@ -93,8 +93,10 @@ export async function fill(win: Page, selector: string, value: string): Promise<
 export async function noHorizontalOverflow(win: Page, label: string): Promise<void> {
   // Boyut değişince innerWidth, resize olayından ve çizimden önce güncellenir.
   await nextFrames(win);
-  const offenders = await evaluate<string[]>(win, `(() => { const nodes = [...document.querySelectorAll('.app, .main, .stage, .rail, .panel, .table-wrap, .settings, .resource-card, .kart, .operation-dialog')]; return nodes.filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1).map((el) => el.className + ':' + el.scrollWidth + '>' + el.clientWidth); })()`);
+  const offenders = await evaluate<string[]>(win, `(() => { const nodes = [...document.querySelectorAll('.app, .main, .stage, .rail, .panel, .table-wrap, .settings-body, .resource-card, .kart, .operation-dialog')]; return nodes.filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1).map((el) => el.className + ':' + el.scrollWidth + '>' + el.clientWidth); })()`);
   expect(offenders.length === 0, `${label} horizontal overflow: ${offenders.join(", ")}`);
+  // Pencere hiçbir yöne kaymaz; yalnız sayfa kayar.
+  expect(await evaluate<boolean>(win, `${q(".app")}.scrollHeight <= ${q(".app")}.clientHeight + 1`), `${label}: the window itself can be scrolled`);
 }
 
 /** İki çizim karesi bekler: boyut izleyicileri ve rAF işleri o karelerde çalışır. */

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { bridge } from "../bridge.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { tone, type Row, type SiteResult, type Tone } from "../lib/applications.ts";
@@ -11,6 +12,7 @@ import { certificate } from "../lib/overview.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { useToast } from "../toast/ToastProvider.tsx";
 import { PlaceTile } from "./ApplicationDetail.tsx";
+import { Th } from "../components/Th.tsx";
 
 const openSite = (row: Row) => (row.platform === "vercel" ? bridge.openVercel(row.name) : row.platform === "railway" ? bridge.openRailway(row.service!) : bridge.openApp(row.profile!.target, row.name, row.domain));
 
@@ -61,16 +63,17 @@ export function DomainsScreen({ onApp }: { onApp: (key: string) => void }) {
   const bare = rows.filter((row) => !row.domain && row.state !== "failed");
   return (
     <div className="screen" data-testid="screen-domains">
-      <header className="resource-head">
-        <div><h1 className="title">{t("nav.domains")}</h1><p className="meta">{t("domains.subtitle")}</p></div>
-        <RefreshButton onClick={refresh} testId="domains-refresh" />
-      </header>
+      <PageHead icon="globe" title={t("nav.domains")} note={t("domains.subtitle")}>
+        <div className="head-actions">
+          <RefreshButton onClick={refresh} testId="domains-refresh" />
+        </div>
+      </PageHead>
       {site.offline ? <p className="fleet-note" role="status">{t("sites.offline")}</p> : null}
       <label className="list-search"><LineIcon name="search" size={15} />
         <input type="search" className="field" placeholder={t("domains.search")} aria-label={t("domains.search")} value={search} onChange={(e) => setSearch(e.target.value)} data-testid="domains-search" /></label>
       {shown.length === 0 ? <p className="meta" role="status" data-testid="domains-empty">{t(loading ? "resource.loading" : named.length > 0 ? "sites.noMatch" : "domains.empty")}</p> : (
         <div className="well is-flush"><div className="table-wrap"><table className="data-table stack-table domain-table" data-testid="domains-table">
-          <thead><tr><th scope="col">{t("domains.col_domain")}</th><th scope="col">{t("domains.col_site")}</th><th scope="col">{t("domains.col_certificate")}</th><th scope="col">{t("domains.col_dns")}</th><th scope="col"><span className="visually-hidden">{t("sites.openSite")}</span></th></tr></thead>
+          <thead><tr><Th icon="globe" label={t("domains.col_domain")} /><Th icon="activity" label={t("domains.col_site")} /><Th icon="lock" label={t("domains.col_certificate")} /><Th icon="branch" label={t("domains.col_dns")} /><th scope="col"><span className="visually-hidden">{t("sites.openSite")}</span></th></tr></thead>
           <tbody>{shown.map((row) => {
             const result = site.checks.get(row.key);
             const level = siteLevel(row, result);

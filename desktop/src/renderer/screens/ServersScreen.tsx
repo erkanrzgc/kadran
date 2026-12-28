@@ -6,6 +6,7 @@ import { useT } from "../i18n/I18nProvider.tsx";
 import { summarize, type FleetCard } from "../lib/fleet.ts";
 import type { Platform } from "../lib/providers.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -45,13 +46,11 @@ export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp
   const meters = useFleetResources(cards.filter((c) => c.state === "ready").map((c) => c.profile.target), METER_POLL_MS);
   return (
     <div className="screen" data-testid="screen-servers">
-      <header className="resource-head">
-        <div>
-          <h1 className="title">{t("nav.servers")}</h1>
-          <p className="meta" data-testid="fleet-summary">{summary}</p>
+      <PageHead icon="server" title={t("nav.servers")} note={summary} noteId="fleet-summary">
+        <div className="head-actions">
+          <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add"><LineIcon name="machine" />{t("fleet.add")}</button>
         </div>
-        <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add"><LineIcon name="machine" />{t("fleet.add")}</button>
-      </header>
+      </PageHead>
       <section data-testid="servers-section">
         {profiles.length === 0 ? <SetupHelp /> : null}
         {profiles.length > 0 || platforms.length > 0 ? <ServerCards cards={cards} clientVersion={clientVersion} meters={meters} onOpen={onOpen} onNewApp={onNewApp} onLogin={onLogin} onEdit={onEdit} platforms={platforms} onPlatform={onPlatform} /> : null}

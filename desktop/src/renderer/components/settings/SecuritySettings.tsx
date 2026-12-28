@@ -12,6 +12,7 @@ import { BrandTile } from "../BrandTile.tsx";
 import { Segmented } from "../Segmented.tsx";
 import { SetRow } from "../SetRow.tsx";
 import { LineIcon } from "../LineIcon.tsx";
+import { Panel } from "../Panel.tsx";
 
 interface Props {
   profiles: readonly Profile[];
@@ -66,7 +67,7 @@ function StoredList() {
     }
   };
   return (
-    <div className="set-card">
+    <div>
       <SetRow title={t("security.stored")} hint={t("security.stored_hint")}>
         <Segmented
           label={t("security.stored")}
@@ -87,17 +88,11 @@ export function SecuritySettings({ profiles, onOpen, onLogin }: Props) {
   const t = useT();
   return (
     <>
-      <section>
-        <h2 className="section-title">{t("signin.title")}</h2>
-        <div className="set-card">
+      <Panel icon="lock" title={t("signin.title")}>
           <p className="hint">{t("security.signin_hint")}</p>
           {profiles.length === 0 ? <span className="empty">{t("settings.no_servers")}</span> : profiles.map((p) => <SignInLine key={p.target} profile={p} onOpen={onOpen} onLogin={onLogin} />)}
-        </div>
-      </section>
-      <section>
-        <h2 className="section-title">{t("security.stored_title")}</h2>
-        <StoredList />
-      </section>
+      </Panel>
+      <Panel icon="database" title={t("security.stored_title")}><StoredList /></Panel>
     </>
   );
 }

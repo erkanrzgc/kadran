@@ -5,6 +5,7 @@ import { PlaceSelect } from "../components/PlaceSelect.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { isFailedRelease } from "../lib/releases.ts";
 import { Segmented } from "../components/Segmented.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 import { useDeployments } from "../hooks/useDeployments.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
@@ -24,10 +25,11 @@ export function DeploymentsScreen({ onApp }: { onApp: (key: string) => void }) {
   const busy = loading || reading;
   return (
     <div className="screen" data-testid="screen-deployments">
-      <header className="resource-head">
-        <div><h1 className="title">{t("nav.deployments")}</h1><p className="meta">{t("deployments.subtitle")}</p></div>
-        <RefreshButton onClick={refresh} testId="deployments-refresh" />
-      </header>
+      <PageHead icon="deploy" title={t("nav.deployments")} note={t("deployments.subtitle")}>
+        <div className="head-actions">
+          <RefreshButton onClick={refresh} testId="deployments-refresh" />
+        </div>
+      </PageHead>
       <div className="list-filters">
         <PlaceSelect rows={rows} value={place} onChange={setPlace} testId="deployments-place" />
         <Segmented label={t("deployments.filter")} value={only} onChange={setOnly}

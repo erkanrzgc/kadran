@@ -607,6 +607,7 @@ jobs:
         run: |
           go vet -tags desktop,production ./...
           go test -count=1 ./...
+          go test -count=1 -tags desktop,production,smoke .
       # İki derleme ayrı denetlenir: dağıtılan ikili ve duman ikilisi
       # (dispatcher_release.go ile dispatcher_smoke.go birbirini dışlar).
       - name: golangci-lint (masaüstü, dağıtılan ikili)

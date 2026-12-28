@@ -13723,6 +13723,10 @@ Kullanıcı isteği: sunucuya gelen trafik canlı görünsün, **ziyaretçilerin
   - WSL çekirdeğinde `io.weight` yok; o sınır yalnız denemede çıkarıldı. Sertifika kendinden imzalıydı.
 - **Bedeli** (aynı Caddy'de sayaçlı ve sayaçsız rotaya sırayla 60.000'er istek): ortancada 2,3 µs, p95'te 1,8 µs. 150.000 farklı yoldan
   sonra bellek 1,1 MB arttı.
+- **Canlı (28 Aralık):** v0.26.0 yayında, sürüm koşusu 21/21, iki ayrı temiz derleme bayt bayt aynı. İki sunucu da v0.25.0 atlanarak
+  v0.24.0'dan yükseltildi, ikisinde de 28 denetim geçti ve beş servis çalışıyor. Yükseltme sırasında site iki ayrı yerden yoklandı:
+  Hetzner 42 saniye sürdü, 341 istekten 1'i yanıtsız kaldı; GCP (e2-micro) 88 saniye sürdü, 267 istekten 2'si yanıtsız kaldı.
+  Yeniden başlatma yapılmadı.
 - Ölçülmedi: e2-micro'da ek süre, gerçek ziyaretçi trafiği, Cloudflare arkasında bir site.
 
 ## K-181 — Yayındaki uygulamayı silmek (2026-12-28)

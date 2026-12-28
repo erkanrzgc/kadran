@@ -160,6 +160,15 @@ func (s *Store) sealRelease(
 	return nil
 }
 
+// HasReleaseForCommit, çağıran ve derleme durumundan bağımsız olarak sürüm kaydını arar.
+func (s *Store) HasReleaseForCommit(ctx context.Context, appID, sha string) (bool, error) {
+	var exists bool
+	err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS(SELECT 1 FROM releases WHERE app_id = ? AND commit_sha = ?)`,
+		appID, sha).Scan(&exists)
+	return exists, err
+}
+
 // ListReleases, uygulamanın sürümlerini en yeniden eskiye döner.
 func (s *Store) ListReleases(ctx context.Context, appID string, limit int) ([]Release, error) {
 	if limit <= 0 {

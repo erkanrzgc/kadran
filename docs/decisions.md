@@ -13747,6 +13747,23 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
 - Aynı gerçek kurulumda denendi: düz silme, TOTP kapalıyken `-live` ve yanlış kod siteyi açık bıraktı; doğru kodla rota, iki konteyner ve
   kayıtlar kalktı, denetim zinciri sağlam.
 
+## K-182 — Otomatik dağıtımın sunucu tarafı (2026-12-28)
+
+- `app auto-deploy on <app>` uygulama sırasını alıp `heads/<dal>` ucunu taban olarak kaydeder. Dal değişince izleme durur.
+  Yalnız açmak için github.com deposu, kadran-git ve yeniden bağlantı gerektirmeyen bir GitHub bağlantısı gerekir.
+  Yönetici `app auto-deploy off <app>` ile bu koşullar sağlanmasa da izlemeyi kapatabilir.
+- Elle dağıtım ve geri alma görülen ucu ve kuşağı korur. Elle derleme sırasında veya geri almadan hemen sonra
+  gelen yeni commit ilk yoklamada dağıtılabilir. Döngü, uygulama sırasını aldıktan sonra sürüm geçmişini denetler.
+- Uygulama başına bir commit en fazla bir kez otomatik dağıtılır. Aynı SHA için herhangi bir sürüm satırı varsa
+  uç görüldü olarak kaydedilir ve atlanır. Çağıran ve sürüm durumu sonucu değiştirmez. Böylece geç görülen bir
+  Actions dağıtımı geri almayı bozmaz ve başarısız elle derleme tekrarlanmaz. Dal zorla eski bir sürüme
+  döndürülürse o commit'i yeniden yayınlamak için elle Deploy gerekir.
+- Silme işlemi rota veya konteynerlere dokunmadan önce izlemeyi kapatır. Aynı adla yeni uygulama kurulursa eski yoklama geçersizdir.
+- Otomatik dağıtımdan önce uç ve `running` tek SQL yazısıyla kaydedilir. SQLite dosyasını kapatıp açan testte
+  sürüm kimliği korundu, sonuç `interrupted` oldu ve aynı uç için derleyici çağrılmadı.
+- GitHub hız sınırında bekleme süresi gRPC `RetryInfo` ile taşınır. Döngü en çok bir saat, süre yoksa beş dakika bekler.
+  Yerel testlerde sahte Git ve executor kullanıldı. Gerçek kurulum denemesi bekliyor.
+
 ## K-183 — Dolu Overview, yeni simgeler ve düz seçim ışığı (2026-12-28)
 
 Kullanıcı arayüzü boş ve sert buldu; ServerOS'un renklerini, dolu simgelerini ve seçim animasyonunu beğendi. ServerOS AGPL-3.0:

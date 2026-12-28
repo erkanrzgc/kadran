@@ -95,6 +95,7 @@ func (s *Server) Rollback(
 		params["skipped_routes"] = skipped.Error()
 	}
 
+	s.clearAutoAlarm(ctx, appID)
 	if err := s.completed(ctx, action, tgt, params, nil); err != nil {
 		return nil, err
 	}

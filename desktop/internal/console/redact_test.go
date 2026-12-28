@@ -1,9 +1,34 @@
 package console
 
 import (
+	"maps"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
+
+func TestCodeCommandsMatchRenderer(t *testing.T) {
+	src, err := os.ReadFile("../../src/renderer/lib/consoleSession.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, _ := strings.Cut(string(src), "const CODE_COMMANDS")
+	table, _, _ := strings.Cut(rest, "};")
+	entries := regexp.MustCompile(`"([^"]+)":\s*([0-9]+)`).FindAllStringSubmatch(table, -1)
+	renderer := make(map[string]int)
+	for _, entry := range entries {
+		n, err := strconv.Atoi(entry[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		renderer[entry[1]] = n
+	}
+	if renderer["app auto-deploy"] != 2 || !maps.Equal(renderer, codeCommands) {
+		t.Fatalf("Go=%v TS=%v", codeCommands, renderer)
+	}
+}
 
 func TestRedact(t *testing.T) {
 	args := []string{"app", "create", "-env", "A=1", "-env=B=2", "--env", "C=3", "--env=D", "web"}
@@ -86,6 +111,10 @@ func TestRedactLoginAndTotpPositionals(t *testing.T) {
 		{[]string{"kadran", "github", "disconnect", "ABCDE-FGHIJ"}, "kadran github disconnect ***"},
 		{[]string{"github", "connect", "-recovery=abcde-fghij"}, "github connect -recovery=***"},
 		{[]string{"app", "delete", "hello-world"}, "app delete hello-world"},
+		{[]string{"app", "auto-deploy", "on", "hello-world", "123456"}, "app auto-deploy on hello-world ***"},
+		{[]string{"kadran", "app", "auto-deploy", "off", "web", "abcde-fghij"}, "kadran app auto-deploy off web ***"},
+		{[]string{"app", "auto-deploy", "on", "123456"}, "app auto-deploy on ***"},
+		{[]string{"app", "auto-deploy", "abcde-fghij", "123456"}, "app auto-deploy *** ***"},
 		{[]string{"app", "delete", "123456", "123456"}, "app delete *** ***"},
 		{[]string{"app", "delete", "-live", "web", "123456"}, "app delete -live web ***"},
 		{[]string{"app", "delete", "-recovery", "abcde-fghij", "web"}, "app delete -recovery *** web"},

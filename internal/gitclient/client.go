@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"time"
 
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
 	"google.golang.org/grpc/codes"
@@ -136,7 +137,15 @@ func mapError(err error) error {
 	case codes.FailedPrecondition:
 		return status.Error(codes.FailedPrecondition, "GitHub connection needs attention: run kadran github status")
 	case codes.ResourceExhausted:
-		return status.Error(codes.ResourceExhausted, "GitHub rate limit reached, retry later")
+		limited := status.New(codes.ResourceExhausted, "GitHub rate limit reached, retry later")
+		for _, detail := range st.Details() {
+			if info, ok := detail.(*errdetails.RetryInfo); ok && info.GetRetryDelay().IsValid() {
+				if timed, e := limited.WithDetails(&errdetails.RetryInfo{RetryDelay: info.GetRetryDelay()}); e == nil {
+					return timed.Err()
+				}
+			}
+		}
+		return limited.Err()
 	case codes.InvalidArgument:
 		return status.Error(codes.InvalidArgument, "invalid repository or branch name")
 	case codes.Canceled:

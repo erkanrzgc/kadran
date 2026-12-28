@@ -54,9 +54,19 @@ func (s *Server) ListApps(
 		return nil, status.Errorf(codes.Internal, "could not read apps: %v", err)
 	}
 
+	states, err := s.store.AutoDeploys(ctx)
+	if err != nil {
+		return nil, appError(err)
+	}
+	byID := make(map[string]store.AutoDeploy, len(states))
+	for _, a := range states {
+		byID[a.AppID] = a
+	}
 	out := make([]*kadranv1.App, 0, len(apps))
 	for _, a := range apps {
-		out = append(out, appToProto(a))
+		item := appToProto(a)
+		item.AutoDeploy = autoProto(byID[a.ID])
+		out = append(out, item)
 	}
 	return &kadranv1.ListAppsResponse{Apps: out}, nil
 }
@@ -94,8 +104,12 @@ func (s *Server) GetApp(
 
 	// Alan HER ZAMAN gönderiliyor, boş olsa da: yokluğu "sunucu bu bilgiyi
 	// bilmiyor (eski sürüm)" demek ve CLI onu ayrı basıyor (api.proto).
+	item, err := s.appWithAuto(ctx, app)
+	if err != nil {
+		return nil, err
+	}
 	return &kadranv1.GetAppResponse{
-		App: appToProto(app), Releases: out, ActiveReleaseId: &active,
+		App: item, Releases: out, ActiveReleaseId: &active,
 	}, nil
 }
 
@@ -133,6 +147,7 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 
 func appToProto(a store.App) *kadranv1.App {
 	return &kadranv1.App{
+		AutoDeploy: &kadranv1.AutoDeploy{},
 		Spec: &kadranv1.AppSpec{
 			AppId:          a.ID,
 			GitHost:        a.GitHost,

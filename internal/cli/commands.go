@@ -96,9 +96,10 @@ func tree() []Command {
 	return []Command{
 		{Name: "status", Args: "[target]", Summary: "shows server and daemon status",
 			Class: ClassRead, run: (*cli).runStatus, flags: fsOnly((*cli).statusFlags)},
-		{Name: "app", Args: "<create|update|list|show|delete> …", Summary: "manages app definitions",
+		{Name: "app", Args: "<create|update|auto-deploy|list|show|delete> …", Summary: "manages app definitions",
 			run: (*cli).runApp, Subs: []Command{
 				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).appCreateFlags)},
+				{Name: "auto-deploy", Args: "on|off <app> [target]", Summary: "deploys future pushes to the app branch", Class: ClassChange, flags: plainFlags("app auto-deploy")},
 				{Name: "update", Class: ClassChange, flags: fsOnly((*cli).appUpdateFlagSet)},
 				{Name: "list", Class: ClassRead, flags: fsOnly((*cli).appListFlags)},
 				{Name: "show", Class: ClassRead, flags: fsOnly((*cli).appShowFlags)},

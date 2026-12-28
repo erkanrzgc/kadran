@@ -85,6 +85,7 @@ export function isRootLine(line: string): boolean {
 
 /** Taze kod istenebilen komutlar ve düz kalan konum değeri sayısı; Go'daki codeCommands ile aynı. */
 const CODE_COMMANDS: Record<string, number> = {
+  "app auto-deploy": 2,
   "app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
   "db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
   "redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
@@ -95,7 +96,8 @@ const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
 
 function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): string {
-  let plain = CODE_COMMANDS[`${words[at]?.[0]} ${words[at + 1]?.[0]}`];
+  const command = `${words[at]?.[0]} ${words[at + 1]?.[0]}`;
+  let plain = CODE_COMMANDS[command];
   if (plain === undefined) return line;
   let out = "";
   let from = 0;
@@ -109,6 +111,9 @@ function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): st
     if (isCode && CODE_FLAG.test(previous)) masked = "***";
     else if (w.startsWith("-")) {
       if (eq >= 0 && CODE_SHAPE.test(w.slice(eq + 1))) masked = `${w.slice(0, eq)}=***`;
+    } else if (command === "app auto-deploy" && plain === 2) {
+      if (isCode) masked = "***";
+      plain--;
     } else if (plain > 0) {
       if (first && isCode && !APP_NAME.test(w)) masked = "***";
       first = false;

@@ -5,8 +5,10 @@ import (
 	"errors"
 	"io"
 
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/erkanrzgc/kadran/internal/github"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -49,7 +51,14 @@ func statusFor(err error) error {
 	case errors.Is(err, github.ErrReconnect), errors.Is(err, github.ErrNotConnected):
 		return status.Error(codes.FailedPrecondition, "GitHub is not connected: reconnect GitHub")
 	case errors.Is(err, github.ErrRateLimited):
-		return status.Error(codes.ResourceExhausted, "GitHub rate limit reached")
+		st := status.New(codes.ResourceExhausted, "GitHub rate limit reached")
+		var limit *github.RateLimitError
+		if errors.As(err, &limit) {
+			if timed, e := st.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(limit.Delay)}); e == nil {
+				return timed.Err()
+			}
+		}
+		return st.Err()
 	}
 	return status.Error(codes.Unknown, "GitHub request failed")
 }

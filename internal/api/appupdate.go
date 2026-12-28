@@ -81,6 +81,18 @@ func (s *Server) UpdateApp(
 		return nil, appError(err)
 	}
 
+	if upd.GitBranch != nil && *upd.GitBranch != current.GitBranch {
+		a, err := s.store.AutoDeploy(ctx, appID)
+		if err != nil {
+			return nil, appError(err)
+		}
+		if a.Enabled {
+			caller, _ := callerFromContext(ctx)
+			if err := s.CheckSession(ctx, caller.Identity, kadranv1.KadranService_SetAutoDeploy_FullMethodName); err != nil {
+				return nil, err
+			}
+		}
+	}
 	merged := appToProto(upd.Apply(current)).GetSpec()
 	view, err := envForValidation(appID, current.Env, upd)
 	if err != nil {
@@ -125,7 +137,11 @@ func (s *Server) UpdateApp(
 		return nil, appError(s.completed(ctx, action, tgt, params, opErr))
 	}
 
-	resp := &kadranv1.UpdateAppResponse{App: appToProto(app)}
+	item, err := s.appWithAuto(ctx, app)
+	if err != nil {
+		return nil, appError(err)
+	}
+	resp := &kadranv1.UpdateAppResponse{App: item}
 	// Saf -domain taşıması da adları taşır (eş yeni domainden türer, açık
 	// adlar yeni hedefe gider): ad varsa ya da vardıysa cevap onları anlatır,
 	// yoksa taşınırken atlanan bir eş sessiz kalırdı.

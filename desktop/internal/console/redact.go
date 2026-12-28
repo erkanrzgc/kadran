@@ -44,7 +44,8 @@ var sessionChoices = []string{"ssh", "7d", "8h"}
 // gösterilen konum değeri sayısı. Fazladan yazılan ve koda benzeyen sözcük
 // *** olur; hedef gibi ötekiler görünür kalır.
 var codeCommands = map[string]int{
-	"app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
+	"app auto-deploy": 2,
+	"app delete":      1, "backup create": 0, "github connect": 0, "github disconnect": 0,
 	"db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
 	"redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
 }
@@ -65,7 +66,8 @@ func maskTypedCodes(args []string, start int) []string {
 	if start+1 >= len(args) {
 		return args
 	}
-	plain, ok := codeCommands[args[start]+" "+args[start+1]]
+	command := args[start] + " " + args[start+1]
+	plain, ok := codeCommands[command]
 	if !ok {
 		return args
 	}
@@ -81,6 +83,12 @@ func maskTypedCodes(args []string, start int) []string {
 			if joined && codeShape.MatchString(value) {
 				out[i] = name + "=" + redacted
 			}
+		case command == "app auto-deploy" && plain == 2:
+			// İlk konum on/off, uygulama adı ikinci konumda.
+			if isCode {
+				out[i] = redacted
+			}
+			plain--
 		case plain > 0:
 			if first && isCode && !appName.MatchString(out[i]) {
 				out[i] = redacted

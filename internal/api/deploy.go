@@ -10,6 +10,9 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/audit"
+	"github.com/erkanrzgc/kadran/internal/autodeploy"
+	"github.com/erkanrzgc/kadran/internal/deploy"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -81,17 +84,30 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 	}
 	defer release()
 
+	_, err = s.deployLocked(ctx, appID, sha, actorFromContext(ctx), send)
+	return err
+}
+
+// deployLocked doğrulanmış SHA ile uygulama sırasının içinde çalışır.
+func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audit.Actor, send func(*kadranv1.DeployResponse) error) (autodeploy.Outcome, error) {
+	const action = "app.deploy"
+	tgt := appTarget(appID)
+	params := map[string]string{"commit_sha": sha}
+	result := autodeploy.Failed
+	if send == nil {
+		send = func(*kadranv1.DeployResponse) error { return nil }
+	}
 	app, err := s.store.GetApp(ctx, appID)
 	if err != nil {
 		// Bilinmeyen uygulama bir doğrulama reddi DEĞİL, bir arama
 		// başarısızlığıdır: denied() InvalidArgument döndürürdü ve istemci
 		// "yazım hatası yaptım" ile "bu uygulama yok"u ayırt edemezdi.
-		_ = s.recordAction(ctx, action, tgt, params, auditFailure, "app not found")
-		return appError(err)
+		_ = s.recordAs(ctx, actor, action, tgt, params, auditFailure, "app not found")
+		return result, appError(err)
 	}
 	params["source"] = app.GitHost + "/" + app.GitOwner + "/" + app.GitRepo
 	if err := s.refuseDatabaseCommit(ctx, appID, sha); err != nil {
-		return s.completed(ctx, action, tgt, params, err)
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 
 	// Sürüm kaydı derleme BAŞLAMADAN açılır: istemci düşse bile sürüm
@@ -99,8 +115,8 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 	// imajın karşılığı bulunmalı.
 	rel, err := s.store.StartRelease(ctx, appID, sha)
 	if err != nil {
-		_ = s.recordAction(ctx, action, tgt, params, auditFailure, "could not open a release")
-		return appError(err)
+		_ = s.recordAs(ctx, actor, action, tgt, params, auditFailure, "could not open a release")
+		return result, appError(err)
 	}
 	params["release_id"] = rel.ID
 	tgt = releaseTarget(appID, rel.ID)
@@ -113,7 +129,7 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 		}},
 	}); err != nil {
 		s.sealFailed(ctx, rel, "could not send the release to the client")
-		return s.completed(ctx, action, tgt, params, err)
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 
 	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, sha),
@@ -132,13 +148,14 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 		// kez yazılan bir sır geri alınamaz. `releases.detail` ise
 		// değiştirilebilir ve kullanıcının kendi derleme çıktısıdır —
 		// hata sebebini orada görmesi gerekir.
+		result = autodeploy.BuildFailed
 		s.sealFailed(ctx, rel, buildErr.Error())
-		return s.completed(ctx, action, tgt, params, buildErr)
+		return result, s.completedAs(ctx, actor, action, tgt, params, buildErr)
 	}
 
 	params["image_id"] = imageID
 	if err := s.sealBuilt(ctx, rel, imageID); err != nil {
-		return s.completed(ctx, action, tgt, params, err)
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 
 	// ── Trafik buradan sonra taşınıyor ──────────────────────────────
@@ -151,7 +168,15 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 	if err := s.rollout.Run(ctx, app, rel); err != nil {
 		skipped, warningOnly := unrelatedSkippedRoutes(err, app.ID)
 		if !warningOnly {
-			return s.completed(ctx, action, tgt, params, err)
+			var drain deploy.DrainError
+			var proxy deploy.ProxyError
+			switch {
+			case errors.As(err, &drain):
+				result = autodeploy.DrainFailed
+			case errors.As(err, &proxy):
+				result = autodeploy.ProxyPending
+			}
+			return result, s.completedAs(ctx, actor, action, tgt, params, err)
 		}
 		// Bu sürüm canlıya ÇIKTI; rotalanamayan BAŞKA uygulamalar var.
 		// Dağıtımı başarısız saymak yanlış olurdu ama sessiz kalmak da:
@@ -161,6 +186,8 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 		params["skipped_routes"] = skipped.Error()
 	}
 
+	result = autodeploy.Success
+	s.clearAutoAlarm(ctx, appID)
 	if err := send(&kadranv1.DeployResponse{
 		Event: &kadranv1.DeployResponse_Succeeded{Succeeded: &kadranv1.DeploySucceeded{
 			ReleaseId: rel.ID,
@@ -169,9 +196,9 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 	}); err != nil {
 		// İmaj gerçekten üretildi ve sürüm BUILT: bunu geri almıyoruz.
 		// Yalnızca istemciye ulaştıramadık ve denetim bunu böyle yazar.
-		return s.completed(ctx, action, tgt, params, err)
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
-	return s.completed(ctx, action, tgt, params, nil)
+	return result, s.completedAs(ctx, actor, action, tgt, params, nil)
 }
 
 // refuseDatabaseCommit, uygulamanın veritabanı imajıyla aynı commit'i reddeder

@@ -20,7 +20,7 @@ var errBadBranch = errors.New("github: invalid branch name")
 // validBranch, git check-ref-format kurallarının güvenli bir alt kümesidir.
 // Dönen ad yola güvenle girer (her bölüm ayrıca kaçırılır).
 func validBranch(name string) error {
-	if name == "" || len(name) > maxBranchLen || name == "@" || !utf8.ValidString(name) {
+	if name == "" || len(strings.TrimPrefix(name, "heads/")) > maxBranchLen || name == "@" || !utf8.ValidString(name) {
 		return errBadBranch
 	}
 	if strings.HasPrefix(name, "-") || strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || strings.HasSuffix(name, ".") {

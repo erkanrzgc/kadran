@@ -51,7 +51,8 @@ type Server struct {
 	// git, kadran-git yonetim istemcisi; nil olabilir (hizmet yok).
 	git GitAdmin
 	// githubMu, github.connected karsilastir-denetle-sakla adimini siralar.
-	githubMu sync.Mutex
+	githubMu   sync.Mutex
+	autoSerial sync.Mutex
 	// now, TOTP adımlarının ve jeton sürelerinin saati; testler sabitler.
 	now       func() time.Time
 	startedAt time.Time

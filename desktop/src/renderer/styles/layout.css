@@ -25,6 +25,8 @@
  */
 .nav-pill { position: absolute; top: 0; left: 0; z-index: 1; border-radius: var(--radius); pointer-events: none; opacity: 0; background: var(--pill); box-shadow: var(--pill-shadow); }
 .nav-hover { position: absolute; top: 0; left: 0; z-index: 0; border-radius: var(--radius); pointer-events: none; opacity: 0; background: var(--flat); transition: opacity 110ms var(--ease-out); }
+/* Pencere daralırken ölçü bir kare geriden gelir; gösterge o karede de kabı taşırmaz. */
+.nav-pill, .nav-hover { max-width: calc(100% - 16px); }
 .nav-pill.is-on, .nav-hover.is-on { opacity: 1; }
 .nav-pill[data-ready] { transition: transform 190ms var(--ease-out), width 190ms var(--ease-out), height 190ms var(--ease-out); }
 .nav-hover[data-ready] { transition: transform 130ms var(--ease-out), width 130ms var(--ease-out), height 130ms var(--ease-out), opacity 110ms var(--ease-out); }

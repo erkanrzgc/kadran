@@ -8,6 +8,7 @@ import (
 	"github.com/erkanrzgc/kadran/desktop/internal/fleet"
 	"github.com/erkanrzgc/kadran/desktop/internal/guard"
 	"github.com/erkanrzgc/kadran/desktop/internal/site"
+	"github.com/erkanrzgc/kadran/internal/client"
 )
 
 type fleetKey struct{ target, method string }
@@ -159,7 +160,9 @@ func (b *Bridge) CheckSite(target, appID string) (site.Result, error) {
 	if e != nil {
 		return site.Result{}, e
 	}
-	return site.Check(host), nil
+	// Doğrulanmış hedef ayrışır; ayrışmazsa DNS karşılaştırması yapılmaz.
+	server, _ := client.ParseTarget(target)
+	return site.Check(host, server.SSHHost), nil
 }
 
 func (b *Bridge) OpenApp(target, appID string) error {

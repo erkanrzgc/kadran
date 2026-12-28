@@ -4,6 +4,7 @@ package site
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -18,6 +19,10 @@ type Result struct {
 	State      string `json:"state"`
 	Code       int    `json:"code,omitempty"`
 	DurationMS int64  `json:"durationMs"`
+	// Sunulan sertifikanın bitişi (RFC 3339, UTC); bağlantı kurulamadıysa boş.
+	CertificateExpires string `json:"certificateExpires,omitempty"`
+	// Alan adının baktığı yer: "server", "elsewhere", "missing"; bilinmiyorsa boş.
+	Points string `json:"points,omitempty"`
 }
 
 func Valid(host string) bool {
@@ -59,8 +64,9 @@ func public(ip netip.Addr) bool {
 }
 
 type dialFunc func(context.Context, string, string) (net.Conn, error)
+type resolveFunc func(context.Context, string, string) ([]netip.Addr, error)
 
-func safeDial(resolve func(context.Context, string, string) ([]netip.Addr, error), dial dialFunc) dialFunc {
+func safeDial(resolve resolveFunc, dial dialFunc) dialFunc {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		h, p, err := net.SplitHostPort(address)
 		if err != nil || p != "443" || !Valid(h) {
@@ -88,11 +94,61 @@ const dialTimeout = 2 * time.Second
 
 var slots = make(chan struct{}, 8)
 
-func Check(domain string) Result {
-	return check(domain, nil)
+// Check, siteyi ve alan adının server'a (SSH hedefinin adresi) bakıp bakmadığını ölçer.
+func Check(domain, server string) Result {
+	return check(domain, server, net.DefaultResolver.LookupNetIP, nil)
 }
 
-func check(domain string, tr http.RoundTripper) (r Result) {
+// pointsTo, alan adının adreslerini sunucununkilerle karşılaştırır. Araya bir
+// vekil (ör. Cloudflare) giren alan adı da "elsewhere" çıkar: bu, hata demek
+// değildir. Sunucunun genel adresi bilinmiyorsa (SSH takma adı, yerel ağ) ya
+// da DNS sorulamadıysa boş döner.
+func pointsTo(ctx context.Context, resolve resolveFunc, domain, server string) string {
+	if resolve == nil || server == "" {
+		return ""
+	}
+	own, err := netip.ParseAddr(server)
+	hosts := []netip.Addr{own}
+	if err != nil {
+		if !Valid(server) {
+			return ""
+		}
+		if hosts, err = resolve(ctx, "ip", server+"."); err != nil {
+			return ""
+		}
+	}
+	known := map[netip.Addr]bool{}
+	for _, ip := range hosts {
+		if public(ip) {
+			known[ip.Unmap()] = true
+		}
+	}
+	if len(known) == 0 {
+		return ""
+	}
+	ips, err := resolve(ctx, "ip", domain+".")
+	if err != nil {
+		var dns *net.DNSError
+		if errors.As(err, &dns) && dns.IsNotFound {
+			return "missing"
+		}
+		return ""
+	}
+	for _, ip := range ips {
+		if known[ip.Unmap()] {
+			return "server"
+		}
+	}
+	return "elsewhere"
+}
+
+func (r *Result) certificate(chain []*x509.Certificate) {
+	if len(chain) > 0 {
+		r.CertificateExpires = chain[0].NotAfter.UTC().Format(time.RFC3339)
+	}
+}
+
+func check(domain, server string, resolve resolveFunc, tr http.RoundTripper) (r Result) {
 	r.State = "no_answer"
 	if !Valid(domain) {
 		return
@@ -100,10 +156,18 @@ func check(domain string, tr http.RoundTripper) (r Result) {
 	// Sıra beklenirken süre işlemez: yer tutan her istek en çok 5 saniye sürer.
 	slots <- struct{}{}
 	defer func() { <-slots }()
-	start := time.Now()
-	defer func() { r.DurationMS = time.Since(start).Milliseconds() }()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	points := make(chan string, 1)
+	go func() { points <- pointsTo(ctx, resolve, domain, server) }()
+	defer func() { r.Points = <-points }()
+	r.measure(ctx, domain, tr)
+	return
+}
+
+func (r *Result) measure(ctx context.Context, domain string, tr http.RoundTripper) {
+	start := time.Now()
+	defer func() { r.DurationMS = time.Since(start).Milliseconds() }()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+domain+"/", nil)
 	if err != nil {
 		return
@@ -121,10 +185,14 @@ func check(domain string, tr http.RoundTripper) (r Result) {
 		var cert *tls.CertificateVerificationError
 		if errors.As(err, &cert) {
 			r.State = "certificate_problem"
+			r.certificate(cert.UnverifiedCertificates)
 		}
 		return
 	}
 	resp.Body.Close()
+	if resp.TLS != nil {
+		r.certificate(resp.TLS.PeerCertificates)
+	}
 	switch resp.StatusCode / 100 {
 	case 2, 3:
 		r.State = "open"
@@ -135,5 +203,4 @@ func check(domain string, tr http.RoundTripper) (r Result) {
 		r.State = "error"
 		r.Code = resp.StatusCode
 	}
-	return
 }

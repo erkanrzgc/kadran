@@ -8,7 +8,7 @@ const detail = q(id("sites-detail"));
 
 // Ağ ve tarayıcı açma yok. Yalnız bu yolculuk boyunca Wails çağrılarını kaydet.
 // Liste, geçmiş, günlük ve platform okumaları duman ikilisinden gelir.
-async function install(win: Page) {
+export async function installSites(win: Page) {
   await evaluate(win, `(() => {
     const go = window.go.bridge.Bridge;
     const calls = window.siteCalls = [];
@@ -31,7 +31,7 @@ async function install(win: Page) {
         databases: { seen, rows: [{ id: "hello", engine: "redis", state: "running" }] } };
     });
     stub("CheckSite", () => window.sitesDown ? { state: "no_answer", durationMs: 5000 }
-      : { state: "open", code: 200, durationMs: 24 });
+      : { state: "open", code: 200, durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });
     for (const name of ["OpenApp", "OpenVercel", "OpenRailway"]) stub(name, () => null);
     stub("AppDeploy", () => ({ cancelled: true }));
     stub("AppRollback", () => ({ app_id: "hello", from_release_id: "r2", to_release_id: "r1", recreated: false }));
@@ -175,7 +175,7 @@ export async function applicationsJourney(win: Page, theme: string) {
     await win.resize(1280, 820);
     await waitFor(win, "innerWidth >= 1050", "wide applications");
   }
-  await install(win);
+  await installSites(win);
   try {
     await click(win, id("rail-apps"));
     // Liste açılışta okundu; sahte köprüyle yeniden okunsun.

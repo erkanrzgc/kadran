@@ -3,6 +3,7 @@ package site
 import (
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -60,7 +61,7 @@ func TestConcurrency(t *testing.T) {
 	done := make(chan struct{}, 10)
 	for range 10 {
 		go func() {
-			check("example.org", transport(func(*http.Request) (*http.Response, error) {
+			check("example.org", "", nil, transport(func(*http.Request) (*http.Response, error) {
 				entered <- struct{}{}
 				<-release
 				return nil, errors.New("offline")
@@ -94,7 +95,7 @@ func TestQueueTimeIsNotMeasured(t *testing.T) {
 	}
 	done := make(chan Result)
 	go func() {
-		done <- check("example.org", transport(func(q *http.Request) (*http.Response, error) {
+		done <- check("example.org", "", nil, transport(func(q *http.Request) (*http.Response, error) {
 			if deadline, _ := q.Context().Deadline(); time.Until(deadline) < 4900*time.Millisecond {
 				t.Error("sıra, isteğin süresinden yedi")
 			}
@@ -118,7 +119,7 @@ func TestCheck(t *testing.T) {
 	}
 	for code, state := range map[int]string{200: "open", 302: "open", 404: "responds", 503: "error", 0: "no_answer", -1: "certificate_problem"} {
 		n := 0
-		r := check("example.org", transport(func(q *http.Request) (*http.Response, error) {
+		r := check("example.org", "", nil, transport(func(q *http.Request) (*http.Response, error) {
 			n++
 			deadline, ok := q.Context().Deadline()
 			if !ok || time.Until(deadline) > 5*time.Second || q.URL.String() != "https://example.org/" || q.Method != "GET" || q.Header.Get("Cookie")+q.Header.Get("Authorization") != "" {
@@ -135,5 +136,70 @@ func TestCheck(t *testing.T) {
 		if n != 1 || r.State != state || code >= 400 && r.Code != code {
 			t.Fatal(n, r)
 		}
+	}
+}
+
+func TestCertificateExpiry(t *testing.T) {
+	end := time.Date(2027, 3, 1, 12, 0, 0, 0, time.FixedZone("x", 3600))
+	chain := []*x509.Certificate{{NotAfter: end}, {NotAfter: end.AddDate(5, 0, 0)}}
+	good := check("example.org", "", nil, transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: unreadBody{t}, TLS: &tls.ConnectionState{PeerCertificates: chain}}, nil
+	}))
+	if good.CertificateExpires != "2027-03-01T11:00:00Z" {
+		t.Fatal(good)
+	}
+	// Süresi geçmiş sertifikada da tarih yazılır: "Certificate problem" nedenini gösterir.
+	bad := check("example.org", "", nil, transport(func(*http.Request) (*http.Response, error) {
+		return nil, &tls.CertificateVerificationError{Err: errors.New("expired"), UnverifiedCertificates: chain}
+	}))
+	if bad.State != "certificate_problem" || bad.CertificateExpires != "2027-03-01T11:00:00Z" {
+		t.Fatal(bad)
+	}
+}
+
+func TestPointsTo(t *testing.T) {
+	addr := func(list ...string) []netip.Addr {
+		out := []netip.Addr{}
+		for _, s := range list {
+			out = append(out, netip.MustParseAddr(s))
+		}
+		return out
+	}
+	gone := &net.DNSError{IsNotFound: true}
+	names := map[string][]netip.Addr{
+		"app.example.org.": addr("::ffff:8.8.8.8", "2001:4860::1"), "proxied.example.org.": addr("1.1.1.1"),
+		"server.example.org.": addr("8.8.8.8"), "lan.example.org.": addr("10.0.0.5"),
+	}
+	resolve := func(_ context.Context, network, name string) ([]netip.Addr, error) {
+		if network != "ip" {
+			t.Fatal(network)
+		}
+		if name == "slow.example.org." {
+			return nil, &net.DNSError{IsTimeout: true}
+		}
+		if ips := names[name]; ips != nil {
+			return ips, nil
+		}
+		return nil, gone
+	}
+	for _, c := range []struct{ domain, server, want string }{
+		{"app.example.org", "8.8.8.8", "server"},
+		{"app.example.org", "server.example.org", "server"},
+		{"proxied.example.org", "8.8.8.8", "elsewhere"},
+		{"none.example.org", "8.8.8.8", "missing"},
+		// Sorulamayan ya da karşılaştırılamayan durumda iddia yok.
+		{"slow.example.org", "8.8.8.8", ""},
+		{"app.example.org", "", ""},
+		{"app.example.org", "my-alias", ""},
+		{"app.example.org", "10.0.0.5", ""},
+		{"app.example.org", "lan.example.org", ""},
+	} {
+		if got := pointsTo(context.Background(), resolve, c.domain, c.server); got != c.want {
+			t.Errorf("%s -> %s: %q, beklenen %q", c.domain, c.server, got, c.want)
+		}
+	}
+	r := check("app.example.org", "8.8.8.8", resolve, transport(func(*http.Request) (*http.Response, error) { return nil, errors.New("offline") }))
+	if r.State != "no_answer" || r.Points != "server" {
+		t.Fatal("yanıtsız sitede de DNS bilgisi olmalı", r)
 	}
 }

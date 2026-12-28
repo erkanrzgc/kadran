@@ -11,6 +11,8 @@ import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { ApplicationDetail, PlaceTile } from "./ApplicationDetail.tsx";
 
 interface Props {
+  /** Başka bir sayfada seçilen uygulama. */
+  focus: string | null;
   profiles: readonly Profile[];
   onLogin: (name: string) => void;
   onServers: () => void;
@@ -109,8 +111,8 @@ export function ApplicationsScreen(props: Props) {
   const t = useT();
   const data = useInventory();
   const { controls, rows } = useFilters(props, data);
-  const [key, setKey] = useState("");
-  const [detail, setDetail] = useState(false);
+  const [key, setKey] = useState(props.focus ?? "");
+  const [detail, setDetail] = useState(props.focus !== null);
   const narrow = useNarrow();
   const root = useRef<HTMLDivElement>(null);
   const selected = rows.find(r => r.key === key);

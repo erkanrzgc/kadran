@@ -55,6 +55,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
   const families: Record<string, readonly string[]> = {
     "sites.${}": ["open", "responds", "error", "certificate_problem", "no_answer", "ok", "warn", "bad", "muted",
       "never", "inactive", "unknown", "outside_history", "failed", "stored"],
+    "domains.${}": ["server", "elsewhere", "missing"],
     "operation.${}_title": actions,
     "operation.${}_body": actions,
     "action.${}": actions,

@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, press, q, screenshot, text, waitFor } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
 import { applicationsJourney } from "./applications-journey.ts";
+import { overviewJourney } from "./overview-journey.ts";
 import { railwayJourney } from "./railway-journey.ts";
 import { vercelJourney } from "./vercel-journey.ts";
 import { consoleJourney } from "./console-journey.ts";
@@ -144,6 +145,7 @@ async function themeJourney(win: Page): Promise<void> {
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow database window");
   await databaseJourney(win, "light");
   await applicationsJourney(win, "light");
+  await overviewJourney(win, "light");
   await vercelJourney(win, "light");
   await railwayJourney(win, "light");
   await win.resize(1280, 820);
@@ -172,7 +174,9 @@ async function checkTopBar(win: Page): Promise<void> {
 /** Sunucular: gerçek çağrılardan kartlar; okunamayan hiçbir şey "yok" sayılmaz. */
 async function fleetJourney(win: Page): Promise<void> {
   const card = (target: string) => q(`[data-testid="card-${target}"]`);
-  await waitFor(win, q('[data-testid="screen-servers"]'), "servers screen is the home screen");
+  await waitFor(win, q('[data-testid="screen-overview"]'), "overview is the home screen");
+  await click(win, '[data-testid="rail-servers"]');
+  await waitFor(win, q('[data-testid="screen-servers"]'), "servers from the sidebar");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="rail-dashboard"]')})`)), "the removed dashboard is back in the sidebar");
   await checkTopBar(win);
   await waitFor(win, `${card("fake@test")}?.dataset.state === "ready"`, "ready card");
@@ -701,6 +705,7 @@ export async function journey(win: Page): Promise<void> {
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow Vercel window");
   await applicationsJourney(win, "dark");
+  await overviewJourney(win, "dark");
   await vercelJourney(win, "dark");
   await railwayJourney(win, "dark");
   await win.resize(1280, 820);

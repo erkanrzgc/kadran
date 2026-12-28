@@ -4,6 +4,8 @@ import { bridge } from "../bridge.ts";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { OperationDialog } from "../components/OperationDialog.tsx";
+import { ReleaseState } from "../components/ReleaseState.tsx";
+import { readHistory } from "../hooks/appHistory.ts";
 import { operations } from "../hooks/useApplications.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useResources } from "../hooks/useResources.ts";
@@ -11,8 +13,6 @@ import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import type { Link, Release, Row, SiteResult } from "../lib/applications.ts";
 import { formatTime, humanBytes, percentNumber, relativeTime } from "../lib/format.ts";
 import { PLATFORMS, providerView, type Platform } from "../lib/providers.ts";
-import { stateKey } from "../lib/railway.ts";
-import { stateKey as vercelStateKey } from "../lib/vercel.ts";
 import { AppLogs } from "./AppsScreen.tsx";
 
 interface Props {
@@ -27,9 +27,9 @@ interface Props {
   onPlatform: (platform: Platform) => void;
 }
 
-export function PlaceTile({ row }: { row: Row }) {
+export function PlaceTile({ row, size = "md" }: { row: Row; size?: "sm" | "md" }) {
   const brand = row.platform ? PLATFORMS[row.platform] : providerView(row.profile?.provider ?? "");
-  return <BrandTile {...brand} />;
+  return <BrandTile icon={brand.icon} color={brand.color} ink={"ink" in brand ? brand.ink : undefined} size={size} />;
 }
 
 function SiteStatus({ row, result, ready }: Pick<Props, "row" | "result" | "ready">) {
@@ -111,43 +111,19 @@ function Resources({ row }: { row: Row }) {
   </>;
 }
 
-function status(state: string, t: ReturnType<typeof useT>) {
-  if (["built", "failed", "building"].includes(state)) {
-    const code = "RELEASE_STATUS_" + state.toUpperCase();
-    return t(`release.${code}`);
-  }
-  const key = stateKey(state) ?? vercelStateKey(state);
-  return key ? t(key) : state;
-}
-
 function ReleaseInfo({ release, now }: { release: Release; now: number }) {
   const t = useT();
   const lang = useLanguage();
   return <div className="sites-release">
-    <strong className={["failed", "ERROR", "FAILED", "CRASHED"].includes(release.state) ? "is-bad" : ""}>
-      {status(release.state, t)}</strong>
+    <ReleaseState state={release.state} />
     {release.commit && <span className="mono" dir="auto">{release.commit}</span>}
     <time className="meta" title={formatTime(release.time, lang)}>{relativeTime(release.time, now, lang)}</time>
   </div>;
 }
 
-async function history(target: string, name: string, platform?: Platform, service?: string): Promise<Release[]> {
-  if (platform) {
-    const deployments = platform === "railway" ? await bridge.railwayDeployments(service!) : await bridge.vercelDeployments(name);
-    return deployments.map(d => ({ time: new Date(d.createdAt).toISOString(), state: d.state, commit: d.commitMessage }));
-  }
-  const data = await bridge.appGet(target, name);
-  if (data.app.spec.app_id !== name) throw new Error("Unexpected application");
-  return data.releases.filter(r => r.app_id === name).map(r => ({
-    time: r.started_at ?? "", state: r.status.replace("RELEASE_STATUS_", "").toLowerCase(), commit: r.commit_sha.slice(0, 7),
-  }));
-}
-
 function History({ row, now }: Pick<Props, "row" | "now">) {
   const t = useT();
-  const { name, platform, service } = row;
-  const target = row.profile?.target ?? "";
-  const load = useCallback(() => history(target, name, platform, service), [target, name, platform, service]);
+  const load = useCallback(() => readHistory(row), [row.key]);
   const { data, loading, error } = useManagementQuery(load);
   return <section className="sites-history" data-testid="sites-history">
     <h3 className="section-title">{t("sites.history")}</h3>

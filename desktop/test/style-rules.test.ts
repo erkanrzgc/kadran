@@ -243,12 +243,14 @@ test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm altta", 
   assert.doesNotMatch(rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf('<nav ')), /rail-version/);
 });
 
-test("pano yok: uygulama Sunucular ekranında açılır", async () => {
-  const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
-  assert.doesNotMatch(rail, /dashboard/);
+test("uygulama Overview'da açılır; her menü satırının bir ekranı var", async () => {
   const app = await readFile(join(rendererDir, "App.tsx"), "utf8");
-  assert.match(app, /useState<FleetView>\("servers"\)/);
-  assert.doesNotMatch(app, /Dashboard|"dashboard"/);
+  assert.match(app, /useState<FleetView>\("overview"\)/);
+  const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
+  const views = [...rail.matchAll(/\{\.\.\.item\("(\w+)"\)\}/g)].map((m) => m[1]);
+  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "alarms", "audit", "settings"]);
+  // Settings son dal: koşulsuz else.
+  for (const view of views.slice(0, -1)) assert.ok(app.includes(`view === "${view}" ? (`), view);
 });
 
 test("metin karakteri simge yok", async () => {

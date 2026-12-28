@@ -4,7 +4,13 @@ import { PLATFORMS, type Platform } from "./providers.ts";
 import type { Service } from "./railway.ts";
 import type { Project } from "./vercel.ts";
 
-export interface Release { time: string; state: string; commit: string }
+export interface Release {
+  time: string;
+  state: string;
+  commit: string;
+  /** Yayının sürdüğü saniye; bilinmiyorsa yok. */
+  took?: number;
+}
 interface SavedApp {
   name: string;
   domain: string;
@@ -50,6 +56,10 @@ export interface SiteResult {
   state: "open" | "responds" | "error" | "certificate_problem" | "no_answer";
   code?: number;
   durationMs: number;
+  /** Sunulan sertifikanın bitişi; bağlantı kurulamadıysa yok. */
+  certificateExpires?: string;
+  /** Alan adı bu sunucuya mı bakıyor? Bilinmiyorsa yok. */
+  points?: "server" | "elsewhere" | "missing";
 }
 export interface Row {
   key: string;
@@ -147,11 +157,12 @@ export function offline(results: SiteResult[]) {
   return results.length > 0 && results.every(r => r.state === "no_answer");
 }
 
-export async function checkRound<T extends { key: string }>(rows: T[], visible: Set<string>,
-  current: () => boolean, check: (row: T) => Promise<SiteResult>,
-  publish?: (key: string, value: SiteResult) => void) {
+/** Satırları en çok `limit` tanesi aynı anda sürecek biçimde sorar; görünen satırlar önce. */
+export async function checkRound<T extends { key: string }, R = SiteResult>(rows: readonly T[], visible: ReadonlySet<string>,
+  current: () => boolean, check: (row: T) => Promise<R>,
+  publish?: (key: string, value: R) => void, limit = 8) {
   const order = [...rows].sort((a, b) => Number(visible.has(b.key)) - Number(visible.has(a.key)));
-  const results = new Map<string, SiteResult>();
+  const results = new Map<string, R>();
   let index = 0;
   async function worker() {
     while (current() && index < order.length) {
@@ -163,7 +174,7 @@ export async function checkRound<T extends { key: string }>(rows: T[], visible: 
       }
     }
   }
-  await Promise.all(Array.from({ length: 8 }, worker));
+  await Promise.all(Array.from({ length: limit }, worker));
   return results;
 }
 

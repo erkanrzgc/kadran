@@ -1,4 +1,4 @@
-import { click, evaluate, expect, noHorizontalOverflow, q, screenshot, text, waitFor, type Page } from "./page.ts";
+import { click, dismissToasts, evaluate, expect, noHorizontalOverflow, q, screenshot, text, waitFor, type Page } from "./page.ts";
 
 const id = (name: string) => `[data-testid="${name}"]`;
 const open = async (win: Page, section: string) => {
@@ -46,4 +46,5 @@ export async function settingsJourney(win: Page, theme: string): Promise<void> {
   expect(/Kadran|v\d/.test(await text(win, id("about"))), "the version is missing");
   await open(win, "appearance");
   expect(await evaluate<boolean>(win, `Boolean(${q(id("theme-light"))})`), "appearance section is empty");
+  await dismissToasts(win);
 }

@@ -6,11 +6,13 @@ import { BrandWordmark } from "./BrandWordmark.tsx";
 import { NavButton } from "./NavButton.tsx";
 import { NavSlider } from "./NavSlider.tsx";
 
-export type FleetView = "servers" | "apps" | "databases" | Platform | "alarms" | "audit" | "settings";
+export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "alarms" | "audit" | "settings";
 
 /** Menüdeki sayılar; bilinmeyen sayı yazılmaz. */
 export interface RailCounts {
   apps: number | null;
+  databases: number;
+  domains: number;
   servers: number;
   alarms: number;
 }
@@ -36,11 +38,15 @@ export function Rail({ view, serverOpen, counts, version, onNavigate }: Props) {
         <BrandWordmark label={t("brand.logo")} />
       </div>
       <nav className="nav" aria-label={t("nav.label")}>
+        <NavButton icon="overview" label={t("nav.overview")} {...item("overview")} />
         <p className="nav-group">{t("nav.group.projects")}</p>
         <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} count={counts.apps ?? 0} />
-        <NavButton icon="database" label={t("nav.databases")} {...item("databases")} />
+        <NavButton icon="database" label={t("nav.databases")} {...item("databases")} count={counts.databases} />
+        <NavButton icon="deploy" label={t("nav.deployments")} {...item("deployments")} />
+        <NavButton icon="globe" label={t("nav.domains")} {...item("domains")} count={counts.domains} />
         <p className="nav-group">{t("nav.group.infrastructure")}</p>
         <NavButton icon="server" label={t("nav.servers")} {...item("servers")} active={onServers} count={counts.servers} />
+        <NavButton icon="archive" label={t("nav.backups")} {...item("backups")} />
         <p className="nav-group">{t("nav.group.monitoring")}</p>
         <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} count={counts.alarms} alert />
         <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} />

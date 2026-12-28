@@ -25,6 +25,7 @@ import { errorText, serverListError } from "./lib/errors.ts";
 import { alarmCount, classifyFailure } from "./lib/fleet.ts";
 import { healthOf, healthReason } from "./lib/health.ts";
 import { createProfileStore } from "./lib/profile-store.ts";
+import type { Destination } from "./lib/overview.ts";
 import { PLATFORM_KEYS, isPlatform, type Platform } from "./lib/providers.ts";
 import type { VersionPayload } from "./lib/types.ts";
 import { AlarmsScreen } from "./screens/AlarmsScreen.tsx";
@@ -33,7 +34,11 @@ import { AuditScreen } from "./screens/AuditScreen.tsx";
 import { BackupsScreen } from "./screens/BackupsScreen.tsx";
 import { GitHubScreen } from "./screens/GitHubScreen.tsx";
 import { ApplicationsScreen } from "./screens/ApplicationsScreen.tsx";
+import { DeploymentsScreen } from "./screens/DeploymentsScreen.tsx";
+import { DomainsScreen } from "./screens/DomainsScreen.tsx";
+import { FleetBackupsScreen } from "./screens/FleetBackupsScreen.tsx";
 import { FleetAlarms, FleetAudit } from "./screens/FleetLists.tsx";
+import { OverviewScreen } from "./screens/OverviewScreen.tsx";
 import { RailwayScreen } from "./screens/RailwayScreen.tsx";
 import { ServersScreen } from "./screens/ServersScreen.tsx";
 import { SettingsScreen } from "./screens/SettingsScreen.tsx";
@@ -47,7 +52,7 @@ export function App() {
   const toast = useToast();
   const { appearance, update: updateAppearance } = useAppearance();
   const server = useServer();
-  const [view, setView] = useState<FleetView>("servers");
+  const [view, setView] = useState<FleetView>("overview");
   const [serverView, setServerView] = useState<ServerView>("status");
   const [tabs, setTabs] = useState<readonly string[]>([]);
   const [active, setActive] = useState<string | null>(null);
@@ -195,6 +200,8 @@ export function App() {
   const profileByName = useCallback((name: string) => profiles.find((p) => p.name === name), [profiles]);
   const [target, setTarget] = useState<ConsoleTarget>({ server: "", pending: null, running: false });
   const { installed, check: checkPlatforms } = usePlatforms();
+  /** Başka bir sayfadan seçilen uygulama; Applications o satırla açılır. */
+  const [focusApp, setFocusApp] = useState<string | null>(null);
   const [platformTabs, setPlatformTabs] = useState<Platform[]>([]);
   const openPlatform = (platform: Platform) => {
     setDialog(null);
@@ -292,24 +299,35 @@ export function App() {
   const installedPlatforms = PLATFORM_KEYS.filter((p) => installed[p]);
   const consoleRevision = Object.values(consoleRevisions).reduce((a, b) => a + b, 0);
   const shownView = active === null ? view : null;
-  const inventory = useApplications({ profiles, cards, platforms: installedPlatforms, revision: consoleRevision, view: shownView, watchSites: shownView === "apps" });
+  const inventory = useApplications({ profiles, cards, platforms: installedPlatforms, revision: consoleRevision, view: shownView, watchSites: shownView === "overview" || shownView === "apps" || shownView === "domains" });
+  const databases = [...inventory.servers.values()].reduce((sum, s) => sum + s.links.length, 0);
+  const openApp = (key: string) => { setFocusApp(key); navigate("apps"); };
+  const go = (to: Destination) => (to.to === "app" ? openApp(to.key) : to.to === "login" ? onLogin(to.name) : void openServer(to.target, to.view));
   const ready = active !== null && server.state.target === active && server.state.status !== null;
 
   return (
     <InventoryContext.Provider value={inventory}>
     <div className="app" data-testid="app">
       <div className="shell">
-        <Rail view={shownView} serverOpen={active !== null} counts={{ apps: inventory.loading && inventory.rows.length === 0 ? null : inventory.rows.length, servers: profiles.length, alarms: alarmCount(cards) }} version={version} onNavigate={navigate} />
+        <Rail view={shownView} serverOpen={active !== null} counts={{ apps: inventory.loading && inventory.rows.length === 0 ? null : inventory.rows.length, databases, domains: inventory.rows.filter((row) => row.domain).length, servers: profiles.length, alarms: alarmCount(cards) }} version={version} onNavigate={navigate} />
         <div className="main">
           <TopBar profiles={profiles} tabs={tabs} consoleOpen={consoleShown} onOpenServer={fleetActions.onOpen} onConsole={toggleConsole}>
             <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} platforms={platformTabs} activePlatform={active === null && isPlatform(view) ? view : null} onPlatform={openPlatform} onClosePlatform={closePlatform} />
           </TopBar>
           {active === null ? (
             <main className="stage">
-              {view === "servers" ? (
+              {view === "overview" ? (
+                <OverviewScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} onNavigate={navigate} onGo={go} onApp={openApp} />
+              ) : view === "deployments" ? (
+                <DeploymentsScreen onApp={openApp} />
+              ) : view === "domains" ? (
+                <DomainsScreen onApp={openApp} />
+              ) : view === "backups" ? (
+                <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} />
+              ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <ApplicationsScreen {...listProps} platforms={installedPlatforms} onPlatform={openPlatform} />
+                <ApplicationsScreen {...listProps} focus={focusApp} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (

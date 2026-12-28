@@ -1,0 +1,61 @@
+name: Packages
+
+# Yayınlanan sürümün CLI imajını ghcr.io'ya koyar (K-187). Hiçbir şey derlenmez: ikililer
+# yayının kendisinden indirilir ve SHA256SUMS ile doğrulanır.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release, for example v0.27.0"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: packages
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/erkanrzgc/kadran
+
+jobs:
+  cli-image:
+    name: ghcr.io/erkanrzgc/kadran
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: packages
+      url: https://github.com/erkanrzgc/kadran/pkgs/container/kadran
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Etiket kabuğa yalnız ortamdan girer; biçimi ilk adımda sınanır.
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Yayını indir ve doğrula
+        run: bash packaging/cli-image/fetch.sh "$TAG" context
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Derle ve dene (iki mimari)
+        run: bash packaging/cli-image/build.sh "$TAG" context test
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Yayınla
+        run: bash packaging/cli-image/build.sh "$TAG" context push

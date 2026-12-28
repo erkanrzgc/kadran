@@ -5,6 +5,12 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Install the CLI with Homebrew** on macOS and Linux (K-187): `brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran`, then
+  `brew install erkanrzgc/kadran/kadran`.
+- **A container image of the CLI** for amd64 and arm64, built from the release files (K-187).
+
 ### Changed
 
 - **A new desktop console (K-184).** It floats over the page instead of pushing it. Every command is its own block with its server,

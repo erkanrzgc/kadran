@@ -735,12 +735,21 @@ export async function journey(win: Page): Promise<void> {
 
   // İnceleme odağı 5: Türkçe arayüzde İngilizce sunucu hatası tam ve düz metin.
   // Önceki hata bildirimleri ekranda kalmış olabilir; TÜM bildirimler aranır.
+  await evaluate(win, `void (window.realTimeout = window.setTimeout, window.toastTimers = [], window.setTimeout = (run, ms, ...rest) => { if (ms === 9000) window.toastTimers.push(run); return window.realTimeout.call(window, run, ms, ...rest); })`);
   await openServer(win, "fake@down");
   const downToast = `[...document.querySelectorAll('[data-testid="toast"] .toast-text')].find((el) => el.textContent.includes("Connection refused"))`;
   await waitFor(win, downToast, "error toast");
   const toast = await evaluate<string>(win, `${downToast}.textContent`);
   expect(toast.startsWith("Bağlanılamadı: could not connect: ssh: connect to host down"), `toast text: ${toast}`);
   expect(toast.includes("authorized_keys"), "toast text was cut");
+  // Süresi dolan eski bildirim, o anda gelen yenisini götürmez.
+  const armed = await evaluate<number>(win, "window.toastTimers.length");
+  await openServer(win, "fake@down");
+  await waitFor(win, `window.toastTimers.length > ${armed} && ${downToast}`, "a second error toast");
+  await evaluate(win, `window.toastTimers[${armed - 1}]()`);
+  await nextFrames(win);
+  expect(await evaluate<boolean>(win, `Boolean(${downToast})`), "an expired toast took the newer one with it");
+  await evaluate(win, "void (window.setTimeout = window.realTimeout, delete window.realTimeout, delete window.toastTimers)");
   await dismissToasts(win);
   await buttonsJourney(win);
   await searchJourney(win);

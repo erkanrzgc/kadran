@@ -5,6 +5,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Changed
+
+- **A new desktop console (K-184).** It floats over the page instead of pushing it. Every command is its own block with its server,
+  duration and result, and you can copy, fold or stop it. Commands are suggested as you type; typing alone never connects to a server.
+
 ## v0.27.0 — 2026-12-28
 
 A new look for the desktop app (K-183), and automatic deploys from a GitHub branch (K-182). Upgrade the servers to use automatic

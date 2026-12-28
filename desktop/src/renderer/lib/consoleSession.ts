@@ -6,8 +6,8 @@
  * Bilinen zamanlama:
  * - Bir çalıştırmanın olayları consoleRun kimliği döndürmeden ÖNCE gelebilir:
  *   başlarken bilinmeyen kimlik geçerli çalışma sayılır, olay düşmez.
- * - Nadiren output olayı done'dan sonra gelir: tampona eklenir, istemi yeniden
- *   açmaz ve kilitlemez.
+ * - Nadiren output olayı done'dan sonra gelir: kendi komutunun bloğuna eklenir
+ *   (araya yeni komut girse de), istemi yeniden açmaz ve kilitlemez.
  *
  * Gizli değerler: kart içeriği yalnız `card` alanında yaşar; tampona, geçmişe
  * ya da başka bir alana yazılmaz. İstem girdisi (TOTP kodu olabilir) bu
@@ -22,10 +22,16 @@
 
 import { SIGN_IN_POLICIES, type SignInPolicy } from "./sign-in.ts";
 import type { ConsoleEvent } from "../bridge.ts";
-import { append, appendCommand, emptyBuffer, endLine, finish, markStopped, type BufferState } from "./consoleBuffer.ts";
+import { append, appendCommand, appendTo, emptyBuffer, endLine, finish, markStopped, type BufferState } from "./consoleBuffer.ts";
 
-/** Bitmiş çalışma kimlikleri: gecikmiş olay yeni çalışma sanılmasın. */
 const FINISHED_KEPT = 8;
+
+/** Bitmiş çalışma ve yankı satırı: gecikmiş olay yeni çalışma sanılmasın, çıktısı kendi bloğuna girsin. */
+interface FinishedRun {
+  readonly run: string;
+  /** Ekran temizlendiyse null. */
+  readonly line: number | null;
+}
 
 export interface ConsoleSession {
   readonly buffer: BufferState;
@@ -38,7 +44,7 @@ export interface ConsoleSession {
   readonly echoLine: number | null;
   /** Çalışan satır root sınıfında mı (yalnız görünüm: istem `#` ve kırmızı). */
   readonly root: boolean;
-  readonly finished: readonly string[];
+  readonly finished: readonly FinishedRun[];
   /** Komut bir istem bekliyor (console:input). */
   readonly input: boolean;
   /** Gizli çıktı kartı; kapalıyken null (boş dize değil). */
@@ -136,13 +142,24 @@ function maskTypedCodes(line: string, words: RegExpMatchArray[], at: number): st
   return out + line.slice(from);
 }
 
+/** Go'daki maskedFlags. Değer tırnaklı olabilir, kapanmamış tırnak satırın sonuna kadar gider. */
+const MASKED_VALUE = /(^|\s)(--?(?:env|build-arg))(=|\s+)((?:"(?:\\.|[^"\\])*(?:"|$)|'[^']*(?:'|$)|[^\s"'])+)/g;
+
+function maskEnvValues(line: string): string {
+  return line.replace(MASKED_VALUE, (_, before: string, flag: string, gap: string, value: string) => {
+    const eq = value.indexOf("=");
+    return `${before}${flag}${gap}${eq < 0 ? "" : `${value.slice(0, eq).replace(/["']/g, "")}=`}***`;
+  });
+}
+
 /**
- * Yankı için: login, session ve totp alt komutundan sonraki tireli olmayan sözcükler
+ * Yankı için: -env ve -build-arg değerleri, ayrıca login, session ve totp alt komutundan sonraki tireli olmayan sözcükler
  * (kod, kurtarma kodu) *** olur; Go'daki Redact ile aynı kural. Tırnaklı
  * boşluklu değer parçalanır ve fazladan maskelenir (güvenli yön). Yalnız
  * görünüm; çalışan satır değişmez.
  */
-export function maskSecretWords(line: string): string {
+export function maskSecretWords(typed: string): string {
+  const line = maskEnvValues(typed);
   const words = [...line.matchAll(/\S+/g)];
   let at = words[0]?.[0] === "kadran" ? 1 : 0;
   const head = words[at]?.[0];
@@ -182,10 +199,12 @@ export function begin(s: ConsoleSession, server: string, line: string, at: numbe
   };
 }
 
+const isFinished = (s: ConsoleSession, id: string): boolean => s.finished.some((f) => f.run === id);
+
 /** consoleRun kimliği döndü. Olaylar önce geldiyse zaten benimsenmiştir. */
 export function started(s: ConsoleSession, runId: string): ConsoleSession {
   if (s.run === runId) return { ...s, starting: false };
-  if (s.finished.includes(runId)) return { ...s, starting: false };
+  if (isFinished(s, runId)) return { ...s, starting: false };
   return { ...s, starting: false, run: runId };
 }
 
@@ -205,7 +224,7 @@ export function startFailed(s: ConsoleSession, message: string, at: number): Con
 /** Bu kimlik geçerli çalışma mı; başlarken bilinmeyen yeni kimlik benimsenir. */
 function claim(s: ConsoleSession, id: string): ConsoleSession | null {
   if (s.run === id) return s;
-  if (s.run === null && s.starting && !s.finished.includes(id)) return { ...s, run: id };
+  if (s.run === null && s.starting && !isFinished(s, id)) return { ...s, run: id };
   return null;
 }
 
@@ -220,7 +239,7 @@ function finishRun(s: ConsoleSession, id: string, exit: number, at: number): Con
     echoLine: null,
     run: null,
     input: false,
-    finished: [...s.finished, id].slice(-FINISHED_KEPT),
+    finished: [...s.finished, { run: id, line: s.echoLine }].slice(-FINISHED_KEPT),
     card: closes ? null : s.card,
     cardRun: closes ? null : s.cardRun,
   };
@@ -232,8 +251,11 @@ export function applyEvent(s: ConsoleSession, event: ConsoleEvent, secretNote: s
     case "console:clear":
       return clearOutput(s);
     case "console:output": {
-      const owner = claim(s, event.data.run) ?? s;
-      return { ...owner, buffer: append(owner.buffer, event.data.stream, event.data.data) };
+      const { run, stream, data } = event.data;
+      const owner = claim(s, run);
+      if (owner) return { ...owner, buffer: append(owner.buffer, stream, data) };
+      const late = s.finished.find((f) => f.run === run);
+      return { ...s, buffer: appendTo(s.buffer, late?.line ?? null, stream, data) };
     }
     case "console:input": {
       const owner = claim(s, event.data.run);
@@ -269,6 +291,11 @@ export function answer(s: ConsoleSession): ConsoleSession {
   return { ...s, input: false, buffer: endLine(s.buffer) };
 }
 
+/** Yanıt komuta ulaşmadı (Go reddetti): komut hâlâ bekliyor, istem yeniden açılır. */
+export function inputRejected(s: ConsoleSession, runId: string, message: string): ConsoleSession {
+  return s.run === runId ? { ...s, input: true, buffer: append(s.buffer, "err", `${message}\n`) } : s;
+}
+
 /** "Kaydettim": kart kapanır, içerik ve sahibi durumdan gider. */
 export function closeCard(s: ConsoleSession): ConsoleSession {
   return s.card === null && s.cardRun === null ? s : { ...s, card: null, cardRun: null };
@@ -287,5 +314,6 @@ export function closePanel(s: ConsoleSession): ConsoleSession {
 /** Çıktıyı temizler (Ctrl+L, `clear`); çalışma durumuna dokunmaz. */
 export function clearOutput(s: ConsoleSession): ConsoleSession {
   // Kimlikler tekrar kullanılmaz (React anahtarı); çalışan komutun yankı satırı gitti, işaret kimseye yazılmaz.
-  return { ...s, buffer: { ...emptyBuffer(), next: s.buffer.next }, echoLine: null };
+  const finished = s.finished.map((f) => ({ ...f, line: null }));
+  return { ...s, buffer: { ...emptyBuffer(), next: s.buffer.next }, echoLine: null, finished };
 }

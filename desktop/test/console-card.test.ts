@@ -16,6 +16,7 @@ import {
   closeCard,
   closePanel,
   initialSession,
+  inputRejected,
   isBusy,
   isRootLine,
   promptServer,
@@ -24,6 +25,7 @@ import {
   startFailed,
   type ConsoleSession,
 } from "../src/renderer/lib/consoleSession.ts";
+import { toBlocks } from "../src/renderer/lib/consoleBlocks.ts";
 
 const NOTE = "secret output shown in a separate card";
 const RUN = "0123456789abcdef";
@@ -339,4 +341,51 @@ test("startFailed ends the echo line as failed and clears the echo id", () => {
   assert.equal(s.buffer.lines[0]!.stream, "echo");
   assert.notEqual(s.buffer.lines[0]!.exit, undefined);
   assert.notEqual(s.buffer.lines[0]!.exit, 0);
+});
+
+test("-env ve -build-arg değerleri konsolda görünmez (Go'daki Redact ile aynı)", () => {
+  const shown = (line: string) => begin(initialSession(), "hetzner", line, T0).buffer.lines.at(-1)!.head!.command;
+  const cases: Record<string, string> = {
+    "app update -env TOKEN=sir web": "app update -env TOKEN=*** web",
+    "app update --env=TOKEN=sir web": "app update --env=TOKEN=*** web",
+    'app update -env "TOKEN=iki sir" web': "app update -env TOKEN=*** web",
+    "app update -env 'TOKEN=iki sir' web": "app update -env TOKEN=*** web",
+    'app update -env TOKEN="iki sir" web': "app update -env TOKEN=*** web",
+    'app update -env "TOKEN=a\\" sir" web': "app update -env TOKEN=*** web",
+    'app update -env "TOKEN=acik kalan sir': "app update -env TOKEN=***",
+    "app create -build-arg A=1 -build-arg B=sir web": "app create -build-arg A=*** -build-arg B=*** web",
+    "app update -env sir web": "app update -env *** web",
+    'app update -env "A=x 123456" web': "app update -env A=*** web",
+    "app update -env-rm TOKEN web": "app update -env-rm TOKEN web",
+    "app update -env": "app update -env",
+    "app list": "app list",
+  };
+  for (const [line, want] of Object.entries(cases)) assert.equal(shown(line), want, line);
+});
+
+test("reddedilen yanıt komutu bırakmaz: istem yeniden açılır, çalışma sürer", () => {
+  let s = apply(running("hetzner", "login"), input(RUN, "TOTP code: "));
+  s = inputRejected(answer(s), RUN, "console input must not contain control or invisible characters");
+  assert.equal(s.run, RUN);
+  assert.equal(s.input, true);
+  assert.equal(isBusy(s), true);
+  assert.equal(s.buffer.lines.at(-1)!.stream, "err");
+  // Komut bu arada bittiyse istem açılmaz.
+  const over = apply(s, done(RUN, 1));
+  assert.equal(inputRejected(over, RUN, "geç"), over);
+});
+
+test("gecikmiş çıktı yeni komutun bloğuna değil kendi bloğuna girer", () => {
+  let s = apply(running("hetzner", "status"), out(RUN, "bir\n"));
+  s = apply(s, done(RUN, 0));
+  s = started(begin(s, "hetzner", "app list", T0), OTHER);
+  s = apply(s, out(OTHER, "yeni\n"));
+  s = apply(s, out(RUN, "geç\n"));
+  s = apply(s, out(OTHER, "yeni 2\n"));
+  const blocks = toBlocks(s.buffer.lines);
+  assert.deepEqual(blocks.map((b) => b.lines.map((l) => l.text)), [["bir", "geç"], ["yeni", "yeni 2"]]);
+  assert.equal(new Set(s.buffer.lines.map((l) => l.id)).size, s.buffer.lines.length);
+  // Ekran temizlendiyse eski komutun kuyruğu geri gelmez.
+  s = started(begin(clearOutput(s), "hetzner", "status", T0), "00000000000000aa");
+  assert.deepEqual(apply(s, out(RUN, "çok geç\n")).buffer.lines, s.buffer.lines);
 });

@@ -69,7 +69,7 @@ export function DatabasesScreen(props: Props) {
   const empty = !apps.length && props.profiles.length ? "db.no_apps" : "db.empty";
   return (
     <div className="screen">
-      <PageHead icon="database" title={t("nav.databases")} note={summary}>
+      <PageHead icon="database" title={t("nav.databases")} note={summary} summary>
         <div className="head-actions">
           <RefreshButton disabled={loading} onClick={() => { setAdding(false); void reload(); }} testId="db-refresh" />
           <button className="btn btn-primary" data-testid="db-new" disabled={!available.length} onClick={() => setAdding(true)}><LineIcon name="plus" />{t("db.new")}</button>

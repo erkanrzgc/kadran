@@ -80,6 +80,9 @@
   position: absolute; right: 12px; bottom: calc(100% + 8px); z-index: 30; max-width: min(640px, calc(100vw - 48px)); max-height: 70vh; display: flex; flex-direction: column; gap: 10px; padding: 14px;
   background: var(--menu); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-modal); text-shadow: none;
 }
+/* Bildirim kartla aynı yere düşerdi: kart açıkken o yukarı çıkar, çakışırlarsa kart üsttedir. */
+.console:has(.console-card) { z-index: 12; }
+.app:has(.console-card) .toast { top: 44px; bottom: auto; }
 .console-card-head { display: flex; flex-direction: column; gap: 2px; }
 .console-card-head span { font-size: 12px; color: var(--fg-faint); }
 .console-card-body {

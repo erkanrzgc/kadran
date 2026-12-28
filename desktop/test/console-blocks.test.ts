@@ -119,3 +119,11 @@ test("değişmeyen blok yeniden çizilmez, değişen çizilir", () => {
   const slid = { ...full, lines: [...full.lines.slice(1), full.lines[0]!] };
   assert.equal(sameBlock(full, slid), false);
 });
+
+test("başlığı düşen blok kapanmaz: açacak düğmesi yok", () => {
+  const long = Array.from({ length: MAX_LINES + 5 }, (_, i) => `x${i}`);
+  const b = command(command(emptyBuffer(), "logs web", long, 0), "status", ["a"], 0);
+  const [first] = toBlocks(b.lines);
+  assert.equal(first!.head, null);
+  assert.equal(isOpen(first!, false, new Map()), true);
+});

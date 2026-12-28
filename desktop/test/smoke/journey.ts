@@ -510,6 +510,8 @@ async function managementJourney(win: Page): Promise<void> {
   // göre ölçülmeli.
   await checkWordmark(win);
   await noHorizontalOverflow(win, "configuration at 760x520");
+  // Kimlik satırı uygulama sayfasında yok; sunucunun kötü sağlığı yine söylenmeli.
+  expect(await evaluate<boolean>(win, `${q('.page-notice [data-testid="health"]')}?.textContent.includes("Attention required") ?? false`), "the server's health is missing on the application page");
   await evaluate(win, `${q('[data-testid="app-form"]')}.scrollIntoView({block:'start'})`);
   await screenshot(win, "configuration-760x520");
   await click(win, '[data-testid="app-tab-deployments"]');

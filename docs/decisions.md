@@ -13850,6 +13850,17 @@ yeni düğme.
 - Varsayılan yükseklik 240'tan 340'a çıktı; kayıtta tam 240 duran değer hiç seçilmemiş sayılır. En küçük pencerede (520 px) panel 308'e
   iner ki gizli kart üstüne sığsın.
 
+**İnceleme (Codex, 28 Aralık), düzeltilenler:**
+- `-env` ve `-build-arg` değerleri blok başlığında açık yazılıyordu (geçmişte zaten gizliydi). Artık Go'daki `Redact` gibi `ANAHTAR=***`.
+  Gizlenecek bir değer yazılmışsa satır öneri için de gönderilmez.
+- Go yanıtı reddedince (görünmez karakter gibi) konsol komutu unutuyordu: yeniden yazılan kod yeni komut sanılır, geçmişe düşerdi. Artık
+  komut sürüyor sayılır ve istem yeniden açılır.
+- Bitmiş komutun gecikmiş çıktısı yeni komutun bloğuna, dolayısıyla onun kopyasına giriyordu. Kendi bloğuna giriyor.
+- Başlığı 5.000 satır sınırıyla düşen blok katlanınca açacak düğmesi kalmıyordu; hep açık.
+- Satırın ortasında istenen Tab adayı satırın sonuna giriyordu; geç gelen yanıt değişmiş satıra uygulanabiliyordu.
+- Gizli kart açıkken gelen bildirim kartın üstüne düşüyordu; kart açıkken bildirim yukarıda durur.
+- Bugün seçilen 240 px kayıtta "hiç seçilmemiş" sayılıyordu; Save 241 yazar.
+
 ## K-186 — Nötr renkler, yeni sayfa düzeni ve Reicon simgeleri (2026-12-28)
 
 Kullanıcı K-183'ün mor-lacivert tonunu beğenmedi ("eski rengine geri çevirelim"), ServerOS'un yerleşimini, düğmelerini ve seçim ışığını
@@ -13879,4 +13890,6 @@ bileşenlerinden, yazılan kod Kadran'ındır.
   `scripts/vendor-icons.mjs` ikisini de SHA-256 ile doğrular; iki lisans metni de pakete girer.
 - **Sayfa kendi konum kabı** (`.stage { position: relative }`). Gizli erişilebilirlik metinleri sayfanın dışına taşıp pencereyi 18 px
   kaydırılabilir yapıyordu; duman testi konsolun düğmesini bildirimin altında bulunca görüldü.
+- **Uygulama sayfasında sunucunun kötü sağlığı söylenir.** Kimlik satırı orada yok; ilk hâlinde kurcalama şüphesi de görünmüyordu (Codex).
+  Dar pencerede Servers ve Databases'in özeti de gizlenmez, ikinci satıra iner.
 - **Düğme basınca küçülmez.** ServerOS'ta küçülüyor; kullanıcının 6 Kasım kararı geçerli.

@@ -19,13 +19,15 @@ interface Props {
   title: string;
   /** Başlığın yanındaki soluk bilgi; sığmazsa kısalır, tamamı ipucunda. */
   note?: string | undefined;
+  /** Not sabit açıklama değil, sayfanın güncel özeti: dar pencerede ikinci satıra iner, gizlenmez. */
+  summary?: boolean;
   noteId?: string;
   /** Sayfanın düğmeleri, sağda. */
   children?: ReactNode;
 }
 
 /** Sayfanın üst şeridi: solda yol ve ad, sağda düğmeler. Kaydırırken yerinde kalır. */
-export function PageHead({ icon, parents = [], title, note, noteId, children }: Props) {
+export function PageHead({ icon, parents = [], title, note, summary = false, noteId, children }: Props) {
   return (
     <header className="page-head">
       <div className="page-path">
@@ -37,7 +39,7 @@ export function PageHead({ icon, parents = [], title, note, noteId, children }: 
           </Fragment>
         ))}
         <h1 className="page-title" title={title}>{title}</h1>
-        {note ? <p className="page-note" title={note} data-testid={noteId}>{note}</p> : null}
+        {note ? <p className={summary ? "page-note is-summary" : "page-note"} title={note} data-testid={noteId}>{note}</p> : null}
       </div>
       {children}
     </header>

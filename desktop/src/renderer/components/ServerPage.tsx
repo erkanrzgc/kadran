@@ -29,6 +29,22 @@ interface Props {
   children: ReactNode;
 }
 
+/** Uygulama açıkken kimlik satırı yoktur; kötü sağlık (kurcalama şüphesi gibi) yine de söylenir. */
+function HealthNotice({ name, health, healthReason }: { name: string } & Pick<Props, "health" | "healthReason">) {
+  const t = useT();
+  const tone = healthTone(health);
+  if (tone !== "warn" && tone !== "bad") return null;
+  return (
+    <div className={`page-notice is-${tone}`} role="status">
+      <LineIcon name="alert" />
+      <p>
+        <strong data-testid="health">{name}: {t(healthKey(health))}</strong>
+        {healthReason === null ? null : <span>{t(`health.reason.${healthReason}`)}</span>}
+      </p>
+    </div>
+  );
+}
+
 /** Sunucunun kimliği: logo, ad, sağlık; sağda sağlayıcı, sistem ve sürüm. */
 function Identity({ target, profile, health, healthReason, card }: Pick<Props, "target" | "profile" | "health" | "healthReason" | "card">) {
   const t = useT();
@@ -82,7 +98,7 @@ export function ServerPage({ view, target, profile, onNavigate, onServers, card,
       >
         <div className="head-actions" ref={setActions} />
       </PageHead>
-      {detail ? null : (
+      {detail ? <HealthNotice name={name} {...health} /> : (
         <div className="page-top">
           <Identity target={target} profile={profile} card={card} {...health} />
           <PageTabs label={t("sub.label")} tabs={tabs} active={view} onSelect={onNavigate} />

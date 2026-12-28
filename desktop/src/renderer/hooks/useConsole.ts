@@ -22,6 +22,7 @@ import {
   closeCard,
   setPanelOpen,
   initialSession,
+  inputRejected,
   isBusy,
   promptServer,
   started,
@@ -56,7 +57,8 @@ export interface ConsoleApi {
   clear: () => void;
   complete: (cursor: number) => Promise<{ line: string; cursor: number } | null>;
   suggestions: readonly string[];
-  choose: (word: string) => void;
+  /** Seçilen aday satıra girer; imlecin yeni yeri döner. */
+  choose: (word: string) => number;
   closeCard: () => void;
   /** Panel kapanırken: gizli kart kapanır, komut sürer. */
   setPanelOpen: (open: boolean) => void;
@@ -79,8 +81,8 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
   const [session, update] = useReducer(apply, undefined, initialSession);
   const [history, setHistory] = useState<HistoryState>(() => createHistory([]));
   const runInfo = useRef({ line: "", server: "", database: false });
-  const live = useRef({ session, server, target, onUse, secretNote, onFinish });
-  live.current = { session, server, target, onUse, secretNote, onFinish };
+  const live = useRef({ session, history, server, target, onUse, secretNote, onFinish });
+  live.current = { session, history, server, target, onUse, secretNote, onFinish };
   const busy = isBusy(session);
 
   // Olaylar consoleRun dönmeden önce de gelir: abonelik panelden bağımsız, hep açık.
@@ -147,8 +149,8 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     if (id === null) return;
     // Yanıt yankılanmaz ve saklanmaz: istem satırı yerinde biter, metin köprüye gider.
     update(answer);
-    bridge.consoleInput(id, text).catch(fail);
-  }, [fail]);
+    bridge.consoleInput(id, text).catch((err: unknown) => update((s) => inputRejected(s, id, errorText(err))));
+  }, []);
 
   const cancel = useCallback(() => {
     const { run: id } = live.current.session;
@@ -158,7 +160,7 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
   }, []);
 
   const line = current(history);
-  const { list: suggestions, pin } = useSuggestions({ open: session.panelOpen, line, busy, held: !busy && !canRun(session), awaitingInput: session.input }, server);
+  const { list: suggestions, at: suggestedAt, pin } = useSuggestions({ open: session.panelOpen, line, busy, held: !busy && !canRun(session), awaitingInput: session.input }, server);
 
   const complete = useCallback(
     async (cursor: number) => {
@@ -169,15 +171,21 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
       } catch {
         return null;
       }
+      // Yanıt gelene kadar satır değiştiyse adaylar ona ait değil.
+      if (live.current.history !== history) return null;
       const done = applyCompletion(text, cursor, candidates);
-      if (done.candidates.length > 0) pin(done.line, done.candidates);
+      if (done.candidates.length > 0) pin(done.line, done.cursor, done.candidates);
       setHistory((h) => h === history ? edit(h, done.line) : h);
       return { line: done.line, cursor: done.cursor };
     },
     [history, pin],
   );
 
-  const choose = useCallback((word: string) => setHistory((h) => edit(h, chooseWord(current(h), word))), []);
+  const choose = useCallback((word: string) => {
+    const next = chooseWord(line, word, suggestedAt);
+    setHistory((h) => edit(h, next.line));
+    return next.cursor;
+  }, [line, suggestedAt]);
   const clear = useCallback(() => update(clearOutput), []);
   const dismissCard = useCallback(() => update(closeCard), []);
   const panelOpen = useCallback((open: boolean) => update((s) => setPanelOpen(s, open)), []);

@@ -108,6 +108,15 @@ func clampConsoleHeight(v any) int {
 	return int(math.Min(MaxConsoleHeight, math.Max(MinConsoleHeight, math.Floor(f+0.5))))
 }
 
+// choseOldDefault: kullanıcı paneli tam eski varsayılana getirdi. Dosyada o sayı
+// "hiç boyutlandırılmadı" demek; Save bir piksel fazlasını yazar, seçim kaybolmaz.
+func choseOldDefault(raw []byte) bool {
+	var v struct {
+		ConsoleHeight float64 `json:"consoleHeight"`
+	}
+	return json.Unmarshal(raw, &v) == nil && math.Floor(v.ConsoleHeight+0.5) == oldConsoleHeight
+}
+
 func font(v any, fallback Font) Font {
 	o, ok := v.(map[string]any)
 	if !ok {

@@ -46,7 +46,7 @@ export function ServersScreen({ profiles, cards, clientVersion, onOpen, onNewApp
   const meters = useFleetResources(cards.filter((c) => c.state === "ready").map((c) => c.profile.target), METER_POLL_MS);
   return (
     <div className="screen" data-testid="screen-servers">
-      <PageHead icon="server" title={t("nav.servers")} note={summary} noteId="fleet-summary">
+      <PageHead icon="server" title={t("nav.servers")} note={summary} summary noteId="fleet-summary">
         <div className="head-actions">
           <button type="button" className="btn btn-primary" onClick={onAdd} data-testid="server-add"><LineIcon name="machine" />{t("fleet.add")}</button>
         </div>

@@ -13,8 +13,10 @@ const TYPING_PAUSE_MS = 80;
 
 export interface Suggestions {
   list: readonly string[];
+  /** Adayların ait olduğu imleç konumu. */
+  at: number;
   /** Tab'ın adayları: satır değişene kadar yazarken gelenlerin yerine durur. */
-  pin: (line: string, candidates: readonly string[]) => void;
+  pin: (line: string, cursor: number, candidates: readonly string[]) => void;
 }
 
 export function useSuggestions(state: PromptState, server: string): Suggestions {
@@ -22,7 +24,7 @@ export function useSuggestions(state: PromptState, server: string): Suggestions 
   // Bir sunucunun uygulama adları öbüründe görünmesin.
   const key = suggestionKey(server, line);
   const wanted = wantsSuggestions(state);
-  const [found, setFound] = useState<{ key: string; words: readonly string[] }>({ key: "", words: [] });
+  const [found, setFound] = useState<{ key: string; at: number; words: readonly string[] }>({ key: "", at: 0, words: [] });
   const pinned = useRef<string | null>(null);
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export function useSuggestions(state: PromptState, server: string): Suggestions 
     const timer = setTimeout(() => {
       bridge.consoleComplete("", line, line.length).then(
         (candidates) => {
-          if (!stale && pinned.current === null) setFound({ key, words: offered(line, candidates) });
+          if (!stale && pinned.current === null) setFound({ key, at: line.length, words: offered(line, candidates) });
         },
         () => {},
       );
@@ -43,10 +45,10 @@ export function useSuggestions(state: PromptState, server: string): Suggestions 
     };
   }, [wanted, line, key]);
 
-  const pin = useCallback((at: string, candidates: readonly string[]) => {
-    pinned.current = suggestionKey(server, at);
-    setFound({ key: pinned.current, words: offered(at, candidates) });
+  const pin = useCallback((text: string, cursor: number, candidates: readonly string[]) => {
+    pinned.current = suggestionKey(server, text);
+    setFound({ key: pinned.current, at: cursor, words: offered(text.slice(0, cursor), candidates) });
   }, [server]);
 
-  return { list: wanted && found.key === key ? found.words : [], pin };
+  return { list: wanted && found.key === key ? found.words : [], at: found.at, pin };
 }

@@ -18,6 +18,11 @@ test("öneri yalnız boşta ve yazılan satır için sorulur; kod sorulurken asl
   assert.equal(wantsSuggestions({ ...ready, awaitingInput: true }), false);
 });
 
+test("gizlenecek bir değer yazılmışsa satır öneriye gitmez", () => {
+  for (const line of ["app update -env TOKEN=sir", "app create -build-arg K=sir web", "login 123456", "db delete web 123456"]) assert.equal(wantsSuggestions({ ...ready, line }), false, line);
+  for (const line of ["app update -en", "login ", "session policy ", "app update -branch main"]) assert.equal(wantsSuggestions({ ...ready, line }), true, line);
+});
+
 test("tam yazılmış tek aday gösterilmez, liste sınırlı", () => {
   assert.deepEqual(offered("ap", ["app"]), ["app"]);
   assert.deepEqual(offered("status", ["status"]), []);
@@ -34,10 +39,23 @@ test("adaylar sunucusuna ve satırına aittir", () => {
 });
 
 test("seçilen aday son sözcüğün yerine geçer ve boşlukla biter", () => {
-  assert.equal(choose("ap", "app"), "app ");
-  assert.equal(choose("app l", "list"), "app list ");
-  assert.equal(choose("app ", "list"), "app list ");
-  assert.equal(choose("", "status"), "status ");
+  const picked = (line: string, word: string) => choose(line, word, line.length).line;
+  assert.equal(picked("ap", "app"), "app ");
+  assert.equal(picked("app l", "list"), "app list ");
+  assert.equal(picked("app ", "list"), "app list ");
+  assert.equal(picked("", "status"), "status ");
+});
+
+test("Tab satırın ortasında istendiyse seçilen aday oraya girer, gerisi durur", () => {
+  assert.deepEqual(choose("app li web", "list", 6), { line: "app list web", cursor: 9 });
+  assert.deepEqual(choose("app web", "list", 4), { line: "app list web", cursor: 9 });
+});
+
+test("geç gelen Tab yanıtı değişmiş satıra uygulanmaz", async () => {
+  const hook = await readFile(new URL("../src/renderer/hooks/useConsole.ts", import.meta.url), "utf8");
+  const body = /const complete = useCallback\(([\s\S]*?)\n  \);/.exec(hook)![1]!;
+  const guard = body.indexOf("if (live.current.history !== history) return null;");
+  assert.ok(guard > 0 && guard < body.indexOf("pin(") && guard < body.indexOf("setHistory("), "yanıt uygulanmadan önce satır denetlenir");
 });
 
 test("yazarken sunucuya bağlanılmaz: öneri sunucu adı olmadan sorulur", async () => {

@@ -828,6 +828,18 @@ mutate_in src/renderer/hooks/useSuggestions.ts "her tuşta sunucuya bağlanılı
     "s=s.replace('consoleComplete(\"\", line','consoleComplete(\"hetzner\", line',1)"
 mutate_in src/renderer/lib/consoleSuggest.ts "bir sunucunun uygulama adları öbüründe görünüyor" \
     "s=s.replace('[server, line]','[line]',1)"
+mutate_in src/renderer/lib/consoleSession.ts "-env değeri konsolda görünüyor" \
+    "s=s.replace('const line = maskEnvValues(typed);','const line = typed;',1)"
+mutate_in src/renderer/lib/consoleSession.ts "reddedilen yanıttan sonra istem kapalı kalıyor" \
+    "s=s.replace('{ ...s, input: true, buffer: append','{ ...s, buffer: append',1)"
+mutate_in src/renderer/lib/consoleSession.ts "gecikmiş çıktı yeni komutun bloğuna giriyor" \
+    "s=s.replace('appendTo(s.buffer, late?.line ?? null, stream','append(s.buffer, stream',1)"
+mutate_in src/renderer/lib/consoleBlocks.ts "başlığı düşen blok kapanıp açılamıyor" \
+    "s=s.replace('block.head === null || (','(',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "yazılan sır öneri için gönderiliyor" \
+    "s=s.replace(' && maskSecretWords(p.line) === p.line','',1)"
+mutate_in src/renderer/lib/consoleSuggest.ts "ortada istenen Tab adayı satırın sonuna giriyor" \
+    "s=s.replace('const before = line.slice(0, at);','const before = line;',1)"
 mutate_in src/renderer/lib/consoleLayout.ts "küçük pencerede gizli kart pencereden taşıyor" \
     "s=s.replace('Math.min(Math.floor(windowHeight * MAX_RATIO), windowHeight - CARD_GAP_PX - CARD_MIN_PX)','Math.floor(windowHeight * MAX_RATIO)',1)"
 

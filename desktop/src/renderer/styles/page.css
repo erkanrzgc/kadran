@@ -15,6 +15,7 @@
 
 /* Sunucunun ve uygulamanın kimliği ile bölümleri; şeride bitişik durur. */
 .page-top { flex: none; margin: calc(var(--page-gap) * -1) calc(var(--page-x) * -1) 0; }
+.page-notice + .screen > .page-top { margin-top: 0; }
 .server-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 18px var(--page-x) 14px; }
 .server-name { min-width: 0; font-size: 20px; font-weight: 500; line-height: 28px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .server-name.mono { font-size: 18px; letter-spacing: 0; }
@@ -33,7 +34,9 @@
 
 .page-notice { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 8px 8px 14px; font-size: 13px; color: var(--fg-dim); background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--card-shadow); }
 .page-notice > svg { flex: none; }
-.page-notice.is-warn { padding-block: 11px; color: var(--warn); }
+.page-notice.is-warn, .page-notice.is-bad { padding-block: 11px; }
+.page-notice.is-warn { color: var(--warn); }
+.page-notice.is-bad { color: var(--bad); }
 .page-notice p { flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; overflow-wrap: anywhere; }
 .page-notice strong { font-weight: 500; }
 
@@ -86,7 +89,10 @@
   .side { margin: 0; padding: 18px 0 0; border-left: 0; border-top: 1px solid var(--line-soft); }
 }
 @media (max-width: 820px) {
-  .page-note { display: none; }
+  .page-note:not(.is-summary) { display: none; }
+  .page-head:has(.is-summary) { height: auto; min-height: var(--head-height); }
+  .page-path:has(.is-summary) { flex-wrap: wrap; gap: 0 8px; padding: 6px 0; }
+  .page-note.is-summary { flex-basis: 100%; margin: 0; }
   .ov-th > svg { display: none; }
   .server-chips { margin-left: 0; }
 }

@@ -233,3 +233,21 @@ func TestSolidFrameMatchesTokens(t *testing.T) {
 		}
 	}
 }
+
+// 240 eski varsayılandı ve okurken yenisine çevriliyor; kullanıcının bugün seçtiği 240 çevrilmesin.
+func TestChosenOldDefaultHeightSurvives(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	saved, err := s.Save([]byte(`{"version":2,"consoleHeight":240}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Load(nil).ConsoleHeight; got != saved.ConsoleHeight || got < 240 || got > 241 {
+		t.Fatalf("kaydedilen %d, okunan %d", saved.ConsoleHeight, got)
+	}
+	if err := os.WriteFile(filepath.Join(s.Dir, FileName), []byte(`{"version":2,"consoleHeight":240}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Load(nil).ConsoleHeight; got != DefaultConsoleHeight {
+		t.Fatalf("eski dosyadaki 240: %d", got)
+	}
+}

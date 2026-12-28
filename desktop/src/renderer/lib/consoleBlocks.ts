@@ -44,9 +44,9 @@ export function tookMs(block: ConsoleBlock, now: number): number | null {
   return head ? Math.max(0, (head.endedAt ?? now) - head.startedAt) : null;
 }
 
-/** Son komut açık, eskiler yalnız kısaysa açık; kullanıcının seçimi ikisini de geçer. */
+/** Son komut açık, eskiler yalnız kısaysa açık; kullanıcının seçimi ikisini de geçer. Başlığı düşen blokta düğme yoktur, hep açıktır. */
 export function isOpen(block: ConsoleBlock, latest: boolean, chosen: ReadonlyMap<number, boolean>): boolean {
-  return chosen.get(block.id) ?? (latest || block.lines.length <= FOLD_OVER);
+  return block.head === null || (chosen.get(block.id) ?? (latest || block.lines.length <= FOLD_OVER));
 }
 
 const isOutput = (line: ConsoleLine): boolean => line.stream === "out" || line.stream === "err";

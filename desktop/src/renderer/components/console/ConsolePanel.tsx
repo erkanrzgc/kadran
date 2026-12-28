@@ -64,6 +64,11 @@ export function ConsolePanel({ promptFocus, api, profiles, open, height, onToggl
     act();
     input.current?.focus();
   };
+  const choose = (word: string) => {
+    const cursor = api.choose(word);
+    input.current?.focus();
+    requestAnimationFrame(() => input.current?.setSelectionRange(cursor, cursor));
+  };
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -106,7 +111,7 @@ export function ConsolePanel({ promptFocus, api, profiles, open, height, onToggl
         <button type="button" className="bar-btn" onClick={onToggle} title={`${t("console.close")} (${SHORTCUT})`} aria-label={t("console.close")} data-testid="console-close"><LineIcon name="close" size={12} /></button>
       </header>
       <ConsoleOutput lines={api.session.buffer.lines} profiles={profiles} onBlankClick={() => input.current?.focus()} onStop={api.cancel} onStarter={(line) => write(() => api.edit(line))} />
-      <ConsoleSuggestions words={api.suggestions} onChoose={(word) => write(() => api.choose(word))} />
+      <ConsoleSuggestions words={api.suggestions} onChoose={choose} />
       <ConsolePrompt
         ref={input}
         promptName={api.promptName}

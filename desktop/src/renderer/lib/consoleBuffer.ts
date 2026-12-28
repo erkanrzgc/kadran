@@ -88,6 +88,19 @@ export function append(state: BufferState, stream: ConsoleStream, text: string):
   return { lines: lines.length > MAX_LINES ? lines.slice(lines.length - MAX_LINES) : lines, next };
 }
 
+/**
+ * Bitmiş bir komutun gecikmiş çıktısı: yankı satırı `echoId` olan bloğun sonuna
+ * girer. Blok ekranda yoksa (temizlendi, sınırla düştü) hiçbir yere yazılmaz.
+ */
+export function appendTo(state: BufferState, echoId: number | null, stream: ConsoleStream, text: string): BufferState {
+  const at = state.lines.findIndex((l) => l.id === echoId);
+  if (at < 0) return state;
+  const after = state.lines.findIndex((l, i) => i > at && l.stream === "echo");
+  if (after < 0) return append(state, stream, text);
+  const own = append({ lines: state.lines.slice(0, after), next: state.next }, stream, text);
+  return { lines: [...own.lines, ...state.lines.slice(after)].slice(-MAX_LINES), next: own.next };
+}
+
 /** Yeni komut: yankı satırı ve blok başlığı. `command` arıtılmış gelir. */
 export function appendCommand(state: BufferState, server: string, command: string, at: number): BufferState {
   const next = append(state, "echo", `${server} › ${command}\n`);

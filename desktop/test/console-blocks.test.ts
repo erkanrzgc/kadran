@@ -106,8 +106,12 @@ test("değişmeyen blok yeniden çizilmez, değişen çizilir", () => {
   assert.equal(sameBlock(a1!, a2!), true);
   const more = toBlocks(append(second, "out", "x\n").lines)[1]!;
   assert.equal(sameBlock(b2!, more), false, "satır eklendi");
-  const grown = toBlocks(append(append(second, "out", "x"), "out", "y").lines)[1]!;
-  assert.equal(sameBlock(toBlocks(append(second, "out", "x").lines)[1]!, grown), false, "yarım satır büyüdü");
+  // İki satırlı blok: tek satırda ilk satır da değişir, son satır denetimi sınanmaz.
+  const half = append(second, "out", "ilk\nx");
+  const [before, grown] = [half, append(half, "out", "y")].map((s) => toBlocks(s.lines)[1]!);
+  assert.equal(before!.lines[0], grown!.lines[0]);
+  assert.equal(before!.lines.length, grown!.lines.length);
+  assert.equal(sameBlock(before!, grown!), false, "yarım satır büyüdü");
   const ended = toBlocks(finish(second, second.lines.at(-1)!.id, 0, T0).lines)[1]!;
   assert.equal(sameBlock(b2!, ended), false, "başlık değişti");
   // Baştan bir satır düşüp sona bir satır eklenince sayı aynı kalır.

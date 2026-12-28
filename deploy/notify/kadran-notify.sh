@@ -144,12 +144,13 @@ yapilandirma_oku() {
 
     # Nabız isteğe bağlı, ama YARIM kurulmuşsa sessiz kalınmıyor: yalnızca
     # biri tanımlıysa dış kontrol hiç nabız almaz ve kullanıcı bunun
-    # neden olduğunu göremezdi.
+    # neden olduğunu göremezdi. Kanallar yine koşar: alarm nabızdan önemli.
     if [[ -n "$NABIZ_URL" || -n "$NABIZ_ANAHTAR" ]]; then
-        [[ "$NABIZ_URL" =~ ^https://[A-Za-z0-9.-]+/ping$ ]] ||
-            die "HEARTBEAT_URL must look like https://…/ping"
-        [[ "$NABIZ_ANAHTAR" =~ ^[A-Za-z0-9]{32,}$ ]] ||
-            die "HEARTBEAT_TOKEN must be at least 32 letters/digits (openssl rand -hex 32)"
+        if ! [[ "$NABIZ_URL" =~ ^https://[A-Za-z0-9.-]+/ping$ ]]; then
+            bozuk nabiz "HEARTBEAT_URL must look like https://…/ping"
+        elif ! [[ "$NABIZ_ANAHTAR" =~ ^[A-Za-z0-9]{32,}$ ]]; then
+            bozuk nabiz "HEARTBEAT_TOKEN must be at least 32 letters/digits (openssl rand -hex 32)"
+        fi
     fi
 }
 
@@ -181,7 +182,9 @@ telegram() {
 # config, other) "$TMP/tur"da kalır: sayfada görünen yalnızca o.
 gonder() {
     "gonder_$KANAL" "$1" || return 1
-    [[ -z "${STATE_DIRECTORY:-}" ]] || date +%s > "$(kanal_dizini)/son-gonderim"
+    # Mesaj gitti: zamanı yazılamasa da gönderim başarılı, yoksa alarm yinelenirdi.
+    [[ -z "${STATE_DIRECTORY:-}" ]] || date +%s > "$(kanal_dizini)/son-gonderim" ||
+        log "$KANAL: could not record the delivery time"
 }
 
 # gonderilemedi <tür> <kod> [yanıt] — curl'ün hatası URL'yi ve parolayı basmaz (-sS).
@@ -360,7 +363,7 @@ izle() {
 # ilerledi. Hata journal'a yazılıyor; kalıcıysa dış kontrol zaten
 # alarm verecek — o kontrol tam olarak bunun için var.
 nabiz_at() {
-    [[ -n "$NABIZ_URL" ]] || return 0
+    [[ -n "$NABIZ_URL" && -z "${BOZUK[nabiz]:-}" ]] || return 0
     local isaret="${STATE_DIRECTORY:-/var/lib/kadran-notify}/son-nabiz"
     if [[ -n "$(find "$isaret" -mmin -4 2>/dev/null)" ]]; then
         return 0
@@ -618,6 +621,7 @@ kosu() {
     done
     printf '%-511s\n' "$satir" >&3
     if (( calisti )); then nabiz_at; fi
+    [[ -z "${BOZUK[nabiz]:-}" ]] || dustu=1
     return "$dustu"
 }
 

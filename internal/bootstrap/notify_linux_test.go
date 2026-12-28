@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // ── Bildirim kanalını bağlama: uzak betik gerçek bash'te (K-185) ──────
@@ -22,6 +23,7 @@ case "$1" in
 kanallar) [ -e "$K/eski" ] && exit 1; echo "telegram gmail" ;;
 sohbet-bul) cat "$K/sohbetler" 2>/dev/null || { echo "no messages" >&2; exit 1; } ;;
 dene) echo "dene $2" >> "$K/gunluk"; cp "$KADRAN_NOTIFY_CONF" "$K/denenen"
+      echo x > "$K/deniyor"; while [ -e "$K/dene.bekle" ]; do sleep 0.05; done
       [ -e "$K/dene.rc" ] && { echo "kadran-notify: $2: send failed (curl=67):  curl: (67) Login denied" >&2; exit 1; }
       exit 0 ;;
 esac`
@@ -293,4 +295,57 @@ func birlestir(onek string, satirlar []string) string {
 		}
 	}
 	return onek + strings.Join(d, " ")
+}
+
+// Yarım kalmış bir kanal da kapatılabilir: parolası diskte unutulmaz.
+func TestNotifyOffRemovesAHalfWrittenChannel(t *testing.T) {
+	o := yeniNotifyOrtami(t, eskiTelegram+"GMAIL_APP_PASSWORD=abcdefghijklmnop\n")
+	if kod, _, hata := o.kos("", "off", "gmail"); kod != 0 {
+		t.Fatalf("çıkış %d %s", kod, hata)
+	}
+	if got := o.oku("etc/notify.conf"); got != eskiTelegram {
+		t.Fatalf("parola kaldı:\n%s", got)
+	}
+}
+
+// Aynı anda bağlanan ve kapatılan iki kanal birbirinin yazdığını ezmez.
+func TestNotifyChangesWaitForEachOther(t *testing.T) {
+	o := yeniNotifyOrtami(t, eskiTelegram)
+	// Gmail'in denemesi sürerken Telegram kapatılıyor.
+	if err := os.WriteFile(filepath.Join(o.kok, "dene.bekle"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	type sonuc struct {
+		kod  int
+		hata string
+	}
+	bagla := make(chan sonuc, 1)
+	go func() {
+		kod, _, hata := o.kos(yeniGmail, "connect", "gmail")
+		bagla <- sonuc{kod, hata}
+	}()
+	for i := 0; o.oku("deniyor") == ""; i++ {
+		if i > 200 {
+			t.Fatal("deneme başlamadı")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	kapat := make(chan sonuc, 1)
+	go func() {
+		kod, _, hata := o.kos("", "off", "telegram")
+		kapat <- sonuc{kod, hata}
+	}()
+	time.Sleep(300 * time.Millisecond)
+	if err := os.Remove(filepath.Join(o.kok, "dene.bekle")); err != nil {
+		t.Fatal(err)
+	}
+	if s := <-bagla; s.kod != 0 {
+		t.Fatalf("bağlama: %+v", s)
+	}
+	if s := <-kapat; s.kod != 0 {
+		t.Fatalf("kapatma: %+v", s)
+	}
+	if got := o.oku("etc/notify.conf"); got != yeniGmail {
+		t.Fatalf("kapatılan kanal geri geldi ya da yenisi kayboldu:\n%s", got)
+	}
 }

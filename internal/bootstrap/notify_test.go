@@ -1,6 +1,10 @@
 package bootstrap
 
 import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -56,5 +60,47 @@ func TestNotifyErrorsSayWhatToDo(t *testing.T) {
 	}
 	if err := notifyError(NotifyGmail, false, 0, "uyarı"); err != nil {
 		t.Errorf("başarı hata oldu: %v", err)
+	}
+}
+
+// Anahtar ancak uzakta root olunduğu görüldükten sonra yollanır: zorlanmış
+// komutlu bir hesap standart girdiyi olduğu gibi kadrand'ın soketine taşırdı.
+func TestNotifyKeysAreSentOnlyToRoot(t *testing.T) {
+	telegram := TelegramSettings{Token: "1:a", ChatID: "42"}
+	log := filepath.Join(t.TempDir(), "log")
+	t.Setenv(fakeSSHEnv, "1")
+	t.Setenv(fakeSSHLogEnv, log)
+	opts := KeyOptions{Host: "root@sunucu", Command: func(ctx context.Context, _ string, args ...string) *exec.Cmd {
+		return exec.CommandContext(ctx, os.Args[0], args...) //nolint:gosec // test ikilisi kendini ssh yerine koşturur
+	}}
+	calls := func() string {
+		b, _ := os.ReadFile(log) //nolint:gosec // testin kendi dosyası
+		_ = os.Remove(log)
+		return string(b)
+	}
+
+	if err := ConnectTelegram(t.Context(), opts, telegram); err != nil {
+		t.Fatal(err)
+	}
+	if got := calls(); !strings.HasPrefix(got, "yetki\n") || !strings.Contains(got, "bildirim connect telegram ") {
+		t.Fatalf("çağrılar:\n%s", got)
+	}
+
+	t.Setenv(fakeSSHUIDEnv, "998")
+	if err := ConnectTelegram(t.Context(), opts, telegram); err == nil || !strings.Contains(err.Error(), "is not root") {
+		t.Fatalf("hata: %v", err)
+	}
+	if got := calls(); strings.Contains(got, "bildirim") {
+		t.Fatalf("root olmayan hesaba anahtar gitti:\n%s", got)
+	}
+
+	for _, host := range []string{"kadran-client@sunucu", "ssh://kadran-client@sunucu", "SSH://kadran-client@sunucu:22", "ssh://kadran-client;x=y@sunucu"} {
+		opts.Host = host
+		if err := ConnectTelegram(t.Context(), opts, telegram); err == nil || !strings.Contains(err.Error(), "unprivileged client account") {
+			t.Errorf("%s: %v", host, err)
+		}
+		if got := calls(); got != "" {
+			t.Errorf("%s: ssh çağrıldı: %s", host, got)
+		}
 	}
 }

@@ -213,11 +213,25 @@ func validateTarget(host string) error {
 	// hesabı OLAMAZ. Kullanıcı adı verilmeyen hedef ona düşüyor
 	// (client.DefaultSSHUser) ve kurulum anlaşılmaz biçimde zorlanmış
 	// komuta çarpardı. Sudo kipinde ayrıca: o hesaba sudo verilmemeli.
-	if user, _, ok := strings.Cut(host, "@"); ok && user == clientUser {
+	if targetUser(host) == clientUser {
 		return fmt.Errorf("bootstrap: %s is the unprivileged client account and cannot do this — "+
 			"give root@server or -sudo user@server", clientUser)
 	}
 	return nil
+}
+
+// targetUser, hedefte yazan SSH hesabı. ssh `ssh://hesap;seçenek@sunucu`
+// biçimini de kabul ediyor; ikisi de aynı hesaba girer.
+func targetUser(host string) string {
+	if scheme := "ssh://"; len(host) >= len(scheme) && strings.EqualFold(host[:len(scheme)], scheme) {
+		host = host[len(scheme):]
+	}
+	user, _, ok := strings.Cut(host, "@")
+	if !ok {
+		return ""
+	}
+	user, _, _ = strings.Cut(user, ";")
+	return user
 }
 
 // archiveModTime, paketteki her dosyanın zamanı: sabit, paket

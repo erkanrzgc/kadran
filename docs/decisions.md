@@ -13857,6 +13857,18 @@ henüz yok.
 | `kadran notify`, gerçek CLI + ssh + systemd 255 (WSL) | Gerçek Google ve Telegram uydurma anahtarı reddetti, dosya oluşmadı. Sahte `curl` ile iki kanal bağlandı, denendi, tek tek kapandı: dosya 0600 root, zamanlayıcı ilk kanalla açıldı, sonuncuyla kapandı, journal'da gizli değer 0 |
 | `systemd-run -p "IPAddressDeny=localhost link-local multicast"` | Reddetti ("Failed to parse IP address prefix"): birim dosyasında geçerli olan satır komutta geçmiyor. Her ad ayrı `-p` ile veriliyor; bunu ancak bu koşu gösterdi |
 
+**İnceleme (Codex, 28 Aralık), düzeltilenler:**
+- Anahtarlar yollanmadan önce hedefte root olunduğu ayrı bir bağlantıyla sınanır. `ssh://kadran-client@…` ya da ssh yapılandırmasındaki
+  bir takma ad yetkisiz hesaba girip anahtarı kadrand'ın soketine taşıyabilirdi. `ssh://` biçimindeki hesap adı da artık denetleniyor.
+- Aynı anda iki değişiklik birbirini bekler (`flock`, dizinin kendisi üzerinde). Önceden kapatılan kanalın anahtarı geri gelebiliyordu.
+- Bozuk `HEARTBEAT_*` bütün kanalları susturuyordu; artık yalnız nabzı durdurur, koşu yine başarısız biter.
+- Teslim zamanı yazılamayınca gitmiş alarm yineleniyordu.
+- Yarım kalmış Gmail satırları `notify off gmail` ile silinemiyordu.
+- README "yerel ağ kapalı" diyordu; kapalı olan localhost, link-local ve multicast. Özel ağlar açık.
+
+Bırakılanlar: kaybolan imleç "ilk koşu" sayılır (K-108'den beri; geçmişi topluca yollamamak için). Eski Panely göçü göndericiyi yalnız
+önceden kuruluysa taşır; sonraki `kadran bootstrap` her sunucuya kurar.
+
 **Ölçülmedi:** gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor); kadrand'nin kendi kısıtları altından durum dosyası;
 GCP ve Hetzner'de yeni gönderici.
 

@@ -98,6 +98,15 @@ mutate "nabız hiçbir kanal çalışmazken de atılıyor" \
 mutate "nabız bütün kanalları bekliyor" \
     "s=s.replace('if (( calisti )); then nabiz_at; fi','if (( ! dustu )); then nabiz_at; fi',1)"
 
+mutate "bozuk nabız bütün kanalları susturuyor" \
+    "s=s.replace('            bozuk nabiz \"HEARTBEAT_TOKEN','            die \"HEARTBEAT_TOKEN',1)"
+
+mutate "bozuk nabız sessiz geçiliyor" \
+    "s=s.replace('    [[ -z \"\${BOZUK[nabiz]:-}\" ]] || dustu=1\n','',1)"
+
+mutate "teslim zamanı yazılamayınca alarm yineleniyor" \
+    "s=s.replace('        log \"\$KANAL: could not record the delivery time\"\n','        return 1\n',1)"
+
 echo "== Durum satırı =="
 
 mutate "satır sabit uzunlukta değil: eski satırın kuyruğu kalır" \

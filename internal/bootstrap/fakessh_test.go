@@ -155,6 +155,10 @@ func fakeSSHMain() {
 	}
 
 	switch script {
+	case remoteNotify:
+		body, _ := io.ReadAll(os.Stdin)
+		fakeLog(fmt.Sprintf("bildirim%s %s %d", tag, strings.Join(args, " "), len(body)))
+
 	case "id -u":
 		fakeLog("yetki" + tag)
 		if msg := os.Getenv(fakeSudoFailEnv); msg != "" {

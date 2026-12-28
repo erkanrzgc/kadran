@@ -44,8 +44,9 @@ message, is not sent to Telegram.
   `smtp.gmail.com:587`, always encrypted.
 - `/run/kadran-notify.status` shows the time of the last run and, per channel,
   the result and the last delivery. It holds no address, chat id or secret.
-- Network: outbound only. The local network is closed, with the DNS resolver
-  as the only exception (K-107).
+- Network: outbound only. The server itself (localhost), link-local addresses
+  and multicast are closed; the DNS resolver is the only exception (K-107).
+  Private ranges such as 10.0.0.0/8 stay open, as for any outbound service.
 - ⚠ The sender can read the whole system journal (`systemd-journal` group).
   A deliberate trade-off; the reasoning is in the unit file.
 

@@ -38,6 +38,10 @@ gmail)    keys='GMAIL_USER|GMAIL_APP_PASSWORD|GMAIL_TO'; first=GMAIL_USER ;;
 *) exit 2 ;;
 esac
 
+# Two changes at once would each write back the other's old lines. A probe may take 60 s.
+exec 9< /etc/kadran
+flock -w 90 9 || { echo "another notification change is still running on this server" >&2; exit 1; }
+
 known="$([ -x "$sender" ] && "$sender" kanallar 2>/dev/null || true)"
 if [ "$verb" != off ]; then
     case " $known " in
@@ -48,6 +52,7 @@ fi
 
 others() { [ ! -e "$conf" ] || grep -vE "^[[:space:]]*($keys)[[:space:]]*=" "$conf" || [ $? -eq 1 ]; }
 is_set() { [ -e "$conf" ] && grep -qE "^[[:space:]]*$first[[:space:]]*=[[:space:]]*[^[:space:]]" "$conf"; }
+has_keys() { [ -e "$conf" ] && grep -qE "^[[:space:]]*($keys)[[:space:]]*=" "$conf"; }
 
 # probe <config> <mode…>: the sender under the limits of its own unit, not as root.
 probe() {
@@ -92,7 +97,7 @@ test)
     probe "$conf" dene "$channel" >&2 || exit 6
     ;;
 off)
-    is_set || exit 7
+    has_keys || exit 7
     tmp="$(mktemp /etc/kadran/.notify.XXXXXX)"
     trap 'rm -f "$tmp"' EXIT
     others > "$tmp"
@@ -195,6 +200,13 @@ func runNotify(ctx context.Context, opts KeyOptions, verb string, ch NotifyChann
 	var stderr bytes.Buffer
 	o := opts.options()
 	o.Stderr = &stderr
+	// Zorlanmış komutlu bir hesap (ssh yapılandırmasındaki bir takma ad da
+	// olabilir) anahtarı betik yerine kadrand'ın soketine taşırdı.
+	if stdin != "" {
+		if err := checkPrivilege(ctx, o); err != nil {
+			return err
+		}
+	}
 	code, err := sshRun(ctx, o, privileged(o, remoteNotify, verb, string(ch)), strings.NewReader(stdin), io.Discard)
 	if err != nil {
 		return fmt.Errorf("notify %s: %w", verb, err)

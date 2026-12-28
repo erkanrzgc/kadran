@@ -85,7 +85,7 @@ AmbientCapabilities=
 
 # ── Ağ ───────────────────────────────────────────────────────────────
 #
-# Telegram'a ve Gmail'e çıkmak ZORUNDA; yerel ağa değil. DNS istisnası K-107'de
+# Telegram'a ve Gmail'e çıkmak ZORUNDA; sunucunun kendisine (localhost) değil. DNS istisnası K-107'de
 # uzak yedeğin İLK gerçek koşusu düşünce öğrenildi: localhost engeli
 # systemd-resolved'ın 127.0.0.53'teki çözücüsünü de kapatıyor. Burada
 # baştan yazıldı. api.telegram.org hem IPv4 hem IPv6 çözülüyor

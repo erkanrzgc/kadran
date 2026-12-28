@@ -90,7 +90,7 @@ conf_dene() {
     dosya="$(mktemp)"
     printf '%b' "$icerik" > "$dosya"
     sonuc="$( (KADRAN_NOTIFY_CONF="$dosya"; unset CREDENTIALS_DIRECTORY
-               yapilandirma_oku && [[ -z "${BOZUK[telegram]:-}" ]] &&
+               yapilandirma_oku && [[ -z "${BOZUK[telegram]:-}${BOZUK[nabiz]:-}" ]] &&
                    printf '%s|%s' "$TOKEN" "$CHAT_ID") 2>/dev/null)"
     rm -f "$dosya"
     if [[ "$sonuc" == "$beklenen" ]]; then

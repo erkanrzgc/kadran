@@ -165,7 +165,7 @@ dene_kosul "parolanın boşlukları atılır" 'grep -qx "user = \"biri@gmail.com
 echo "== Gizli değerler =="
 sifirla "$TG" "$GM"; kos; ALARM disk; kos
 dene_kosul "argümanlarda parola, anahtar ve adres yok" '! grep -qE "abcd|123:abc|gmail.com|example.org" "$K/argv"'
-dene_kosul "durum satırında adres ve kimlik yok" '! grep -qE "@|42|abc" "$K/satir"'
+dene_kosul "durum satırında adres ve kimlik yok" '! grep -qE "@|abc" "$K/satir" && [[ $(tr -d " \n" < "$K/satir") =~ ^v1[0-9]+telegram:ok:[0-9]+gmail:ok:[0-9]+$ ]]'
 dene_kosul "durum satırı tam 512 bayt ve sürümlü" '[[ $(wc -c < "$K/satir") == 512 ]] && grep -qE "^v1 [0-9]+ telegram:ok:[0-9]+ gmail:ok:[0-9]+ *$" "$K/satir"'
 
 echo "== Bozuk yapılandırma =="
@@ -176,6 +176,15 @@ for kotu in 'GMAIL_APP_PASSWORD=kisa' 'GMAIL_APP_PASSWORD=abcdefghijklmno"' 'GMA
         '[[ $CIKIS != 0 && $(durumu gmail) == config && ! -e $K/gmail.girdi ]] && giden telegram | bul disk'
 done
 dene_kosul "hata iletisinde değer yok" '! grep -qE "a b@c|abcd" "$K/hata"'
+for kotu in 'HEARTBEAT_TOKEN=kisa' 'HEARTBEAT_URL=http://n.example.org/ping'; do
+    sifirla "$TG" "$GM" "$NB" "$kotu"; kos; ALARM disk; kos
+    dene_kosul "bozuk nabız kanalları susturmaz, koşu yine düşer: $kotu" \
+        '[[ $CIKIS != 0 && $(durumu telegram) == ok && $(durumu gmail) == ok ]] && giden telegram | bul disk && gmail_govde | bul disk && grep -q HEARTBEAT_ "$K/hata"'
+done
+sifirla "$TG"; kos; ALARM disk; rm -f "$K/durum/son-gonderim"; mkdir "$K/durum/son-gonderim"; kos
+dene_kosul "teslim zamanı yazılamazsa alarm yine bir kez gider" '[[ $CIKIS == 0 ]] && giden telegram | bul disk'
+kos
+dene_kosul "sonraki koşu aynı alarmı yinelemez" '[[ -z $(giden telegram) ]]'
 sifirla "$NB"; kos
 dene_kosul "hiç kanal yoksa koşu düşer ve söyler" '[[ $CIKIS != 0 ]] && grep -q "no channel is set up" "$K/hata"'
 

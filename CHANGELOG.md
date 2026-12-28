@@ -5,6 +5,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.28.0 — 2026-12-29
+
+A new layout for the desktop app (K-186) with a new console (K-184), and packages for the command-line client (K-187). The servers do
+not need an upgrade.
+
 ### Added
 
 - **Install the CLI with Homebrew** on macOS and Linux (K-187): `brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran`, then
@@ -22,6 +27,10 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - **Neutral dark theme again.** The violet tint is gone. Everything you can select lights up the same way: background, text and icon
   fade together.
 - New icons inside the pages (Reicon, MIT). The sidebar keeps its own.
+
+### Fixed
+
+- The console's history could keep a value typed as `-env -s=<server> NAME=value` in clear text. It is hidden now.
 
 ## v0.27.0 — 2026-12-28
 

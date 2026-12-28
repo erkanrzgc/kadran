@@ -38,7 +38,7 @@ const PREFIX = "SMOKE ";
 const EXPECTED_BRIDGE = [
   "AddServer", "AlarmsList", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList",
   "AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "ListServers", "LoadAppearance", "OpenGitHub", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
-  "ResourceUsage", "SaveAppearance", "Status", "UpdateServer", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
+  "ResourceUsage", "SaveAppearance", "SessionStatus", "Status", "UpdateServer", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
 ];
 
 /** Çok uzun ad ve hedef: kartta taşma olmamalı. */

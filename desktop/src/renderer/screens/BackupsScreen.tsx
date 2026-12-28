@@ -23,7 +23,7 @@ function BackupList({ target }: { target: string }) {
   const [created, setCreated] = useState<BackupCreatePayload | null>(null);
   const create = async () => {
     setCreated(null);
-    const result = await operation.run(() => bridge.backupCreate(target));
+    const result = await operation.run(() => bridge.backupCreate(target), undefined, "backup create");
     if (!result) return;
     setCreated(result);
     await query.reload();

@@ -11,7 +11,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isCancelled } from "../../shared/management.ts";
 import { bridge } from "../bridge.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
-import { errorText } from "../lib/errors.ts";
+import { useConsoleCommand } from "./useConsoleCommand.ts";
+import { errorText, isFreshCodeError } from "../lib/errors.ts";
 import { DISCONNECT_WORD, githubFailure, pendingConnection, type GitHubConnection } from "../lib/github.ts";
 import { browserPollEnv, startGitHubPolling } from "../lib/github-poll.ts";
 
@@ -29,6 +30,7 @@ const INITIAL: GitHubView = { loaded: false, unsupported: false, connection: nul
 
 export function useGitHub(target: string) {
   const t = useT();
+  const toConsole = useConsoleCommand();
   const [view, setView] = useState<GitHubView>(INITIAL);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -68,6 +70,14 @@ export function useGitHub(target: string) {
     return startGitHubPolling(state ?? "not_connected", () => read(mine), browserPollEnv());
   }, [state, read]);
 
+  /** Sunucu taze kod istediyse komutu konsola yazar (K-177). */
+  const needsCode = useCallback((err: unknown, command: string) => {
+    if (!isFreshCodeError(err)) return false;
+    setNotice(t("operation.fresh_code", { command }));
+    toConsole(command);
+    return true;
+  }, [t, toConsole]);
+
   const connect = useCallback(async () => {
     if (busy) return;
     const mine = session.current;
@@ -79,13 +89,13 @@ export function useGitHub(target: string) {
       if (session.current !== mine) return;
       setView({ loaded: true, unsupported: false, connection: pendingConnection(prompt), error: null, ended: false });
     } catch (err) {
-      if (session.current !== mine) return;
+      if (session.current !== mine || needsCode(err, "github connect")) return;
       const unsupported = githubFailure(err) === "unsupported";
       setView((v) => ({ ...v, unsupported, error: unsupported ? null : errorText(err) }));
     } finally {
       if (session.current === mine) setBusy(false);
     }
-  }, [busy, target]);
+  }, [busy, target, needsCode]);
 
   /** Yerel onay kutusundan SONRA kesilir; "done" yalnız gerçekten kesildiyse. */
   const disconnect = useCallback(async (): Promise<"done" | "cancelled" | "failed"> => {
@@ -105,12 +115,13 @@ export function useGitHub(target: string) {
       return "done";
     } catch (err) {
       if (session.current !== mine) return "failed";
+      if (needsCode(err, "github disconnect")) return "cancelled";
       setView((v) => ({ ...v, error: errorText(err) }));
       return "failed";
     } finally {
       if (session.current === mine) setBusy(false);
     }
-  }, [busy, target, read, t]);
+  }, [busy, target, read, t, needsCode]);
 
   const reload = useCallback(() => {
     setView(INITIAL);

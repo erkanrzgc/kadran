@@ -82,7 +82,7 @@ func (s *Server) CheckSession(ctx context.Context, id connproto.Identity, method
 	if c.Generation != st.Generation || !s.now().Before(c.Expires) {
 		return sessionDenied(id, method, "expired session token", msgSessionExpired)
 	}
-	return nil
+	return s.checkFreshCode(ctx, id.Fingerprint, method, st)
 }
 
 // prevKeyToken, jetonun bir önceki imza anahtarıyla aynı anahtar için
@@ -101,11 +101,7 @@ func sessionToken(ctx context.Context) string {
 	if !ok {
 		return ""
 	}
-	v := md.Get(totp.SessionMetadataKey)
-	if len(v) != 1 {
-		return ""
-	}
-	return v[0]
+	return single(md, totp.SessionMetadataKey)
 }
 
 // sessionDenied, reddi günlüğe yazar (jetonun kendisi YAZILMAZ).

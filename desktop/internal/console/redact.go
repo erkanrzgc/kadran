@@ -1,6 +1,7 @@
 package console
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -36,7 +37,64 @@ func Redact(args []string) string {
 	return strings.Join(out, " ")
 }
 
-// maskSecretPositionals: login ve totp alt komutlarına yazılan değerler (kod,
+// sessionChoices, `session policy`nin düz gösterilen değerleri.
+var sessionChoices = []string{"ssh", "7d", "8h"}
+
+// codeCommands: sunucunun taze kod isteyebildiği komutlar (K-177) ve düz
+// gösterilen konum değeri sayısı. Fazladan yazılan ve koda benzeyen sözcük
+// *** olur; hedef gibi ötekiler görünür kalır.
+var codeCommands = map[string]int{
+	"app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
+	"db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
+	"redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
+}
+
+// codeShape: rakamlar (6 haneli kod, boşluklu da) ya da XXXXX-XXXXX.
+var codeShape = regexp.MustCompile(`^([0-9 ]+|[A-Za-z0-9]{5}-[A-Za-z0-9]{5})$`)
+
+// appName, sunucunun kabul ettiği uygulama adı (internal/api/appvalidate.go).
+// Kod biçiminde olup buna uymayan ilk sözcük uygulama olamaz: o da gizlenir.
+var appName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
+
+// codeFlag: CLI'da olmayan ama kod taşıyacağı adından belli bayrak
+// (-code, -recovery); ardındaki sözcük uygulama adı sayılmaz.
+var codeFlag = regexp.MustCompile(`(?i)^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$`)
+
+// maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
+func maskTypedCodes(args []string, start int) []string {
+	if start+1 >= len(args) {
+		return args
+	}
+	plain, ok := codeCommands[args[start]+" "+args[start+1]]
+	if !ok {
+		return args
+	}
+	out := slices.Clone(args)
+	first := plain > 0
+	for i := start + 2; i < len(out); i++ {
+		name, value, joined := strings.Cut(out[i], "=")
+		isCode := codeShape.MatchString(out[i])
+		switch {
+		case isCode && codeFlag.MatchString(args[i-1]):
+			out[i] = redacted
+		case strings.HasPrefix(out[i], "-"):
+			if joined && codeShape.MatchString(value) {
+				out[i] = name + "=" + redacted
+			}
+		case plain > 0:
+			if first && isCode && !appName.MatchString(out[i]) {
+				out[i] = redacted
+			}
+			first = false
+			plain--
+		case isCode:
+			out[i] = redacted
+		}
+	}
+	return out
+}
+
+// maskSecretPositionals: login, session ve totp alt komutlarına yazılan değerler (kod,
 // kurtarma kodu) -env değeri gibi sırdır ve CLI reddetse bile satır geçmişe
 // düşerdi. Komuttan sonraki tireli olmayan her sözcük *** olur, tireli
 // "ad=değer" değeri *** olur. Çalışan komut değişmez; yalnız gösterim.
@@ -53,8 +111,13 @@ func maskSecretPositionals(args []string) []string {
 	case "login":
 	case "totp":
 		rest++
+	case "session":
+		rest++
+		if rest < len(args) && slices.Contains(sessionChoices, args[rest]) {
+			rest++
+		}
 	default:
-		return args
+		return maskTypedCodes(args, start)
 	}
 	out := slices.Clone(args)
 	for i := rest; i < len(out); i++ {

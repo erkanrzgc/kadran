@@ -117,6 +117,26 @@ async function nextFrames(win: Page): Promise<void> {
   await evaluate(win, "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
 }
 
+async function signInShot(win: Page, theme: string): Promise<void> {
+  await openServer(win, "fake@test");
+  // Son açılan sunucu sayfası hatırlanıyor.
+  await waitFor(win, q('[data-testid="nav-status"]'), "server navigation");
+  await click(win, '[data-testid="nav-status"]');
+  await waitFor(win, q('[data-testid="sign-in-current"]'), "sign-in card " + theme);
+  // Üstteki paneller yüklenince sayfa uzar: kart görünür kalana dek yeniden kaydırılır.
+  await waitFor(win, `window.innerWidth > 800 && (() => {
+    const card = ${q('[data-testid="sign-in"]')};
+    const top = card.getBoundingClientRect().top;
+    const settled = window.signInTop === top && top > 60 && top < 500;
+    window.signInTop = top;
+    if (!settled) card.scrollIntoView({ block: "center", behavior: "instant" });
+    return settled;
+  })()`, "sign-in card in view");
+  await screenshot(win, "sign-in-" + theme);
+  await click(win, '[data-testid="nav-settings"]');
+  await waitFor(win, q('[data-testid="screen-settings"]'), "settings after the sign-in card");
+}
+
 export async function screenshot(win: Page, name: string): Promise<void> {
   // A DOM update can precede its compositor frame.
   await nextFrames(win);
@@ -212,6 +232,7 @@ async function themeJourney(win: Page): Promise<void> {
   })()`);
   expect(ink < 60, `light theme text is not dark: ${ink}`);
   await screenshot(win, "settings-light-1280x820");
+  await signInShot(win, "light");
 
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow database window");
@@ -581,6 +602,21 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="backup-result"]'), "backup success");
   await waitFor(win, `document.querySelectorAll('[data-testid="backup-row"]').length === 2`, "backup refreshed list");
   await noHorizontalOverflow(win, "backups at 760x520");
+  // K-177: sunucu taze kod isterse hiçbir şey olmaz, komut konsola yazılır; seçenek kartı da öyle.
+  const line = '[data-testid="console-input"]';
+  await click(win, '[data-testid="backup-create"]');
+  await waitFor(win, `${q(line)}?.value === "backup create"`, "fresh code hands the backup to the console");
+  expect((await text(win, '[data-testid="operation-notice"]')).includes("backup create"), "fresh code notice is missing");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="backup-error"]')}) || Boolean(${q('[data-testid="backup-result"]')})`)), "fresh code shown as a failure or a success");
+  await fill(win, line, "");
+  await click(win, '[data-testid="nav-status"]');
+  await waitFor(win, `${q('[data-testid="sign-in-7d"]')}?.disabled === false`, "sign-in card");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="sign-in-8h"]')})`)), "the current choice can be chosen again");
+  await click(win, '[data-testid="sign-in-7d"]');
+  await waitFor(win, `${q(line)}?.value === "session policy 7d"`, "sign-in choice prepared");
+  await noHorizontalOverflow(win, "sign-in card at 760x520");
+  await fill(win, line, "");
+  await click(win, '[data-testid="console-close"]');
 
   await githubJourney(win);
 
@@ -765,6 +801,7 @@ export async function journey(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings screen");
   await themeJourney(win);
   await databaseJourney(win, "dark");
+  await signInShot(win, "dark");
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow Vercel window");
   await vercelJourney(win, "dark");

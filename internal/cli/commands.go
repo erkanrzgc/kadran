@@ -175,6 +175,10 @@ func tree() []Command {
 			Class: ClassSession, run: (*cli).runLogin, flags: fsOnly((*cli).loginFlags)},
 		{Name: "logout", Args: "[target]", Summary: "deletes the saved sign-in for a server",
 			Class: ClassSession, run: (*cli).runLogout, flags: plainFlags("logout")},
+		{Name: "session", Args: "policy <ssh|7d|8h> [target]", Summary: "chooses how long a sign-in lasts",
+			run: (*cli).runSession, Subs: []Command{
+				{Name: "policy", Class: ClassDanger, flags: plainFlags("session policy")},
+			}},
 		{Name: "totp", Args: "<status|enable|disable|reset> [target]", Summary: "manages two-step sign-in",
 			run: (*cli).runTotp, Subs: []Command{
 				{Name: "status", Class: ClassRead, flags: plainFlags("totp status")},

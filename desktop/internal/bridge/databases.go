@@ -13,6 +13,15 @@ func (b *Bridge) DatabasesList(target string) (any, error) {
 	return b.dispatch("databases.list", map[string]any{"target": t})
 }
 
+// SessionStatus, sunucunun oturum seçeneği (K-177).
+func (b *Bridge) SessionStatus(target string) (any, error) {
+	t, err := guard.Target(target)
+	if err != nil {
+		return nil, err
+	}
+	return b.dispatch("session.status", map[string]any{"target": t})
+}
+
 func (b *Bridge) DatabaseBackups(target, appID, engine string) (any, error) {
 	t, id, err := targetAndApp(target, appID)
 	if err != nil {

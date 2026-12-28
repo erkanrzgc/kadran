@@ -20,7 +20,14 @@ CLI=internal/client/session.go
 RST=cmd/kadrand/totpreset.go
 KCL=internal/cli/totp.go
 KQR=internal/cli/qr.go
-FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR"
+POL=internal/totp/policy.go
+SPO=internal/store/totp_policy.go
+FRE=internal/api/freshcode.go
+SPA=internal/api/sessionpolicy.go
+TOK=internal/totp/token.go
+CFR=internal/client/freshcode.go
+SCL=internal/cli/session.go
+FILES="$VRF $REC $STO $SES $HND $AUZ $CLI $RST $KCL $KQR $POL $SPO $FRE $SPA $TOK $CFR $SCL"
 PKGS="./internal/totp/ ./internal/store/ ./internal/api/"
 
 BAK=$(mktemp -d)
@@ -184,7 +191,7 @@ mutate "sarılmış oturum hatası tanınmıyor (login ipucu kaybolur)" "$CLI" \
 echo "== Kurulum ve kod istemi (K-156) =="
 
 mutate "6 rakam olmayan kod sunucuya gidiyor (kilide sayılır)" "$KCL" \
-    "s=s.replace('if len(code) == totp.Digits && strings.Trim(code, \"0123456789\") == \"\" {','if true || len(code) == totp.Digits && strings.Trim(code, \"0123456789\") == \"\" {',1)" \
+    "s=s.replace('return len(s) == totp.Digits &&','return true || len(s) == totp.Digits &&',1)" \
     "./internal/cli/"
 
 mutate "boşluklu kod (123 456) yerelde reddediliyor" "$KCL" \
@@ -200,7 +207,7 @@ mutate "kurulum anahtarı koda yazılınca söylenmiyor" "$KCL" \
     "./internal/cli/"
 
 mutate "kurtarma kodu da 6 hane denetiminden geçiyor" "$KCL" \
-    "s=s.replace('\tif recovery {\n\t\treturn c.prompt(in, \"recovery code\")','\tif false && recovery {\n\t\treturn c.prompt(in, \"recovery code\")',1)" \
+    "s=s.replace('\tif recovery {\n\t\treturn c.prompt(\"recovery code\")','\tif false && recovery {\n\t\treturn c.prompt(\"recovery code\")',1)" \
     "./internal/cli/"
 
 mutate "kurulum anahtarı boşlukla gruplanıyor (canlıda uygulama reddetti)" "$KCL" \
@@ -242,6 +249,90 @@ mutate "etikette kurulum tarihi yok (yeniden kurulum aynı adlı kayıt bırakı
 
 mutate "etiketteki gün UTC değil, sunucunun yerel saati" "$HND" \
     "s=s.replace('now.UTC().Format(time.DateOnly)','now.Format(time.DateOnly)',1)"
+
+echo "== Oturum seçenekleri (K-177) =="
+
+mutate "bilinmeyen politika 7 gün sayılıyor" "$POL" \
+    "s=s.replace('if p == PolicySevenDays {\n\t\treturn sevenDays','if p != PolicyEightHours {\n\t\treturn sevenDays',1)"
+
+mutate "seçenek değişince eski jetonlar yaşıyor" "$SPO" \
+    "s=s.replace('generation = generation + 1','generation = generation',1)"
+
+mutate "seçenek başka kuruluma yazılıyor" "$SPO" \
+    "s=s.replace('token_key = ?','(token_key = ? OR 1)',1)"
+
+mutate "seçenek başka kuşağa yazılıyor" "$SPO" \
+    "s=s.replace('AND generation = ?','AND (generation = ? OR 1)',1)"
+
+mutate "doğrulanmamış sır etkin oluyor" "$STO" \
+    "s=s.replace('AND pending_secret = ?','AND (pending_secret = ? OR pending_secret IS NOT NULL)',1)"
+
+mutate "7 günlük jetonu eski sunucu da okuyor" "$TOK" \
+    "s=s.replace('if c.Long {','if false {',1)"
+
+mutate "7 günlük giriş kısa jeton basıyor" "$HND" \
+    "s=s.replace('Long: p != totp.PolicyEightHours','Long: false',1)"
+
+mutate "yinelenen kod kurtarma kodunu harcatıyor" "$FRE" \
+    "s=s.replace('len(md.Get(totp.CodeMetadataKey)) > 1 || ','',1)"
+
+mutate "silme taze kod istemiyor" "$SES" \
+    "s=s.replace('return s.checkFreshCode(ctx, id.Fingerprint, method, st)','return nil',1)"
+
+mutate "sınıflanmamış yöntem kodsuz geçiyor" "$FRE" \
+    "s=s.replace('return needs || !listed','return needs && listed',1)"
+
+mutate "8 saatlik oturumda da kod isteniyor" "$FRE" \
+    "s=s.replace('st.Policy == totp.PolicyEightHours || !needsFreshCode(method)','!needsFreshCode(method)',1)"
+
+mutate "birden çok oturum jetonundan ilki deneniyor" "$FRE" \
+    "s=s.replace('if len(v) != 1 {','if len(v) == 0 {',1)"
+
+mutate "seçenek taze kodsuz değişiyor" "$SPA" \
+    "s=s.replace('if err := s.stepUp(ctx, \"session.policy\", msgPolicyCode, fp, st, p, now); err != nil {','if err := s.stepUp(ctx, \"session.policy\", msgPolicyCode, fp, st, p, now); false {',1)"
+
+mutate "giriş seçeneğin süresini kullanmıyor" "$HND" \
+    "s=s.replace('now.Add(p.Lifetime())','now.Add(totp.TokenLifetime)',1)"
+
+# İstemci tarafı: kod sorma ve komut.
+mutate "kod yazılırken komutun süresi işliyor" "$CFR" \
+    "s=s.replace('context.WithTimeout(asker.base, left)','context.WithTimeout(asker.base, min(left, time.Until(deadline)))',1)" "./internal/client/"
+
+mutate "ikinci deneme sınırsız" "$CFR" \
+    "s=s.replace('if limited {','if false && limited {',1)" "./internal/client/"
+
+mutate "kurtarma kodu uygulama kodu diye gidiyor" "$CFR" \
+    "s=s.replace('if p.Recovery != \"\" {\n\t\tkey, value = totp.RecoveryMetadataKey','if p.Recovery != \"\" {\n\t\tkey, value = totp.CodeMetadataKey',1)" "./internal/client/"
+
+mutate "akışta kod sorulmuyor" "$CFR" \
+    "s=s.replace('if err != nil && !s.received && s.cancel == nil {','if false {',1)" "./internal/client/"
+
+mutate "akışta istek yeniden gönderilmiyor" "$CFR" \
+    "s=s.replace('\ts.request = m\n','',1)" "./internal/client/"
+
+mutate "her hata kod sorduruyor" "$CFR" \
+    "s=s.replace('asker.ask == nil || !IsFreshCodeError(err)','asker.ask == nil',1)" "./internal/client/"
+
+mutate "destek öğrenilemeden TOTP yarım açılıyor" "$SCL" \
+    "s=s.replace('\tdefault: // öğrenilemedi','\tcase codes.DeadlineExceeded:\n\t\treturn nil\n\tdefault: // öğrenilemedi',1)" "./internal/cli/"
+
+mutate "seçeneği bilmeyen sunucuda TOTP yarım açılıyor" "$SCL" \
+    "s=s.replace('\t\treturn errors.New(msgPolicyUnsupported)\n\tdefault','\t\treturn nil\n\tdefault',1)" "./internal/cli/"
+
+mutate "vazgeçilen çağrı kod gelince yine yapılıyor" "$CFR" \
+    "s=s.replace('\tif errors.Is(ctx.Err(), context.Canceled) {\n\t\treturn nil','\tif false && errors.Is(ctx.Err(), context.Canceled) {\n\t\treturn nil',1).replace('\t\tif errors.Is(ctx.Err(), context.Canceled) {\n\t\t\tcancel()','\t\tif false && errors.Is(ctx.Err(), context.Canceled) {\n\t\t\tcancel()',1)" "./internal/client/"
+
+mutate "arada kapanan TOTP başarı sayılıyor" "$SCL" \
+    "s=s.replace('if !st.GetEnabled() {','if false {',1)" "./internal/cli/"
+
+mutate "istem Ctrl+C ile bitmiyor" "$KCL" \
+    "s=s.replace('\t\treturn r.line, r.err\n\tcase <-c.done:\n\t\treturn \"\", context.Canceled\n','\t\treturn r.line, r.err\n',1)" "./internal/cli/"
+
+mutate "yeni jeton kaydedilmiyor" "$SCL" \
+    "s=s.replace('if err := c.saveSession(raw, resp.GetSessionToken(), exp); err != nil {','if err := error(nil); err != nil {',1)" "./internal/cli/"
+
+mutate "kurtarma kodunun yanacağı söylenmiyor" "$SCL" \
+    "s=s.replace('\tfmt.Fprintln(c.stderr, msgRecoveryBurn)\n','',1)" "./internal/cli/"
 
 restore
 if [[ $fail -ne 0 ]]; then

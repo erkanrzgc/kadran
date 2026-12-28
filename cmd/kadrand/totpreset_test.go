@@ -33,7 +33,7 @@ func totpAcikDB(t *testing.T) string {
 	if err := db.BeginTOTPEnrollment(ctx, sir, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.ConfirmTOTP(ctx, totp.StepAt(now), make([]byte, totp.TokenKeySize), nil, now); err != nil {
+	if _, _, err := db.ConfirmTOTP(ctx, sir, totp.StepAt(now), make([]byte, totp.TokenKeySize), nil, now); err != nil {
 		t.Fatal(err)
 	}
 	return path

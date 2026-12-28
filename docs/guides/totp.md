@@ -1,8 +1,8 @@
 # Two-step sign-in (TOTP)
 
 With TOTP on, an admin SSH key alone can no longer manage the server. Admin commands also need a
-session token, and you get one by typing a code from an authenticator app. A token lasts 8 hours
-and only works with the SSH key that signed in.
+session token, and you get one by typing a code from an authenticator app. A token lasts 8 hours,
+or 7 days [if you choose that](#choose-how-long-a-sign-in-lasts), and only works with the SSH key that signed in.
 
 TOTP is off until you turn it on. Upgrading changes nothing for you or for CI.
 
@@ -85,6 +85,40 @@ you. `kadran logout <server>` deletes it from this machine. The server has no li
 a token copied before the logout stays valid until it expires. To invalidate every token at
 once, re-enroll or turn TOTP off.
 
+## Choose how long a sign-in lasts
+
+Each server has one of three settings. Upgrading keeps what you have.
+
+| | When you type a code | If someone takes your computer |
+|---|---|---|
+| `ssh` | Never (TOTP is off) | They can do everything the key can |
+| `7d` | Once a week, and again for the actions below | They can read, change app settings and deploy for up to 7 days, but not delete or restore |
+| `8h` (default with TOTP) | Every 8 hours | They can do everything until the session ends |
+
+```bash
+kadran session policy 7d kadran-client@your-server
+```
+
+Changing the setting asks for a fresh code and signs out every other computer. If TOTP is off, `7d` and
+`8h` set it up first; `7d` then needs a second code, because a code works only once. `ssh` is the
+same as `kadran totp disable`.
+
+With `7d`, these ask for a fresh code every time: deleting an app, database or Redis server; restoring or
+upgrading one; taking a backup by hand (only the newest ones are kept, so many new ones push out the old); connecting or
+disconnecting GitHub. Scheduled backups and deploy-only CI keys are not affected.
+
+You can answer with a recovery code too. It works once and is used up even if the action is then
+refused, for example because the app is still live.
+
+A 7-day session can still read the values of app environment variables. If that is too much for a
+server, keep `8h`.
+
+In the desktop app the setting is on the server's Status page. When a button needs a fresh code, the
+app writes the same command to its console and the console asks for the code.
+
+A CLI or desktop app from before this feature cannot send a fresh code: the server refuses the action
+and says to upgrade.
+
 ## Recovery codes
 
 If your phone is gone:
@@ -131,7 +165,7 @@ After 5 wrong codes in a row, that SSH key is locked for 1 minute. Each further 
 the lock, up to 1 hour. While a key is locked, even the right code is refused, and the message
 says how long to wait. A lock raises a warning alarm (`login_lockout`). A successful sign-in closes
 it, and so does turning TOTP off or resetting it. `kadran totp status` lists locked keys. Recovery codes, enrollment confirmation codes
-and the codes asked by `disable` and re-enroll count toward the same lock.
+and the codes asked by `disable`, re-enroll and single actions count toward the same lock.
 
 Every wrong TOTP code gets the same message:
 

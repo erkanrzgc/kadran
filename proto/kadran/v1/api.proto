@@ -275,6 +275,11 @@ service KadranService {
   // anahtarları döner.
   rpc GetTotpStatus(GetTotpStatusRequest) returns (GetTotpStatusResponse);
 
+  // SetSessionPolicy, oturumların süresini seçer (K-177). TOTP açık olmalı
+  // ve TAZE bir kod ister: çalınmış bir jeton kendi süresini uzatamasın.
+  // Eski jetonların hepsi düşer; çağıran yenisini yanıtta alır.
+  rpc SetSessionPolicy(SetSessionPolicyRequest) returns (SetSessionPolicyResponse);
+
   // StartGitHubConnect, GitHub cihaz akışını başlatır. Yalnız yönetici
   // çağırır. Döner: kullanıcıya gösterilecek kod ve adres; jeton ve
   // OAuth cihaz kodu ASLA dönmez (kadran-git içinde kalır).
@@ -1190,6 +1195,28 @@ message GetTotpStatusResponse {
   google.protobuf.Timestamp confirmed_at = 2;
   uint32 recovery_remaining = 3;
   repeated LockedLogin locked = 4;
+  // TOTP kapalıyken UNSPECIFIED. Alanı bilmeyen eski sunucudan da öyle gelir.
+  SessionPolicy session_policy = 5;
+}
+
+// SessionPolicy, bir girişin ne kadar geçerli kaldığıdır (K-177).
+enum SessionPolicy {
+  SESSION_POLICY_UNSPECIFIED = 0;
+  SESSION_POLICY_EIGHT_HOURS = 1;
+  // 7 gün; silme ve geri yükleme gibi işlemler ayrıca taze kod ister.
+  SESSION_POLICY_SEVEN_DAYS = 2;
+}
+
+message SetSessionPolicyRequest {
+  SessionPolicy policy = 1;
+  // İkisinden yalnız biri.
+  string code = 2;
+  string recovery_code = 3;
+}
+
+message SetSessionPolicyResponse {
+  string session_token = 1;
+  google.protobuf.Timestamp expires_at = 2;
 }
 
 // LockedLogin, çok fazla yanlış kod yüzünden kilitli bir anahtardır.

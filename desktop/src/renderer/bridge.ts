@@ -14,6 +14,7 @@ import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type G
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
 import type { AuditListPayload, StatusPayload, VerifyPayload, VersionPayload } from "./lib/types.ts";
+import { parseSignIn, type SignIn } from "./lib/sign-in.ts";
 import * as rw from "./lib/railway.ts";
 import * as vc from "./lib/vercel.ts";
 import type { Backup, DatabaseApp, Engine } from "./lib/databases.ts";
@@ -73,6 +74,7 @@ export interface KadranBridge {
   resources(target: string, includeApps: boolean): Promise<ResourceSnapshot>;
   auditList(target: string, afterSeq: number, limit: number): Promise<AuditListPayload>;
   auditVerify(target: string): Promise<VerifyPayload>;
+  signIn(target: string): Promise<SignIn>;
   databasesList(target: string): Promise<{ apps: DatabaseApp[] }>;
   databaseBackups(target: string, id: string, engine: Engine): Promise<{ backups: Backup[] }>;
   appsList(target: string): Promise<AppsListPayload>;
@@ -140,6 +142,7 @@ interface GoBridge {
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
   AuditList(target: string, afterSeq: number, limit: number): Promise<unknown>;
   AuditVerify(target: string): Promise<unknown>;
+  SessionStatus(target: string): Promise<unknown>;
   DatabasesList(target: string): Promise<unknown>;
   DatabaseBackups(target: string, id: string, engine: Engine): Promise<unknown>;
   AppsList(target: string): Promise<unknown>;
@@ -245,6 +248,7 @@ export const bridge: KadranBridge = {
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),
   auditList: (target, afterSeq = 0, limit = 50) => call((go) => go.AuditList(target, afterSeq, limit)),
   auditVerify: (target) => call((go) => go.AuditVerify(target)),
+  signIn: (target) => call((go) => go.SessionStatus(target)).then(parseSignIn),
   databasesList: (target) => managed("databases.list", (go) => go.DatabasesList(target)),
   databaseBackups: (target, id, engine) => managed("databases.backups", (go) => go.DatabaseBackups(target, id, engine)),
   appsList: (target) => managed("apps.list", (go) => go.AppsList(target)),

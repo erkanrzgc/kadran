@@ -238,6 +238,7 @@ func TestReadsNeverAsk(t *testing.T) {
 		func() (any, error) { return hs.b.AppLogs(target, "blog", 100) },
 		func() (any, error) { return hs.b.AlarmsList(target) },
 		func() (any, error) { return hs.b.BackupsList(target) },
+		func() (any, error) { return hs.b.SessionStatus(target) },
 	} {
 		if _, err := f(); err != nil {
 			t.Fatal(err)
@@ -247,7 +248,7 @@ func TestReadsNeverAsk(t *testing.T) {
 	for _, c := range hs.d.calls {
 		methods = append(methods, c.method)
 	}
-	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,databases.list,databases.backups,apps.get,apps.logs,alarms.list,backups.list" {
+	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,databases.list,databases.backups,apps.get,apps.logs,alarms.list,backups.list,session.status" {
 		t.Fatalf("kutu %d, %v", hs.h.boxCount(), methods)
 	}
 }

@@ -138,6 +138,10 @@ var sessionErrorPrefixes = []string{"TOTP is on", "session expired", "invalid se
 // ("could not get apps: %w") ve status.FromError sarılmış hatada mesajı
 // tüm metin yapar, önek eşleşmezdi.
 func IsSessionError(err error) bool {
+	return unauthenticatedWith(err, sessionErrorPrefixes...)
+}
+
+func unauthenticatedWith(err error, prefixes ...string) bool {
 	var gs interface{ GRPCStatus() *status.Status }
 	if !errors.As(err, &gs) {
 		return false
@@ -146,12 +150,22 @@ func IsSessionError(err error) bool {
 	if st.Code() != codes.Unauthenticated {
 		return false
 	}
-	for _, p := range sessionErrorPrefixes {
+	for _, p := range prefixes {
 		if strings.HasPrefix(st.Message(), p) {
 			return true
 		}
 	}
 	return false
+}
+
+// freshCodePrefix, kadrand'nin taze kod isteğinin başı
+// (internal/api/freshcode.go).
+const freshCodePrefix = "fresh code needed"
+
+// IsFreshCodeError, işlemin yeni bir TOTP kodu istediğini söyler. Oturum
+// geçerli: çözüm yeniden giriş değil, işlemi kodla yinelemek.
+func IsFreshCodeError(err error) bool {
+	return unauthenticatedWith(err, freshCodePrefix)
 }
 
 // SetSession, sonraki çağrılara eklenecek jetonu ayarlar; boş dize jetonu
@@ -188,12 +202,28 @@ func (c *Client) unarySession(
 	ctx context.Context, method string, req, reply any, cc *grpc.ClientConn,
 	invoker grpc.UnaryInvoker, opts ...grpc.CallOption,
 ) error {
-	return invoker(c.withSession(ctx), method, req, reply, cc, opts...)
+	err := invoker(c.withSession(ctx), method, req, reply, cc, opts...)
+	if err == nil {
+		return nil
+	}
+	retry, cancel, ok, err := c.retryContext(ctx, err)
+	if !ok {
+		return err
+	}
+	defer cancel()
+	return invoker(retry, method, req, reply, cc, opts...)
 }
 
 func (c *Client) streamSession(
 	ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string,
 	streamer grpc.Streamer, opts ...grpc.CallOption,
 ) (grpc.ClientStream, error) {
-	return streamer(c.withSession(ctx), desc, cc, method, opts...)
+	open := func(ctx context.Context) (grpc.ClientStream, error) {
+		return streamer(ctx, desc, cc, method, opts...)
+	}
+	first, err := open(c.withSession(ctx))
+	if err != nil || desc.ClientStreams {
+		return first, err
+	}
+	return &freshStream{ClientStream: first, c: c, ctx: ctx, open: open}, nil
 }

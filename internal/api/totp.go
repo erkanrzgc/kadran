@@ -163,7 +163,7 @@ func (s *Server) ConfirmTotpEnrollment(
 	if _, err := rand.Read(key); err != nil {
 		return nil, status.Error(codes.Internal, "could not generate a session key")
 	}
-	gen, err := s.store.ConfirmTOTP(ctx, step, key, hashes, now)
+	gen, policy, err := s.store.ConfirmTOTP(ctx, st.PendingSecret, step, key, hashes, now)
 	if errors.Is(err, store.ErrNoPendingEnrollment) {
 		return nil, status.Error(codes.FailedPrecondition, "no enrollment in progress: run kadran totp enable")
 	}
@@ -178,7 +178,7 @@ func (s *Server) ConfirmTotpEnrollment(
 	// koşulu kapandı.
 	s.clearTOTPAlarms(ctx, alarm.KindLoginRecovery)
 	// Anahtar her onayda yenileniyor (store.ConfirmTOTP): yeni jeton onunla.
-	token, exp := s.issueToken(key, fp, gen, now)
+	token, exp := s.issueToken(key, fp, gen, policy, now)
 	return &kadranv1.ConfirmTotpEnrollmentResponse{
 		RecoveryCodes: codesPlain,
 		SessionToken:  token,
@@ -186,9 +186,11 @@ func (s *Server) ConfirmTotpEnrollment(
 	}, nil
 }
 
-func (s *Server) issueToken(key []byte, fp string, gen int64, now time.Time) (string, time.Time) {
-	exp := now.Add(totp.TokenLifetime)
-	return totp.SignToken(key, totp.Claims{Fingerprint: fp, Expires: exp, Generation: gen}), exp
+func (s *Server) issueToken(key []byte, fp string, gen int64, p totp.Policy, now time.Time) (string, time.Time) {
+	exp := now.Add(p.Lifetime())
+	return totp.SignToken(key, totp.Claims{
+		Fingerprint: fp, Expires: exp, Generation: gen, Long: p != totp.PolicyEightHours,
+	}), exp
 }
 
 // Login, bir TOTP ya da kurtarma koduyla oturum jetonu verir.
@@ -217,7 +219,7 @@ func (s *Server) Login(ctx context.Context, req *kadranv1.LoginRequest) (*kadran
 	if err := s.recordAction(ctx, "auth.login", auditTOTPTarget, nil, audit.OutcomeSuccess, detail); err != nil {
 		return nil, err
 	}
-	token, exp := s.issueToken(st.TokenKey, fp, st.Generation, now)
+	token, exp := s.issueToken(st.TokenKey, fp, st.Generation, st.Policy, now)
 	return &kadranv1.LoginResponse{SessionToken: token, ExpiresAt: timestamppb.New(exp)}, nil
 }
 
@@ -260,6 +262,7 @@ func (s *Server) GetTotpStatus(ctx context.Context, _ *kadranv1.GetTotpStatusReq
 		return resp, nil
 	}
 	resp.ConfirmedAt = timestamppb.New(st.ConfirmedAt)
+	resp.SessionPolicy = policyToProto(st.Policy)
 	n, err := s.store.RecoveryRemaining(ctx)
 	if err != nil {
 		return nil, status.Error(codes.Internal, "could not count the recovery codes")

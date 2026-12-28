@@ -14,6 +14,14 @@ export function errorText(err: unknown): string {
 }
 
 /**
+ * isFreshCodeError: sunucu işlemi başlatmadan yeni bir kod istedi (K-177;
+ * internal/api/freshcode.go). Kod konsolda sorulur.
+ */
+export function isFreshCodeError(err: unknown): boolean {
+  return errorText(err).includes("code = Unauthenticated desc = fresh code needed");
+}
+
+/**
  * serverListReason, sunucu listesinin bilinen sebebi ("server-list:not_found"
  * → "not_found", main/server-list.ts); başka bir hatada null.
  */

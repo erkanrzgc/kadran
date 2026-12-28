@@ -41,6 +41,8 @@ type fakeTotpRPC struct {
 	disable   *kadranv1.DisableTotpRequest
 	status    *kadranv1.GetTotpStatusResponse
 	alarmsErr error
+	policy    *kadranv1.SetSessionPolicyRequest
+	policyErr error
 }
 
 func bitis() *timestamppb.Timestamp { return timestamppb.New(time.Now().Add(8 * time.Hour)) }
@@ -121,6 +123,13 @@ func totpCLI(t *testing.T, stdin string, totpOn bool) *totpDuzen {
 func (d *totpDuzen) calistir(t *testing.T, args ...string) int {
 	t.Helper()
 	return d.c.run(context.Background(), args)
+}
+
+func (d *totpDuzen) oturumYaz(t *testing.T) {
+	t.Helper()
+	if err := d.store.Save(totpAnahtar, totpJeton, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func (d *totpDuzen) kayitli(t *testing.T) string {

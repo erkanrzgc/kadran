@@ -13853,7 +13853,8 @@ yeni düğme.
 **İnceleme (Codex, 28 Aralık), düzeltilenler:**
 - `-env` ve `-build-arg` değerleri blok başlığında açık yazılıyordu (geçmişte zaten gizliydi). İlk düzeltme düzenli ifadeydi ve tırnaklı
   bayrağı (`"-env"`) kaçırdı (ikinci inceleme). Şimdi arayüz satırı Go gibi böler (`consoleRedact.ts`); iki taraf aynı örnek dosyasını
-  koşar (`internal/console/testdata/redact.json`). Go'nun reddedeceği denetim karakterli satırın o karakterden sonrası hiç gösterilmez.
+  koşar (`internal/console/testdata/redact.json`). Araya `-s` girince (`-env -s=sunucu TOKEN=…`) değer geçmişte de açık kalıyordu:
+  Normalize `-s`'yi sonradan söküyor (üçüncü inceleme; v0.27.0'da da vardı). Satır artık `-s`'li ve `-s`'siz iki kez okunur. Go'nun reddedeceği denetim karakterli satırın o karakterden sonrası hiç gösterilmez.
 - Gizlenecek bir değer yazılmışsa satır ne yazarken ne Tab'la öneri için gönderilir; bu satırda tamamlama çalışmaz.
 - Go yanıtı reddedince (görünmez karakter gibi) konsol komutu unutuyordu: yeniden yazılan kod yeni komut sanılır, geçmişe düşerdi. Artık
   böyle bir yanıt gönderilmeden reddedilir, istem açık kalır; Go'nun reddettiği yanıtta da komut sürüyor sayılır.
@@ -13912,7 +13913,8 @@ ikilileri v0.27.0 yayınında zaten var; eksik olan bilinen bir kurulum yoluydu.
   systemd birimleriyle ayrıcalık ayırır, tek konteynere girince docker.sock ve geniş yetki isterdi.
 - **İmaj root ile koşmaz** (uid 1000). Denemesi ağsız, bütün yetenekleri düşürülmüş ve salt okunur koşar.
 - **`packages.yml` yayın çıkınca koşar**, elle de eski bir etiketle koşabilir. `packages: write` yalnız o işte; etiket kabuğa ortamdan
-  girer ve biçimi sınanır. `latest` yalnız en yeni yayında ilerler; en yeni sürüm okunamazsa iş kırmızı olur. `packages` ortamını kullandığı için Deployments bölümü de dolar.
+  girer ve biçimi sınanır. `latest` yalnız en yeni yayında ilerler; koşular sıraya girer (`queue: max`),
+  en yeni sürüm okunamazsa iş kırmızı olur. `packages` ortamını kullandığı için Deployments bölümü de dolar.
 - **winget tanımları üretilir, gönderilmez.** Microsoft'un deposuna PR ve sözleşme kullanıcının hesabıyla olur.
 
 Ölçülen: v0.27.0'ın gerçek dosyalarıyla iki mimaride imaj derlendi ve `kadran v0.27.0` yazdı, yaklaşık 40 MB. `winget validate` iki

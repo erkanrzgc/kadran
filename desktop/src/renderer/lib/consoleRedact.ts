@@ -122,6 +122,19 @@ function maskFlagValues(args: readonly string[]): string[] {
   return out;
 }
 
+const maskWords = (args: readonly string[]): string[] => maskFlagValues(maskPositionals(args));
+
+/** Go'daki withoutServerFlags: -s bayrakları çıkarılmış satır ve kalan sözcüklerin asıl yeri. */
+function withoutServerFlags(args: readonly string[]): { word: string; at: number }[] {
+  const rest: { word: string; at: number }[] = [];
+  for (let at = 0; at < args.length; at++) {
+    const word = args[at]!;
+    if (/^--?s$/.test(word) && at + 1 < args.length) at++;
+    else if (!/^--?s=/.test(word)) rest.push({ word, at });
+  }
+  return rest;
+}
+
 function quoted(word: string): string {
   return word !== "" && !/[ \t"']/.test(word) ? word : `"${word.replace(/[\\"]/g, "\\$&")}"`;
 }
@@ -132,7 +145,13 @@ export function maskSecretWords(line: string): string {
   // Go bu satırı reddeder; sözcüklerin nerede bittiği belirsiz, gerisi gösterilmez.
   if (control >= 0) return `${maskSecretWords(line.slice(0, control))} ${REDACTED}`;
   const words = splitWords(line);
-  const masked = maskFlagValues(maskPositionals(words));
+  const masked = maskWords(words);
+  // Go -s bayrağını satırın her yerinden söker: iki okumadan birinin gizlediği gizli kalır.
+  const rest = withoutServerFlags(words);
+  maskWords(rest.map((r) => r.word)).forEach((word, i) => {
+    const { word: typed, at } = rest[i]!;
+    if (word !== typed) masked[at] = word;
+  });
   return masked.every((word, i) => word === words[i]) ? line : masked.map(quoted).join(" ");
 }
 

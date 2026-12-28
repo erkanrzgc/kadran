@@ -13,10 +13,11 @@ on:
 
 permissions: {}
 
-# Etiket başına: tek grupta bekleyen bir yayın, araya giren üçüncü koşuyla düşerdi.
+# Koşular sıraya girer: yan yana iki yayından eskisi `latest`i geri almasın. `queue: max` olmadan
+# bekleyen bir yayın, araya giren üçüncü koşuyla düşerdi.
 concurrency:
-  group: packages-${{ github.event.release.tag_name || inputs.tag }}
-  cancel-in-progress: false
+  group: packages
+  queue: max
 
 env:
   IMAGE: ghcr.io/erkanrzgc/kadran

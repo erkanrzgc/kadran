@@ -831,7 +831,9 @@ mutate_in src/renderer/hooks/useSuggestions.ts "her tuşta sunucuya bağlanılı
 mutate_in src/renderer/lib/consoleSuggest.ts "bir sunucunun uygulama adları öbüründe görünüyor" \
     "s=s.replace('[server, line]','[line]',1)"
 mutate_in src/renderer/lib/consoleRedact.ts "-env değeri konsolda görünüyor" \
-    "s=s.replace('maskFlagValues(maskPositionals(words))','maskPositionals(words)',1)"
+    "s=s.replace('maskFlagValues(maskPositionals(args))','maskPositionals(args)',1)"
+mutate_in src/renderer/lib/consoleRedact.ts "araya -s girince değer konsolda görünüyor" \
+    "s=s.replace('if (word !== typed) masked[at] = word;','',1)"
 mutate_in src/renderer/lib/consoleRedact.ts "sekmeli satırda değer görünüyor" \
     "s=s.replace('if (control >= 0) return','if (control < -1) return',1)"
 mutate_in src/renderer/hooks/useConsole.ts "gizli değerli satır Tab ile gönderiliyor" \

@@ -19,22 +19,54 @@ var maskedFlags = []string{"env", "build-arg"}
 // değer *** olur. Boşluk ya da tırnak içeren sözcük çift tırnağa alınır;
 // içindeki " ve \ ters bölüyle kaçırılır (yalnız gösterim içindir).
 func Redact(args []string) string {
+	out := maskWords(args)
+	// Normalize -s bayrağını satırın her yerinden söker: komut ve `-env`in değeri
+	// onsuz da okunur, iki okumadan birinin gizlediği gizli kalır.
+	rest, at := withoutServerFlags(args)
+	for i, w := range maskWords(rest) {
+		if w != rest[i] {
+			out[at[i]] = w
+		}
+	}
+	for i, w := range out {
+		out[i] = quote(w)
+	}
+	return strings.Join(out, " ")
+}
+
+// maskWords, sır taşıyan sözcükleri gizlenmiş yeni bir dilim döner.
+func maskWords(args []string) []string {
 	args = maskSecretPositionals(args)
-	out := make([]string, 0, len(args))
+	out := slices.Clone(args)
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		name, value, joined := strings.Cut(a, "=")
 		switch {
 		case isMaskedFlag(a) && i+1 < len(args):
-			out = append(out, quote(a), quote(maskEnv(args[i+1])))
 			i++
+			out[i] = maskEnv(args[i])
 		case joined && isMaskedFlag(name):
-			out = append(out, quote(name+"="+maskEnv(value)))
-		default:
-			out = append(out, quote(a))
+			out[i] = name + "=" + maskEnv(value)
 		}
 	}
-	return strings.Join(out, " ")
+	return out
+}
+
+// withoutServerFlags, stripServerFlags'ın atacağı sözcükler çıkarılmış satırı
+// ve kalan her sözcüğün asıl yerini döner. Değersiz son -s yerinde kalır.
+func withoutServerFlags(args []string) (rest []string, at []int) {
+	for i := 0; i < len(args); i++ {
+		w := args[i]
+		switch {
+		case (w == "-s" || w == "--s") && i+1 < len(args):
+			i++
+		case strings.HasPrefix(w, "-s=") || strings.HasPrefix(w, "--s="):
+		default:
+			rest = append(rest, w)
+			at = append(at, i)
+		}
+	}
+	return rest, at
 }
 
 // sessionChoices, `session policy`nin düz gösterilen değerleri.

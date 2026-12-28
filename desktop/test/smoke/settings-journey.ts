@@ -1,10 +1,32 @@
-import { click, dismissToasts, evaluate, expect, noHorizontalOverflow, q, screenshot, text, waitFor, type Page } from "./page.ts";
+import { click, clickCalls, dismissToasts, evaluate, expect, noHorizontalOverflow, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
 
 const id = (name: string) => `[data-testid="${name}"]`;
 const open = async (win: Page, section: string) => {
   await click(win, id(`settings-${section}`));
   await waitFor(win, `${q(id(`settings-${section}`))}?.getAttribute("aria-current") === "page"`, `settings section ${section}`);
 };
+
+/** Güncellemeler: denetim yalnız düğmeyle; düşerse söyler, sayfa ancak sürüm okununca açılır. */
+async function updates(win: Page, theme: string) {
+  await open(win, "updates");
+  expect(/v\d/.test(await text(win, id("about"))), "the version is missing");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("update-open"))})`)), "a release page before the check");
+  await withStubs(win, `{ OpenRelease: () => () => null, LatestRelease: (real) => async () => { if (window.offline) throw new Error("could not read the latest version from github.com"); return window.newest ?? real(); } }`, async () => {
+    await evaluate(win, "void (window.offline = true)");
+    await clickCalls(win, id("update-check"), "LatestRelease");
+    await waitFor(win, `${q(id("update-state"))}?.textContent.includes("could not read the latest version")`, "a failed check says so");
+    await evaluate(win, "void (window.offline = false, window.newest = 'v0.5.1')");
+    await click(win, id("update-check"));
+    await waitFor(win, `${q(id("update-state"))}?.textContent.includes("newest version") && !${q(id("update-open"))}`, "up to date");
+    await evaluate(win, "void (delete window.newest, delete window.offline)");
+    await click(win, id("update-check"));
+    await waitFor(win, `${q(id("update-state"))}?.textContent.includes("v99.0.0 is available")`, "a newer version");
+    await clickCalls(win, id("update-open"), "OpenRelease");
+  });
+  expect((await text(win, id("update-server-fake@test"))).includes("up to date"), "the server's version is missing");
+  await noHorizontalOverflow(win, `settings updates ${theme}`);
+  await screenshot(win, `settings-updates-${theme}`);
+}
 
 /** Ayarların bölümleri: her düğme beklenen işi yapıyor mu? */
 export async function settingsJourney(win: Page, theme: string): Promise<void> {
@@ -42,8 +64,7 @@ export async function settingsJourney(win: Page, theme: string): Promise<void> {
   await waitFor(win, `${q(id("nav-github"))}?.getAttribute("aria-current") === "page"`, "Open goes to the server's GitHub page");
 
   await click(win, id("nav-settings"));
-  await open(win, "about");
-  expect(/Kadran|v\d/.test(await text(win, id("about"))), "the version is missing");
+  await updates(win, theme);
   await open(win, "appearance");
   expect(await evaluate<boolean>(win, `Boolean(${q(id("theme-light"))})`), "appearance section is empty");
   await dismissToasts(win);

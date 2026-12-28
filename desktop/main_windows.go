@@ -90,6 +90,7 @@ func run() error {
 		Dispatcher: dispatcher,
 		Vercel:     newVercel(),
 		Railway:    newRailway(),
+		Release:    newReleaseReader(),
 		Host:       h,
 		Settings:   settings,
 		Material:   func() appearance.Material { return material },

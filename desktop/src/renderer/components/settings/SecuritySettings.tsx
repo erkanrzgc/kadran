@@ -68,6 +68,7 @@ function StoredList() {
           label={t("security.stored")}
           value={on === false ? "off" : "on"}
           options={[{ value: "on", label: t("settings.console_on"), testId: "stored-on" }, { value: "off", label: t("settings.console_off"), testId: "stored-off" }]}
+          disabled={on === null || busy}
           onChange={(next) => void run(() => bridge.setFleetEnabled(next === "on"), next === "on" ? "security.stored_on" : "security.stored_off")}
         />
       </SetRow>

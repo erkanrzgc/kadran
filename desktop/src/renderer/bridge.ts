@@ -77,6 +77,9 @@ export interface KadranBridge {
   cancelVercel(seq: number): Promise<void>;
   readonly platform: string;
   version(): Promise<VersionPayload>;
+  /** Son yayınlanan sürümün etiketi; yalnız kullanıcı isteyince sorulur. */
+  latestRelease(): Promise<string>;
+  openRelease(): Promise<void>;
   status(target: string): Promise<StatusPayload>;
   /** Canlı kaynak kullanımı (K-166); biçim denetlenmiş anlık görüntü. */
   resources(target: string, includeApps: boolean): Promise<ResourceSnapshot>;
@@ -153,6 +156,8 @@ interface GoBridge {
   OpenVercel(name: string): Promise<void>;
   CancelVercel(seq: number): Promise<void>;
   Version(): Promise<unknown>;
+  LatestRelease(): Promise<string>;
+  OpenRelease(): Promise<void>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
   AuditList(target: string, afterSeq: number, limit: number): Promise<unknown>;
@@ -266,6 +271,8 @@ export const bridge: KadranBridge = {
   vercelRollback: (name, id) => call((go) => go.VercelRollback(name, id)).then(vc.installed),
   platform: platformOf(navigator.userAgent),
   version: () => call((go) => go.Version()),
+  latestRelease: () => call((go) => go.LatestRelease()),
+  openRelease: () => call((go) => go.OpenRelease()),
   status: (target) => call((go) => go.Status(target)),
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),
   auditList: (target, afterSeq = 0, limit = 50) => call((go) => go.AuditList(target, afterSeq, limit)),

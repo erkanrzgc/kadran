@@ -12,7 +12,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, press, q, screenshot, text, waitFor } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
@@ -21,16 +21,31 @@ import { recordClicks, unclicked } from "./button-inventory.ts";
 import { buttonsJourney } from "./buttons-journey.ts";
 import { databaseJourney } from "./databases-journey.ts";
 import { overviewJourney } from "./overview-journey.ts";
+import { searchJourney } from "./search-journey.ts";
 import { railwayJourney } from "./railway-journey.ts";
 import { vercelJourney } from "./vercel-journey.ts";
 import { consoleJourney } from "./console-journey.ts";
 
 /** CLI'ın ortak listeye yazmasının taklidi: sahte sunucunun dosyasına yazar. */
-function writeSharedServers(change: (servers: unknown[]) => unknown[]): void {
+/** Windows, o an okunan dosyanın üstüne taşımayı reddeder; gerçek araç da yeniden dener. */
+async function replaceFile(from: string, to: string): Promise<void> {
+  for (let left = 20; ; left--) {
+    try {
+      return renameSync(from, to);
+    } catch (err) {
+      if (left === 0) throw err;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  }
+}
+
+async function writeSharedServers(change: (servers: unknown[]) => unknown[]): Promise<void> {
   const file = process.env.KADRAN_FAKE_SERVERS_FILE;
   if (!file) throw new Error("KADRAN_FAKE_SERVERS_FILE is not set");
   const body = JSON.parse(readFileSync(file, "utf8")) as { version: number; servers: unknown[] };
-  writeFileSync(file, JSON.stringify({ ...body, servers: change(body.servers) }));
+  // Gerçek araç gibi: yanına yaz, üstüne taşı. Yerinde yazınca okuyan yarım dosya görebiliyordu.
+  writeFileSync(`${file}.new`, JSON.stringify({ ...body, servers: change(body.servers) }));
+  await replaceFile(`${file}.new`, file);
 }
 
 async function signInShot(win: Page, theme: string): Promise<void> {
@@ -182,10 +197,10 @@ async function fleetJourney(win: Page): Promise<void> {
   // Eski profil listesi açılışta ortak listeye taşındı (yukarıdaki kartlar onu
   // okudu); CLI'da eklenen sunucu pencere odağa gelince kart olarak çıkar,
   // silinen de kaybolur.
-  writeSharedServers((servers) => [...servers, { name: "from-cli", target: "fake@cli" }]);
+  await writeSharedServers((servers) => [...servers, { name: "from-cli", target: "fake@cli" }]);
   await evaluate(win, `window.dispatchEvent(new Event("focus"))`);
   await waitFor(win, card("fake@cli"), "server added from the CLI appears on focus");
-  writeSharedServers((servers) => servers.filter((s) => (s as { target: string }).target !== "fake@cli"));
+  await writeSharedServers((servers) => servers.filter((s) => (s as { target: string }).target !== "fake@cli"));
   await evaluate(win, `window.dispatchEvent(new Event("focus"))`);
   await waitFor(win, `!${card("fake@cli")}`, "server removed from the CLI disappears on focus");
 
@@ -255,7 +270,7 @@ async function fleetJourney(win: Page): Promise<void> {
 
   // İki kilitli hedef: bilinmeyen toplam, boş tablo ve taslağın korunması.
   let saved: unknown[] = [];
-  writeSharedServers((servers) => {
+  await writeSharedServers((servers) => {
     saved = servers;
     return servers.filter((s) => (s as { target: string }).target.startsWith("fake@totp"));
   });
@@ -280,7 +295,7 @@ async function fleetJourney(win: Page): Promise<void> {
     await waitFor(win, q('[data-testid="ops-failed"] [data-testid="login-fake@totp"]'), "audit retains login reason");
     await click(win, '[data-testid="rail-servers"]');
   } finally {
-    writeSharedServers(() => saved);
+    await writeSharedServers(() => saved);
     await evaluate(win, 'window.dispatchEvent(new Event("focus"))');
   }
   await waitFor(win, card("fake@flaky2"), "profiles restored");
@@ -700,6 +715,7 @@ export async function journey(win: Page): Promise<void> {
   expect(toast.includes("authorized_keys"), "toast text was cut");
   await dismissToasts(win);
   await buttonsJourney(win);
+  await searchJourney(win);
   const missed = await unclicked(win);
   expect(missed.length === 0, `buttons no step has pressed: ${missed.join(", ")}`);
 }

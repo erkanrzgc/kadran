@@ -64,6 +64,7 @@ async function serverPages(win: Page) {
 async function lists(win: Page) {
   await click(win, id("rail-alarms"));
   await waitFor(win, q(id("fleet-alarm-server")), "alarm rows");
+  await waitFor(win, `Math.abs(document.querySelector(".rail .nav-pill").getBoundingClientRect().top - ${q(id("rail-alarms"))}.getBoundingClientRect().top) < 1`, "the menu highlight settles on the open page");
   await click(win, id("fleet-alarm-server"));
   await waitFor(win, current("nav-alarms"), "an alarm opens the server's alarms");
   await click(win, id("rail-audit"));

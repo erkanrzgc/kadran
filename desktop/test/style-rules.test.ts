@@ -9,6 +9,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PROVIDERS } from "../src/renderer/lib/providers.ts";
+import { SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererDir = join(here, "..", "src", "renderer");
@@ -238,7 +239,7 @@ test("Taksimat logosunda altı harf, iki çizgisiz Λ ve onaylı aralıklar koru
 
 test("kenar çubuğunda kısayol ipucu ve kullanıcı adı yok; sürüm altta", async () => {
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
-  assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName|soon|search/);
+  assert.doesNotMatch(rail, /kbd|Ctrl|⌘|userName|soon/);
   assert.match(rail, /className="rail-foot"[\s\S]*Kadran[\s\S]*data-testid="rail-version"/);
   assert.doesNotMatch(rail.slice(rail.indexOf('className="rail-brand"'), rail.indexOf('<nav ')), /rail-version/);
 });
@@ -308,8 +309,8 @@ test("sağlayıcı simgesi rozetinde en az 4,5:1 okunur", async () => {
 test("ayarlar tek formda; her bölüm kendi dosyasında ve menüde", async () => {
   const s = await readFile(join(rendererDir, "screens/SettingsScreen.tsx"), "utf8");
   assert.match(s, /<form /);
-  const listed = [...s.matchAll(/\{ key: "(\w+)", icon:/g)].map((m) => m[1]);
-  assert.deepEqual(listed, ["appearance", "security", "connections", "servers", "console", "about"]);
+  assert.match(s, /SETTINGS_SECTIONS\.map\(/);
+  const listed = SETTINGS_SECTIONS.map(({ key }) => key);
   for (const key of listed) assert.match(s, new RegExp(`section === "${key}" \\? <\\w+Settings`), key);
   assert.doesNotMatch(s, /className="(panel|well)"/);
 });

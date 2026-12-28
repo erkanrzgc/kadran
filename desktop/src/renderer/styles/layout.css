@@ -7,6 +7,9 @@
 .rail-brand { height: 76px; flex: none; display: flex; align-items: flex-start; justify-content: center; padding: 48px 16px 0; min-width: 0; }
 .marka { width: auto; height: 13.5px; color: var(--brand-ink); }
 .rail-version { font-size: 12px; font-weight: 500; font-family: inherit; color: var(--fg-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Arama: menünün üstünde, alan gibi duran düğme. Pencereyi (Ctrl+K) açar. */
+.rail-search { flex: none; display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 8px 4px; padding: 0 8px 0 10px; font: inherit; color: var(--fg-faint); background: var(--flat); border: 1px solid var(--line-soft); border-radius: var(--radius); cursor: pointer; text-shadow: inherit; transition: color 110ms var(--ease-out), border-color 110ms var(--ease-out); }
+.rail-search:hover { color: var(--fg); border-color: var(--line); }
 .nav { display: flex; flex-direction: column; padding: 8px; gap: 4px; }
 .rail .nav { flex: 1 0 auto; }
 .rail .nav-item:last-child { margin-top: auto; }

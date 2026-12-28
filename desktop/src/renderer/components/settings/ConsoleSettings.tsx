@@ -20,6 +20,7 @@ export function ConsoleSettings() {
               { value: "off", label: t("settings.console_off"), testId: "console-admin-off" },
               { value: "on", label: t("settings.console_on"), testId: "console-admin-on" },
             ]}
+            disabled={consoleAdmin.admin === null || consoleAdmin.pending}
             onChange={(next) => consoleAdmin.set(next === "on")}
           />
         </SetRow>

@@ -61,8 +61,10 @@ export async function waitFor(win: Page, expr: string, label: string, timeoutMs 
 /**
  * Kullanıcı gibi tıklar: öğe görünür olmalı ve tıklama noktasında üstte o olmalı.
  * el.click() tek başına display:none düğmeye de, bildirimin altındakine de basardı.
+ * Kapalı düğmeye basılmaz: açılması beklenir, açılmazsa test düşer.
  */
 export async function click(win: Page, selector: string): Promise<void> {
+  await waitFor(win, `!${q(selector)}?.disabled`, `${selector} to be enabled`, 5_000);
   const result = await evaluate<string>(win, `(() => {
     const el = ${q(selector)};
     if (!el) return "not found";
@@ -99,7 +101,8 @@ export async function nextFrames(win: Page): Promise<void> {
 }
 
 export async function screenshot(win: Page, name: string): Promise<void> {
-  // A DOM update can precede its compositor frame.
+  // Geçişler bitsin (dönen simge gibi sonsuz olanlar beklenmez); çizim DOM'dan bir kare geride olabilir.
+  await evaluate(win, `Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => null))).then(() => true)`);
   await nextFrames(win);
   await win.screenshot(name);
 }

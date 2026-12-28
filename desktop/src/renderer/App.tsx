@@ -5,6 +5,7 @@ import { DatabasesScreen } from "./screens/DatabasesScreen.tsx";
 import { bridge, type Profile } from "./bridge.ts";
 import { ConsolePanel } from "./components/console/ConsolePanel.tsx";
 import { Rail, type FleetView } from "./components/Rail.tsx";
+import { SearchDialog } from "./components/SearchDialog.tsx";
 import { ServerDialog, type ServerDraft } from "./components/ServerDialog.tsx";
 import { ServerSubnav, type ServerView } from "./components/ServerSubnav.tsx";
 import { Tabs } from "./components/Tabs.tsx";
@@ -27,6 +28,7 @@ import { healthOf, healthReason } from "./lib/health.ts";
 import { createProfileStore } from "./lib/profile-store.ts";
 import type { Destination } from "./lib/overview.ts";
 import { PLATFORM_KEYS, isPlatform, type Platform } from "./lib/providers.ts";
+import { searchItems, type SearchTarget, type SettingsSection } from "./lib/search.ts";
 import type { VersionPayload } from "./lib/types.ts";
 import { AlarmsScreen } from "./screens/AlarmsScreen.tsx";
 import { AppsScreen } from "./screens/AppsScreen.tsx";
@@ -127,8 +129,10 @@ export function App() {
     setActive((current) => (current === target ? null : current));
   }, []);
 
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>("appearance");
   const navigate = useCallback((next: FleetView) => {
     setView(next);
+    setSettingsSection("appearance");
     setActive(null);
   }, []);
 
@@ -267,6 +271,18 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [toggleConsole]);
 
+  const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      // Açık bir onay ya da form kutusunun üstüne arama açılmaz.
+      setSearching((on) => !on && document.querySelector("dialog[open]") === null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const healthStale = server.state.stale || server.state.verifyStale;
   const health = healthOf(server.state.status, server.state.verify, healthStale);
   const reason = healthReason(server.state.status, server.state.verify, healthStale);
@@ -303,13 +319,27 @@ export function App() {
   const databases = [...inventory.servers.values()].reduce((sum, s) => sum + s.links.length, 0);
   const openApp = (key: string) => { setFocusApp(key); navigate("apps"); };
   const go = (to: Destination) => (to.to === "app" ? openApp(to.key) : to.to === "login" ? onLogin(to.name) : void openServer(to.target, to.view));
+  const openFound = (found: SearchTarget) => {
+    setSearching(false);
+    switch (found.to) {
+      case "app": return openApp(found.key);
+      case "server": return void openServer(found.target, found.view);
+      case "new_app": return newApp(found.target);
+      case "view": return navigate(found.view);
+      case "platform": return openPlatform(found.platform);
+      case "settings": navigate("settings"); return setSettingsSection(found.section);
+      case "add_server": return openDialog({ kind: "add" });
+      case "console": return toggleConsole();
+      case "theme": return updateAppearance({ theme: appearance.theme === "dark" ? "light" : "dark" });
+    }
+  };
   const ready = active !== null && server.state.target === active && server.state.status !== null;
 
   return (
     <InventoryContext.Provider value={inventory}>
     <div className="app" data-testid="app">
       <div className="shell">
-        <Rail view={shownView} serverOpen={active !== null} counts={{ apps: inventory.loading && inventory.rows.length === 0 ? null : inventory.rows.length, databases, domains: inventory.rows.filter((row) => row.domain).length, servers: profiles.length, alarms: alarmCount(cards) }} version={version} onNavigate={navigate} />
+        <Rail view={shownView} serverOpen={active !== null} counts={{ apps: inventory.loading && inventory.rows.length === 0 ? null : inventory.rows.length, databases, domains: inventory.rows.filter((row) => row.domain).length, servers: profiles.length, alarms: alarmCount(cards) }} version={version} onNavigate={navigate} onSearch={() => setSearching(true)} />
         <div className="main">
           <TopBar profiles={profiles} tabs={tabs} consoleOpen={consoleShown} onOpenServer={fleetActions.onOpen} onConsole={toggleConsole}>
             <Tabs tabs={tabs} active={active} profiles={profiles} cards={cards} onSelect={(target) => void openServer(target)} onClose={closeTab} platforms={platformTabs} activePlatform={active === null && isPlatform(view) ? view : null} onPlatform={openPlatform} onClosePlatform={closePlatform} />
@@ -339,7 +369,7 @@ export function App() {
               ) : view === "audit" ? (
                 <FleetAudit {...listProps} />
               ) : (
-                <SettingsScreen profiles={profiles} version={version} installed={installed} onRemoveProfile={(target) => void removeProfile(target)} onPlatform={openPlatform} onOpen={listProps.onOpen} onLogin={onLogin} />
+                <SettingsScreen section={settingsSection} onSection={setSettingsSection} profiles={profiles} version={version} cards={cards} installed={installed} onRemoveProfile={(target) => void removeProfile(target)} onPlatform={openPlatform} onOpen={listProps.onOpen} onLogin={onLogin} />
               )}
             </main>
           ) : (
@@ -370,6 +400,7 @@ export function App() {
           <ConsolePanel promptFocus={promptFocus} api={consoleApi} open={appearance.consoleOpen} height={appearance.consoleHeight} onToggle={toggleConsole} onHeight={(consoleHeight) => updateAppearance({ consoleHeight })} />
         </div>
       </div>
+      {searching ? <SearchDialog items={searchItems({ rows: inventory.rows, profiles, platforms: installedPlatforms, dark: appearance.theme === "dark", consoleOpen: consoleShown }, t)} onChoose={openFound} onClose={() => setSearching(false)} /> : null}
       {dialog ? <ServerDialog profile={dialog.kind === "edit" ? dialog.profile : null} pending={dialogPending} error={dialogError} onSubmit={(draft) => void submitDialog(draft)} onClose={() => setDialog(null)} installed={installed} onCheckPlatforms={checkPlatforms} onPlatform={openPlatform} /> : null}
     </div>
     </InventoryContext.Provider>

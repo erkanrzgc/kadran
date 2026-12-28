@@ -53,6 +53,7 @@ type Host interface {
 type Deps struct {
 	Vercel     VercelReader
 	Railway    RailwayClient
+	Release    ReleaseReader
 	Dispatcher Dispatcher
 	Host       Host
 	Settings   appearance.Store
@@ -75,6 +76,7 @@ type Bridge struct {
 	deps     Deps
 	sites    sitePage
 	services servicePage
+	release  releasePage
 
 	gateMu sync.Mutex
 	active map[string]bool

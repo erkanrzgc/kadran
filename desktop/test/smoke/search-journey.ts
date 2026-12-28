@@ -101,9 +101,9 @@ export async function searchJourney(win: Page): Promise<void> {
   await click(win, id("search-action:new_app:fake@test"));
   await waitFor(win, q(id("app-form")), "the form after the slow server");
   await click(win, id("app-form-cancel"));
-  await search(win, "add a server");
+  await search(win, "connect a machine");
   await press(win, "Enter");
-  await waitFor(win, q(id("server-dialog")), "Add a server opens its dialog");
+  await waitFor(win, q(id("server-dialog")), "Connect a machine opens its dialog");
   await press(win, "k", true);
   expect(!(await evaluate<boolean>(win, `Boolean(${isOpen})`)), "the search opened over a dialog");
   await click(win, id("server-cancel"));

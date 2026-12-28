@@ -16,12 +16,19 @@ function isBrand(icon: string): icon is keyof typeof BRANDS {
   return Object.hasOwn(BRANDS, icon);
 }
 
+/** Marka logosu; logosu olmayan ad çizgi simgeye düşer. Rengi yazıdan gelir. */
+export function BrandGlyph({ icon, size = 16 }: { icon: TileIcon | LineIconName; size?: number }) {
+  return isBrand(icon)
+    ? <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true" style={{ flex: "none" }}><path d={BRANDS[icon]} /></svg>
+    : <LineIcon name={icon} size={size} />;
+}
+
 /** Renkli karede marka logosu; logosu olmayan yerde çizgi simge. Adı yanında yazılıdır. */
 export function BrandTile({ icon, color, ink, size = "md" }: Props) {
   const { className, glyph } = SIZES[size];
   return (
     <span className={className} style={color ? { background: color, color: ink } : undefined} aria-hidden="true">
-      {isBrand(icon) ? <svg viewBox="0 0 24 24" width={glyph} height={glyph} fill="currentColor"><path d={BRANDS[icon]} /></svg> : <LineIcon name={icon} size={glyph} />}
+      <BrandGlyph icon={icon} size={glyph} />
     </span>
   );
 }

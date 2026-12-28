@@ -13746,3 +13746,24 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
 - **Masaüstünde düğme komutu konsola yazar.** Kod zaten orada sorulur; ayrı bir onay penceresi iki kez onaylatırdı.
 - Aynı gerçek kurulumda denendi: düz silme, TOTP kapalıyken `-live` ve yanlış kod siteyi açık bıraktı; doğru kodla rota, iki konteyner ve
   kayıtlar kalktı, denetim zinciri sağlam.
+
+## K-183 — Dolu Overview, yeni simgeler ve düz seçim ışığı (2026-12-28)
+
+Kullanıcı arayüzü boş ve sert buldu; ServerOS'un renklerini, dolu simgelerini ve seçim animasyonunu beğendi. ServerOS AGPL-3.0:
+yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
+
+- **Koyu tema hafif mor-lacivert.** Bütün griler aynı tona çekildi; cam kenar çubuğu ve cam çerçeve kaldı (koyuluk %20).
+  Ölçülen karşıtlık: soluk yazı 8,2, odak halkası 8,2, düğmedeki beyaz yazı en az 4,9, grafik renkleri en az 4,6.
+- **Simgeler Phosphor 2.1.1 (MIT).** Elle çizilen simgeler bırakıldı. `scripts/vendor-icons.mjs` sabit sürümü sha256 kilidiyle indirir ve
+  tek dosya üretir; çalışma zamanı bağımlılığı yok, lisans metni bildirim dosyasında. 36 çizimin yolu paketteki ile GitHub'daki
+  ana dalda birebir aynıydı. Yer ve konu dolu, eylem kalın çizgi. `>_` işareti Kadran'ın kendi çizimi olarak kaldı.
+- **Seçim kaymıyor.** Kabarık ve kayan gösterge (K-163) kalktı: seçili satırın zemini, yazısı ve simgesi 150 ms'de birlikte aydınlanır.
+  Sekme, ayar bölümü ve arama satırı aynı ışığı kullanır. Ölçüm yapan bileşen ve hesabı silindi.
+- **Overview gerçek veriyle dolu.** Altı karo, dikkat isteyenler, canlı trafik, bütün siteler tek tabloda, sunucular ve platformlar, son
+  dağıtımlar, son işlemler, sertifikalar, yedekler. Okunamayan değer "—" kalır, tahmin yazılmaz.
+- **Kart çift çerçeveli.** Başlık ve alt satır dışta, içerik kendi yüzeyinde. Şimdilik Overview, Servers ve sunucu menüsünde.
+- **Sunucu menüsü** sayıları, yükü (CPU, bellek, disk) ve künyeyi gösterir; GitHub satırında GitHub'ın kendi logosu var. Oturum yoksa
+  ölçerlerin yerinde giriş düğmesi durur.
+- **"Add server" yerine "Connect machine".**
+- Duman testinin bir koşusu CPU ölçerini beklerken düştü, aynı kod sonraki koşuda geçti. Neden kanıtlanmadı; üstü örtülen pencerede
+  yoklamalar durduğu için zaman aşımı iletisi artık pencerenin gizli olup olmadığını söyler.

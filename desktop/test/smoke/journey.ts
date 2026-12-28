@@ -95,23 +95,17 @@ async function signInShot(win: Page, theme: string): Promise<void> {
   await waitFor(win, q('[data-testid="screen-settings"]'), "settings after the sign-in card");
 }
 
-/**
- * Seçili satırın camı tek bir kayan gösterge (K-163, kullanıcının seçtiği 7):
- * görünür, cam dolgulu ve seçili satırın tam üstünde durmalı.
- */
-async function pillOnActive(win: Page, scope: string): Promise<void> {
-  const pill = q(`${scope} .nav-pill`);
-  const active = q(`${scope} .nav-item.is-active`);
+/** Menüde tek satır seçili ve yalnız onun zemini aydınlık (K-183). */
+async function activeRowLit(win: Page, scope: string): Promise<void> {
   await waitFor(
     win,
     `(() => {
-      const p = ${pill}, a = ${active};
-      if (!p || !a) return false;
-      const r = p.getBoundingClientRect(), s = a.getBoundingClientRect();
-      return getComputedStyle(p).opacity === "1" && getComputedStyle(p).backgroundImage.includes("linear-gradient")
-        && Math.abs(r.top - s.top) <= 1 && Math.abs(r.left - s.left) <= 1 && Math.abs(r.width - s.width) <= 1 && Math.abs(r.height - s.height) <= 1;
+      const rows = [...document.querySelectorAll(${JSON.stringify(`${scope} .nav-item`)})];
+      const on = rows.filter((row) => row.classList.contains("is-active"));
+      const lit = (row) => getComputedStyle(row).backgroundColor !== "rgba(0, 0, 0, 0)";
+      return on.length === 1 && lit(on[0]) && rows.every((row) => row === on[0] || row.matches(":hover") || !lit(row));
     })()`,
-    `${scope}: the glass pill does not sit on the selected row`,
+    `${scope}: not exactly one lit row, or it is not the selected one`,
   );
 }
 
@@ -167,7 +161,7 @@ async function themeJourney(win: Page): Promise<void> {
   await railwayJourney(win, "light");
   await win.resize(1280, 820);
   await click(win, '[data-testid="theme-dark"]');
-  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(10, 10, 10)" && ${sheet} === "rgb(20, 20, 20)"`, "dark: solid frame, dark panel");
+  await waitFor(win, `${root}.dataset.theme === "dark" && ${shell} === "rgb(13, 12, 19)" && ${sheet} === "rgb(21, 20, 29)"`, "dark: solid frame, dark panel");
   await waitFor(win, `getComputedStyle(document.documentElement).colorScheme === "dark"`, "native dark controls");
 
   await evaluate(win, `window.dispatchEvent(new Event("blur"))`);
@@ -218,7 +212,7 @@ async function fleetJourney(win: Page): Promise<void> {
   // Eski sunucu (yöntem yok): ölçer yok, bildirim de yok.
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="card-fake@noalarms"] [data-testid="meters"]')})`)), "old server shows meters");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="toast"]')})`)), "meter polling raised a toast");
-  await pillOnActive(win, ".rail");
+  await activeRowLit(win, ".rail");
   await noHorizontalOverflow(win, "servers");
   await screenshot(win, "servers-1280x820");
 
@@ -234,7 +228,7 @@ async function fleetJourney(win: Page): Promise<void> {
 
   await click(win, '[data-testid="rail-alarms"]');
   await waitFor(win, q('[data-testid="fleet-alarm-row"]'), "merged alarms");
-  await pillOnActive(win, ".rail");
+  await activeRowLit(win, ".rail");
   await waitFor(win, `${q('[data-testid="fleet-unread"]')}?.textContent.includes("noalarms")`, "server with unreadable alarms named");
   const badge = await text(win, '[data-testid="rail-alarms"] .nav-count');
   expect(Number(badge) >= 1, `alarm badge is not a count: ${badge}`);
@@ -424,7 +418,7 @@ async function githubJourney(win: Page): Promise<void> {
 async function managementJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-apps"]');
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application cards");
-  await pillOnActive(win, ".subnav");
+  await activeRowLit(win, ".subnav");
   await checkWordmark(win);
   const sheetFill = await evaluate<string>(win, `getComputedStyle(${q(".page-host > .stage")}).backgroundColor`);
   expect(sheetFill === "rgb(247, 248, 250)", `application cards are not on the opaque panel: ${sheetFill}`);

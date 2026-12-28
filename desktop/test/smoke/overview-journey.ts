@@ -23,12 +23,36 @@ async function home(win: Page) {
 async function links(win: Page) {
   for (const [button, screen] of [
     ["overview-apps", "fleet-apps"], ["overview-deployments", "deployments"], ["overview-alarms", "fleet-alarms"], ["overview-servers", "servers"],
+    ["overview-traffic", "traffic"], ["overview-domains", "domains"], ["overview-more-traffic", "traffic"], ["overview-more-apps", "fleet-apps"], ["overview-more-audit", "fleet-audit"],
     ["overview-more-servers", "servers"], ["overview-more-deployments", "deployments"], ["overview-more-domains", "domains"], ["overview-more-backups", "fleet-backups"],
   ] as const) {
     await home(win);
     await click(win, id(button));
     await page(win, screen);
   }
+}
+
+/** Site ve sunucu satırları kendi sayfasını açar; kilitli sunucu giriş ister. */
+async function rows(win: Page) {
+  await home(win);
+  await waitFor(win, `${q(id("overview-domains"))}?.textContent.includes("24 ms")`, "the median answer time");
+  // Sorunlu olan önce: tabloda hangi satır üstteyse o açılmalı.
+  const first = await evaluate<{ name: string; place: string }>(win, `({ ...${q(id("overview-site"))}.dataset })`);
+  await click(win, `${id("overview-site")} ${id("overview-site-open")}`);
+  await waitFor(win, `${q(id("sites-detail"))}?.dataset.name === ${JSON.stringify(first.name)} && ${q(id("sites-detail"))}.dataset.place === ${JSON.stringify(first.place)}`, "a site row opens its own application");
+  // Sunucu en son açık kalan sayfasıyla gelir; platformların sayfası tektir.
+  for (const [button, opened] of [
+    ["overview-open-fake@test", `${q(".server-who strong")}?.textContent === "fake"`], ["overview-open-vercel", q(".vc-grid")], ["overview-open-railway", q(id("screen-railway"))],
+  ] as const) {
+    await home(win);
+    await click(win, id(button));
+    await waitFor(win, opened, `${button} opens its page`);
+  }
+  await home(win);
+  await click(win, id("overview-login-fake@totp"));
+  await waitFor(win, `${q(id("console-input"))}?.value === "login"`, "sign in from the server list");
+  await fill(win, id("console-input"), "");
+  await click(win, id("console-close"));
 }
 
 async function overview(win: Page, theme: string) {
@@ -132,6 +156,7 @@ export async function overviewJourney(win: Page, theme: string) {
   try {
     await overview(win, theme);
     await links(win);
+    await rows(win);
     await deployments(win, theme);
     await domains(win, theme);
     await backups(win, theme);

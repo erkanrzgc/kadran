@@ -29,6 +29,8 @@ export function PlatformCard({ platform, sites, note, footer, onOpen }: Props) {
             <span className="sag-ad">{t("platform.card")}</span>
           </span>
         </span>
+      </button>
+      <div className="kart-ic">
         {rows.length === 0 ? <span className="kart-acik">{note}</span> : (
           <span className="kart-siteler">
             {rows.map((site, i) => (
@@ -41,7 +43,7 @@ export function PlatformCard({ platform, sites, note, footer, onOpen }: Props) {
             {more > 0 ? <span className="kart-site-durum">{t("platform.more", { count: more })}</span> : null}
           </span>
         )}
-      </button>
+      </div>
       <div className="kart-alt">
         <span>{footer}</span>
         {last === null ? null : <time dateTime={new Date(last).toISOString()} title={new Date(last).toLocaleString(language)}>{relativeTime(new Date(last).toISOString(), Date.now(), language)}</time>}

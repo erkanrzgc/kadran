@@ -53,7 +53,6 @@ FILES=(
     src/renderer/styles/base.css
     src/renderer/styles/controls.css
     src/renderer/lib/theme-switch.ts
-    src/renderer/lib/nav-slider.ts
     src/renderer/lib/fleet.ts
     src/renderer/lib/providers.ts
     src/renderer/lib/databases.ts
@@ -220,14 +219,12 @@ mutate_in src/renderer/lib/theme-switch.ts "renkler animasyonsuz hesaplanmadan s
     "s=s.replace('  settle();\n','',1)"
 mutate_in src/renderer/styles/base.css "geçiş sınıfı animasyonu kapatmıyor" \
     "s=s.replace(':root.theme-switching *::after { transition: none !important; }',':root.theme-switching *::after { }',1)"
-mutate_in src/renderer/styles/layout.css "seçili satırın camı ilk açılışta da kayıyor" \
-    "s=s.replace('.nav-pill { position: absolute; top: 0;','.nav-pill { transition: transform 190ms; position: absolute; top: 0;',1)"
-mutate_in src/renderer/styles/layout.css "satır kendi zeminini alıyor (gösterge ile iki zemin)" \
-    "s=s.replace('.nav-item:not(:disabled):hover { color: var(--fg); }','.nav-item:not(:disabled):hover { color: var(--fg); background: var(--flat); }',1)"
-mutate_in src/renderer/lib/nav-slider.ts "gösterge kabın kenarlığını düşmüyor (panelde 1 px kayık)" \
-    "s=s.replace('x: item.left - container.left - border.left + scroll.left,','x: item.left - container.left + scroll.left,',1)"
-mutate_in src/renderer/lib/nav-slider.ts "gösterge kaydırılmış kapta içerikle kaymıyor" \
-    "s=s.replace('y: item.top - container.top - border.top + scroll.top,','y: item.top - container.top - border.top,',1)"
+mutate_in src/renderer/styles/layout.css "açık sayfa menüde belli değil" \
+    "s=s.replace('.nav-item.is-active { color: var(--fg); background-color: var(--flat-on); }','.nav-item.is-active { color: var(--fg); }',1)"
+mutate_in src/renderer/styles/layout.css "seçili satır fare üstüne gelince sönüyor" \
+    "s=s.replace('.nav-item:not(:disabled):not(.is-active):hover { color','.nav-item:not(:disabled):hover { color',1)"
+mutate_in src/renderer/styles/layout.css "menü ışığı solmadan, bir anda değişiyor" \
+    "s=s.replace('transition: color var(--fade), background-color var(--fade);','',1)"
 mutate_in src/renderer/styles/controls.css "düğme basınca yine aşağı iniyor" \
     "s=s.replace('.btn:not(:disabled):active { filter: brightness(0.94); }','.btn:not(:disabled):active { transform: translateY(2px); }',1)"
 mutate_in src/renderer/styles/layout.css "KADRAN panelle hizasız (şerit yüksekliği kadar değil)" \
@@ -244,8 +241,6 @@ mutate_in src/renderer/lib/fleet.ts "denetim hatasının sebebi kayboluyor" \
     "s=s.replace('message: errorText(r.reason)','message: \"\"',1)"
 mutate_in src/renderer/lib/fleet.ts "listeye özel giriş hatası kayboluyor" \
     "s=s.replace('c.appsFailure : c.alarmsFailure','null : c.alarmsFailure',1)"
-mutate_in src/renderer/lib/nav-slider.ts "Ayarlardan çıkınca gösterge boşlukta kayıyor" \
-    "s=s.replace('from === \"settings\" || to === \"settings\"','to === \"settings\"',1)"
 
 mutate_in src/renderer/lib/fleet.ts "bozuk kurulum yeşil görünüyor" \
     "s=s.replace('state === \"unreachable\" || isBrokenInstall(data.status)','state === \"unreachable\"',1)"
@@ -696,7 +691,7 @@ mutate_in src/renderer/lib/applications.ts "biten okuma bekliyor sayılıyor" \
 mutate_in src/renderer/lib/applications.ts "alan adı değişen site eski sonucu gösteriyor" \
     "s=s.replace('return last?.domain === domain ?','return last ?',1)"
 mutate_in src/renderer/lib/applications.ts "saklanan satır canlı gibi yeşil" \
-    "s=s.replace('  if (row.locked || row.seen) return \"muted\";\\n','',1)"
+    "s=s.replace('? \"warn\" : \"muted\";','? \"warn\" : \"ok\";',1)"
 mutate_in src/renderer/lib/applications.ts "okunamayan satırın sitesi ölçülüyor" \
     "s=s.replace('!!app?.domain && (!current || !!fresh)','!!app?.domain',1)"
 mutate_in src/renderer/lib/applications.ts "canlı sürüm değişince eski geri alma onayı geçerli" \

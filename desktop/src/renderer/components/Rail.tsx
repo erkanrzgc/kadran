@@ -5,7 +5,6 @@ import type { VersionPayload } from "../lib/types.ts";
 import { BrandWordmark } from "./BrandWordmark.tsx";
 import { LineIcon } from "./LineIcon.tsx";
 import { NavButton } from "./NavButton.tsx";
-import { NavSlider } from "./NavSlider.tsx";
 
 export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "traffic" | "alarms" | "audit" | "settings";
 
@@ -35,7 +34,6 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
 
   return (
     <aside className="rail">
-      <NavSlider activeKey={onServers ? "servers" : (view ?? "")} />
       <div className="rail-brand">
         <BrandWordmark label={t("brand.logo")} />
       </div>

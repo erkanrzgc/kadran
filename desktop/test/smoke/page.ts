@@ -55,7 +55,9 @@ export async function waitFor(win: Page, expr: string, label: string, timeoutMs 
     if (await evaluate<boolean>(win, `Boolean(${expr})`)) return;
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`timed out waiting for ${label}`);
+  // Üstü tamamen örtülen pencere gizli sayılır ve yoklamalar durur; o düşüş ürünün hatası değildir.
+  const hidden = await evaluate<boolean>(win, "document.hidden");
+  throw new Error(`timed out waiting for ${label}${hidden ? " (the window is covered or minimized, so the page is paused)" : ""}`);
 }
 
 /**

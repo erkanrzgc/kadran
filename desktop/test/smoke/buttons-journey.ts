@@ -1,3 +1,4 @@
+import { BRANDS } from "../../src/renderer/lib/brands.ts";
 import { click, clickCalls, evaluate, expect, fill, id, openServer, pickProvider, prepared, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
 
 const current = (name: string) => `${q(id(name))}?.getAttribute("aria-current") === "page"`;
@@ -5,11 +6,29 @@ const checked = (name: string) => `${q(id(name))}?.getAttribute("aria-checked") 
 const flag = (win: Page, name: string, value: boolean) => evaluate(win, `void (window.${name} = ${value})`);
 const count = (win: Page, method: string) => evaluate<number>(win, `window.calls.filter((c) => c[0] === "${method}").length`);
 
+/** Pencere yeniden görünmüş gibi: filo o an okunur, bir dakikalık yoklama beklenmez. */
+const readAgain = `void document.dispatchEvent(new Event("visibilitychange"))`;
+
 /** Sunucunun kendi sayfaları: Refresh gerçekten yeniden okur, bağlantılar doğru yere gider. */
 async function serverPages(win: Page) {
   await withStubs(win, `{ AlarmsList: null, AppsList: null, AuditList: null, BackupsList: null, UpdateServer: null, AppCreate: null, CopyText: () => () => null,
+    Status: (real) => (...args) => { if (window.locked && args[0] === "fake@test") throw new Error("sign in first: kadran login fake"); return real(...args); },
     AppGet: (real) => (...args) => { if (window.failApp) throw new Error("lost the connection"); return real(...args); } }`, async () => {
     await openServer(win, "fake@test");
+    await waitFor(win, `/^Applications[1-9]/.test(${q(id("nav-apps"))}?.textContent) && ${q(id("nav-alarms"))}.textContent === "Alarms1"`, "counts in the server menu");
+    await waitFor(win, `${q(id("subnav-facts"))}?.textContent.includes("Version") && ${q(`${id("subnav-facts")} [data-meter="memory"][aria-valuenow]`)}`, "load and details under the server menu");
+    expect(await evaluate<boolean>(win, `${q(`${id("nav-github")} path`)}.getAttribute("d") === ${JSON.stringify(BRANDS.github)}`), "the GitHub page has no GitHub logo in the menu");
+    // Sayfa açıkken oturum bitti: ölçerlerin yerinde giriş düğmesi, girince ölçerler geri gelir.
+    await flag(win, "locked", true);
+    await evaluate(win, readAgain);
+    await waitFor(win, q(id("subnav-login")), "sign-in button when the session ends");
+    await click(win, id("subnav-login"));
+    await waitFor(win, `${q(id("console-input"))}?.value === "login"`, "sign in from the server menu");
+    await fill(win, id("console-input"), "");
+    await click(win, id("console-close"));
+    await flag(win, "locked", false);
+    await evaluate(win, readAgain);
+    await waitFor(win, q(id("subnav-facts")), "details after the sign-in");
     await click(win, id("nav-status"));
     await waitFor(win, `${q(id("server-edit"))}?.disabled === false`, "status page");
     await click(win, id("server-edit"));
@@ -64,7 +83,7 @@ async function serverPages(win: Page) {
 async function lists(win: Page) {
   await click(win, id("rail-alarms"));
   await waitFor(win, q(id("fleet-alarm-server")), "alarm rows");
-  await waitFor(win, `Math.abs(document.querySelector(".rail .nav-pill").getBoundingClientRect().top - ${q(id("rail-alarms"))}.getBoundingClientRect().top) < 1`, "the menu highlight settles on the open page");
+  await waitFor(win, `getComputedStyle(${q(id("rail-alarms"))}).backgroundColor !== getComputedStyle(${q(id("rail-audit"))}).backgroundColor`, "the open page is lit in the menu");
   await click(win, id("fleet-alarm-server"));
   await waitFor(win, current("nav-alarms"), "an alarm opens the server's alarms");
   await click(win, id("rail-audit"));

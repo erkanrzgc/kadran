@@ -98,6 +98,9 @@ test("an unreadable row and a failed last deployment keep separate states", () =
   assert.equal(api.tone({ ...built, last: built.live }, open), "ok");
   assert.equal(api.tone({ ...built, last: built.live }, { ...open, state: "responds", code: 401 }), "warn");
   assert.equal(api.tone({ ...built, locked: true }), "muted", "an ended sign-in says nothing about the site");
+  // Site bu bilgisayardan ölçülür: oturum bitmiş olsa da yanıtı günceldir.
+  assert.equal(api.tone({ ...built, locked: true }, { state: "open", durationMs: 9 }), "ok", "a signed-out server's site answered just now");
+  assert.equal(api.tone({ ...built, seen: "2026-12-27T12:00:00Z" }, { state: "responds", code: 404, durationMs: 9 }), "warn", "an unexpected answer is worth a look");
 });
 
 test("superseded and removed server replies are ignored independently", async () => {

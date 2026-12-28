@@ -399,7 +399,7 @@ export function App() {
           ) : (
             <ConsoleCommandContext.Provider value={runInConsole}>
             <div className="page-host">
-              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={showServerPage} />
+              <ServerSubnav view={serverView} target={active} profile={currentProfile} health={health} healthReason={reason} onNavigate={showServerPage} card={cards.find((c) => c.profile.target === active) ?? null} onLogin={onLogin} />
               <main className="stage">
                 {/* Bağlantı kurulmadan ekran veri istemez: bağlanamayan sunucuda tek bildirim çıksın. */}
                 {!ready ? (

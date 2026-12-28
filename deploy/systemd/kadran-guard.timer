@@ -1,0 +1,10 @@
+[Unit]
+Description=Kadran güvenlik durumunu 15 dakikada bir oku
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=15min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# kapsam: internal/guardstatus internal/statusfile internal/bootstrap/guardunit_test.go deploy/systemd/kadran-guard.timer
+# Derlenmeyen veya denetimi çalıştırılamayan mutant yakalanmış sayılmaz.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+oku=internal/guardstatus/status.go
+betik=deploy/guard/kadran-guard.sh
+birim=deploy/systemd/kadran-guard.service
+if ! go test -count=1 ./internal/guardstatus/ ||
+   ! go test -count=1 -run '^TestGuardUnits$' ./internal/bootstrap/ ||
+   ! bash scripts/check-guard-status.sh; then
+    echo "!! TABAN KIRMIZI: ölçüm yapılmadı"
+    exit 1
+fi
+
+mutate() (
+    hedef=$1
+    yedek=$(mktemp)
+    cp "$hedef" "$yedek"
+    restore() { cp "$yedek" "$hedef" && rm -f "$yedek"; }
+    trap restore EXIT
+    python - "$hedef" "$2" "$3" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+a, b = sys.argv[2:]
+s = p.read_text(encoding="utf-8")
+n = s.count(a)
+if n != 1 or a == b:
+    sys.exit(f"REPLACE {n} KEZ ESLESTI (1 olmali): {a!r}")
+p.write_text(s.replace(a, b), encoding="utf-8")
+PY
+    if [[ $hedef == "$betik" ]]; then
+        derle=(bash -n "$betik")
+        olc=(bash scripts/check-guard-status.sh)
+        hata='^HATA:'
+    else
+        paket=./internal/guardstatus/
+        filtre='.'
+        if [[ $hedef == "$birim" ]]; then
+            paket=./internal/bootstrap/
+            filtre='^TestGuardUnits$'
+        fi
+        derle=(go test -count=1 -run '^$' "$paket")
+        olc=(go test -count=1 -run "$filtre" "$paket")
+        hata='^--- FAIL: Test'
+    fi
+    if ! "${derle[@]}"; then
+        echo "!! MUTANT DERLENMİYOR: $4"
+        exit 1
+    fi
+    if sonuc=$("${olc[@]}" 2>&1); then
+        echo "  KIRMIZI OLMADI: $4"
+        exit 1
+    fi
+    if ! grep -q "$hata" <<< "$sonuc"; then
+        echo "!! Test hatası doğrulanamadı: $4"
+        exit 1
+    fi
+    echo "  yakalandı: $4"
+)
+
+mutate "$oku" 'checked < now.Add' 'checked <= now.Add' 'tam 40 dakika eski sayılıyor'
+mutate "$oku" 'return Status{Report: Stale}' 'return s' 'eski ölçüm gösteriliyor'
+mutate "$oku" 'int64(n) <= limit' 'true' 'gelecek zaman kabul ediliyor'
+mutate "$oku" 'int(n) <= prev.Number' 'int(n) < prev.Number' 'yinelenen port kabul ediliyor'
+mutate "$oku" 'ParseUint(num, 10, 16)' 'ParseUint(num, 10, 32)' 'port aralığı aşılıyor'
+mutate "$birim" 'IPAddressDeny=any' 'IPAddressDeny=localhost' 'dış ağ açılıyor'
+mutate "$betik" 'by (authenticating|invalid) user' 'by (invalid) user' 'var olan hesaba gelen deneme sayılmıyor'
+mutate "$betik" 'if (giris) delete d[k]; else d[k]=1' 'd[k]=1' 'başarılı giriş deneme sayılıyor'
+mutate "$betik" 'else d[k]=1' 'else d[NR]=1' 'aynı bağlantı iki kez sayılıyor'
+mutate "$betik" 'bozuk=1' 'bozuk=0' 'çalışmayan yasak gizleniyor'
+mutate "$betik" '$(NF-2)!="Restore" && ' '' 'geri yüklenen yasak yeni sayılıyor'
+mutate "$betik" 'now - zaman < 86400' 'now - zaman <= 86400' 'önbellek süresi aşılıyor'
+mutate "$betik" 'NR<=40' 'NR<=41' 'port sınırı aşılıyor'
+mutate "$betik" '|| ssh=-' '|| ssh=0' 'okunamayan günlük sıfır sayılıyor'

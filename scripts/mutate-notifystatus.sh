@@ -15,6 +15,7 @@ fi
 mutate() (
     hedef="$1"
     paket="./$(dirname "$hedef")/"
+    if [[ "$hedef" == internal/statusfile/* ]]; then paket=./internal/notifystatus/; fi
     # Sidecar'ın status JSON sözleşmesini CLI testi de kullanır.
     if [[ "$hedef" == internal/sidecar/dispatcher.go ]]; then paket=./internal/cli/; fi
     yedek=$(mktemp)
@@ -50,14 +51,14 @@ PY
 )
 
 oku=internal/notifystatus/status.go
-ac=internal/notifystatus/open_unix.go
+ac=internal/statusfile/open_unix.go
 mutate "$oku" 'result.Channels = nil' '' 'eski kanallar gösteriliyor'
 mutate "$oku" 'checked < now.Add' 'checked <= now.Add' 'tam beş dakika eski sayılıyor'
 mutate "$oku" 'int64(n) <= limit' 'true' 'gelecek zaman kabul ediliyor'
 mutate "$oku" '|| seen[name]' '' 'tekrarlı kanal kabul ediliyor'
 mutate "$oku" '!known || !valid' 'known && !valid' 'bilinmeyen durum kabul ediliyor'
-mutate "$ac" 'unix.O_NOFOLLOW|' '' 'simgesel bağ izleniyor'
-mutate "$ac" 'unix.O_NONBLOCK|' '' 'FIFO yazıcı bekliyor'
+mutate "$ac" 'syscall.O_NOFOLLOW|' '' 'simgesel bağ izleniyor'
+mutate "$ac" 'syscall.O_NONBLOCK|' '' 'FIFO yazıcı bekliyor'
 mutate internal/api/server.go 'notifystatus.Read(s.notifyStatusPath,' 'notifystatus.Read("",' 'durum yolu kayboluyor'
 mutate internal/cli/status.go 'row(name, text)' 'row(name + ch.GetName(), text)' 'kanal adı ham yazılıyor'
 mutate internal/sidecar/dispatcher.go 'delete(fields, "notify")' '' 'eski sunucuya notify ekleniyor'

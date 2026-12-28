@@ -23,7 +23,7 @@ VARSAYILAN=60
 # sonrakine.
 # Tahmin: dört mutate-desktop* betiği. O koşuda arayüz 1256, Go 1026 sn sürdü;
 # ikiye bölününce her yarı kendi tabanını koşuyor (45 sn eklendi).
-# mutate-notifychannels.sh ve mutate-notifystatus.sh da ilk CI ölçümüne kadar tahmin.
+# mutate-guard.sh, mutate-notifychannels.sh ve mutate-notifystatus.sh da ilk CI ölçümüne kadar tahmin.
 SURELER='
 scripts/mutate-alarm.sh 62
 scripts/mutate-anchor.sh 34
@@ -46,6 +46,7 @@ scripts/mutate-env.sh 46
 scripts/mutate-get-kadran.sh 5
 scripts/mutate-github.sh 110
 scripts/mutate-goc.sh 42
+scripts/mutate-guard.sh 60
 scripts/mutate-heal.sh 35
 scripts/mutate-install.sh 69
 scripts/mutate-kasa.sh 55

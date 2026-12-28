@@ -13727,7 +13727,8 @@ Kullanıcı isteği: sunucuya gelen trafik canlı görünsün, **ziyaretçilerin
   v0.24.0'dan yükseltildi, ikisinde de 28 denetim geçti ve beş servis çalışıyor. Yükseltme sırasında site iki ayrı yerden yoklandı:
   Hetzner 42 saniye sürdü, 341 istekten 1'i yanıtsız kaldı; GCP (e2-micro) 88 saniye sürdü, 267 istekten 2'si yanıtsız kaldı.
   Yeniden başlatma yapılmadı.
-- Ölçülmedi: e2-micro'da ek süre, gerçek ziyaretçi trafiği, Cloudflare arkasında bir site.
+- Hetzner'de Traffic sayfası canlı istek sayılarını gösterdi (28 Aralık, kullanıcının ekran görüntüsü). Ziyaretçi adresi henüz görülmedi.
+- Ölçülmedi: e2-micro'da ek süre, ziyaretçi adresleri, Cloudflare arkasında bir site.
 
 ## K-181 — Yayındaki uygulamayı silmek (2026-12-28)
 
@@ -13788,6 +13789,10 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
 - Masaüstünde Applications satırındaki işaret filo yoklamasından, ayrıntı ve geçmiş aynı `AppGet` yanıtından gelir.
   Eski sunucuda alan yoksa durum bilinmiyor olarak gösterilir. Düğmeler seçili sunucunun konsoluna komutu yazar.
   Kullanıcı çalıştırınca mevcut onay ve kod denetimleri uygulanır.
+- **Canlı (28 Aralık):** v0.27.0 yayında, sürüm koşusu 21/21, iki ayrı temiz derleme bayt bayt aynı. Hetzner 38, GCP 49 saniyede
+  v0.26.0'dan yükseldi; ikisinde 28 denetim yeşil, yeniden başlatma yok. İki yerden yoklama: GCP'de 263 istekte kayıp yok; Hetzner'de 332
+  istekten biri zaman aşımına uğradı (PC'den, kurulum bittikten 35 sn sonra; öbür yoklama o sırada yanıt aldı).
+- Ölçülmedi: canlı bir uygulamada otomatik dağıtım; şimdiye kadar yalnız deneme makinesinde koştu.
 
 ## K-183 — Dolu Overview, yeni simgeler ve düz seçim ışığı (2026-12-28)
 

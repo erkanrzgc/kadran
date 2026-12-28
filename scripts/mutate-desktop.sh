@@ -232,7 +232,7 @@ mutate_in src/renderer/styles/tokens.css "saydamlık kapalıyken çerçeve cam k
 mutate_in src/renderer/styles/layout.css "içerik paneli saydam (masaüstü içerikte görünüyor)" \
     "s=s.replace('.page-host > .stage { background: var(--sheet);','.page-host > .stage { background: transparent;',1)"
 mutate_in src/renderer/styles/layout.css "kapat düğmesi köşeden içeride (boşluk üst çubuğu da kapsıyor)" \
-    "s=s.replace('.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }','.main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 var(--frame-gap) var(--frame-gap) 0; }',1)"
+    "s=s.replace('.main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }','.main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 var(--frame-gap) var(--frame-gap) 0; }',1)"
 
 echo "== Tema geçişi =="
 mutate_in src/renderer/lib/theme-switch.ts "tema kaydı bekliyor (cam arayüzden geç döner)" \

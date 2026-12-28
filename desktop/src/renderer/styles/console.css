@@ -12,6 +12,8 @@
 /* Yalnız konum: saydamlık da değişse cam bulanıklığı düşer, yazılar üst üste biner. */
 @keyframes console-in { from { transform: translateY(12px); } }
 /* Kartın altında kalan son satırlar kaydırılıp görülebilir. */
+/* Klavyeyle geçilen ya da kaydırılan düğme panelin altında kalmaz. */
+.main > .stage, .page-host > .stage, .page-host > .subnav { scroll-padding-bottom: var(--console-space, 0px); }
 .main > .stage::after, .page-host > .stage::after { content: ""; flex: none; height: var(--console-space, 0px); margin-top: -24px; }
 @media (width >= 1050px) { .page-host > .subnav::after { content: ""; display: block; height: var(--console-space, 0px); } }
 

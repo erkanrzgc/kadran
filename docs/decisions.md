@@ -13812,7 +13812,8 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
   nedeni yazar. Sunucu yalnız en çok istek alan 50 uygulamayı bildirir: listede olmayan site 51. sıradaysa "—" kalır, 0 yazılmaz.
 - **Dağıtım karosu uygulama sayar, dağıtım değil.** Her uygulamanın yalnız son dağıtımı bilinir; bütün geçmişi okumak uygulama başına ayrı
   bir istektir ve açılış sayfasında küçük sunucuyu yorar. Tam liste Deployments sayfasında.
-- **Kart çift çerçeveli.** Başlık ve alt satır dışta, içerik kendi yüzeyinde. Şimdilik Overview, Servers ve sunucu menüsünde.
+- **Kart çift çerçeveli.** Başlık ve alt satır dışta, içerik kendi yüzeyinde. Overview, Servers ve sunucu menüsüyle başladı;
+  Vercel, Railway, Databases, Backups ve sunucunun Applications kartları aynı yapıya geçti. Açılan geçmiş ve günlük ikinci bir iç yüzeydir.
 - **Sunucu menüsü** sayıları, yükü (CPU, bellek, disk) ve künyeyi gösterir; GitHub satırında GitHub'ın kendi logosu var. Oturum yoksa
   ölçerlerin yerinde giriş düğmesi durur.
 - Kırmızı durum etiketi kendi zemininde 4,48, satırın üstüne gelince 4,03 karşıtlıktaydı; yazı rengine yaklaştırıldı, en az 4,86.

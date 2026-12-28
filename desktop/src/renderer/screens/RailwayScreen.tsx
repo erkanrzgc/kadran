@@ -96,9 +96,11 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
         <span className="sag-ad">{service.project} · {service.environment}</span>
       </div>
     </div>
-    {service.address && <button type="button" className="vc-address" title={service.address} onClick={open} data-testid="rw-address">{service.address}</button>}
-    {service.deployedAt > 0 ? <State state={service.stopped ? "STOPPED" : service.state} at={service.deployedAt} /> : <p className="meta">{t("rw.none")}</p>}
-    {failed && <p role="alert">{t("vc.openError")}</p>}
+    <div className="kart-ic">
+      {service.address && <button type="button" className="vc-address" title={service.address} onClick={open} data-testid="rw-address">{service.address}</button>}
+      {service.deployedAt > 0 ? <State state={service.stopped ? "STOPPED" : service.state} at={service.deployedAt} /> : <p className="meta">{t("rw.none")}</p>}
+      {failed && <p role="alert">{t("vc.openError")}</p>}
+    </div>
     <div className="kart-alt head-actions">
       <button type="button" className="btn btn-ghost" disabled={!service.address} onClick={open} data-testid="rw-open"><LineIcon name="external" />{t("vc.open")}</button>
       <button type="button" className="btn btn-ghost" data-testid="rw-history" aria-expanded={panel === "deployments"} onClick={() => toggle("deployments")}><LineIcon name="clock" />{t("vc.history")}</button>
@@ -106,8 +108,8 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
       <button type="button" className="btn btn-ghost" data-testid="rw-deploy" aria-disabled={busy} onClick={() => change(service, "deploy")}><LineIcon name="deploy" />{t(busy ? "vc.working" : "rw.deploy")}</button>
       {service.deployedAt > 0 && <button type="button" className="btn btn-ghost" data-testid="rw-restart" aria-disabled={busy} onClick={() => change(service, "restart")}><LineIcon name="refresh" />{t("rw.restart")}</button>}
     </div>
-    {panel === "deployments" && <Deployments id={service.key} />}
-    {panel === "logs" && <Logs id={service.key} />}
+    {panel === "deployments" && <div className="kart-ic is-ek"><Deployments id={service.key} /></div>}
+    {panel === "logs" && <div className="kart-ic is-ek"><Logs id={service.key} /></div>}
   </article>;
 }
 

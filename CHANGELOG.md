@@ -9,6 +9,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 - **A new desktop console (K-184).** It floats over the page instead of pushing it. Every command is its own block with its server,
   duration and result, and you can copy, fold or stop it. Commands are suggested as you type; typing alone never connects to a server.
+- Vercel, Railway, database, backup and application cards use the same two-layer look as the server cards.
 
 ## v0.27.0 — 2026-12-28
 

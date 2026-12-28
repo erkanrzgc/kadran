@@ -28,6 +28,7 @@ function ServerCard({ server, onOpen, onLogin, onDatabases }: { server: ServerBa
   const now = Date.now();
   const { profile, backups, keep, databases, missing, failure } = server;
   const view = providerView(profile.provider ?? "");
+  const hasDatabases = databases !== null && databases.length + missing.length > 0;
   return (
     <article className="kart backup-card" data-testid={`backups-${profile.target}`}>
       <div className="kart-bas">
@@ -37,21 +38,23 @@ function ServerCard({ server, onOpen, onLogin, onDatabases }: { server: ServerBa
           <span className="sag-ad">{backups ? t("backups.kept", { count: backups.length, keep }) : t(failure === "totp" ? "fleet.totp_required" : "fleet.unreachable")}</span>
         </span>
       </div>
-      {backups ? (
-        <div className="backup-group"><h3>{t("backups.control")}</h3>
-          {backups.length === 0 ? <p className="meta">{t("backups.never")}</p> : backups.slice(0, SHOWN).map((b) => <div className="backup-line" key={b.path} title={b.path}><LineIcon name="archive" size={14} /><When at={new Date(Number(b.taken_unix) * 1000).toISOString()} bytes={b.bytes} now={now} /></div>)}
-        </div>
-      ) : null}
-      {databases && databases.length + missing.length > 0 ? (
-        <div className="backup-group"><h3>{t("nav.databases")}</h3>
-          {databases.map((d) => <div className="backup-line" key={`${d.app}:${d.engine}`}><BrandTile icon={d.engine === "db" ? "postgresql" : "redis"} color={d.engine === "db" ? "var(--db-postgres)" : "var(--db-redis)"} size="xs" /><span className="ov-line-name">{d.app}</span><When at={d.at} bytes={d.bytes} now={now} /></div>)}
-          {missing.map((d) => <div className="backup-line" key={`${d.app}:${d.engine}`}><BrandTile icon={d.engine === "db" ? "postgresql" : "redis"} color={d.engine === "db" ? "var(--db-postgres)" : "var(--db-redis)"} size="xs" /><span className="ov-line-name">{d.app}</span><span className="is-warn">{t("backups.never")}</span></div>)}
-        </div>
-      ) : null}
+      {backups || hasDatabases ? <div className="kart-ic">
+        {backups ? (
+          <div className="backup-group"><h3>{t("backups.control")}</h3>
+            {backups.length === 0 ? <p className="meta">{t("backups.never")}</p> : backups.slice(0, SHOWN).map((b) => <div className="backup-line" key={b.path} title={b.path}><LineIcon name="archive" size={14} /><When at={new Date(Number(b.taken_unix) * 1000).toISOString()} bytes={b.bytes} now={now} /></div>)}
+          </div>
+        ) : null}
+        {hasDatabases ? (
+          <div className="backup-group"><h3>{t("nav.databases")}</h3>
+            {databases.map((d) => <div className="backup-line" key={`${d.app}:${d.engine}`}><BrandTile icon={d.engine === "db" ? "postgresql" : "redis"} color={d.engine === "db" ? "var(--db-postgres)" : "var(--db-redis)"} size="xs" /><span className="ov-line-name">{d.app}</span><When at={d.at} bytes={d.bytes} now={now} /></div>)}
+            {missing.map((d) => <div className="backup-line" key={`${d.app}:${d.engine}`}><BrandTile icon={d.engine === "db" ? "postgresql" : "redis"} color={d.engine === "db" ? "var(--db-postgres)" : "var(--db-redis)"} size="xs" /><span className="ov-line-name">{d.app}</span><span className="is-warn">{t("backups.never")}</span></div>)}
+          </div>
+        ) : null}
+      </div> : null}
       <div className="kart-alt head-actions">
         {failure === "totp" ? <button type="button" className="btn btn-ghost" onClick={() => onLogin(profile.name)} data-testid={`backups-login-${profile.target}`}><LineIcon name="lock" />{t("fleet.sign_in", { name: profile.name })}</button>
           : <button type="button" className="btn btn-ghost" disabled={failure !== null} onClick={() => onOpen(profile.target)} data-testid={`backups-open-${profile.target}`}><LineIcon name="archive" />{t("backups.open")}</button>}
-        {databases && databases.length + missing.length > 0 ? <button type="button" className="btn btn-ghost" onClick={onDatabases} data-testid={`backups-databases-${profile.target}`}><LineIcon name="database" />{t("nav.databases")}</button> : null}
+        {hasDatabases ? <button type="button" className="btn btn-ghost" onClick={onDatabases} data-testid={`backups-databases-${profile.target}`}><LineIcon name="database" />{t("nav.databases")}</button> : null}
       </div>
     </article>
   );

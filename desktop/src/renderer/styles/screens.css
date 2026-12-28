@@ -122,8 +122,8 @@
 .platform-steps { display: grid; gap: 12px; margin: 12px 0; padding-left: 20px; }
 .platform-steps .command-line { margin-top: 6px; }
 .db-card { overflow-wrap: anywhere; }
-.db-card .kart-bas { padding-right: 0; }
-.db-card .kart-alt { justify-content: flex-start; }
+.db-card > .kart-bas { padding-right: 0; }
+.db-card > .kart-alt, .backup-card > .kart-alt { justify-content: flex-start; }
 .db-warn { background: var(--warn); }
 .db-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 .db-more { position: relative; }
@@ -150,6 +150,9 @@
 .kart:has(> .kart-ic):hover { box-shadow: var(--card-shadow), 0 0 0 1px var(--line); }
 .kart-ic { display: grid; align-content: start; gap: 10px; flex: 1; min-width: 0; padding: 12px; font-size: 12px; background: var(--inner); border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--line-soft); }
 .kart-ic .kart-acik, .kart-ic .kart-siteler { margin-top: 0; }
+.kart-ic.is-ek { flex: none; }
+.kart-ic > p { margin: 0; }
+.kart:has(> .kart-ic) > .kart-bas { padding: 10px 10px 12px; }
 .kart:has(> .kart-ic) > .kart-main { width: 100%; margin: 0; padding: 10px 10px 12px; }
 .kart:has(> .kart-ic) > .kart-main::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-card); }
 .kart:has(> .kart-ic) > .kart-alt { padding: 9px 10px 7px; margin: 0; border: 0; }

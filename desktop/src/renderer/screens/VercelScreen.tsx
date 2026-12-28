@@ -84,20 +84,22 @@ function Card({ site, busy, change }: { site: Project } & Actions) {
         {site.address && <button className="vc-address" title={site.address} onClick={open} data-testid="vc-address">{site.address}</button>}
       </div>
     </div>
-    {site.production ? <Release row={site.production} /> : <p className="meta">{t("vc.none")}</p>}
-    {site.autoAssignCustomDomains === false && <div data-testid="vc-paused">
-      <p role="status"><span aria-hidden="true">⚠ </span>{t("vc.paused")}</p>
-      <button className="btn btn-ghost" data-testid="vc-promote" aria-disabled={busy}
-        onClick={() => change(site.name, "promote")}><LineIcon name="deploy" />{t("vc.promote")}</button>
-    </div>}
-    {failed && <p role="alert">{t("vc.openError")}</p>}
+    <div className="kart-ic">
+      {site.production ? <Release row={site.production} /> : <p className="meta">{t("vc.none")}</p>}
+      {site.autoAssignCustomDomains === false && <div data-testid="vc-paused">
+        <p role="status"><span aria-hidden="true">⚠ </span>{t("vc.paused")}</p>
+        <button className="btn btn-ghost" data-testid="vc-promote" aria-disabled={busy}
+          onClick={() => change(site.name, "promote")}><LineIcon name="deploy" />{t("vc.promote")}</button>
+      </div>}
+      {failed && <p role="alert">{t("vc.openError")}</p>}
+    </div>
     <div className="kart-alt head-actions">
       <button className="btn btn-ghost" disabled={!site.address} onClick={open} data-testid="vc-open"><LineIcon name="external" />{t("vc.open")}</button>
       <button className="btn btn-ghost" data-testid="vc-more" aria-expanded={expanded} onClick={() => toggle(!expanded)}><LineIcon name="clock" />{t("vc.history")}</button>
       {site.production && <button className="btn btn-ghost" data-testid="vc-redeploy" aria-disabled={busy}
         onClick={() => change(site.name, "redeploy")}><LineIcon name="refresh" />{t(busy ? "vc.working" : "vc.redeploy")}</button>}
     </div>
-    {expanded && <History name={site.name} busy={busy} change={change} />}
+    {expanded && <div className="kart-ic is-ek"><History name={site.name} busy={busy} change={change} /></div>}
   </article>;
 }
 

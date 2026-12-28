@@ -359,3 +359,22 @@ test("sunucu menüsü durum ve denetim adlarını kullanır", async () => {
 test("kart eylemlerine klavyeyle geçince halka beklemez", async () => {
   assert.match(await read("screens.css"), /\.kart:focus-within \.eylem \{[^}]*transition: none/);
 });
+
+test("K-183: kartların içeriği kendi yüzeyinde (çift çerçeve)", async () => {
+  let seen = 0;
+  for (const dir of ["components", "screens"]) {
+    for (const name of (await readdir(join(rendererDir, dir))).filter((n) => n.endsWith(".tsx"))) {
+      const source = await readFile(join(rendererDir, dir, name), "utf8");
+      // sites-detail bir sayfa bölümüdür, ızgaradaki kart değil.
+      for (const card of source.split(/<article className="kart(?! sites-detail)[ "]|className="resource-card"/).slice(1)) {
+        seen += 1;
+        assert.match(card.split(/<\/article>|<\/button> : null/)[0]!, /className="kart-ic"/, name);
+      }
+    }
+  }
+  assert.ok(seen >= 7, `yalnız ${seen} kart bulundu`);
+});
+
+test("K-184: odaklanan düğme yüzen konsolun altında kalmaz", async () => {
+  assert.match(await read("console.css"), /\.main > \.stage, \.page-host > \.stage, \.page-host > \.subnav \{ scroll-padding-bottom: var\(--console-space, 0px\)/);
+});

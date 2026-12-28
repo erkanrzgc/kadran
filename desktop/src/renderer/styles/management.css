@@ -1,11 +1,13 @@
 /* Uygulama, alarm, yedek ve onay ekranları. */
 .resource-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
-.resource-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; min-width: 0; color: var(--fg); text-align: left; cursor: pointer; font: inherit; border: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color 110ms var(--ease-out); text-shadow: inherit; }
+.resource-card { display: flex; flex-direction: column; padding: 4px; min-width: 0; color: var(--fg); text-align: left; cursor: pointer; font: inherit; border: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); transition: background-color 110ms var(--ease-out); text-shadow: inherit; }
 .resource-card:hover { background-color: var(--control); }
-.resource-card-top { display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
-.resource-card-title { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.resource-card .kart-ic { overflow-wrap: anywhere; color: var(--fg-dim); }
+.resource-card-top { padding: 10px 10px 12px; display: flex; gap: 10px; align-items: flex-start; min-width: 0; }
+/* Otomatik dağıtım etiketi olan ve olmayan kartların iç yüzeyi aynı hizada başlar. */
+.resource-card-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; min-height: 26px; font-weight: 600; overflow-wrap: anywhere; }
 .resource-card-domain { display: block; margin-top: 1px; font-size: 12px; color: var(--fg-faint); overflow-wrap: anywhere; }
-.resource-card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 10px; margin-top: auto; font-size: 12px; color: var(--fg-dim); border-top: 1px solid var(--line-soft); }
+.resource-card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 9px 10px 7px; font-size: 12px; color: var(--fg-dim); }
 .resource-empty { padding: 26px 8px; text-align: center; }
 .resource-empty h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
 .back-button { align-self: flex-start; }

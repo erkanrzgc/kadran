@@ -13780,9 +13780,11 @@ Canlı sürümü olan uygulama hiçbir yoldan silinemiyordu; denemelik bir uygul
   - Hız sınırında bekleme bitene dek yeni istek gitmedi. Başka depoyu gösteren ad dağıtılmadı ve alarm açtı; kapatıp açınca sürdü.
   - Elle dağıtım kilidi tutarken 80 saniyede hiç sorgu gitmedi; bu arada gelip geri alınan commit hiç dağıtılmadı.
   - Süre sınırı 75 saniyeye indirilmiş derlemeyle ölçüldü: hiç bitmeyen kaynak indirmesi `timed_out` ve alarmla kapandı, hemen ardından
-    elle dağıtım 43 saniyede bitti. İndiren git sürecinin iptalden sonra ne kadar yaşadığı ölçülmedi.
-  - `kill -9` ya da elektrik kesintisinde yarım kalan sürüm listede "building" kalır. Bu elle dağıtımda da böyledir ve bu kararla
-    değişmedi; yayını etkilemez.
+    elle dağıtım 43 saniyede bitti.
+  - Docker 29.1.3 iptal edilen derlemenin git sürecini öldürmüyor: takılan indirme, sunucu bağlantıyı bırakana dek 171 saniye yaşadı.
+    Bağlantı hâlâ asılıyken başlatılan yeni dağıtım 46 saniyede yayına girdi, yani kuyruğu tutmuyor. Bilinen kusur olarak kaldı.
+    Süren `RUN` adımı ise istemci kopunca 2 saniye içinde öldü.
+  - `kill -9` ile yarım kalan sürüm listede "building" kalır (otomatik ve elle dağıtımda ölçüldü). Yayını ve sonraki dağıtımı etkilemez.
 - Masaüstünde Applications satırındaki işaret filo yoklamasından, ayrıntı ve geçmiş aynı `AppGet` yanıtından gelir.
   Eski sunucuda alan yoksa durum bilinmiyor olarak gösterilir. Düğmeler seçili sunucunun konsoluna komutu yazar.
   Kullanıcı çalıştırınca mevcut onay ve kod denetimleri uygulanır.

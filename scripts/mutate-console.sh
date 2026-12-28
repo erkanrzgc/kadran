@@ -113,6 +113,9 @@ mutate desk desktop/internal/console/redact.go "-env=KEY=değer biçimi arıtıl
 mutate desk desktop/internal/console/redact.go "Redact -build-arg değerini arıtmıyor" \
     "s=s.replace('var maskedFlags = []string{\"env\", \"build-arg\"}','var maskedFlags = []string{\"env\"}',1)"
 
+mutate desk desktop/internal/console/redact.go "araya -s girince -env değeri geçmişte kalıyor" \
+    "s=s.replace('\t\t\tout[at[i]] = w\n','\t\t\t_ = at[i]\n',1)"
+
 mutate desk desktop/internal/console/redact.go "login/totp konumsal değeri arıtılmıyor" \
     "s=s.replace('\targs = maskSecretPositionals(args)\n','',1)"
 

@@ -23,7 +23,7 @@ func sanitize(t *testing.T, v any) Appearance {
 type m = map[string]any
 
 func TestDefaultsLightEnglish(t *testing.T) {
-	want := Appearance{Version: 2, Language: "en", Theme: "light", UIFont: Font{"", 400}, CodeFont: Font{"", 400}, ConsoleOpen: false, ConsoleHeight: 240, Notifications: true, VisitorIPs: true}
+	want := Appearance{Version: 2, Language: "en", Theme: "light", UIFont: Font{"", 400}, CodeFont: Font{"", 400}, ConsoleOpen: false, ConsoleHeight: 340, Notifications: true, VisitorIPs: true}
 	if Defaults() != want {
 		t.Fatalf("%+v", Defaults())
 	}
@@ -31,15 +31,15 @@ func TestDefaultsLightEnglish(t *testing.T) {
 
 func TestAppearanceConsoleDefaults(t *testing.T) {
 	d := Defaults()
-	if d.ConsoleOpen || d.ConsoleHeight != 240 {
+	if d.ConsoleOpen || d.ConsoleHeight != 340 {
 		t.Fatalf("%+v", d)
 	}
 	// Alanları olmayan sürüm-2 dosyası varsayılana döner, kalan ayarlar korunur.
 	got := sanitize(t, m{"version": 2, "theme": "dark"})
-	if got.ConsoleOpen || got.ConsoleHeight != 240 || got.Theme != "dark" {
+	if got.ConsoleOpen || got.ConsoleHeight != 340 || got.Theme != "dark" {
 		t.Errorf("%+v", got)
 	}
-	if got := sanitize(t, m{"version": 2, "consoleOpen": "yes", "consoleHeight": "tall"}); got.ConsoleOpen || got.ConsoleHeight != 240 {
+	if got := sanitize(t, m{"version": 2, "consoleOpen": "yes", "consoleHeight": "tall"}); got.ConsoleOpen || got.ConsoleHeight != 340 {
 		t.Errorf("metin değerler: %+v", got)
 	}
 	for raw, want := range map[any]bool{nil: true, true: true, false: false, "off": true} {
@@ -57,7 +57,7 @@ func TestAppearanceConsoleDefaults(t *testing.T) {
 }
 
 func TestAppearanceConsoleHeightClamped(t *testing.T) {
-	for in, want := range map[float64]int{50: 120, 99999: 4000, 120: 120, 4000: 4000, 300.5: 301, -5: 120} {
+	for in, want := range map[float64]int{50: 120, 99999: 4000, 120: 120, 4000: 4000, 300.5: 301, -5: 120, 239: 239, 240: 340, 241: 241} {
 		if got := sanitize(t, m{"version": 2, "consoleHeight": in}).ConsoleHeight; got != want {
 			t.Errorf("yükseklik %v → %d, beklenen %d", in, got, want)
 		}
@@ -128,7 +128,7 @@ func TestMaterialAndLook(t *testing.T) {
 	if l := Look("dark", Accent); l.Background != (RGBA{}) || l.Scheme != "dark" {
 		t.Errorf("%+v", l)
 	}
-	if l := Look("dark", None); l.Background != (RGBA{0x0d, 0x0c, 0x13, 0xff}) {
+	if l := Look("dark", None); l.Background != (RGBA{0x0a, 0x0a, 0x0a, 0xff}) {
 		t.Errorf("%+v", l)
 	}
 	if l := Look("light", None); l.Background != (RGBA{0xed, 0xed, 0xf0, 0xff}) {
@@ -179,7 +179,7 @@ func TestStoreMissingDamagedAndRoundTrip(t *testing.T) {
 		t.Fatalf("%+v", saved)
 	}
 	body, _ := os.ReadFile(filepath.Join(dir, FileName))
-	want := "{\n  \"version\": 2,\n  \"language\": \"tr\",\n  \"theme\": \"light\",\n  \"uiFont\": {\n    \"family\": \"<X>\",\n    \"weight\": 900\n  },\n  \"codeFont\": {\n    \"family\": \"\",\n    \"weight\": 400\n  },\n  \"consoleOpen\": false,\n  \"consoleHeight\": 240,\n  \"notifications\": true,\n  \"visitorIps\": true\n}\n"
+	want := "{\n  \"version\": 2,\n  \"language\": \"tr\",\n  \"theme\": \"light\",\n  \"uiFont\": {\n    \"family\": \"<X>\",\n    \"weight\": 900\n  },\n  \"codeFont\": {\n    \"family\": \"\",\n    \"weight\": 400\n  },\n  \"consoleOpen\": false,\n  \"consoleHeight\": 340,\n  \"notifications\": true,\n  \"visitorIps\": true\n}\n"
 	if string(body) != want {
 		t.Fatalf("dosya biçimi beklenenden farklı:\n%s", body)
 	}
@@ -231,5 +231,23 @@ func TestSolidFrameMatchesTokens(t *testing.T) {
 		if want := fmt.Sprintf("#%02x%02x%02x", bg.R, bg.G, bg.B); m == nil || m[1] != want {
 			t.Errorf("%s: tokens.css %v, Go %s", theme, m, want)
 		}
+	}
+}
+
+// 240 eski varsayılandı ve okurken yenisine çevriliyor; kullanıcının bugün seçtiği 240 çevrilmesin.
+func TestChosenOldDefaultHeightSurvives(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	saved, err := s.Save([]byte(`{"version":2,"consoleHeight":240}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Load(nil).ConsoleHeight; got != saved.ConsoleHeight || got < 240 || got > 241 {
+		t.Fatalf("kaydedilen %d, okunan %d", saved.ConsoleHeight, got)
+	}
+	if err := os.WriteFile(filepath.Join(s.Dir, FileName), []byte(`{"version":2,"consoleHeight":240}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Load(nil).ConsoleHeight; got != DefaultConsoleHeight {
+		t.Fatalf("eski dosyadaki 240: %d", got)
 	}
 }

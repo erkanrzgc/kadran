@@ -1,5 +1,5 @@
 /*
- * Tasarım belirteçleri (K-174, K-183). Koyu temanın grileri hafif mor-lacivert.
+ * Tasarım belirteçleri (K-174, K-183, K-186). Koyu temanın grileri nötr.
  * İki tema: açık (varsayılan) ve koyu. Cam her temada yalnız çerçevede: kenar
  * çubuğu, üst çubuk ve paneller arası; içerik opak panelde. Kararlar:
  * docs/decisions.md K-161, K-163.
@@ -19,12 +19,30 @@
   --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.4);
   --backdrop: rgba(0, 0, 0, 0.5);
 
-  /* Ana düğme: mavi-mor. Dolu mor yalnız burada. */
-  --accent-top: #6a59f0;
-  --accent-bottom: #5140cc;
+  /* Ana düğme: Coolify moru. Mor yalnız burada. */
+  --accent-top: #7317ff;
+  --accent-bottom: #5a12c7;
   --accent-fg: #ffffff;
 
-  --radius-card: 12px;
+  /* Sayfa çerçevesi: yan boşluk, parçalar arası, üst şerit. */
+  --page-x: 24px;
+  --page-gap: 14px;
+  --head-height: 52px;
+
+  /* Kadranın yüzü iki temada da koyu; yay soldan sağa açılır. */
+  --gauge-face: #0b0c0e;
+  --gauge-ink: #ededed;
+  --gauge-label: #9a9a9a;
+  --sky-from: #3b9cff;
+  --sky-to: #80bfff;
+  --green-from: #3ec46d;
+  --green-to: #82d9a0;
+  --teal-from: #14b8a6;
+  --teal-to: #99f6e4;
+  --amber-from: #f0943c;
+  --amber-to: #f5b980;
+
+  --radius-card: 14px;
   --radius: 10px;
   --radius-sm: 8px;
   --radius-xs: 4px;
@@ -45,47 +63,51 @@
   --text-shadow: none;
 
   /* Koyu: Windows camının hafif koyu tonu üstünde hafif örtü (kullanıcı seçti, K-163). */
-  --frame: rgb(20 18 30 / 20%);
-  --frame-solid: #0d0c13;
-  --sheet: #15141d;
+  --frame: rgb(22 22 24 / 20%);
+  --frame-solid: #0a0a0a;
+  --sheet: #141414;
   /* Çift çerçeveli kartın iç yüzeyi: kartla sayfa arasında bir ton. */
-  --inner: #17161f;
-  --sheet-edge: rgb(214 208 255 / 9%);
+  --inner: #1A1B1D;
+  --sheet-edge: rgb(255 255 255 / 8%);
   --sheet-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
 
-  --fg: #F1F0F7;
-  --fg-dim: #B5B3C4;
-  --icon: #8F8CA3;
-  --focus: #A9A4FF;
-  --control: #282636;
-  --hover: #302E40;
+  --fg: #F2F3F5;
+  --fg-dim: #B4BAC4;
+  --icon: #8E949E;
+  --focus: #99CEFF;
+  --control: #292B2F;
+  --hover: #303237;
   --brand-ink: oklch(96.12% 0 0);
   --fg-faint: var(--fg-dim);
-  --line: rgb(214 208 255 / 10%);
-  --line-soft: rgb(214 208 255 / 7%);
-  --flat: rgb(214 208 255 / 5%);
-  --flat-on: rgb(214 208 255 / 10%);
-  --menu: #211F2C;
+  --line: rgb(255 255 255 / 8%);
+  --line-soft: rgb(255 255 255 / 7%);
+  --flat: rgb(255 255 255 / 5%);
+  --flat-on: rgb(255 255 255 / 10%);
+  --menu: oklch(25.2% 0 0);
 
-  --card-bg: #1E1C28;
-  /* Derinlik: üstten ışık (iç çizgi) ve yumuşak gölge; kart, düğme ve seçili satır aynı dili konuşur. */
-  --card-shadow: inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px rgb(255 255 255 / 4%), 0 2px 4px rgb(0 0 0 / 22%), 0 10px 24px rgb(0 0 0 / 22%);
-  --raise: linear-gradient(180deg, #333144, #292737);
-  --raise-hover: linear-gradient(180deg, #3C394F, #312F41);
+  --card-bg: #202124;
+  /* Kart ince çizgiyle ayrılır; düğme üstten ışık ve kısa gölgeyle kabarır. */
+  --card-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 1px 2px rgb(0 0 0 / 40%);
+  --raise: linear-gradient(180deg, #34363B, #2A2C30);
+  --raise-hover: linear-gradient(180deg, #3C3F45, #313338);
   --raise-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 0 0 1px rgb(0 0 0 / 28%), 0 1px 3px rgb(0 0 0 / 32%);
-  --groove: #121119;
+  --groove: #17181A;
   --groove-shadow: inset 0 1px 3px rgb(0 0 0 / 40%), inset 0 0 0 1px rgb(255 255 255 / 4%);
   --tile-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 2px 6px rgb(0 0 0 / 30%);
   --thead: rgb(0 0 0 / 20%);
   --code-bg: rgb(0 0 0 / 45%);
-  /* Grafik serileri (K-166): doğrulayıcıdan geçti, #17161f zeminde. */
+  /* Yüzen konsol: cam kart ve içindeki komut blokları. */
+  --console-glass: rgb(28 29 32 / 82%);
+  --console-block: rgb(10 10 11 / 46%);
+  --console-shadow: inset 0 1px 0 rgb(255 255 255 / 8%), 0 0 0 1px rgb(255 255 255 / 9%), 0 24px 60px rgb(0 0 0 / 50%), 0 6px 18px rgb(0 0 0 / 35%);
+  /* Grafik serileri (K-166): doğrulayıcıdan geçti, #141414 zeminde. */
   --series-1: #3987e5;
   --series-2: #d95926;
 
   --ok: oklch(72.27% 0.192 149.58);
   --warn: oklch(88.13% 0.1507 91.7);
   --bad: oklch(66% 0.2 27.33);
-  --muted: oklch(66% 0.02 290);
+  --muted: oklch(65% 0 0);
 }
 
 :root[data-theme="light"] {
@@ -96,7 +118,7 @@
   /* Açık: buzlu beyazı Windows camının tonu veriyor, örtü yok (kullanıcı seçti, K-163). */
   --frame: rgb(244 244 247 / 0%);
   --frame-solid: #ededf0;
-  --sheet: #f7f8fa;
+  --sheet: #fbfcfd;
   --inner: #FFFFFF;
   --sheet-edge: rgb(0 0 0 / 8%);
   --sheet-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);
@@ -115,9 +137,9 @@
   --flat-on: rgb(0 0 0 / 8%);
   --menu: oklch(96% 0 0);
 
-  --card-bg: #FFFFFF;
-  /* Derinlik: üstten ışık (iç çizgi) ve yumuşak gölge; kart, düğme ve seçili satır aynı dili konuşur. */
-  --card-shadow: 0 0 0 1px rgb(20 30 50 / 6%), 0 1px 2px rgb(20 30 50 / 5%), 0 8px 20px rgb(20 30 50 / 6%);
+  --card-bg: #F1F3F6;
+  /* Kart ince çizgiyle ayrılır; düğme üstten ışık ve kısa gölgeyle kabarır. */
+  --card-shadow: 0 0 0 1px rgb(20 30 50 / 8%), 0 1px 2px rgb(20 30 50 / 5%);
   --raise: linear-gradient(180deg, #FFFFFF, #F3F5F8);
   --raise-hover: linear-gradient(180deg, #F7F9FB, #E8ECF1);
   --raise-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgb(20 30 50 / 10%), 0 1px 3px rgb(20 30 50 / 10%);
@@ -126,6 +148,9 @@
   --tile-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 2px 6px rgb(20 30 50 / 16%);
   --thead: rgb(0 0 0 / 2%);
   --code-bg: oklch(96% 0 0);
+  --console-glass: rgb(246 247 251 / 84%);
+  --console-block: rgb(255 255 255 / 78%);
+  --console-shadow: inset 0 1px 0 rgb(255 255 255 / 80%), 0 0 0 1px rgb(20 30 50 / 10%), 0 24px 60px rgb(20 30 50 / 22%), 0 6px 18px rgb(20 30 50 / 12%);
   /* Grafik serileri (K-166): doğrulayıcıdan geçti, #ffffff zeminde. */
   --series-1: #2a78d6;
   --series-2: #eb6834;

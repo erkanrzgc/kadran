@@ -42,7 +42,7 @@ async function rows(win: Page) {
   await waitFor(win, `${q(id("sites-detail"))}?.dataset.name === ${JSON.stringify(first.name)} && ${q(id("sites-detail"))}.dataset.place === ${JSON.stringify(first.place)}`, "a site row opens its own application");
   // Sunucu en son açık kalan sayfasıyla gelir; platformların sayfası tektir.
   for (const [button, opened] of [
-    ["overview-open-fake@test", `${q(".server-who strong")}?.textContent === "fake"`], ["overview-open-vercel", q(".vc-grid")], ["overview-open-railway", q(id("screen-railway"))],
+    ["overview-open-fake@test", `${q(".server-head .server-name")}?.textContent === "fake"`], ["overview-open-vercel", q(".vc-grid")], ["overview-open-railway", q(id("screen-railway"))],
   ] as const) {
     await home(win);
     await click(win, id(button));
@@ -62,7 +62,7 @@ async function overview(win: Page, theme: string) {
   await waitFor(win, `${q(id("overview-certificate"))}?.textContent.includes("60 days left")`, "certificate on the overview");
   await waitFor(win, `${q(id("overview-backup-fake@test"))}?.textContent.includes("KiB")`, "last backup on the overview");
   await waitFor(win, `${q(id("overview-backup-fake@totp"))}?.textContent.includes("sign-in required")`, "a locked server says why it has no backup");
-  await waitFor(win, `${count(".ov-section .dep-row")} === 6`, "recent deployments");
+  await waitFor(win, `${count(".panel .dep-row")} === 6`, "recent deployments");
   // Uzun liste kısa başlar; düğme hepsini açar, sonra yine kısaltır.
   const lines = `${q(id("overview-needs"))}.querySelectorAll(".dot").length`;
   expect(await evaluate<boolean>(win, `${lines} === 5`), "the attention list does not start short");

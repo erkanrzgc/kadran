@@ -12705,6 +12705,10 @@ bir sonrakine, son betikte adımın son satırına.
   tek başına 1556 sn (arayüz 751, Go 805). Tablo onu hâlâ 517 sanıyordu.
 - Betik ikiye bölündü: `mutate-desktop.sh` arayüzü, `mutate-desktop-go.sh` aynı dosyadaki Go mutantlarını ölçer. Mutant listesi tek yerde kaldı.
 - Parça sayısı sekiz, tablo o koşunun süreleriyle yenilendi (toplam 5951 sn). Beklenen en ağır parça 850 sn; ölçüm sonraki tam koşuda.
+- **28 Aralık: masaüstü betikleri ikişer yarı.** Sekiz parçada en uzun iş 22 dk sürdü, mutasyon dışındaki en uzun iş 9,6 dk (run 52343718616).
+  Bekleten tek betikti: arayüz 1256 sn, Go 1026 sn. `mutate-desktop.sh` ile `mutate-desktop-go.sh` tek sıradaki, `-even` betikleri çift
+  sıradaki mutantları ölçer; liste tek yerde kaldı. Kuru koşuda yarıların birleşimi 170 + 135 mutantın tamamı, ortağı yok. Süre tablosu
+  aynı koşudan yenilendi; dört masaüstü süresi ilk CI ölçümüne kadar tahmin.
 
 ## K-165 — Masaüstü Wails'e taşınıyor (2026-11-07)
 
@@ -13813,7 +13817,8 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
   nedeni yazar. Sunucu yalnız en çok istek alan 50 uygulamayı bildirir: listede olmayan site 51. sıradaysa "—" kalır, 0 yazılmaz.
 - **Dağıtım karosu uygulama sayar, dağıtım değil.** Her uygulamanın yalnız son dağıtımı bilinir; bütün geçmişi okumak uygulama başına ayrı
   bir istektir ve açılış sayfasında küçük sunucuyu yorar. Tam liste Deployments sayfasında.
-- **Kart çift çerçeveli.** Başlık ve alt satır dışta, içerik kendi yüzeyinde. Şimdilik Overview, Servers ve sunucu menüsünde.
+- **Kart çift çerçeveli.** Başlık ve alt satır dışta, içerik kendi yüzeyinde. Overview, Servers ve sunucu menüsüyle başladı;
+  Vercel, Railway, Databases, Backups ve sunucunun Applications kartları aynı yapıya geçti. Açılan geçmiş ve günlük ikinci bir iç yüzeydir.
 - **Sunucu menüsü** sayıları, yükü (CPU, bellek, disk) ve künyeyi gösterir; GitHub satırında GitHub'ın kendi logosu var. Oturum yoksa
   ölçerlerin yerinde giriş düğmesi durur.
 - Kırmızı durum etiketi kendi zemininde 4,48, satırın üstüne gelince 4,03 karşıtlıktaydı; yazı rengine yaklaştırıldı, en az 4,86.
@@ -13829,3 +13834,94 @@ yalnız görünüşü ölçüldü (renk, boşluk, süre), kodu alınmadı.
   yazıdan komut üretilmez. Kurulu sunucu için eski tek alan ikinci sekmede durur.
 - Duman testinin bir koşusu CPU ölçerini beklerken düştü, aynı kod sonraki koşuda geçti. Neden kanıtlanmadı; üstü örtülen pencerede
   yoklamalar durduğu için zaman aşımı iletisi artık pencerenin gizli olup olmadığını söyler.
+
+## K-184 — Yüzen konsol: komut blokları ve öneriler (2026-12-28)
+
+Kullanıcı `>_` düğmesini beğendi, açılan paneli beğenmedi. Davranış ve gizli değer kuralları K-169'daki gibi kaldı; değişen görünüş ve üç
+yeni düğme.
+
+- **Panel sayfanın üstünde yüzer, sayfayı itmez.** Sayfanın sonuna panelin yüksekliği kadar boşluk eklenir: altta kalan satırlar
+  kaydırılıp görülür. Bildirim panelin üstüne çıkar.
+- **Cam, K-163'ün bilinçli istisnası.** İçerik opak kalır; yalnız konsol kartı arkasını bulanık gösterir. Koyuluğu en az %80, saydamlık
+  istemeyen sistemde opak. Açılırken saydamlık değişmez, yalnız konum: denendi, solarken bulanıklık düşüp yazılar üst üste biniyordu.
+- **Her komut bir blok:** sunucunun logosu ve adı, arıtılmış komut, süre, sonuç (Done / Exit n / Stopped), kopyala, katla. Blok ayrı bir
+  kayıt değildir, tamponun yankı satırlarından türetilir; gizli kart yine ayrı durur. Son komut açık, altı satırdan uzun eskiler kapalı
+  gelir; kullanıcının seçimi kalır.
+- **Durdurulan komut hata sayılmaz.** Kullanıcının durdurduğu blok kırmızı değil "Stopped" yazar; sıfırla bittiyse "Done".
+- **Yazarken öneri yerelden gelir.** Go'ya sunucu adı boş gider: uygulama adı için ssh açan yol (`appNames`) böyle hiç çalışmaz. Her
+  tuşta ssh açmak hem yavaş olurdu hem düşen girişlerle fail2ban'i tetikleyebilirdi. Uygulama adlarını yalnız Tab ister. Komut bir kod
+  beklerken öneri sorulmaz: yazılan metin köprüye yalnız yanıt olarak gider.
+- **Kopya sınırı 1.024'ten 65.536 karaktere çıktı** (`guard.MaxCopy`). Daha uzun çıktının sonu, satır başından kopyalanır.
+- Varsayılan yükseklik 240'tan 340'a çıktı; kayıtta tam 240 duran değer hiç seçilmemiş sayılır. En küçük pencerede (520 px) panel 308'e
+  iner ki gizli kart üstüne sığsın.
+
+**İnceleme (Codex, 28 Aralık), düzeltilenler:**
+- `-env` ve `-build-arg` değerleri blok başlığında açık yazılıyordu (geçmişte zaten gizliydi). İlk düzeltme düzenli ifadeydi ve tırnaklı
+  bayrağı (`"-env"`) kaçırdı (ikinci inceleme). Şimdi arayüz satırı Go gibi böler (`consoleRedact.ts`); iki taraf aynı örnek dosyasını
+  koşar (`internal/console/testdata/redact.json`). Araya `-s` girince (`-env -s=sunucu TOKEN=…`) değer geçmişte de açık kalıyordu:
+  Normalize `-s`'yi sonradan söküyor (üçüncü inceleme; v0.27.0'da da vardı). Satır artık `-s`'li ve `-s`'siz iki kez okunur. Go'nun reddedeceği denetim karakterli satırın o karakterden sonrası hiç gösterilmez.
+- Gizlenecek bir değer yazılmışsa satır ne yazarken ne Tab'la öneri için gönderilir; bu satırda tamamlama çalışmaz.
+- Go yanıtı reddedince (görünmez karakter gibi) konsol komutu unutuyordu: yeniden yazılan kod yeni komut sanılır, geçmişe düşerdi. Artık
+  böyle bir yanıt gönderilmeden reddedilir, istem açık kalır; Go'nun reddettiği yanıtta da komut sürüyor sayılır.
+- Bitmiş komutun gecikmiş çıktısı yeni komutun bloğuna, dolayısıyla onun kopyasına giriyordu. Kendi bloğuna giriyor. Bloğun başlığı
+  5.000 satır sınırıyla düşmüşse gecikmiş çıktı atılır (bilinen sınır).
+- Başlığı 5.000 satır sınırıyla düşen blok katlanınca açacak düğmesi kalmıyordu; hep açık.
+- Satırın ortasında istenen Tab adayı satırın sonuna giriyordu; geç gelen yanıt değişmiş satıra ya da taşınmış imlece uygulanabiliyordu.
+- Gizli kart açıkken gelen bildirim kartın üstüne düşüyordu; kart açıkken bildirim konsolun içinde durur (duman testi ölçer).
+- Pencere arka plana geçince sağlayıcı listesi ve veritabanı menüsü kapanıyordu (duman testi tam o anda düştü; olay taklit edilip
+  doğrulandı). Artık yalnız odak gerçekten çıkınca kapanır.
+- Bugün seçilen 240 px kayıtta "hiç seçilmemiş" sayılıyordu; Save 241 yazar.
+
+## K-186 — Nötr renkler, yeni sayfa düzeni ve Reicon simgeleri (2026-12-28)
+
+Kullanıcı K-183'ün mor-lacivert tonunu beğenmedi ("eski rengine geri çevirelim"), ServerOS'un yerleşimini, düğmelerini ve seçim ışığını
+istedi: "onların tasarımı, bizim rengimiz, cam menü kalsın".
+
+**İzin.** ServerOS deposu AGPL-3.0. Kurucusu Dylan 28 Aralık 2026'da kullanıcıya e-postayla, telif hakkı kendisinde olan panel arayüz
+kodunu Apache-2.0 ile kullanma, değiştirme ve dağıtma izni verdi; ikinci e-postada adını anmanın gerekmediğini yazdı. İzin yalnız onun
+yazdığı satırları kapsar: başka katkıcıların dokunduğu dosyalar (`DashBreadcrumb`, `DashTab`, `DashTh`, `MachineShow`), sunucu kodu, ad,
+logo ve görseller alınmadı. `Gauge.tsx` onun `GaugeDial` bileşeninden uyarlandı; ölçüler (kart, sekme, düğme, tablo) onun
+bileşenlerinden, yazılan kod Kadran'ındır.
+
+**Kararlar:**
+- **Koyu tema yeniden nötr gri** (K-174'ün değerleri). Mor yalnız ana düğmede kalır. Grafik renkleri değişmedi. Açık temada
+  sayfa zemini #fbfcfd, kartın dış yüzeyi #F1F3F6 oldu: iki kat beyaz üstünde ayırt edilmiyordu.
+- **Seçilebilen her şey tek kurala bağlı:** menü, sekme, ayar bölümü, arama sonucu ve uygulama satırı zemini, yazıyı ve simgeyi birlikte
+  150 ms'de değiştirir (`--fade`). Önceden 110, 130 ve 150 ms karışıktı. Hiçbir şey kaymaz ve büyümez (kullanıcı, 6 Kasım).
+- **Yazı tipi aynı kaldı:** ikisi de Geist. Harf aralığı -0,01em oldu, eş aralıklı yazıda sıfır: sütunlar bozulmasın.
+- **Her sayfanın üstünde yapışkan şerit** (`PageHead`): solda simge ve yol, sağda sayfanın düğmeleri. Büyük başlıklar kalktı.
+- **Sunucunun ikinci sol menüsü kalktı** (`ServerSubnav`). Bölümler üstte simgeli sekme (`PageTabs`); açılış sayfasının sağında yük, bölümlere
+  geçiş ve künye (`ServerSide`). Uygulama açılınca aynı yerde uygulamanın kendi sekmeleri durur, sunucuya yoldan dönülür.
+- **Her bölüm aynı çift çerçeveli kart** (`Panel`): dış köşe 14 px, iç yüzey 10 px, aradaki boşluk 5 px. Denetimler 8 px. Ayarlar da bu kartta.
+- **CPU, bellek ve disk yuvarlak kadran** (`Gauge`). Kadranın yüzü iki temada da koyudur, sayının karşıtlığı değişmesin.
+- **Tablo başlıkları simgeli**, sütunlar ince çizgiyle ayrılır. 820 px'in altında başlık simgeleri gizlenir: 760 px'te uygulama tablosu
+  kutusundan 9 px taşıyordu (duman testi yakaladı).
+- **İki simge seti.** Sayfaların içi Reicon 1.2.7 (MIT, `@iconify-json/reicon`). Cam çerçeve (menü, arama, sekmeler) Phosphor'da kaldı:
+  kullanıcı "camdakiler kalsın" dedi. Sayfanın üst şeridi de menüdeki simgeyi taşır, aynı sayfa iki simgeyle görünmesin.
+  `scripts/vendor-icons.mjs` ikisini de SHA-256 ile doğrular; iki lisans metni de pakete girer.
+- **Sayfa kendi konum kabı** (`.stage { position: relative }`). Gizli erişilebilirlik metinleri sayfanın dışına taşıp pencereyi 18 px
+  kaydırılabilir yapıyordu; duman testi konsolun düğmesini bildirimin altında bulunca görüldü.
+- **Uygulama sayfasında sunucunun kötü sağlığı söylenir.** Kimlik satırı orada yok; ilk hâlinde kurcalama şüphesi de görünmüyordu (Codex).
+  Dar pencerede Servers ve Databases'in özeti de gizlenmez, ikinci satıra iner.
+- **Düğme basınca küçülmez.** ServerOS'ta küçülüyor; kullanıcının 6 Kasım kararı geçerli.
+
+## K-187 — CLI için paketler: Homebrew, ghcr.io, winget (2026-12-29)
+
+Kullanıcı depo sayfasında Packages ve Deployments bölümlerinin boş olduğunu, Mac için kurulum yolu bulunmadığını söyledi. CLI'nın darwin
+ikilileri v0.27.0 yayınında zaten var; eksik olan bilinen bir kurulum yoluydu.
+
+- **Hiçbir paket yeniden derlemez.** Üçü de yayındaki dosyaları kullanır ve `SHA256SUMS` ile doğrular: paketteki ikili yayındakiyle aynı
+  bayttır. Özeti olmayan, iki özetli ya da tutmayan dosya reddedilir (`scripts/check-packages.sh`, sahte bir yayınla, ağsız).
+- **Homebrew formülü bu depoda** (`Formula/kadran.rb`), ayrı bir tap deposu yok. Formülü `scripts/homebrew-formula.sh` yazar; her
+  yayından sonra yeniden üretilip main'e konur. Özetler dışında elle değiştirilirse denetim kırmızı olur; yanlış özeti brew kurarken reddeder.
+- **İmaj yalnız CLI'dır** (`packaging/cli-image`): Alpine, OpenSSH istemcisi, ikili ve lisanslar. Sunucu parçaları konmadı: onlar
+  systemd birimleriyle ayrıcalık ayırır, tek konteynere girince docker.sock ve geniş yetki isterdi.
+- **İmaj root ile koşmaz** (uid 1000). Denemesi ağsız, bütün yetenekleri düşürülmüş ve salt okunur koşar.
+- **`packages.yml` yayın çıkınca koşar**, elle de eski bir etiketle koşabilir. `packages: write` yalnız o işte; etiket kabuğa ortamdan
+  girer ve biçimi sınanır. `latest` yalnız en yeni yayında ilerler; koşular sıraya girer (`queue: max`),
+  en yeni sürüm okunamazsa iş kırmızı olur. `packages` ortamını kullandığı için Deployments bölümü de dolar.
+- **winget tanımları üretilir, gönderilmez.** Microsoft'un deposuna PR ve sözleşme kullanıcının hesabıyla olur.
+
+Ölçülen: v0.27.0'ın gerçek dosyalarıyla iki mimaride imaj derlendi ve `kadran v0.27.0` yazdı, yaklaşık 40 MB. `winget validate` iki
+tanımı da kabul etti; sonradan yalnız en düşük Windows sürümü değişti. `brew install`, `brew test` ve
+`brew audit` Linux'ta (Homebrew 4.6.20, konteyner) geçti. Ölçülmeyen: Mac'te kurulum, ghcr.io'ya gönderme.

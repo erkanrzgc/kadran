@@ -1,53 +1,87 @@
 /*
- * Konsol paneli (Kadran Konsolu). Yalnız var olan belirteçler: koyu ve açık
- * temada aynı kurallar. Panel opak (--sheet); cam yalnız çerçevede.
- * Yazı: kod yazı tipi (--font-mono, Geist Mono gömülü; JetBrains Mono gömülü
- * değil, Ayarlar'dan kurulu yazı tipi seçilirse o gelir). Vurgu buz mavisi:
- * --series-1 (iki temada da doğrulanmış mavi).
+ * Konsol (K-169, K-184): sayfanın üstünde yüzen cam kart. Cam yalnız kartın
+ * kendisi; altındaki sayfa bulanık görünür, yazılar --console-glass'ın koyuluğu
+ * sayesinde okunur kalır. Her komut kendi bloğunda. Yazı: --font-mono.
  */
 
 .console {
-  position: relative; flex: none; display: flex; flex-direction: column; min-height: 0; margin: 0 var(--frame-gap) var(--frame-gap) 0;
-  background: var(--sheet); border: 1px solid var(--sheet-edge); border-radius: var(--sheet-radius); box-shadow: var(--sheet-shadow);
+  position: absolute; z-index: 8; bottom: 20px; left: 12px; right: calc(var(--frame-gap) + 12px); max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; min-height: 0; padding: 0 6px 6px;
+  background: var(--console-glass); backdrop-filter: blur(28px) saturate(1.3); border-radius: var(--sheet-radius); box-shadow: var(--console-shadow);
+  animation: console-in 160ms var(--ease-out);
 }
+/* Yalnız konum: saydamlık da değişse cam bulanıklığı düşer, yazılar üst üste biner. */
+@keyframes console-in { from { transform: translateY(12px); } }
+/* Kartın altında kalan son satırlar kaydırılıp görülebilir. */
+/* Klavyeyle geçilen ya da kaydırılan düğme panelin altında kalmaz. */
+.main > .stage { scroll-padding-top: var(--head-height); scroll-padding-bottom: var(--console-space, 0px); }
+.main > .stage::after { content: ""; flex: none; height: var(--console-space, 0px); margin-top: calc(var(--page-gap) * -1); }
 
-/* Sürükleme tutamacı: üst kenarda, görünmez ama 8 px tutulur. */
-.console-grip { position: absolute; top: -4px; left: 0; right: 0; height: 8px; z-index: 2; cursor: ns-resize; touch-action: none; }
-.console-grip:hover, .console-grip:focus-visible { background: var(--flat-on); }
+/* Sürükleme tutamacı: üst kenarda 10 px tutulur, ortasında ince bir çizgi. */
+.console-grip { position: absolute; top: -3px; left: 24px; right: 24px; height: 10px; z-index: 2; cursor: ns-resize; touch-action: none; }
+.console-grip::after { content: ""; position: absolute; top: 6px; left: 50%; width: 36px; height: 3px; margin-left: -18px; border-radius: 999px; background: rgb(var(--ov) / 0.16); transition: background-color var(--fade); }
+.console-grip:hover::after, .console-grip:focus-visible::after { background: var(--focus); }
+:root .console-grip:focus-visible { outline: 0; box-shadow: none; }
 
-.console-head { display: flex; align-items: center; justify-content: space-between; height: 28px; flex: none; padding: 0 6px 0 12px; border-bottom: 1px solid var(--line-soft); color: var(--fg-dim); }
-.console-title { display: inline-flex; align-items: center; gap: 8px; }
+.console-head { display: flex; align-items: center; gap: 2px; height: 36px; flex: none; padding: 2px 4px 0 8px; color: var(--fg-dim); }
+.console-title { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; }
 
-.console-output {
-  flex: 1; min-height: 0; overflow: auto; padding: 8px 12px; background: var(--code-bg); border-radius: 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
-  font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); line-height: 1.5; user-select: text; cursor: text;
-}
-.console-line { min-height: 1.5em; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.console-output { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 8px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; user-select: text; cursor: text; }
+.console-block { flex: none; min-width: 0; background: var(--console-block); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line-soft); }
+.console-cmd { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 34px; padding: 3px 4px 3px 10px; }
+.console-on { flex: none; max-width: 30%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-dim); user-select: none; }
+.console-line { min-height: 1.55em; font-family: var(--font-mono); letter-spacing: 0; font-size: 12px; font-weight: var(--w-mono); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.console-line.is-echo { flex: 1; min-width: 0; font-size: 12.5px; }
 .console-line.is-err { color: var(--fg-dim); }
-.console-line.is-echo { color: var(--series-1); }
+.console-block[data-state="bad"] .is-err { color: var(--fg); }
 .console-line.is-note { color: var(--fg-faint); font-style: italic; }
-/* Bitiş işareti yalnız komutun yankı satırında; çıktı hiç boyanmaz. */
-.console-line.is-exit-ok::before, .console-line.is-exit-bad::before { content: "●"; margin-right: 6px; user-select: none; }
-.console-line.is-exit-ok::before { color: var(--ok); }
-.console-line.is-exit-bad::before, .console-line .console-exit { color: var(--bad); }
-/* Kopyada exit soneki yer almaz (R3). */
-.console-line .console-exit { user-select: none; }
+.console-lines { padding: 8px 12px 10px; border-top: 1px solid var(--line-soft); }
+.console-block[data-state="none"] > .console-lines { border-top: 0; }
 
-.console-prompt { display: flex; align-items: center; gap: 8px; height: 32px; flex: none; padding: 0 12px; border-top: 1px solid var(--line-soft); font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); }
-.console-ps { max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--series-1); white-space: nowrap; }
+/* Sonuç: nokta ve yazı; kopyaya girmez. */
+.console-result { display: inline-flex; align-items: center; gap: 10px; flex: none; font-size: 12px; user-select: none; }
+.console-took { color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+.console-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--fg-dim); }
+.console-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.console-block[data-state="ok"] .console-state { color: var(--ok); }
+.console-block[data-state="bad"] .console-state { color: var(--bad); }
+.console-block[data-state="running"] .console-state { color: var(--series-1); }
+.console-block[data-state="running"] .console-state::before { animation: console-pulse 1.2s ease-in-out infinite; }
+@keyframes console-pulse { 50% { opacity: 0.3; } }
+.console-acts { display: inline-flex; flex: none; }
+.console-act { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; color: var(--fg-faint); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; transition: color var(--fade), background-color var(--fade); }
+.console-act:hover { color: var(--fg); background: var(--flat-on); }
+.console-fold > svg { transition: transform var(--fade); }
+.console-fold[aria-expanded="false"] > svg { transform: rotate(-90deg); }
+
+.console-empty { margin: auto; padding: 12px; text-align: center; color: var(--fg-dim); }
+.console-empty > p { margin: 0 0 10px; }
+.console-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.console-suggest { display: flex; align-items: center; gap: 6px; flex: none; padding: 6px 6px 2px; overflow: hidden; }
+.console-chip { flex: none; height: 24px; padding: 0 10px; font-family: var(--font-mono); letter-spacing: 0; font-size: 12px; font-weight: var(--w-mono); color: var(--fg); background: var(--flat-on); border: 0; border-radius: 999px; cursor: pointer; transition: background-color var(--fade); }
+.console-chip:hover { background: rgb(var(--ov) / 0.18); }
+.console-tab { flex: none; margin-left: auto; padding: 0 6px; font-size: 12px; line-height: 18px; color: var(--fg-faint); border-radius: var(--radius-xs); box-shadow: 0 0 0 1px var(--line); }
+
+.console-prompt { display: flex; align-items: center; gap: 6px; height: 38px; flex: none; margin-top: 6px; padding: 0 12px; font-family: var(--font-mono); letter-spacing: 0; font-size: 12.5px; font-weight: var(--w-mono); background: var(--console-block); border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); transition: box-shadow var(--fade); }
+.console-ps { max-width: 45%; overflow: hidden; text-overflow: ellipsis; color: var(--fg-dim); white-space: nowrap; }
 .console-prompt.is-root .console-ps { color: var(--bad); }
-.console-input { flex: 1; min-width: 0; height: 100%; padding: 0 8px; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; text-shadow: inherit; caret-color: var(--fg); }
-/* Satıra ikinci bir çerçeve çizilmez; odağı üst çizgi gösterir, komut sürerken (imleç yokken) de. */
-.console-prompt:focus-within { border-top-color: var(--focus); }
+.console-input { flex: 1; min-width: 0; height: 100%; padding: 0 4px; font: inherit; color: var(--fg); background: transparent; border: 0; outline: 0; text-shadow: inherit; caret-color: var(--focus); }
+/* Odağı satırın kutusu gösterir, komut sürerken (imleç yokken) de; parlak çizgi yok. */
+.console-prompt:focus-within { box-shadow: 0 0 0 1px color-mix(in srgb, var(--focus) 55%, transparent), 0 0 0 4px color-mix(in srgb, var(--focus) 12%, transparent); }
 :root .console-input:focus-visible { outline: 0; box-shadow: none; }
 .console-input::placeholder { color: var(--fg-faint); }
 .console-input[readonly] { cursor: default; }
+
+@media (prefers-reduced-transparency: reduce) { .console { background: var(--menu); backdrop-filter: none; } }
+/* Dar pencerede sunucu adı komuta yer bırakır; simgesi kalır. */
+@media (width < 900px) { .console-on { display: none; } }
 
 /* Gizli çıktı kartı: panelin üstünde açılır; içerik seçilemez. */
 .console-card {
   position: absolute; right: 12px; bottom: calc(100% + 8px); z-index: 30; max-width: min(640px, calc(100vw - 48px)); max-height: 70vh; display: flex; flex-direction: column; gap: 10px; padding: 14px;
   background: var(--menu); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-modal); text-shadow: none;
 }
+/* Kart konsolun üstünde, bildirimin yerinde açılır: o sırada bildirim konsolun içine iner. */
+#root:has(.console-card) .toast { bottom: 70px; }
 .console-card-head { display: flex; flex-direction: column; gap: 2px; }
 .console-card-head span { font-size: 12px; color: var(--fg-faint); }
 .console-card-body {

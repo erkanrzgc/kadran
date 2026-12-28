@@ -16,7 +16,7 @@ export function AppTraffic({ target, app, onOpen }: { target: string; app: strin
   const s = traffic ? summary(traffic) : null;
   return (
     <section className="sites-traffic" data-testid="sites-traffic" data-state={state}>
-      <div className="ov-head">
+      <div className="sites-traffic-head">
         <h3 className="section-title">{t("traffic.last_minute")}</h3>
         <button type="button" className="btn btn-ghost" onClick={onOpen} data-testid="sites-traffic-open"><LineIcon name="activity" />{t("nav.traffic")}</button>
       </div>

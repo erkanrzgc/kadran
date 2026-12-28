@@ -153,8 +153,9 @@ async function serverActions(win: Page, theme: string) {
   await click(win, id("sites-settings"));
   await waitFor(win, `${q(id("app-tab-configuration"))}?.getAttribute("aria-current") === "page" && ${q(id("tab-fake@test"))}?.classList.contains("is-on")`, "Settings opens the settings of that application");
   expect((await evaluate<string>(win, "document.querySelector('main').textContent")).includes("hello"), "another application opened");
-  // İstek bir kez geçerli: aynı sayfa sonra listeyle açılır.
-  await click(win, id("nav-backups"));
+  // İstek bir kez geçerli: aynı sayfa sonra listeyle açılır. Uygulama açıkken bölümler yolun üstünde.
+  await click(win, id("crumb-server"));
+  await waitFor(win, `${q(id("nav-status"))}?.getAttribute("aria-current") === "page"`, "the path leads back to the server");
   await click(win, id("nav-apps"));
   await waitFor(win, `${q(id("app-card-hello"))} && !${q(id("app-tab-configuration"))}`, "the server's list on the next visit");
 }

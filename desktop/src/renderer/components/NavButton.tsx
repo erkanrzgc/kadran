@@ -1,9 +1,7 @@
-import type { TileIcon } from "../lib/providers.ts";
-import { BrandGlyph } from "./BrandTile.tsx";
-import type { LineIconName } from "./LineIcon.tsx";
+import { GlassIcon, type GlassIconName } from "./LineIcon.tsx";
 
 interface NavButtonProps {
-  icon: LineIconName | TileIcon;
+  icon: GlassIconName;
   label: string;
   active?: boolean;
   onClick: () => void;
@@ -24,7 +22,7 @@ export function NavButton({ icon, label, active = false, onClick, testId, count,
       title={label}
       onClick={onClick}
     >
-      <BrandGlyph icon={icon} />
+      <GlassIcon name={icon} />
       <span className="nav-label">{label}</span>
       {count !== undefined ? <span className={alert ? "nav-count is-alert" : "nav-count"}>{count}</span> : null}
     </button>

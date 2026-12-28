@@ -12,7 +12,7 @@ import (
 // Sınırlar (Electron'daki ipc-validate.ts ve server-list.ts ile aynı).
 const (
 	MaxTarget   = 500
-	MaxCopy     = 1024
+	MaxCopy     = 65536
 	MaxName     = 200
 	MaxProvider = 64
 	MaxTail     = 10000
@@ -111,10 +111,11 @@ func WindowAction(value string) (string, error) {
 	return "", errors.New("unknown window action")
 }
 
-// CopyText, panoya yazılacak kısa metin (parmak izi gibi).
+// CopyText, panoya yazılacak metin: parmak izi ya da bir komutun çıktısı
+// (consoleBlocks.ts COPY_MAX ile aynı sınır).
 func CopyText(value string) (string, error) {
 	if value == "" || utf16Len(value) > MaxCopy {
-		return "", errors.New("copy text must be 1-1024 characters")
+		return "", errors.New("copy text must be 1-65536 characters")
 	}
 	return value, nil
 }

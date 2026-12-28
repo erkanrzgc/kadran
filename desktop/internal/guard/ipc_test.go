@@ -95,11 +95,11 @@ func TestCopyTextBounds(t *testing.T) {
 		t.Errorf("geçerli metin: %v", err)
 	}
 	if _, err := CopyText(strings.Repeat("x", MaxCopy)); err != nil {
-		t.Errorf("1024 reddedildi: %v", err)
+		t.Errorf("sınırdaki metin reddedildi: %v", err)
 	}
 	for _, in := range []string{"", strings.Repeat("x", MaxCopy+1)} {
 		_, err := CopyText(in)
-		mustFail(t, err, "1-1024", "uzunluk")
+		mustFail(t, err, "1-65536", "uzunluk")
 	}
 }
 

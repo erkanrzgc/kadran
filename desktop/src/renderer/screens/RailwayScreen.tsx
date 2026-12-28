@@ -15,6 +15,7 @@ import { Operations } from "../lib/operations.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { failure, isBad, operationFailure, stateKey, type Service } from "../lib/railway.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 type Change = "deploy" | "restart";
 type Panel = "deployments" | "logs";
@@ -96,9 +97,11 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
         <span className="sag-ad">{service.project} · {service.environment}</span>
       </div>
     </div>
-    {service.address && <button type="button" className="vc-address" title={service.address} onClick={open} data-testid="rw-address">{service.address}</button>}
-    {service.deployedAt > 0 ? <State state={service.stopped ? "STOPPED" : service.state} at={service.deployedAt} /> : <p className="meta">{t("rw.none")}</p>}
-    {failed && <p role="alert">{t("vc.openError")}</p>}
+    <div className="kart-ic">
+      {service.address && <button type="button" className="vc-address" title={service.address} onClick={open} data-testid="rw-address">{service.address}</button>}
+      {service.deployedAt > 0 ? <State state={service.stopped ? "STOPPED" : service.state} at={service.deployedAt} /> : <p className="meta">{t("rw.none")}</p>}
+      {failed && <p role="alert">{t("vc.openError")}</p>}
+    </div>
     <div className="kart-alt head-actions">
       <button type="button" className="btn btn-ghost" disabled={!service.address} onClick={open} data-testid="rw-open"><LineIcon name="external" />{t("vc.open")}</button>
       <button type="button" className="btn btn-ghost" data-testid="rw-history" aria-expanded={panel === "deployments"} onClick={() => toggle("deployments")}><LineIcon name="clock" />{t("vc.history")}</button>
@@ -106,20 +109,21 @@ function Card({ service, busy }: { service: Service; busy: boolean }) {
       <button type="button" className="btn btn-ghost" data-testid="rw-deploy" aria-disabled={busy} onClick={() => change(service, "deploy")}><LineIcon name="deploy" />{t(busy ? "vc.working" : "rw.deploy")}</button>
       {service.deployedAt > 0 && <button type="button" className="btn btn-ghost" data-testid="rw-restart" aria-disabled={busy} onClick={() => change(service, "restart")}><LineIcon name="refresh" />{t("rw.restart")}</button>}
     </div>
-    {panel === "deployments" && <Deployments id={service.key} />}
-    {panel === "logs" && <Logs id={service.key} />}
+    {panel === "deployments" && <div className="kart-ic is-ek"><Deployments id={service.key} /></div>}
+    {panel === "logs" && <div className="kart-ic is-ek"><Logs id={service.key} /></div>}
   </article>;
 }
 
-export function RailwayScreen() {
+export function RailwayScreen({ onServers }: { onServers: () => void }) {
   const t = useT();
   const { data, error, loading, reload } = useInventory().railway;
   const { refresh, busy, notices, clearNotices } = useOperations(operations, reload);
   return <div className="screen" data-testid="screen-railway">
-    <header className="resource-head">
-      <div><h1 className="title">{PLATFORMS.railway.name}</h1><p className="meta">{t("rw.note")}</p></div>
-      <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="rw-refresh" />
-    </header>
+    <PageHead icon="railway" parents={[{ label: t("nav.servers"), onOpen: onServers, testId: "crumb-servers" }]} title={PLATFORMS.railway.name} note={t("rw.note")}>
+      <div className="head-actions">
+        <RefreshButton ref={refresh} onClick={() => { clearNotices(); void reload(); }} testId="rw-refresh" />
+      </div>
+    </PageHead>
     {notices.length > 0 && <Notices notices={notices} id="rw-result" />}
     {data?.incomplete && data.services.length > 0 && <p className="fleet-note" role="status">{t("rw.partial")}</p>}
     {error ? <Problem message={error} /> : <FleetResults id="railway" icon="layers" empty={data?.incomplete ? "rw.partial" : "rw.empty"}

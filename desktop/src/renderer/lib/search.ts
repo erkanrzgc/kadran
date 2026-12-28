@@ -1,6 +1,6 @@
 import type { Profile } from "../bridge.ts";
 import type { FleetView } from "../components/Rail.tsx";
-import type { ServerView } from "../components/ServerSubnav.tsx";
+import type { ServerView } from "../components/ServerPage.tsx";
 import type { LineIconName } from "../components/LineIcon.tsx";
 import type { Row } from "./applications.ts";
 import { PLATFORMS, providerView, type Platform, type TileIcon } from "./providers.ts";

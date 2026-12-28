@@ -1,6 +1,7 @@
 package console
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"regexp"
@@ -10,7 +11,7 @@ import (
 )
 
 func TestCodeCommandsMatchRenderer(t *testing.T) {
-	src, err := os.ReadFile("../../src/renderer/lib/consoleSession.ts")
+	src, err := os.ReadFile("../../src/renderer/lib/consoleRedact.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,14 +32,34 @@ func TestCodeCommandsMatchRenderer(t *testing.T) {
 }
 
 func TestUpdateValuesMatchRenderer(t *testing.T) {
-	src, err := os.ReadFile("../../src/renderer/lib/consoleSession.ts")
+	src, err := os.ReadFile("../../src/renderer/lib/consoleRedact.ts")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]*regexp.Regexp{"UPDATE_VALUE": updateValue, "COMMON_VALUE": commonValue} {
+	for name, want := range map[string]*regexp.Regexp{"UPDATE_VALUE": updateValue, "COMMON_VALUE": commonValue, "CODE_SHAPE": codeShape, "APP_NAME": appName} {
 		_, rest, _ := strings.Cut(string(src), "const "+name+" = /")
 		if got, _, _ := strings.Cut(rest, "/;"); got != want.String() {
 			t.Errorf("%s: Go=%s TS=%s", name, want, got)
+		}
+	}
+}
+
+// Aynı örnekleri test/console-redact.test.ts de koşar: blok başlığı ile geçmiş ayrışmasın.
+func TestRedactSharedCases(t *testing.T) {
+	raw, err := os.ReadFile("testdata/redact.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct{ Line, Want string }
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) < 20 {
+		t.Fatalf("%d örnek, %v", len(cases), err)
+	}
+	for _, c := range cases {
+		args, err := ParseLine(c.Line)
+		if err != nil {
+			t.Errorf("%q: %v", c.Line, err)
+		} else if got := Redact(args); got != c.Want {
+			t.Errorf("%q: got %q, want %q", c.Line, got, c.Want)
 		}
 	}
 }

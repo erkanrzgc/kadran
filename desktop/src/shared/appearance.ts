@@ -53,7 +53,7 @@ export function defaultAppearance(): Appearance {
     uiFont: { family: "", weight: 400 },
     codeFont: { family: "", weight: 400 },
     consoleOpen: false,
-    consoleHeight: 240,
+    consoleHeight: 340,
     notifications: true,
     visitorIps: true,
   };

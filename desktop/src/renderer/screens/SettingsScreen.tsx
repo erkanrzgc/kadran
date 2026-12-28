@@ -13,7 +13,8 @@ import type { FleetCard } from "../lib/fleet.ts";
 import type { Platform } from "../lib/providers.ts";
 import { SETTINGS_SECTIONS, type SettingsSection } from "../lib/search.ts";
 import type { VersionPayload } from "../lib/types.ts";
-import type { ServerView } from "../components/ServerSubnav.tsx";
+import type { ServerView } from "../components/ServerPage.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 
 interface Props {
   section: SettingsSection;
@@ -33,10 +34,7 @@ export function SettingsScreen({ section, onSection, profiles, version, cards, i
   const t = useT();
   return (
     <form className="screen settings" onSubmit={(event) => event.preventDefault()} data-testid="screen-settings">
-      <header className="stage-head">
-        <h1 className="title">{t("settings.title")}</h1>
-        <p className="meta">{t("settings.appearance_meta")}</p>
-      </header>
+      <PageHead icon="settings" title={t("settings.title")} note={t("settings.appearance_meta")} />
       <div className="settings-body">
         <nav className="settings-nav" aria-label={t("settings.title")}>
           {SETTINGS_SECTIONS.map(({ key, icon }) => (

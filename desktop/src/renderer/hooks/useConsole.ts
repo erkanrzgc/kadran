@@ -11,10 +11,12 @@ import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState }
 import { bridge } from "../bridge.ts";
 import { errorText } from "../lib/errors.ts";
 import { applyCompletion } from "../lib/consoleKeys.ts";
+import { hasSecret } from "../lib/consoleRedact.ts";
+import { choose as chooseWord } from "../lib/consoleSuggest.ts";
 import { createHistory, current, edit, loaded, move, prepared, retarget, type HistoryState, type Prepared } from "../lib/consoleHistory.ts";
 import {
-  addNote,
   answer,
+  answerFailed,
   applyEvent,
   begin,
   canRun,
@@ -26,8 +28,11 @@ import {
   promptServer,
   started,
   startFailed,
+  stopping,
+  validAnswer,
   type ConsoleSession,
 } from "../lib/consoleSession.ts";
+import { useSuggestions } from "./useSuggestions.ts";
 
 type Update = (s: ConsoleSession) => ConsoleSession;
 const apply = (s: ConsoleSession, update: Update): ConsoleSession => update(s);
@@ -52,7 +57,11 @@ export interface ConsoleApi {
   submitInput: (text: string) => void;
   cancel: () => void;
   clear: () => void;
-  complete: (cursor: number) => Promise<{ line: string; cursor: number } | null>;
+  /** `still` yanıt gelince imleç hâlâ yerinde mi diye sorar. */
+  complete: (cursor: number, still: () => boolean) => Promise<{ line: string; cursor: number } | null>;
+  suggestions: readonly string[];
+  /** Seçilen aday satıra girer; imlecin yeni yeri döner. */
+  choose: (word: string) => number;
   closeCard: () => void;
   /** Panel kapanırken: gizli kart kapanır, komut sürer. */
   setPanelOpen: (open: boolean) => void;
@@ -67,16 +76,18 @@ interface Options {
   onUse: (name: string) => void;
   /** "Gizli çıktı ayrı kartta gösterildi" satırı (çevrilmiş). */
   secretNote: string;
+  /** Gönderilmeden reddedilen yanıtın nedeni. */
+  answerNote: string;
   /** Çalışma bitti: satır, başladığı sunucu ve çıkış kodu. */
   onFinish?: (line: string, server: string, exit: number, database: boolean) => void;
 }
 
-export function useConsole({ server, target, onUse, secretNote, onFinish }: Options): ConsoleApi {
+export function useConsole({ server, target, onUse, secretNote, answerNote, onFinish }: Options): ConsoleApi {
   const [session, update] = useReducer(apply, undefined, initialSession);
   const [history, setHistory] = useState<HistoryState>(() => createHistory([]));
   const runInfo = useRef({ line: "", server: "", database: false });
-  const live = useRef({ session, server, target, onUse, secretNote, onFinish });
-  live.current = { session, server, target, onUse, secretNote, onFinish };
+  const live = useRef({ session, history, server, target, onUse, secretNote, answerNote, onFinish });
+  live.current = { session, history, server, target, onUse, secretNote, answerNote, onFinish };
   const busy = isBusy(session);
 
   // Olaylar consoleRun dönmeden önce de gelir: abonelik panelden bağımsız, hep açık.
@@ -88,7 +99,8 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
           if (event.name === "console:done" && isBusy(live.current.session)) {
             live.current.onFinish?.(runInfo.current.line, runInfo.current.server, event.data.exit, runInfo.current.database);
           }
-          update((s) => applyEvent(s, event, live.current.secretNote));
+          const at = Date.now();
+          update((s) => applyEvent(s, event, live.current.secretNote, at));
         }
       }),
     [],
@@ -114,6 +126,11 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     };
   }, [server, target, busy]);
 
+  const fail = useCallback((err: unknown) => {
+    const at = Date.now();
+    update((x) => startFailed(x, errorText(err), at));
+  }, []);
+
   const run = useCallback(() => {
     const { session: s, server: name, target: at } = live.current;
     const text = current(history);
@@ -123,44 +140,63 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     if (history.server !== name || history.target !== at) return;
     const fromDraft = history.cursor === history.entries.length;
     runInfo.current = { line: text, server: name, database: (fromDraft && history.prepared?.database) || false };
-    update((x) => begin(x, promptServer(x, name), text));
+    const startedAt = Date.now();
+    update((x) => begin(x, promptServer(x, name), text, startedAt));
     setHistory((h) => edit(h, ""));
     bridge.consoleRun(name, text).then(
       (id) => update((x) => started(x, id)),
-      (err: unknown) => update((x) => startFailed(x, errorText(err))),
+      (err: unknown) => fail(err),
     );
-  }, [history]);
+  }, [history, fail]);
 
   const submitInput = useCallback((text: string) => {
     const { run: id } = live.current.session;
     if (id === null) return;
+    if (!validAnswer(text)) {
+      update((s) => answerFailed(s, id, live.current.answerNote));
+      return;
+    }
     // Yanıt yankılanmaz ve saklanmaz: istem satırı yerinde biter, metin köprüye gider.
     update(answer);
-    bridge.consoleInput(id, text).catch((err: unknown) => update((x) => startFailed(x, errorText(err))));
+    bridge.consoleInput(id, text).catch((err: unknown) => update((s) => answerFailed(s, id, errorText(err))));
   }, []);
 
   const cancel = useCallback(() => {
     const { run: id } = live.current.session;
-    if (id !== null) void bridge.consoleCancel(id).catch(() => {});
+    if (id === null) return;
+    update(stopping);
+    void bridge.consoleCancel(id).catch(() => {});
   }, []);
 
+  const line = current(history);
+  const { list: suggestions, at: suggestedAt, pin } = useSuggestions({ open: session.panelOpen, line, busy, held: !busy && !canRun(session), awaitingInput: session.input }, server);
+
   const complete = useCallback(
-    async (cursor: number) => {
+    async (cursor: number, still: () => boolean) => {
       const text = current(history);
+      // Gizli değer yazılmış satır, Enter'a basılana kadar yerinde kalır.
+      if (hasSecret(text)) return null;
       let candidates: string[];
       try {
         candidates = await bridge.consoleComplete(live.current.server, text, cursor);
       } catch {
         return null;
       }
+      // Yanıt gelene kadar satır ya da imleç değiştiyse adaylar ona ait değil.
+      if (live.current.history !== history || !still()) return null;
       const done = applyCompletion(text, cursor, candidates);
-      if (done.candidates.length > 0) update((s) => addNote(s, done.candidates.join("  ")));
+      if (done.candidates.length > 0) pin(done.line, done.cursor, done.candidates);
       setHistory((h) => h === history ? edit(h, done.line) : h);
       return { line: done.line, cursor: done.cursor };
     },
-    [history],
+    [history, pin],
   );
 
+  const choose = useCallback((word: string) => {
+    const next = chooseWord(line, word, suggestedAt);
+    setHistory((h) => edit(h, next.line));
+    return next.cursor;
+  }, [line, suggestedAt]);
   const clear = useCallback(() => update(clearOutput), []);
   const dismissCard = useCallback(() => update(closeCard), []);
   const panelOpen = useCallback((open: boolean) => update((s) => setPanelOpen(s, open)), []);
@@ -173,7 +209,7 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     busy,
     held: !busy && !canRun(session),
     awaitingInput: session.input,
-    line: current(history),
+    line,
     draft: history.draft,
     prepared: history.prepared?.line,
     prepare: (line) => setHistory((h) => prepared(h, line)),
@@ -184,6 +220,8 @@ export function useConsole({ server, target, onUse, secretNote, onFinish }: Opti
     cancel,
     clear,
     complete,
+    suggestions,
+    choose,
     closeCard: dismissCard,
     setPanelOpen: panelOpen,
   };

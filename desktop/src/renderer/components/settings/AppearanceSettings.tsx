@@ -10,6 +10,7 @@ import { FontPicker } from "../FontPicker.tsx";
 import { Segmented } from "../Segmented.tsx";
 import { SetRow } from "../SetRow.tsx";
 import { LineIcon } from "../LineIcon.tsx";
+import { Panel } from "../Panel.tsx";
 
 /** Tema, dil ve yazı tipleri; hepsi bu bilgisayarda kalır. */
 export function AppearanceSettings() {
@@ -20,9 +21,7 @@ export function AppearanceSettings() {
   const uiFaces = families.get(a.uiFont.family) ?? [];
   const codeFaces = families.get(a.codeFont.family) ?? [];
   return (
-    <section>
-      <h2 className="section-title">{t("settings.appearance")}</h2>
-      <div className="set-card">
+    <Panel icon="palette" title={t("settings.appearance")}>
         <SetRow title={t("settings.theme")} hint={t(glassAvailable ? "settings.theme_hint" : "settings.theme_hint_no_glass")}>
           <Segmented
             label={t("settings.theme")}
@@ -75,7 +74,6 @@ export function AppearanceSettings() {
         <SetRow title={t("settings.reset_group")} hint={t("settings.reset_hint")}>
           <button type="button" className="btn btn-ghost" onClick={reset} data-testid="reset"><LineIcon name="rollback" />{t("settings.reset")}</button>
         </SetRow>
-      </div>
-    </section>
+    </Panel>
   );
 }

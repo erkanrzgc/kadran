@@ -42,11 +42,11 @@ function protoEnum(proto: string, name: string): string[] {
   return [...body.matchAll(/^\s*([A-Z0-9_]+)\s*=/gm)].map((m) => m[1]!);
 }
 
-/** AppsScreen'deki sekme dizisi: `(["a", "b"] as const).map((name) => … apps.tab_${name}`. */
+/** AppsScreen'deki sekmeler: `DETAIL_TABS`ın adları, `apps.tab_${name}`. */
 function appTabs(src: string): string[] {
-  const list = src.match(/\(\[([^\]]+)\] as const\)\.map\(\(name\)/)?.[1];
-  assert.ok(list, "AppsScreen: sekme dizisi bulunamadı");
-  return [...list.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]!);
+  const list = /const DETAIL_TABS[^=]*= \[([\s\S]*?)\];/.exec(src)?.[1];
+  assert.ok(list, "AppsScreen: DETAIL_TABS bulunamadı");
+  return [...list.matchAll(/name: "([^"]+)"/g)].map((m) => m[1]!);
 }
 
 test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+tr'de var", async () => {

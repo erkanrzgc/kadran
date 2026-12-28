@@ -21,7 +21,7 @@ interface Props {
   onRun: () => void;
   onAnswer: (text: string) => void;
   onHistory: (direction: "up" | "down") => void;
-  onComplete: (cursor: number) => Promise<{ line: string; cursor: number } | null>;
+  onComplete: (cursor: number, still: () => boolean) => Promise<{ line: string; cursor: number } | null>;
   onCancel: () => void;
   onClear: () => void;
 }
@@ -45,7 +45,8 @@ export const ConsolePrompt = forwardRef<HTMLInputElement, Props>(function Consol
   }, [answering]);
 
   const complete = (input: HTMLInputElement) => {
-    void p.onComplete(input.selectionStart ?? p.line.length).then((next) => {
+    const cursor = input.selectionStart ?? p.line.length;
+    void p.onComplete(cursor, () => input.selectionStart === cursor).then((next) => {
       if (next) requestAnimationFrame(() => input.setSelectionRange(next.cursor, next.cursor));
     });
   };

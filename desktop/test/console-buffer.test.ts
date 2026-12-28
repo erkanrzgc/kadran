@@ -77,14 +77,14 @@ function echoRun() {
 
 test("finish marks the command line, not output", () => {
   const { b, echoId } = echoRun();
-  const done = finish(b, echoId, 0);
+  const done = finish(b, echoId, 0, 0);
   assert.equal(done.lines[0]!.exit, 0);
   assert.deepEqual(done.lines.slice(1).map((l) => l.exit), [null, null, null]);
 });
 
 test("failed run adds exit suffix", () => {
   const { b, echoId } = echoRun();
-  const done = finish(b, echoId, 2);
+  const done = finish(b, echoId, 2, 0);
   assert.equal(done.lines[0]!.exit, 2);
   assert.equal(done.lines[0]!.text, "hetzner › app list");
   assert.deepEqual(done.lines.slice(1).map((l) => l.exit), [null, null, null]);
@@ -92,14 +92,14 @@ test("failed run adds exit suffix", () => {
 
 test("finish closes the open last line without colouring it", () => {
   const { b, echoId } = echoRun();
-  const done = finish(append(b, "out", "istem: "), echoId, 0);
+  const done = finish(append(b, "out", "istem: "), echoId, 0, 0);
   assert.equal(done.lines.at(-1)!.open, false);
   assert.equal(done.lines.at(-1)!.exit, null);
 });
 
 test("late output after done stays plain", () => {
   const { b, echoId } = echoRun();
-  const late = append(finish(b, echoId, 0), "out", "late\n");
+  const late = append(finish(b, echoId, 0, 0), "out", "late\n");
   assert.equal(late.lines.at(-1)!.text, "late");
   assert.equal(late.lines.at(-1)!.exit, null);
 });
@@ -109,9 +109,9 @@ test("echo line dropped by the 5000 cap", () => {
   let big = b;
   for (let i = 0; i < MAX_LINES; i++) big = append(big, "out", `x${i}\n`);
   assert.equal(big.lines.some((l) => l.id === echoId), false);
-  const done = finish(big, echoId, 1);
+  const done = finish(big, echoId, 1, 0);
   assert.deepEqual(done.lines.map((l) => l.exit), big.lines.map((l) => l.exit));
-  assert.deepEqual(finish(emptyBuffer(), 0, 0).lines, []);
+  assert.deepEqual(finish(emptyBuffer(), 0, 0, 0).lines, []);
 });
 
 test("consoleBuffer endLine closes the open prompt line without adding text", () => {
@@ -127,7 +127,7 @@ test("consoleBuffer never mutates the previous state", () => {
   const before = append(emptyBuffer(), "out", "bir\nyari");
   const snapshot = JSON.stringify(before);
   append(before, "out", "m\nuc\n");
-  finish(before, 1);
+  finish(before, 1, 0, 0);
   endLine(before);
   assert.equal(JSON.stringify(before), snapshot);
 });

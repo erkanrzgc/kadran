@@ -12,6 +12,7 @@ import { SITE_ROWS, Sites } from "../components/overview/Sites.tsx";
 import { Bars, Levels, Spark, Split, Stat } from "../components/overview/Stat.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { SetupHelp } from "../components/SetupHelp.tsx";
+import { PageHead } from "../components/PageHead.tsx";
 import { useFleetBackups } from "../hooks/useFleetBackups.ts";
 import { useFleetResources } from "../hooks/useFleetResources.ts";
 import { useFleetTraffic } from "../hooks/useFleetTraffic.ts";
@@ -139,10 +140,11 @@ export function OverviewScreen(props: Props) {
   );
   return (
     <div className="screen overview" data-testid="screen-overview">
-      <header className="resource-head">
-        <div><h1 className="title">{t("nav.overview")}</h1><p className="meta">{t("overview.subtitle")}</p></div>
-        <RefreshButton onClick={refresh} testId="overview-refresh" />
-      </header>
+      <PageHead icon="overview" title={t("nav.overview")} note={t("overview.subtitle")}>
+        <div className="head-actions">
+          <RefreshButton onClick={refresh} testId="overview-refresh" />
+        </div>
+      </PageHead>
       {empty ? <SetupHelp /> : <>
         <div className="ov-tiles">
           <Stat view="apps" icon="layers" label={t("nav.apps")} value={sites.value} onNavigate={onNavigate} tone={sites.tone} note={t(sites.note, { count: sites.count })}>

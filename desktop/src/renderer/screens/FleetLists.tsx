@@ -3,6 +3,8 @@ import type { Profile } from "../bridge.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
 import { OperationsTable } from "../components/OperationsTable.tsx";
+import { PageHead } from "../components/PageHead.tsx";
+import { Th } from "../components/Th.tsx";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useRecentRecords } from "../hooks/useRecentRecords.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
@@ -34,11 +36,11 @@ export function FleetAlarms({ cards, onOpen, onLogin, onServers }: ListProps) {
   });
   return (
     <div className="screen" data-testid="screen-fleet-alarms">
-      <header className="stage-head"><h1 className="title">{t("nav.alarms")}</h1><p className="meta">{t("fleet.alarms_subtitle")}</p></header>
+      <PageHead icon="bell" title={t("nav.alarms")} note={t("fleet.alarms_subtitle")} />
       <FleetResults id="fleet-alarms" icon="bell" empty="alarms.empty" rows={rows.length + stored.length} loading={loading} unread={unread} onLogin={onLogin} onServers={onServers}>
         <div className="table-wrap">
           <table className="data-table stack-table alarm-table" data-testid="fleet-alarms">
-            <thead><tr><th scope="col">{t("fleet.col_server")}</th><th scope="col">{t("fleet.col_alarm")}</th><th scope="col">{t("fleet.col_severity")}</th><th scope="col">{t("fleet.col_detail")}</th><th scope="col">{t("fleet.col_since")}</th></tr></thead>
+            <thead><tr><Th icon="server" label={t("fleet.col_server")} /><Th icon="bell" label={t("fleet.col_alarm")} /><Th icon="alert" label={t("fleet.col_severity")} /><Th icon="info" label={t("fleet.col_detail")} /><Th icon="clock" label={t("fleet.col_since")} /></tr></thead>
             <tbody>
               {rows.map(({ card, alarm }) => (
                 <tr key={`${card.profile.target}:${alarm.id}`} data-testid="fleet-alarm-row">
@@ -79,7 +81,7 @@ export function FleetAudit({ profiles, onOpen, onLogin, onServers }: ListProps) 
   }));
   return (
     <div className="screen" data-testid="screen-fleet-audit">
-      <header className="stage-head"><h1 className="title">{t("nav.audit")}</h1><p className="meta">{t("fleet.audit_subtitle")}</p></header>
+      <PageHead icon="shield" title={t("nav.audit")} note={t("fleet.audit_subtitle")} />
       <FleetResults id="fleet-audit" icon="shield" empty="fleet.no_operations" rows={operations.length} loading={loading} unread={unread} onLogin={onLogin} onServers={onServers}>
         <OperationsTable operations={operations} profiles={profiles} testId="fleet-audit" onOpen={(target) => onOpen(target, "audit")} />
       </FleetResults>

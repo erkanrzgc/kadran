@@ -8,6 +8,9 @@ import { Segmented } from "../components/Segmented.tsx";
 import { ShareList, type ShareRow } from "../components/ShareList.tsx";
 import { Tile } from "../components/Tile.tsx";
 import { TrafficChart } from "../components/TrafficChart.tsx";
+import { Panel } from "../components/Panel.tsx";
+import { PageHead } from "../components/PageHead.tsx";
+import { Th } from "../components/Th.tsx";
 import { useTraffic } from "../hooks/useTraffic.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import type { FleetCard } from "../lib/fleet.ts";
@@ -55,10 +58,6 @@ function Tiles({ traffic }: { traffic: Traffic }) {
   );
 }
 
-function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
-  return <section className="panel"><div className="panel-head"><h2 className="section-title">{title}</h2>{action}</div>{children}</section>;
-}
-
 function Lists({ traffic, app, visitors }: { traffic: Traffic; app: string; visitors: ReactNode }) {
   const t = useT();
   const language = useLanguage();
@@ -76,12 +75,12 @@ function Lists({ traffic, app, visitors }: { traffic: Traffic; app: string; visi
   return (
     <div className="traffic-lists">
       <div>
-        <Panel title={t("traffic.pages")}><div className="well"><ShareList rows={pages} empty={t("traffic.no_pages")} testId="traffic-pages" /></div></Panel>
+        <Panel icon="list" title={t("traffic.pages")}><ShareList rows={pages} empty={t("traffic.no_pages")} testId="traffic-pages" /></Panel>
         {visitors}
       </div>
       <div>
-        <Panel title={t("traffic.codes")}><div className="well"><ShareList rows={codes} empty={t("traffic.no_requests")} testId="traffic-codes" /></div></Panel>
-        {app ? null : <Panel title={t("traffic.by_app")}><div className="well"><ShareList rows={apps} empty={t("traffic.no_requests")} testId="traffic-apps" /></div></Panel>}
+        <Panel icon="activity" title={t("traffic.codes")}><ShareList rows={codes} empty={t("traffic.no_requests")} testId="traffic-codes" /></Panel>
+        {app ? null : <Panel icon="layers" title={t("traffic.by_app")}><ShareList rows={apps} empty={t("traffic.no_requests")} testId="traffic-apps" /></Panel>}
       </div>
     </div>
   );
@@ -93,10 +92,10 @@ function Visitors({ traffic, app, live, shown, onShow }: { traffic: Traffic; app
   const toggle = <Segmented label={t("traffic.visitor_ips")} value={shown ? "on" : "off"} onChange={(v) => onShow(v === "on")}
     options={[{ value: "on", label: t("traffic.show"), testId: "traffic-ips-on" }, { value: "off", label: t("traffic.hide"), testId: "traffic-ips-off" }]} />;
   return (
-    <Panel title={t("traffic.visitors")} action={toggle}>
-      {!shown || traffic.visitors.length === 0 ? <div className="well"><p className="meta" data-testid="traffic-visitors-empty">{t(!shown ? "traffic.hidden" : live ? "traffic.no_visitors" : "traffic.visitors_unread")}</p></div> : (
-        <div className="well is-flush"><div className="table-wrap"><table className="data-table stack-table" data-testid="traffic-visitors">
-          <thead><tr><th scope="col">{t("traffic.col_address")}</th>{app ? null : <th scope="col">{t("traffic.col_app")}</th>}<th scope="col">{t("traffic.requests")}</th><th scope="col">{t("traffic.col_seen")}</th></tr></thead>
+    <Panel icon="globe" title={t("traffic.visitors")} note={shown ? t("traffic.address_hint") : undefined} actions={toggle} flush>
+      {!shown || traffic.visitors.length === 0 ? <p className="meta" data-testid="traffic-visitors-empty">{t(!shown ? "traffic.hidden" : live ? "traffic.no_visitors" : "traffic.visitors_unread")}</p> : (
+        <div className="table-wrap"><table className="data-table stack-table" data-testid="traffic-visitors">
+          <thead><tr><Th icon="globe" label={t("traffic.col_address")} />{app ? null : <Th icon="layers" label={t("traffic.col_app")} />}<Th icon="activity" label={t("traffic.requests")} /><Th icon="clock" label={t("traffic.col_seen")} /></tr></thead>
           <tbody>{traffic.visitors.map((v) => (
             <tr key={`${v.app} ${v.ip}`} data-testid="traffic-visitor">
               <td className="cell-name mono">{v.ip}</td>
@@ -105,9 +104,8 @@ function Visitors({ traffic, app, live, shown, onShow }: { traffic: Traffic; app
               <td className="cell-dim">{relativeTime(new Date(v.seen * 1000).toISOString(), traffic.at, language)}</td>
             </tr>
           ))}</tbody>
-        </table></div></div>
+        </table></div>
       )}
-      {shown ? <p className="meta">{t("traffic.address_hint")}</p> : null}
     </Panel>
   );
 }
@@ -149,10 +147,9 @@ export function TrafficScreen({ focus, profiles, cards, sessions, onLogin, onSer
   const { traffic, state, readAt } = view;
   return (
     <div className="screen" data-testid="screen-traffic" data-state={state}>
-      <header className="resource-head">
-        <div><h1 className="title">{t("nav.traffic")}</h1><p className="meta">{t("traffic.subtitle")}</p></div>
+      <PageHead icon="activity" title={t("nav.traffic")} note={t("traffic.subtitle")}>
         {profile ? (
-          <div className="traffic-pick">
+          <div className="head-actions traffic-pick">
             <select className="sel" aria-label={t("fleet.col_server")} value={profile.target} onChange={(e) => { setTarget(e.target.value); setPicked(""); }} data-testid="traffic-server">
               {profiles.map((p) => <option key={p.target} value={p.target}>{p.name}</option>)}
             </select>
@@ -162,13 +159,13 @@ export function TrafficScreen({ focus, profiles, cards, sessions, onLogin, onSer
             </select>
           </div>
         ) : null}
-      </header>
+      </PageHead>
       {gone ? <p className="fleet-note" role="status" data-testid="traffic-gone"><LineIcon name="alert" />{t("traffic.app_gone", { app })}</p> : traffic === null ? <Unread view={view} profile={profile} waiting={waiting} onLogin={onLogin} onServers={onServers} /> : (
         <>
           {state === "failed" ? <p className="fleet-note" role="status" data-testid="traffic-stale"><LineIcon name="alert" />{t("traffic.stale", { age: relativeTime(new Date(readAt!).toISOString(), Date.now(), language) })}</p> : null}
           <Tiles traffic={traffic} />
-          <Panel title={t("traffic.chart")} action={state === "live" ? <span className="res-live" data-testid="traffic-live"><i className="live-dot is-on" aria-hidden="true" />{t("res.live")}</span> : null}>
-            <div className="well"><TrafficChart traffic={traffic} testId="traffic-chart" /></div>
+          <Panel icon="activity" title={t("traffic.chart")} actions={state === "live" ? <span className="res-live" data-testid="traffic-live"><i className="live-dot is-on" aria-hidden="true" />{t("res.live")}</span> : null}>
+            <TrafficChart traffic={traffic} testId="traffic-chart" />
           </Panel>
           <Lists traffic={traffic} app={app} visitors={<Visitors traffic={traffic} app={app} live={state === "live"} shown={shown} onShow={(visitorIps) => update({ visitorIps })} />} />
           <p className="meta">{t("traffic.hint")}</p>

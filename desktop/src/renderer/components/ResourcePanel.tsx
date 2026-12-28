@@ -5,7 +5,9 @@ import { formatCount, decimal, humanBytes, humanDuration } from "../lib/format.t
 import { scaleMax } from "../lib/resource-chart.ts";
 import { HISTORY_SAMPLES, percentUsed, type HostCounters } from "../lib/resources.ts";
 import { AppUsageTable } from "./AppUsageTable.tsx";
+import { Gauge } from "./Gauge.tsx";
 import { KeyValues, type KeyValue } from "./KeyValues.tsx";
+import { Panel } from "./Panel.tsx";
 import { ResourceChart } from "./ResourceChart.tsx";
 import { Tile } from "./Tile.tsx";
 
@@ -22,35 +24,20 @@ export function ResourcePanel({ target }: { target: string }) {
   const view = useResources(target, POLL_MS, true);
   return (
     <>
-      <section className="panel" data-testid="resources" data-state={view.state}>
-        <div className="panel-head">
-          <div>
-            <h2 className="section-title">{t("res.title")}</h2>
-            <p className="panel-sub">{t("res.sub")}</p>
-          </div>
-          {view.state === "live" ? (
-            <span className="res-live">
-              <i className="live-dot is-on" aria-hidden="true" />
-              {t("res.live")}
-            </span>
-          ) : null}
-        </div>
-        <div className="well">
-          <HostBody view={view} />
-        </div>
-      </section>
+      <Panel
+        icon="activity"
+        title={t("res.title")}
+        note={t("res.sub")}
+        testId="resources"
+        state={view.state}
+        actions={view.state === "live" ? <span className="res-live"><i className="live-dot is-on" aria-hidden="true" />{t("res.live")}</span> : null}
+      >
+        <HostBody view={view} />
+      </Panel>
       {view.snapshot && view.state !== "unsupported" ? (
-        <section className="panel">
-          <div className="panel-head">
-            <div>
-              <h2 className="section-title">{t("res.apps")}</h2>
-              <p className="panel-sub">{t("res.apps_sub")}</p>
-            </div>
-          </div>
-          <div className="well is-flush">
-            <AppUsageTable apps={view.snapshot.apps} rates={view.rates} />
-          </div>
-        </section>
+        <Panel icon="layers" title={t("res.apps")} note={t("res.apps_sub")} flush>
+          <AppUsageTable apps={view.snapshot.apps} rates={view.rates} />
+        </Panel>
       ) : null}
     </>
   );
@@ -67,8 +54,13 @@ function HostBody({ view }: { view: ResourceView }) {
   return (
     <>
       {view.state === "failed" ? <p className="res-note is-warn" role="status">{t("res.failed_stale")}</p> : null}
+      <div className="res-top">
+        <Gauge name="cpu" label={t("res.cpu")} value={view.rates?.cpu ?? null} tone="sky" />
+        <Gauge name="memory" label={t("res.memory")} value={percentUsed(view.snapshot.host.memoryTotal, view.snapshot.host.memoryAvailable)} tone="green" />
+        <Gauge name="disk" label={t("res.disk")} value={percentUsed(view.snapshot.host.diskTotal, view.snapshot.host.diskAvailable)} tone="teal" />
+        <HostDetails host={view.snapshot.host} />
+      </div>
       <ResourceTiles view={view} />
-      <HostDetails host={view.snapshot.host} />
     </>
   );
 }

@@ -97,6 +97,10 @@ jobs:
       - name: Kurulum betiği yardımcıları
         run: bash scripts/check-install-sh.sh
 
+      # CLI imajı, Homebrew formülü ve winget tanımları (K-187): sahte bir yayına karşı.
+      - name: Paket betikleri
+        run: bash scripts/check-packages.sh
+
       # Göçte aracı soketi kadrand'dan ÖNCE kurulur (B2/I4).
       - name: Göç sırası (aracı soketi)
         run: bash scripts/check-install-order.sh

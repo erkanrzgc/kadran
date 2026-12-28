@@ -13893,3 +13893,22 @@ bileşenlerinden, yazılan kod Kadran'ındır.
 - **Uygulama sayfasında sunucunun kötü sağlığı söylenir.** Kimlik satırı orada yok; ilk hâlinde kurcalama şüphesi de görünmüyordu (Codex).
   Dar pencerede Servers ve Databases'in özeti de gizlenmez, ikinci satıra iner.
 - **Düğme basınca küçülmez.** ServerOS'ta küçülüyor; kullanıcının 6 Kasım kararı geçerli.
+
+## K-187 — CLI için paketler: Homebrew, ghcr.io, winget (2026-12-29)
+
+Kullanıcı depo sayfasında Packages ve Deployments bölümlerinin boş olduğunu, Mac için kurulum yolu bulunmadığını söyledi. CLI'nın darwin
+ikilileri v0.27.0 yayınında zaten var; eksik olan bilinen bir kurulum yoluydu.
+
+- **Hiçbir paket yeniden derlemez.** Üçü de yayındaki dosyaları kullanır ve `SHA256SUMS` ile doğrular: paketteki ikili yayındakiyle aynı
+  bayttır. Özeti olmayan, iki özetli ya da tutmayan dosya reddedilir (`scripts/check-packages.sh`, sahte bir yayınla, ağsız).
+- **Homebrew formülü bu depoda** (`Formula/kadran.rb`), ayrı bir tap deposu yok. Formülü `scripts/homebrew-formula.sh` yazar; her
+  yayından sonra yeniden üretilip main'e konur. Elle değiştirilirse denetim kırmızı olur.
+- **İmaj yalnız CLI'dır** (`packaging/cli-image`): Alpine, OpenSSH istemcisi, ikili ve lisanslar. Sunucu parçaları konmadı: onlar
+  systemd birimleriyle ayrıcalık ayırır, tek konteynere girince docker.sock ve geniş yetki isterdi.
+- **İmaj root ile koşmaz** (uid 1000). Denemesi ağsız, bütün yetenekleri düşürülmüş ve salt okunur koşar.
+- **`packages.yml` yayın çıkınca koşar**, elle de eski bir etiketle koşabilir. `packages: write` yalnız o işte; etiket kabuğa ortamdan
+  girer ve biçimi sınanır. `latest` yalnız en yeni yayında ilerler. `packages` ortamını kullandığı için Deployments bölümü de dolar.
+- **winget tanımları üretilir, gönderilmez.** Microsoft'un deposuna PR ve sözleşme kullanıcının hesabıyla olur.
+
+Ölçülen: v0.27.0'ın gerçek dosyalarıyla iki mimaride imaj derlendi ve `kadran v0.27.0` yazdı, yaklaşık 40 MB. `winget validate` iki
+tanımı da kabul etti; sonradan yalnız en düşük Windows sürümü değişti. Ölçülmeyen: gerçek `brew install`, ghcr.io'ya gönderme.

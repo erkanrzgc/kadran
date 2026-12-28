@@ -183,6 +183,13 @@ Linux and macOS, into `~/.local/bin`:
 curl -fsSL https://raw.githubusercontent.com/erkanrzgc/kadran/main/scripts/get-kadran.sh | sh
 ```
 
+With Homebrew (macOS and Linux):
+
+```bash
+brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran
+brew install erkanrzgc/kadran/kadran
+```
+
 Windows, into `%LOCALAPPDATA%\Programs\kadran`, added to your user `Path`:
 
 ```powershell

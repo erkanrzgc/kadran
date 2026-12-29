@@ -1,0 +1,32 @@
+{
+  "name": "PairDrop",
+  "about": {
+    "en": "Sends files between devices, like AirDrop",
+    "tr": "AirDrop benzeri cihazlar arası dosya"
+  },
+  "category": "files",
+  "site": "https://pairdrop.net",
+  "image": "ghcr.io/schlagmichdoch/pairdrop:v1.11.2",
+  "pin": {
+    "digest": "sha256:c4b30977264a76e335740089e693a52a0d0d616330dec7f93c7b96beef7b4a02",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "npm",
+      "start"
+    ],
+    "cmd": [],
+    "version": "v1.11.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 41,
+  "login": {
+    "kind": "public"
+  }
+}

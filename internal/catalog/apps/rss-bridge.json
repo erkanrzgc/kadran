@@ -1,0 +1,34 @@
+{
+  "name": "RSS-Bridge",
+  "about": {
+    "en": "Makes RSS feeds for sites that have none",
+    "tr": "RSS vermeyen siteler için RSS üretir"
+  },
+  "category": "media",
+  "site": "https://rss-bridge.org",
+  "image": "rssbridge/rss-bridge:latest",
+  "pin": {
+    "digest": "sha256:a7e7e03816b19b18a852ff1a38a5c211df45663427da97b22e323bc8df6445e3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "latest"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 256,
+  "download": 92,
+  "login": {
+    "kind": "public"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /var/lib/nginx /var/log/nginx /run/php /run /app/cache && chown -R 33:33 /var/lib/nginx /var/log/nginx /run/php /run /app/cache"
+  ]
+}

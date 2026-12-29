@@ -1,0 +1,43 @@
+{
+  "name": "SilverBullet",
+  "about": {
+    "en": "Programmable Markdown notebook",
+    "tr": "Programlanabilir Markdown defteri"
+  },
+  "category": "productivity",
+  "site": "https://silverbullet.md",
+  "image": "ghcr.io/silverbulletmd/silverbullet:latest",
+  "pin": {
+    "digest": "sha256:c6604f0daef79a842bbee366abb843f88723c4b0504549078da56778a9d854b4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--",
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "3.0.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/.ping",
+  "user": 1000,
+  "memory": 256,
+  "download": 322,
+  "volumes": [
+    {
+      "name": "space",
+      "path": "/space"
+    }
+  ],
+  "secrets": {
+    "SB_AUTH_TOKEN": 32
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "SB_AUTH_TOKEN"
+  }
+}

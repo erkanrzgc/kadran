@@ -178,3 +178,12 @@ func TestLinuxArchitectures(t *testing.T) {
 		}
 	}
 }
+
+// Dosya adları kimlik sırasında değildir ("a-b.json" < "a.json"); arama ikili.
+func TestEveryRecipeCanBeFound(t *testing.T) {
+	for _, app := range All() {
+		if found, ok := Find(app.ID); !ok || found.ID != app.ID {
+			t.Errorf("%s aranınca bulunmuyor", app.ID)
+		}
+	}
+}

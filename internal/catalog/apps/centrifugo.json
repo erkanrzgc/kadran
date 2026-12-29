@@ -1,0 +1,45 @@
+{
+  "name": "Centrifugo",
+  "about": {
+    "en": "Real-time messages for web and mobile apps",
+    "tr": "Web ve mobil uygulamalar için anlık mesaj"
+  },
+  "category": "development",
+  "site": "https://centrifugal.dev",
+  "image": "centrifugo/centrifugo:v6",
+  "pin": {
+    "digest": "sha256:dd6be8f36884d40c4e71196881b53afd0c10022133facb0d81acff585c4bc0fc",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "centrifugo"
+    ],
+    "version": "6.10.6"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 29,
+  "env": {
+    "CENTRIFUGO_HEALTH_ENABLED": "true",
+    "CENTRIFUGO_ADMIN_ENABLED": "true"
+  },
+  "secrets": {
+    "CENTRIFUGO_ADMIN_PASSWORD": 16,
+    "CENTRIFUGO_ADMIN_SECRET": 32,
+    "CENTRIFUGO_HTTP_API_KEY": 32,
+    "CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "CENTRIFUGO_ADMIN_PASSWORD"
+  },
+  "cmd": [
+    "centrifugo"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "name": "Docker Registry",
+  "about": {
+    "en": "Your own private image registry",
+    "tr": "Kendi özel imaj deponuz"
+  },
+  "category": "development",
+  "site": "https://distribution.github.io/distribution/",
+  "image": "registry:3",
+  "pin": {
+    "digest": "sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "/etc/distribution/config.yml"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 17,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/registry"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

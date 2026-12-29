@@ -1,0 +1,66 @@
+{
+  "name": "authentik",
+  "about": {
+    "en": "Single sign-on for all your apps",
+    "tr": "Bütün uygulamalarınız için tek giriş"
+  },
+  "category": "security",
+  "site": "https://goauthentik.io",
+  "image": "ghcr.io/goauthentik/server:2026.8",
+  "pin": {
+    "digest": "sha256:1675a017c46ba7f4f15333aeafeeb64538c581673bcbcd36af872cdf7de4e7f7",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "dumb-init",
+      "--",
+      "ak"
+    ],
+    "cmd": [],
+    "version": "2026.8.7"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9000,
+  "health": "/-/health/live/",
+  "user": 1000,
+  "memory": 2048,
+  "download": 349,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "AUTHENTIK_BOOTSTRAP_EMAIL": "admin@{{host}}",
+    "AUTHENTIK_ERROR_REPORTING__ENABLED": "false"
+  },
+  "secrets": {
+    "AUTHENTIK_SECRET_KEY": 48,
+    "AUTHENTIK_BOOTSTRAP_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "akadmin",
+    "secret": "AUTHENTIK_BOOTSTRAP_PASSWORD"
+  },
+  "start_seconds": 480,
+  "connect": {
+    "AUTHENTIK_POSTGRESQL__HOST": "${db_host}",
+    "AUTHENTIK_POSTGRESQL__PORT": "${db_port}",
+    "AUTHENTIK_POSTGRESQL__NAME": "${db_name}",
+    "AUTHENTIK_POSTGRESQL__USER": "${db_user}",
+    "AUTHENTIK_POSTGRESQL__PASSWORD": "${db_password}"
+  },
+  "start": [
+    "(AUTHENTIK_LISTEN__HTTP=0.0.0.0:9001 AUTHENTIK_LISTEN__HTTPS=0.0.0.0:9444 AUTHENTIK_LISTEN__METRICS=0.0.0.0:9301 exec ak worker) &"
+  ],
+  "cmd": [
+    "server"
+  ]
+}

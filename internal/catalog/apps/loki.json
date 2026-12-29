@@ -1,0 +1,40 @@
+{
+  "name": "Loki",
+  "about": {
+    "en": "Stores logs for Grafana",
+    "tr": "Grafana için günlük deposu"
+  },
+  "category": "monitoring",
+  "site": "https://grafana.com/oss/loki/",
+  "image": "grafana/loki:latest",
+  "pin": {
+    "digest": "sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/loki"
+    ],
+    "cmd": [
+      "-config.file=/etc/loki/local-config.yaml"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3100,
+  "health": "/ready",
+  "user": 10001,
+  "memory": 512,
+  "download": 47,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/loki"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "start_seconds": 120
+}

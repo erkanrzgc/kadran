@@ -1,0 +1,31 @@
+{
+  "name": "Selenium",
+  "about": {
+    "en": "Browser for automated tests",
+    "tr": "Otomatik testler için tarayıcı"
+  },
+  "category": "development",
+  "site": "https://www.selenium.dev",
+  "image": "selenium/standalone-chromium:latest",
+  "pin": {
+    "digest": "sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/opt/bin/entry_point.sh"
+    ],
+    "version": "26.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4444,
+  "health": "/wd/hub/status",
+  "user": 1200,
+  "memory": 2048,
+  "download": 986,
+  "login": {
+    "kind": "none"
+  }
+}

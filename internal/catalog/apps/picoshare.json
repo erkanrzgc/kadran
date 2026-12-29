@@ -1,0 +1,52 @@
+{
+  "name": "PicoShare",
+  "about": {
+    "en": "Shares files with a simple link",
+    "tr": "Dosyaları basit bir bağlantıyla paylaşır"
+  },
+  "category": "files",
+  "site": "https://pico.rocks",
+  "image": "mtlynch/picoshare:latest",
+  "pin": {
+    "digest": "sha256:4f4bd8e09aaa4649ec7904e12a395ae437e4aad3b20fba9c53be387d34cd779f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/docker-entrypoint"
+    ],
+    "cmd": [
+      "-db",
+      "/data/store.db"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4001,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 19,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "PORT": "4001",
+    "PS_BEHIND_PROXY": "true"
+  },
+  "secrets": {
+    "PS_SHARED_SECRET": 16
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "PS_SHARED_SECRET"
+  },
+  "cmd": [
+    "-db",
+    "/data/store.db"
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "name": "Deluge",
+  "about": {
+    "en": "Torrent client with plugins",
+    "tr": "Eklentili torrent istemcisi"
+  },
+  "category": "media",
+  "site": "https://deluge-torrent.org",
+  "image": "lscr.io/linuxserver/deluge:latest",
+  "pin": {
+    "digest": "sha256:be7e2533d8dab5dca054352016393033a333c7162e7a3e5fb2c84104af21dae3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "2.2.0-ls392"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8112,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 76,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "downloads",
+      "path": "/downloads"
+    }
+  ],
+  "login": {
+    "kind": "default",
+    "password": "deluge"
+  },
+  "dockerfile": [
+    "RUN chown 1000:1000 /run"
+  ]
+}

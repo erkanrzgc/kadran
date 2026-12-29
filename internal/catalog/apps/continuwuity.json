@@ -1,0 +1,49 @@
+{
+  "name": "Continuwuity",
+  "about": {
+    "en": "Light Matrix chat server written in Rust",
+    "tr": "Rust ile yazılmış hafif Matrix sohbet sunucusu"
+  },
+  "category": "communication",
+  "site": "https://continuwuity.org",
+  "image": "forgejo.ellis.link/continuwuation/continuwuity:latest",
+  "pin": {
+    "digest": "sha256:85e6ebbd27532cc71c7be3cd41357fb13c03ddf8cffce348eda396caf45e2fc2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/sbin/conduwuit"
+    ],
+    "version": "v26.11.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8008,
+  "health": "/_matrix/client/versions",
+  "user": 1000,
+  "memory": 512,
+  "download": 41,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/continuwuity"
+    }
+  ],
+  "env": {
+    "CONTINUWUITY_SERVER_NAME": "{{host}}",
+    "CONTINUWUITY_DATABASE_PATH": "/var/lib/continuwuity",
+    "CONTINUWUITY_PORT": "8008",
+    "CONTINUWUITY_ADDRESS": "0.0.0.0",
+    "TOKIO_WORKER_THREADS": "2",
+    "CONTINUWUITY_ROCKSDB_PARALLELISM_THREADS": "2",
+    "CONTINUWUITY_DB_POOL_WORKERS": "8"
+  },
+  "secrets": {
+    "CONTINUWUITY_REGISTRATION_TOKEN": 16
+  },
+  "login": {
+    "kind": "public"
+  }
+}

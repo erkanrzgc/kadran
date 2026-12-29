@@ -1,0 +1,42 @@
+{
+  "name": "soketi",
+  "about": {
+    "en": "WebSocket server that works like Pusher",
+    "tr": "Pusher uyumlu WebSocket sunucusu"
+  },
+  "category": "development",
+  "site": "https://soketi.app",
+  "image": "quay.io/soketi/soketi:latest-16-alpine",
+  "pin": {
+    "digest": "sha256:fe7e68cdec157343b40cdbe604dd3ca2788d3fbf5624d3ab8f085b623d700ece",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "node",
+      "/app/bin/server.js",
+      "start"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 6001,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 81,
+  "env": {
+    "SOKETI_DEFAULT_APP_ID": "app",
+    "SOKETI_DEFAULT_APP_KEY": "app-key"
+  },
+  "secrets": {
+    "SOKETI_DEFAULT_APP_SECRET": 24
+  },
+  "login": {
+    "kind": "secret",
+    "user": "app-key",
+    "secret": "SOKETI_DEFAULT_APP_SECRET"
+  }
+}

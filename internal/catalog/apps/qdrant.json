@@ -1,0 +1,41 @@
+{
+  "name": "Qdrant",
+  "about": {
+    "en": "Vector database for AI search",
+    "tr": "Yapay zekâ araması için vektör veritabanı"
+  },
+  "category": "databases",
+  "site": "https://qdrant.tech",
+  "image": "qdrant/qdrant:latest-unprivileged",
+  "pin": {
+    "digest": "sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "./entrypoint.sh"
+    ],
+    "version": "v1.21.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 6333,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 512,
+  "download": 71,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/qdrant/storage"
+    }
+  ],
+  "secrets": {
+    "QDRANT__SERVICE__API_KEY": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "QDRANT__SERVICE__API_KEY"
+  }
+}

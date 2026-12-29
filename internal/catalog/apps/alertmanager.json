@@ -1,0 +1,40 @@
+{
+  "name": "Alertmanager",
+  "about": {
+    "en": "Groups and sends Prometheus alerts",
+    "tr": "Prometheus uyarılarını gruplayıp gönderir"
+  },
+  "category": "monitoring",
+  "site": "https://prometheus.io/docs/alerting/latest/alertmanager/",
+  "image": "prom/alertmanager:latest",
+  "pin": {
+    "digest": "sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/alertmanager"
+    ],
+    "cmd": [
+      "--config.file=/etc/alertmanager/alertmanager.yml",
+      "--storage.path=/alertmanager"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9093,
+  "health": "/-/healthy",
+  "user": 65534,
+  "memory": 128,
+  "download": 42,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/alertmanager"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

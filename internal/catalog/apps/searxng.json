@@ -1,0 +1,43 @@
+{
+  "name": "SearXNG",
+  "about": {
+    "en": "Private search across many engines",
+    "tr": "Birçok arama motorunda gizli arama"
+  },
+  "category": "tools",
+  "site": "https://docs.searxng.org",
+  "image": "searxng/searxng:latest",
+  "pin": {
+    "digest": "sha256:65fbc80818551d6709ec3e231a4c33fa10fa51102be750fae1cffa0f5d29103b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/searxng/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "2026.12.26-34c191342"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/healthz",
+  "user": 977,
+  "memory": 512,
+  "download": 99,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/etc/searxng"
+    }
+  ],
+  "env": {
+    "SEARXNG_BASE_URL": "{{url}}/"
+  },
+  "secrets": {
+    "SEARXNG_SECRET": 32
+  },
+  "login": {
+    "kind": "public"
+  }
+}

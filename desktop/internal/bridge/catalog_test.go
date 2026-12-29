@@ -18,8 +18,13 @@ func TestCatalogListsEveryRecipe(t *testing.T) {
 	for _, app := range apps {
 		recipe, _ := catalog.Find(app.ID)
 		for host, arch := range map[string]string{"x86_64": "amd64", "aarch64": "arm64"} {
-			if slices.Contains(app.Arch, host) != slices.Contains(recipe.Pin.Arch, arch) {
-				t.Errorf("%s: %s", app.ID, host)
+			// Parçalardan biri o işlemcide yoksa uygulama da kurulamaz.
+			want := slices.Contains(recipe.Pin.Arch, arch)
+			for _, part := range recipe.Parts {
+				want = want && slices.Contains(part.Pin.Arch, arch)
+			}
+			if slices.Contains(app.Arch, host) != want {
+				t.Errorf("%s: %s istenen %v, giden %v, tarif %v", app.ID, host, want, app.Arch, recipe.Pin.Arch)
 				break
 			}
 		}
@@ -45,7 +50,7 @@ func TestCatalogListsEveryRecipe(t *testing.T) {
 			t.Fatalf("%s: koruma bilgisi yanlış", row.Login)
 		}
 	}
-	for _, bad := range []string{"null", "sha256:", "PASSWORD", "docker"} {
+	for _, bad := range []string{"null", "sha256:", "PASSWORD", "dockerfile"} {
 		if strings.Contains(string(raw), `"`+bad) || bad == "null" && strings.Contains(string(raw), ":null") {
 			t.Errorf("%q arayüze gidiyor", bad)
 		}

@@ -1,0 +1,45 @@
+{
+  "name": "NZBGet",
+  "about": {
+    "en": "Fast Usenet downloader",
+    "tr": "Hızlı Usenet indirici"
+  },
+  "category": "media",
+  "site": "https://nzbget.com",
+  "image": "ghcr.io/home-operations/nzbget:rolling",
+  "pin": {
+    "digest": "sha256:825b2f7a508f017c0cef3426a57ff5ef17819eedbd2e390456b473b657e1c26d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "26.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 6789,
+  "health": "/",
+  "user": 65534,
+  "memory": 512,
+  "download": 35,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "downloads",
+      "path": "/downloads"
+    }
+  ],
+  "login": {
+    "kind": "default",
+    "user": "nzbget",
+    "password": "tegbzn6789"
+  }
+}

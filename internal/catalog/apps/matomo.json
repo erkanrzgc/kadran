@@ -1,0 +1,81 @@
+{
+  "name": "Matomo",
+  "about": {
+    "en": "Website statistics you keep yourself",
+    "tr": "Verisi sizde kalan site istatistiği"
+  },
+  "category": "analytics",
+  "site": "https://matomo.org",
+  "image": "matomo:latest",
+  "pin": {
+    "digest": "sha256:f1ce5d6f3462d2f3e62839ebfa9653134c36772111bd3ff7cdd57ed7b17ab051",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "6.0.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 512,
+  "download": 196,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/www/html"
+    }
+  ],
+  "env": {
+    "MATOMO_DATABASE_HOST": "mysql",
+    "MATOMO_DATABASE_ADAPTER": "mysql",
+    "MATOMO_DATABASE_USERNAME": "app",
+    "MATOMO_DATABASE_DBNAME": "app",
+    "MATOMO_DATABASE_TABLES_PREFIX": "matomo_"
+  },
+  "secrets": {
+    "MATOMO_DATABASE_PASSWORD": 24
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{MATOMO_DATABASE_PASSWORD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ]
+}

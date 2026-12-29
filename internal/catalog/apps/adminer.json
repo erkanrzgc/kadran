@@ -1,0 +1,38 @@
+{
+  "name": "Adminer",
+  "about": {
+    "en": "Manage SQL databases in one small page",
+    "tr": "SQL veritabanlarını tek küçük sayfadan yönetin"
+  },
+  "category": "databases",
+  "site": "https://www.adminer.org",
+  "image": "adminer:latest",
+  "pin": {
+    "digest": "sha256:352b9b23fd11edf088515c625a9f3b4fcf8fc5c168d6d021556cfd9ef228dd36",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "entrypoint.sh",
+      "docker-php-entrypoint"
+    ],
+    "cmd": [
+      "php",
+      "-S",
+      "[::]:8080",
+      "-t",
+      "/var/www/html"
+    ],
+    "version": "6.3.4"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 100,
+  "memory": 128,
+  "download": 49,
+  "login": {
+    "kind": "none"
+  }
+}

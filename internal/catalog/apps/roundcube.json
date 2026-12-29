@@ -1,0 +1,42 @@
+{
+  "name": "Roundcube",
+  "about": {
+    "en": "Webmail for your mail server",
+    "tr": "E-posta sunucunuz için web arayüzü"
+  },
+  "category": "communication",
+  "site": "https://roundcube.net",
+  "image": "roundcube/roundcubemail:latest",
+  "pin": {
+    "digest": "sha256:b8aacdf414af64f9d5dd457189fbbca24421f85560a03113ccb22289cc9b595d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "1.7.7"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 256,
+  "download": 252,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/roundcube"
+    }
+  ],
+  "env": {
+    "ROUNDCUBEMAIL_DB_TYPE": "sqlite"
+  },
+  "login": {
+    "kind": "public"
+  }
+}

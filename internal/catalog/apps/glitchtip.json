@@ -1,0 +1,45 @@
+{
+  "name": "GlitchTip",
+  "about": {
+    "en": "Error tracking that works with Sentry SDKs",
+    "tr": "Sentry SDK'larıyla çalışan hata takibi"
+  },
+  "category": "monitoring",
+  "site": "https://glitchtip.com",
+  "image": "glitchtip/glitchtip:latest",
+  "pin": {
+    "digest": "sha256:c25e1eb4cfdab78e58a9a32e6a91e2ba883151c3424ae82673b275318436150a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "./bin/start.sh"
+    ],
+    "version": "7.0.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/_health/",
+  "user": 5000,
+  "memory": 1024,
+  "download": 239,
+  "env": {
+    "GLITCHTIP_DOMAIN": "{{url}}",
+    "SERVER_ROLE": "all_in_one",
+    "PORT": "8000",
+    "DEFAULT_FROM_EMAIL": "glitchtip@{{host}}"
+  },
+  "secrets": {
+    "SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 210
+}

@@ -1,0 +1,58 @@
+{
+  "name": "Weaviate",
+  "about": {
+    "en": "Vector database with built-in search",
+    "tr": "Araması içinde vektör veritabanı"
+  },
+  "category": "databases",
+  "site": "https://weaviate.io",
+  "image": "semitechnologies/weaviate:latest",
+  "pin": {
+    "digest": "sha256:e300d41faf1cff599b567b3120c658a5bb7edc7eef8334951316cafb2ae814c2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/weaviate"
+    ],
+    "cmd": [
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080",
+      "--scheme",
+      "http"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/v1/.well-known/ready",
+  "user": 1000,
+  "memory": 512,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/weaviate"
+    }
+  ],
+  "env": {
+    "PERSISTENCE_DATA_PATH": "/var/lib/weaviate",
+    "AUTHENTICATION_APIKEY_ENABLED": "true",
+    "AUTHENTICATION_APIKEY_USERS": "admin",
+    "AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED": "false",
+    "AUTHORIZATION_ADMINLIST_ENABLED": "true",
+    "AUTHORIZATION_ADMINLIST_USERS": "admin",
+    "CLUSTER_HOSTNAME": "node1",
+    "DISABLE_TELEMETRY": "true"
+  },
+  "secrets": {
+    "AUTHENTICATION_APIKEY_ALLOWED_KEYS": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "AUTHENTICATION_APIKEY_ALLOWED_KEYS"
+  }
+}

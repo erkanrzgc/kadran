@@ -1,0 +1,44 @@
+{
+  "name": "Gokapi",
+  "about": {
+    "en": "Shares files that expire",
+    "tr": "Süresi dolan dosya paylaşımı"
+  },
+  "category": "files",
+  "site": "https://github.com/Forceu/Gokapi",
+  "image": "f0rc3/gokapi:latest",
+  "pin": {
+    "digest": "sha256:7303dc0e658b8442f00d8363937ac0ffca3b4690930801b47aac6c0631d0cbcf",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--"
+    ],
+    "cmd": [
+      "/app/run.sh"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 53842,
+  "health": "/setup",
+  "user": 1000,
+  "memory": 256,
+  "download": 23,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    },
+    {
+      "name": "config",
+      "path": "/app/config"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

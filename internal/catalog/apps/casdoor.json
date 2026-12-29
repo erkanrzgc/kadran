@@ -1,0 +1,45 @@
+{
+  "name": "Casdoor",
+  "about": {
+    "en": "Sign-in server with OAuth, SAML and LDAP",
+    "tr": "OAuth, SAML ve LDAP destekli giriş sunucusu"
+  },
+  "category": "security",
+  "site": "https://casdoor.org",
+  "image": "casbin/casdoor:latest",
+  "pin": {
+    "digest": "sha256:7c7113de5b67a69cdb3cd2986219eb7fa603678ef52d0dc85818759395cf3720",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/server"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 512,
+  "download": 56,
+  "env": {
+    "driverName": "postgres",
+    "origin": "{{url}}",
+    "RUNNING_IN_DOCKER": "true"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "built-in/admin",
+    "password": "123"
+  },
+  "connect": {
+    "dataSourceName": "user=${db_user} password=${db_password} host=${db_host} port=${db_port} sslmode=disable dbname=${db_name}",
+    "dbName": "${db_name}"
+  }
+}

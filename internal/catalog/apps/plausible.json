@@ -1,0 +1,88 @@
+{
+  "name": "Plausible",
+  "about": {
+    "en": "Light website statistics without cookies",
+    "tr": "Çerezsiz, hafif site istatistiği"
+  },
+  "category": "analytics",
+  "site": "https://plausible.io",
+  "image": "ghcr.io/plausible/community-edition:v3",
+  "pin": {
+    "digest": "sha256:f92a0d7f608187ae6163fb9a033281d0a0c1d4fcb895205676432eff82c9aec4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "run"
+    ],
+    "version": "v3.2.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/api/health",
+  "user": 999,
+  "memory": 1024,
+  "download": 62,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/plausible"
+    }
+  ],
+  "env": {
+    "BASE_URL": "{{url}}",
+    "HTTP_PORT": "8000",
+    "CLICKHOUSE_DATABASE_URL": "http://app:{{CLICKHOUSE_PASSWORD}}@clickhouse:8123/app"
+  },
+  "secrets": {
+    "CLICKHOUSE_PASSWORD": 24,
+    "SECRET_KEY_BASE": 48
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "clickhouse",
+      "title": "ClickHouse",
+      "image": "clickhouse/clickhouse-server:latest",
+      "pin": {
+        "digest": "sha256:5d350b356ba0830b80b094c719d6c46daa0ce1954b9c127b29dc261c8e39e383",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": ""
+      },
+      "port": 8123,
+      "user": 101,
+      "memory": 1024,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/clickhouse"
+        }
+      ],
+      "env": {
+        "CLICKHOUSE_DB": "app",
+        "CLICKHOUSE_USER": "app",
+        "CLICKHOUSE_PASSWORD": "{{CLICKHOUSE_PASSWORD}}",
+        "CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT": "1"
+      },
+      "download": 226
+    }
+  ],
+  "start_seconds": 120,
+  "cmd": [
+    "sh",
+    "-c",
+    "/entrypoint.sh db migrate && exec /entrypoint.sh run"
+  ]
+}

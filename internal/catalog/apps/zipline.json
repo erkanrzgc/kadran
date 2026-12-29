@@ -1,0 +1,56 @@
+{
+  "name": "Zipline",
+  "about": {
+    "en": "Uploads screenshots and files, like ShareX",
+    "tr": "ShareX uyumlu ekran görüntüsü ve dosya"
+  },
+  "category": "files",
+  "site": "https://zipline.diced.sh",
+  "image": "ghcr.io/diced/zipline:latest",
+  "pin": {
+    "digest": "sha256:e2628430fa0af22771d87697e6c0801400b573756590b33e59f851e239e3adb5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/zipline/entrypoint"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/healthcheck",
+  "user": 1000,
+  "memory": 1024,
+  "download": 199,
+  "volumes": [
+    {
+      "name": "uploads",
+      "path": "/zipline/uploads"
+    },
+    {
+      "name": "public",
+      "path": "/zipline/public"
+    },
+    {
+      "name": "themes",
+      "path": "/zipline/themes"
+    }
+  ],
+  "env": {
+    "CORE_HOSTNAME": "0.0.0.0",
+    "DATASOURCE_TYPE": "local",
+    "DATASOURCE_LOCAL_DIRECTORY": "/zipline/uploads"
+  },
+  "secrets": {
+    "CORE_SECRET": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

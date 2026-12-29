@@ -1,0 +1,54 @@
+{
+  "name": "Synapse",
+  "about": {
+    "en": "The main Matrix chat server",
+    "tr": "Ana Matrix sohbet sunucusu"
+  },
+  "category": "communication",
+  "site": "https://element-hq.github.io/synapse/",
+  "image": "matrixdotorg/synapse:latest",
+  "pin": {
+    "digest": "sha256:51cd87504ab4e6816d5587f2c75f5a3f7da3af348fa74feaf5003c01906e0d2e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/start.py"
+    ],
+    "cmd": [],
+    "version": "1.167.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8008,
+  "health": "/health",
+  "user": 991,
+  "memory": 1024,
+  "download": 101,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "SYNAPSE_SERVER_NAME": "{{host}}",
+    "SYNAPSE_REPORT_STATS": "no"
+  },
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "start": [
+    "cd /data",
+    "if [ ! -e homeserver.yaml ]; then",
+    "  python -m synapse.app.homeserver --server-name \"$SYNAPSE_SERVER_NAME\" --config-path homeserver.yaml --data-directory /data --generate-config --report-stats=no --open-private-ports",
+    "  ( until register_new_matrix_user -u admin -p \"$ADMIN_PASSWORD\" -a -c homeserver.yaml http://localhost:8008; do sleep 2; done ) &",
+    "fi",
+    "set -- python -m synapse.app.homeserver --config-path homeserver.yaml"
+  ]
+}

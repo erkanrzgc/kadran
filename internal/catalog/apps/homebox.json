@@ -1,0 +1,42 @@
+{
+  "name": "Homebox",
+  "about": {
+    "en": "Inventory of the things you own",
+    "tr": "Evdeki eşyaların envanteri"
+  },
+  "category": "home",
+  "site": "https://homebox.software",
+  "image": "ghcr.io/sysadminsmedia/homebox:latest-rootless",
+  "pin": {
+    "digest": "sha256:6bb4472e91d3084d292ce654772e26df765d01aa0d38aa7077a7bb07b7d44ac7",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/api"
+    ],
+    "cmd": [
+      "/data/config.yml"
+    ],
+    "version": "0.27.1-rootless"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 7745,
+  "health": "/api/v1/status",
+  "user": 65532,
+  "memory": 256,
+  "download": 52,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "secrets": {
+    "HBOX_AUTH_API_KEY_PEPPER": 32
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

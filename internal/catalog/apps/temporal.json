@@ -1,0 +1,47 @@
+{
+  "name": "Temporal",
+  "about": {
+    "en": "Reliable workflows for your code",
+    "tr": "Kodunuz için güvenilir iş akışları"
+  },
+  "category": "development",
+  "site": "https://temporal.io",
+  "image": "temporalio/temporal:latest",
+  "pin": {
+    "digest": "sha256:6a61f3ebaed5f315cec908d140fc2837d2f81ff8bacd006cbbcb9ad7285ed1fa",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "temporal"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8233,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 43,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "server",
+    "start-dev",
+    "--ip",
+    "0.0.0.0",
+    "--ui-ip",
+    "0.0.0.0",
+    "--db-filename",
+    "/data/temporal.db"
+  ]
+}

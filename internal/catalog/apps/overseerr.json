@@ -1,0 +1,44 @@
+{
+  "name": "Overseerr",
+  "about": {
+    "en": "Film and series requests for Plex",
+    "tr": "Plex için film ve dizi istekleri"
+  },
+  "category": "media",
+  "site": "https://overseerr.dev",
+  "image": "sctx/overseerr:latest",
+  "pin": {
+    "digest": "sha256:6197516c9d7b58ccf113455e32aafb94df5d91995fe50e8c2cae6ba6c7c7b7de",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--"
+    ],
+    "cmd": [
+      "yarn",
+      "start"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5055,
+  "health": "/api/v1/status",
+  "user": 1000,
+  "memory": 512,
+  "download": 197,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/app/config"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /app/config /app/.next && chown -R 1000:1000 /app/config /app/.next"
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "name": "Jenkins",
+  "about": {
+    "en": "Automation server for builds and tests",
+    "tr": "Derleme ve test otomasyon sunucusu"
+  },
+  "category": "development",
+  "site": "https://www.jenkins.io",
+  "image": "jenkins/jenkins:lts",
+  "pin": {
+    "digest": "sha256:161ec15b027ea80911256552191034bf2aaede1aa39dd06ca1fef60d9b585be5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/tini",
+      "--",
+      "/usr/local/bin/jenkins.sh"
+    ],
+    "cmd": [],
+    "version": "2.580.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/login",
+  "user": 1000,
+  "memory": 1536,
+  "download": 235,
+  "volumes": [
+    {
+      "name": "home",
+      "path": "/var/jenkins_home"
+    }
+  ],
+  "env": {
+    "JAVA_OPTS": "-Dhudson.footerURL={{url}}"
+  },
+  "login": {
+    "kind": "logs",
+    "user": "admin"
+  },
+  "start_seconds": 120
+}

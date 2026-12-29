@@ -1,0 +1,44 @@
+{
+  "name": "Shiori",
+  "about": {
+    "en": "Simple bookmark manager",
+    "tr": "Sade yer imi yöneticisi"
+  },
+  "category": "productivity",
+  "site": "https://github.com/go-shiori/shiori",
+  "image": "ghcr.io/go-shiori/shiori:latest",
+  "pin": {
+    "digest": "sha256:d3bdfc1b68b8f267a04cf74d73b8a0e1d99ac71c3a9047375e97202f079eb1f6",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/shiori"
+    ],
+    "cmd": [
+      "server"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 12,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/shiori"
+    }
+  ],
+  "secrets": {
+    "SHIORI_HTTP_SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "default",
+    "user": "shiori",
+    "password": "gopher"
+  }
+}

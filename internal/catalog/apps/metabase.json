@@ -1,0 +1,46 @@
+{
+  "name": "Metabase",
+  "about": {
+    "en": "Questions and charts from your database",
+    "tr": "Veritabanınızdan soru ve grafikler"
+  },
+  "category": "analytics",
+  "site": "https://www.metabase.com",
+  "image": "metabase/metabase:latest",
+  "pin": {
+    "digest": "sha256:6ffca715ac3f6ae28afe080f547f9dd9a64eb298026a335b899b09eda697f7ee",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/run_metabase.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/health",
+  "user": 2000,
+  "memory": 2048,
+  "download": 826,
+  "env": {
+    "MB_DB_TYPE": "postgres",
+    "MB_SITE_URL": "{{url}}"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 450,
+  "connect": {
+    "MB_DB_HOST": "${db_host}",
+    "MB_DB_PORT": "${db_port}",
+    "MB_DB_DBNAME": "${db_name}",
+    "MB_DB_USER": "${db_user}",
+    "MB_DB_PASS": "${db_password}"
+  }
+}

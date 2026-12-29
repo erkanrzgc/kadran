@@ -1,0 +1,36 @@
+{
+  "name": "pgweb",
+  "about": {
+    "en": "Light Postgres browser",
+    "tr": "Hafif Postgres gezgini"
+  },
+  "category": "databases",
+  "site": "https://sosedoff.github.io/pgweb/",
+  "image": "sosedoff/pgweb:latest",
+  "pin": {
+    "digest": "sha256:a5256d416e2e8b92d69a4459058e3eca33a9f075d8325491644411d0bc3bd70b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/pgweb",
+      "--bind=0.0.0.0",
+      "--listen=8081"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8081,
+  "health": "/",
+  "user": 1000,
+  "memory": 128,
+  "download": 65,
+  "env": {
+    "PGWEB_SESSIONS": "1"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

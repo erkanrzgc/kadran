@@ -1,0 +1,41 @@
+{
+  "name": "KurrentDB (EventStoreDB)",
+  "about": {
+    "en": "Database that stores events in order",
+    "tr": "Olayları sırasıyla saklayan veritabanı"
+  },
+  "category": "databases",
+  "site": "https://www.kurrent.io",
+  "image": "kurrentplatform/kurrentdb:latest",
+  "pin": {
+    "digest": "sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d",
+    "arch": [
+      "amd64"
+    ],
+    "entrypoint": [
+      "/opt/kurrentdb/kurrentd"
+    ],
+    "cmd": [],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 2113,
+  "health": "/health/live",
+  "user": 1000,
+  "memory": 512,
+  "download": 225,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/kurrentdb"
+    }
+  ],
+  "env": {
+    "KURRENTDB_INSECURE": "true",
+    "KURRENTDB_RUN_PROJECTIONS": "All",
+    "KURRENTDB_ENABLE_ATOM_PUB_OVER_HTTP": "true"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

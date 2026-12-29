@@ -1,0 +1,40 @@
+{
+  "name": "XBackBone",
+  "about": {
+    "en": "Keeps your ShareX screenshots",
+    "tr": "ShareX ekran görüntülerinizi saklar"
+  },
+  "category": "files",
+  "site": "https://xbackbone.app",
+  "image": "lscr.io/linuxserver/xbackbone:latest",
+  "pin": {
+    "digest": "sha256:24ef167171a2e9f9929bbadf6ff38ad6e60c8e30859230bd9770cd2151e68c61",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "3.8.2-ls256"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 46,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && for d in /run /app /config /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && chmod 755 /command/s6-setuidgid"
+  ]
+}

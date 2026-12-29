@@ -156,7 +156,10 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 		if err := ensureStart(ctx, rpc, spec, stored); err != nil {
 			return c.fail(err)
 		}
-		signIn = func() { c.printSetup(recipe, spec, target) }
+		signIn = func() {
+			c.printEarlierSignIn(recipe, spec)
+			c.printSetup(recipe, spec, target)
+		}
 	} else {
 		if err := c.checkFits(ctx, rpc, recipe, totalMemory(spec)); err != nil {
 			return c.fail(err)
@@ -179,7 +182,7 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 			return c.fail(errors.New(startUnsupported))
 		}
 		signIn = func() {
-			c.printSignIn(recipe, spec, gatePassword)
+			c.printSignIn(recipe, spec, gatePassword, target)
 			c.printSetup(recipe, spec, target)
 		}
 		// Hemen yazılır: kurulum sonra yarıda kalsa da parola okunmuş olur.
@@ -301,7 +304,7 @@ func (c *cli) installService(ctx context.Context, rpc kadranv1.KadranServiceClie
 
 // printSignIn, ilk girişi anlatır. Üretilen parola sunucuda mühürlüdür,
 // sonradan okunamaz.
-func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePassword string) {
+func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePassword, target string) {
 	login, app := recipe.Login, spec.GetAppId()
 	if user := recipe.LoginUser(spec.GetDomain()); user != "" {
 		fmt.Fprintf(c.stdout, "  User     : %s\n", user)
@@ -312,14 +315,28 @@ func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePasswo
 	case catalog.LoginDefault:
 		fmt.Fprintf(c.stdout, "  Password : %s\n  Everyone knows this password: change it right after you sign in.\n", login.Password)
 	case catalog.LoginLogs:
-		fmt.Fprintf(c.stdout, "  %s writes its first password to its log: kadran logs %s\n", recipe.Name, app)
+		fmt.Fprintf(c.stdout, "  %s writes its first password to its log: %s\n", recipe.Name, strings.TrimSpace("kadran logs "+app+" "+target))
 	case catalog.LoginPublic:
-		fmt.Fprintf(c.stdout, "  It has no login: anyone who knows the address can use it. To ask for a password: kadran app update -protect %s\n", app)
+		fmt.Fprintf(c.stdout, "  It has no login: anyone who knows the address can use it. To ask for a password: %s\n", strings.TrimSpace("kadran app update -protect "+app+" "+target))
 	case catalog.LoginSignup:
 		fmt.Fprintf(c.stdout, "  Create your account on its first page: https://%s\n", spec.GetDomain())
 	}
 	if gatePassword != "" {
 		c.printGate(spec.GetDomain(), gatePassword)
+	}
+}
+
+// printEarlierSignIn, sürdürülen kurulumda ilk koşuda yazılan parolaları
+// hatırlatır: sunucu onları mühürlü tutar, bu koşu yeniden yazamaz.
+func (c *cli) printEarlierSignIn(recipe catalog.App, spec *kadranv1.AppSpec) {
+	if recipe.Login.Kind == catalog.LoginSecret {
+		if user := recipe.LoginUser(spec.GetDomain()); user != "" {
+			fmt.Fprintf(c.stdout, "  User     : %s\n", user)
+		}
+		fmt.Fprintln(c.stdout, "  Sign in with the password this command showed when it first ran.")
+	}
+	if recipe.Protected() {
+		fmt.Fprintf(c.stdout, "  Visitors need the Kadran password this command showed when it first ran. Lost it? Make a new one: kadran app update -protect %s\n", spec.GetAppId())
 	}
 }
 

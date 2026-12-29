@@ -1,0 +1,51 @@
+{
+  "name": "Langfuse",
+  "about": {
+    "en": "Traces and measures your AI app's calls",
+    "tr": "Yapay zekâ uygulamanızın çağrılarını izler"
+  },
+  "category": "ai",
+  "site": "https://langfuse.com",
+  "image": "langfuse/langfuse:2",
+  "pin": {
+    "digest": "sha256:85c278dcab96c15db94191a5c1664f85aba2d7fb6771a00e99681c902c4b7015",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "dumb-init",
+      "--",
+      "./web/entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "./web/server.js",
+      "--keepAliveTimeout",
+      "110000"
+    ],
+    "version": "2.95.11"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/public/health",
+  "user": 1001,
+  "memory": 1024,
+  "download": 230,
+  "env": {
+    "NEXTAUTH_URL": "{{url}}",
+    "TELEMETRY_ENABLED": "false",
+    "HOSTNAME": "0.0.0.0"
+  },
+  "secrets": {
+    "NEXTAUTH_SECRET": 32,
+    "SALT": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 270
+}

@@ -1,0 +1,49 @@
+{
+  "name": "Kafka UI",
+  "about": {
+    "en": "Web page for Kafka clusters",
+    "tr": "Kafka kümeleri için web arayüzü"
+  },
+  "category": "databases",
+  "site": "https://ui.docs.kafbat.io",
+  "image": "ghcr.io/kafbat/kafka-ui:latest",
+  "pin": {
+    "digest": "sha256:c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/bin/sh",
+      "-c",
+      "java --add-opens java.rmi/javax.rmi.ssl=ALL-UNNAMED  $JAVA_OPTS -jar api.jar"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/actuator/health",
+  "user": 100,
+  "memory": 768,
+  "download": 206,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/etc/kafkaui"
+    }
+  ],
+  "env": {
+    "DYNAMIC_CONFIG_ENABLED": "true",
+    "AUTH_TYPE": "LOGIN_FORM",
+    "SPRING_SECURITY_USER_NAME": "admin"
+  },
+  "secrets": {
+    "SPRING_SECURITY_USER_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "SPRING_SECURITY_USER_PASSWORD"
+  }
+}

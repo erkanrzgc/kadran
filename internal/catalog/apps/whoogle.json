@@ -1,0 +1,39 @@
+{
+  "name": "Whoogle Search",
+  "about": {
+    "en": "Google results without ads or tracking",
+    "tr": "Reklamsız ve izlemesiz Google sonuçları"
+  },
+  "category": "tools",
+  "site": "https://github.com/benbusby/whoogle-search",
+  "image": "benbusby/whoogle-search:latest",
+  "pin": {
+    "digest": "sha256:5795c303615bbe5c5558d353f32b656da4d1d5f21568b9869276d1f51415d6e8",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/bin/sh",
+      "-c",
+      "misc/tor/start-tor.sh & ./run"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5000,
+  "health": "/healthz",
+  "user": 927,
+  "memory": 256,
+  "download": 54,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "public"
+  }
+}

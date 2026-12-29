@@ -1,0 +1,37 @@
+{
+  "name": "Node-RED",
+  "about": {
+    "en": "Wire devices and APIs together",
+    "tr": "Cihaz ve API'leri birbirine bağlayın"
+  },
+  "category": "automation",
+  "site": "https://nodered.org",
+  "image": "nodered/node-red:latest",
+  "pin": {
+    "digest": "sha256:00fffe22270e5d7428240f1ba249dcb5ef7559e2744ffe0878d6d5eb94d032c8",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "5.0.12"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 1880,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 228,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

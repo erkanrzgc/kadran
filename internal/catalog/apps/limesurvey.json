@@ -1,0 +1,61 @@
+{
+  "name": "LimeSurvey",
+  "about": {
+    "en": "Surveys with many question types",
+    "tr": "Birçok soru türüyle anket"
+  },
+  "category": "business",
+  "site": "https://www.limesurvey.org",
+  "image": "martialblog/limesurvey:latest",
+  "pin": {
+    "digest": "sha256:dbbdb2175a00833c087527907a81da4e2839f68800060458f854878e0139adad",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "7.15.1-261217-apache"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 33,
+  "memory": 512,
+  "download": 286,
+  "volumes": [
+    {
+      "name": "upload",
+      "path": "/var/www/html/upload"
+    }
+  ],
+  "env": {
+    "DB_TYPE": "pgsql",
+    "ADMIN_USER": "admin",
+    "ADMIN_NAME": "Admin",
+    "ADMIN_EMAIL": "admin@example.com",
+    "PUBLIC_URL": "{{url}}"
+  },
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "connect": {
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "DB_NAME": "${db_name}",
+    "DB_USERNAME": "${db_user}",
+    "DB_PASSWORD": "${db_password}"
+  }
+}

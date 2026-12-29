@@ -1,0 +1,47 @@
+{
+  "name": "Elasticsearch",
+  "about": {
+    "en": "Search and analytics engine",
+    "tr": "Arama ve analiz motoru"
+  },
+  "category": "databases",
+  "site": "https://www.elastic.co/elasticsearch",
+  "image": "elasticsearch:9.2.3",
+  "pin": {
+    "digest": "sha256:f1eee5cad02476a967aa040406c38e6e176b9eea4e0b99e997dcf8079e8ca0c2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/tini",
+      "--",
+      "/usr/local/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "eswrapper"
+    ],
+    "version": "9.2.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9200,
+  "health": "/",
+  "user": 1000,
+  "memory": 2048,
+  "download": 703,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/usr/share/elasticsearch/data"
+    }
+  ],
+  "env": {
+    "discovery.type": "single-node",
+    "xpack.security.enabled": "false",
+    "ES_JAVA_OPTS": "-Xms1g -Xmx1g"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "start_seconds": 180
+}

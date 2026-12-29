@@ -1,0 +1,42 @@
+{
+  "name": "immudb",
+  "about": {
+    "en": "Database whose history cannot be changed",
+    "tr": "Geçmişi değiştirilemeyen veritabanı"
+  },
+  "category": "databases",
+  "site": "https://immudb.io",
+  "image": "codenotary/immudb:latest",
+  "pin": {
+    "digest": "sha256:28919def3c063e6c6bb43f25131f7b361e88e80dbf7f6cce6e029c01ca662380",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/sbin/immudb"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 3322,
+  "memory": 256,
+  "download": 32,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/immudb"
+    }
+  ],
+  "secrets": {
+    "IMMUDB_ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "immudb",
+    "secret": "IMMUDB_ADMIN_PASSWORD"
+  }
+}

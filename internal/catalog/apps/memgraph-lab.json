@@ -1,0 +1,32 @@
+{
+  "name": "Memgraph Lab",
+  "about": {
+    "en": "Explores Memgraph databases",
+    "tr": "Memgraph veritabanını inceler"
+  },
+  "category": "databases",
+  "site": "https://memgraph.com/lab",
+  "image": "memgraph/lab:latest",
+  "pin": {
+    "digest": "sha256:0d3fa0897b92247532fd6664aae00d7bddf8af77626f24915dd4c9c406899336",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "node",
+      "dist-backend/index.js"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 85,
+  "login": {
+    "kind": "none"
+  }
+}

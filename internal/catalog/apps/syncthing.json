@@ -1,0 +1,42 @@
+{
+  "name": "Syncthing",
+  "about": {
+    "en": "Keeps folders in sync between devices",
+    "tr": "Klasörleri cihazlar arasında eşitler"
+  },
+  "category": "files",
+  "site": "https://syncthing.net",
+  "image": "syncthing/syncthing:latest",
+  "pin": {
+    "digest": "sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/entrypoint.sh",
+      "/bin/syncthing"
+    ],
+    "cmd": [],
+    "version": "v2.2.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8384,
+  "health": "/rest/noauth/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 20,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/syncthing"
+    }
+  ],
+  "env": {
+    "STGUIADDRESS": "0.0.0.0:8384",
+    "HOME": "/var/syncthing"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

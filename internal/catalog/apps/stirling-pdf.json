@@ -1,0 +1,45 @@
+{
+  "name": "Stirling PDF",
+  "about": {
+    "en": "Every PDF tool on your own server",
+    "tr": "Bütün PDF araçları kendi sunucunuzda"
+  },
+  "category": "tools",
+  "site": "https://www.stirling.com",
+  "image": "stirlingtools/stirling-pdf:latest",
+  "pin": {
+    "digest": "sha256:140fb187a1a4d6b3fc2d10713c24c52eced6f0898743ce277a77d14ca57d8667",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "/scripts/init.sh"
+    ],
+    "cmd": [],
+    "version": "3.6.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/api/v1/info/status",
+  "user": 1000,
+  "memory": 2048,
+  "download": 682,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/configs"
+    }
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "stirling"
+  },
+  "start_seconds": 150,
+  "dockerfile": [
+    "RUN mkdir -p /usr/local/bin /scripts /logs /customFiles /pipeline /configs /tmp/stirling-pdf && chown -R 1000:1000 /usr/local/bin /scripts /logs /customFiles /pipeline /configs /tmp/stirling-pdf"
+  ]
+}

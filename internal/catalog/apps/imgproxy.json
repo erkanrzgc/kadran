@@ -1,0 +1,37 @@
+{
+  "name": "imgproxy",
+  "about": {
+    "en": "Resizes images on the fly",
+    "tr": "Görselleri anında boyutlandırır"
+  },
+  "category": "media",
+  "site": "https://imgproxy.net",
+  "image": "ghcr.io/imgproxy/imgproxy:latest",
+  "pin": {
+    "digest": "sha256:57d6c3140b9c86637b65384cc756e72cd06b52b054b567038826ed6ef9f738e3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "entrypoint.sh"
+    ],
+    "cmd": [
+      "imgproxy"
+    ],
+    "version": "latest-amd64"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health",
+  "user": 999,
+  "memory": 512,
+  "download": 91,
+  "secrets": {
+    "IMGPROXY_KEY": 32,
+    "IMGPROXY_SALT": 32
+  },
+  "login": {
+    "kind": "public"
+  }
+}

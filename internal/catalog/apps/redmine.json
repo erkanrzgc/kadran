@@ -1,0 +1,57 @@
+{
+  "name": "Redmine",
+  "about": {
+    "en": "Project management and issue tracking",
+    "tr": "Proje yönetimi ve iş takibi"
+  },
+  "category": "productivity",
+  "site": "https://www.redmine.org",
+  "image": "redmine:6",
+  "pin": {
+    "digest": "sha256:a54ed612244f5f00e206725ba95b60219c24b7a20514462ccb690e2702445c36",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "rails",
+      "server",
+      "-b",
+      "0.0.0.0"
+    ],
+    "version": "6.1.7"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 999,
+  "memory": 1024,
+  "download": 251,
+  "volumes": [
+    {
+      "name": "files",
+      "path": "/usr/src/redmine/files"
+    }
+  ],
+  "secrets": {
+    "SECRET_KEY_BASE": 64
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "admin"
+  },
+  "start_seconds": 150,
+  "connect": {
+    "REDMINE_DB_POSTGRES": "${db_host}",
+    "REDMINE_DB_USERNAME": "${db_user}",
+    "REDMINE_DB_PASSWORD": "${db_password}",
+    "REDMINE_DB_DATABASE": "${db_name}"
+  }
+}

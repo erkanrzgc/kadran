@@ -1,0 +1,53 @@
+{
+  "name": "Consul",
+  "about": {
+    "en": "Service discovery and shared settings",
+    "tr": "Servis keşfi ve ortak ayarlar"
+  },
+  "category": "development",
+  "site": "https://developer.hashicorp.com/consul",
+  "image": "hashicorp/consul:latest",
+  "pin": {
+    "digest": "sha256:a88c5e1c766c8060c70310127b045ab9073b97e7bbeb81da63906c8e23738e04",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "agent",
+      "-dev",
+      "-client",
+      "0.0.0.0"
+    ],
+    "version": "2.1.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8500,
+  "health": "/v1/status/leader",
+  "user": 100,
+  "memory": 256,
+  "download": 89,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/consul/data"
+    }
+  ],
+  "env": {
+    "CONSUL_BIND_INTERFACE": "eth0",
+    "CONSUL_DISABLE_PERM_MGMT": "1"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "agent",
+    "-server",
+    "-ui",
+    "-bootstrap-expect=1",
+    "-client=0.0.0.0"
+  ]
+}

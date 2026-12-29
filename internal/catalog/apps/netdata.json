@@ -1,0 +1,41 @@
+{
+  "name": "Netdata",
+  "about": {
+    "en": "Live charts, second by second",
+    "tr": "Saniye saniye canlı grafikler"
+  },
+  "category": "monitoring",
+  "site": "https://www.netdata.cloud",
+  "image": "netdata/netdata:stable",
+  "pin": {
+    "digest": "sha256:96e3d6db1ccef717ce4e9e3c1a48b842e548c00ec2d108c05237a429e3eafa64",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/sbin/run.sh"
+    ],
+    "cmd": [],
+    "version": "v2.13.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 19999,
+  "health": "/api/v1/info",
+  "user": 201,
+  "memory": 512,
+  "download": 337,
+  "volumes": [
+    {
+      "name": "lib",
+      "path": "/var/lib/netdata"
+    },
+    {
+      "name": "cache",
+      "path": "/var/cache/netdata"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

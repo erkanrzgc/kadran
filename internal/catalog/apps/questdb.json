@@ -1,0 +1,37 @@
+{
+  "name": "QuestDB",
+  "about": {
+    "en": "Fast time-series database with SQL",
+    "tr": "SQL ile hızlı zaman serisi veritabanı"
+  },
+  "category": "databases",
+  "site": "https://questdb.com",
+  "image": "questdb/questdb:latest",
+  "pin": {
+    "digest": "sha256:0f76204aadafb6ce23a82807a272f219ad56a5685e78d6dbca71ef7478e85d00",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "44"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9000,
+  "health": "/",
+  "user": 10001,
+  "memory": 1024,
+  "download": 144,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/questdb"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

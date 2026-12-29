@@ -1,0 +1,53 @@
+{
+  "name": "FreshRSS",
+  "about": {
+    "en": "RSS reader for many feeds and users",
+    "tr": "Çok kaynaklı ve çok kullanıcılı RSS okuyucu"
+  },
+  "category": "media",
+  "site": "https://freshrss.org",
+  "image": "freshrss/freshrss:latest",
+  "pin": {
+    "digest": "sha256:53369190b19f3df7a1eff4fbc950b32fb4adf38562869161ce4d6311c9d00c43",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./Docker/entrypoint.sh"
+    ],
+    "cmd": [
+      "/bin/bash",
+      "-o",
+      "pipefail",
+      "-c",
+      "([ -z \"$CRON_MIN\" ] || cron) && \t. /etc/apache2/envvars && \texec apache2 -D FOREGROUND $([ -n \"$OIDC_ENABLED\" ] && [ \"$OIDC_ENABLED\" != 0 ] && echo \"-D OIDC_ENABLED\")"
+    ],
+    "version": "1.31.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/i/",
+  "user": 33,
+  "memory": 256,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/www/FreshRSS/data"
+    },
+    {
+      "name": "extensions",
+      "path": "/var/www/FreshRSS/extensions"
+    }
+  ],
+  "env": {
+    "TRUSTED_PROXY": "172.16.0.0/12"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "dockerfile": [
+    "RUN chown -R 33:33 /etc/apache2 /etc/php /var/run/apache2 /var/log/apache2 /var/www/FreshRSS"
+  ]
+}

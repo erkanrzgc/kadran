@@ -1,0 +1,35 @@
+{
+  "name": "CyberChef",
+  "about": {
+    "en": "Encode, decrypt and analyse data",
+    "tr": "Veri kodlama, çözme ve inceleme"
+  },
+  "category": "tools",
+  "site": "https://gchq.github.io/CyberChef/",
+  "image": "ghcr.io/gchq/cyberchef:latest",
+  "pin": {
+    "digest": "sha256:a9a35401a497fa2319d920e06b9e9bfeecb19b99fc9331ce21a5eefc61256c87",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "nginx",
+      "-g",
+      "daemon off;"
+    ],
+    "version": "11"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 101,
+  "memory": 128,
+  "download": 113,
+  "login": {
+    "kind": "public"
+  }
+}

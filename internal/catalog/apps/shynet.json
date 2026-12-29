@@ -1,0 +1,48 @@
+{
+  "name": "Shynet",
+  "about": {
+    "en": "Web statistics without cookies",
+    "tr": "Çerezsiz site istatistiği"
+  },
+  "category": "analytics",
+  "site": "https://github.com/milesmcc/shynet",
+  "image": "milesmcc/shynet:latest",
+  "pin": {
+    "digest": "sha256:ba54f7797a6bd8bcdbe6906aeed3d55e5c62e9de00aedd1d2a6b3cd8e4c17379",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "./entrypoint.sh"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/healthz/",
+  "user": 1000,
+  "memory": 512,
+  "download": 743,
+  "env": {
+    "ALLOWED_HOSTS": "*",
+    "CSRF_TRUSTED_ORIGINS": "{{url}}"
+  },
+  "secrets": {
+    "DJANGO_SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "public"
+  },
+  "connect": {
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "DB_USER": "${db_user}",
+    "DB_PASSWORD": "${db_password}",
+    "DB_NAME": "${db_name}"
+  }
+}

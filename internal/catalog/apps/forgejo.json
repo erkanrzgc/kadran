@@ -1,0 +1,47 @@
+{
+  "name": "Forgejo",
+  "about": {
+    "en": "Community-run Git server",
+    "tr": "Topluluğun yürüttüğü Git sunucusu"
+  },
+  "category": "development",
+  "site": "https://forgejo.org",
+  "image": "codeberg.org/forgejo/forgejo:13-rootless",
+  "pin": {
+    "digest": "sha256:4472ab05ed70326bae67ff78c896e089f984a50d71cfd9bc525e6d589b1a5003",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/dumb-init",
+      "--",
+      "/usr/local/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "13.0.5"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/healthz",
+  "user": 1000,
+  "memory": 512,
+  "download": 72,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/gitea"
+    },
+    {
+      "name": "config",
+      "path": "/etc/gitea"
+    }
+  ],
+  "env": {
+    "FORGEJO__server__ROOT_URL": "{{url}}/",
+    "FORGEJO__server__DISABLE_SSH": "true"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

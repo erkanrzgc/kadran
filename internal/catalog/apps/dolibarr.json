@@ -1,0 +1,71 @@
+{
+  "name": "Dolibarr",
+  "about": {
+    "en": "ERP and CRM for small companies",
+    "tr": "Küçük şirketler için ERP ve CRM"
+  },
+  "category": "business",
+  "site": "https://www.dolibarr.org",
+  "image": "dolibarr/dolibarr:latest",
+  "pin": {
+    "digest": "sha256:e99d28ab21eac13e46ee708c351a061e651bda1c432d59f133816954281b8cd7",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-run.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "24.0.4"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 512,
+  "download": 318,
+  "volumes": [
+    {
+      "name": "documents",
+      "path": "/var/www/documents"
+    },
+    {
+      "name": "custom",
+      "path": "/var/www/html/custom"
+    }
+  ],
+  "env": {
+    "DOLI_DB_TYPE": "pgsql",
+    "DOLI_ADMIN_LOGIN": "admin",
+    "DOLI_URL_ROOT": "{{url}}",
+    "DOLI_INSTALL_AUTO": "1",
+    "DOLI_PROD": "1",
+    "WWW_USER_ID": "33",
+    "WWW_GROUP_ID": "33"
+  },
+  "secrets": {
+    "DOLI_ADMIN_PASSWORD": 16,
+    "DOLI_INSTANCE_UNIQUE_ID": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "DOLI_ADMIN_PASSWORD"
+  },
+  "connect": {
+    "DOLI_DB_HOST": "${db_host}",
+    "DOLI_DB_HOST_PORT": "${db_port}",
+    "DOLI_DB_NAME": "${db_name}",
+    "DOLI_DB_USER": "${db_user}",
+    "DOLI_DB_PASSWORD": "${db_password}"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /usr/local/etc/php /var/www/html/conf /var/www/documents /run/apache2 /var/log/apache2 && chown -R 33:33 /usr/local/etc/php /var/www/html/conf /var/www/documents /run/apache2 /var/log/apache2"
+  ]
+}

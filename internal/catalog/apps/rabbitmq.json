@@ -1,0 +1,47 @@
+{
+  "name": "RabbitMQ",
+  "about": {
+    "en": "Message broker with a web page",
+    "tr": "Web sayfalı mesaj kuyruğu"
+  },
+  "category": "databases",
+  "site": "https://www.rabbitmq.com",
+  "image": "rabbitmq:4-management",
+  "pin": {
+    "digest": "sha256:bd8ae0ca680050c08d3497cbb1a95b486257d3c1266baf0f67cbbf42c3742f14",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "rabbitmq-server"
+    ],
+    "version": "26.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 15672,
+  "health": "/",
+  "user": 999,
+  "memory": 512,
+  "download": 132,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/rabbitmq"
+    }
+  ],
+  "env": {
+    "RABBITMQ_DEFAULT_USER": "admin"
+  },
+  "secrets": {
+    "RABBITMQ_DEFAULT_PASS": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "RABBITMQ_DEFAULT_PASS"
+  }
+}

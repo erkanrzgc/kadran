@@ -1,0 +1,44 @@
+{
+  "name": "COPS",
+  "about": {
+    "en": "Light page for a Calibre library",
+    "tr": "Calibre kütüphanesi için hafif sayfa"
+  },
+  "category": "media",
+  "site": "https://github.com/mikespub-org/seblucas-cops",
+  "image": "lscr.io/linuxserver/cops:latest",
+  "pin": {
+    "digest": "sha256:ab199e2e66d3e71a61b4489665621b7cbd05c0cebf9c482905cb8922d85c80fa",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "4.6.1-ls27"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 64,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "books",
+      "path": "/books"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && for d in /run /app /config /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && chmod 755 /command/s6-setuidgid"
+  ]
+}

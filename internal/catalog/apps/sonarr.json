@@ -1,0 +1,43 @@
+{
+  "name": "Sonarr",
+  "about": {
+    "en": "Manages your series collection",
+    "tr": "Dizi arşivinizi yönetir"
+  },
+  "category": "media",
+  "site": "https://sonarr.tv",
+  "image": "ghcr.io/home-operations/sonarr:rolling",
+  "pin": {
+    "digest": "sha256:fe7ae20ae8230a13bf1cc6998cc322fbbc7c58b1fb898bf73e8beda7c98f8843",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "5.0.0.3190"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8989,
+  "health": "/ping",
+  "user": 65534,
+  "memory": 512,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

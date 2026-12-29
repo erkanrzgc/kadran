@@ -1,0 +1,44 @@
+{
+  "name": "Verdaccio",
+  "about": {
+    "en": "Private npm registry",
+    "tr": "Özel npm deposu"
+  },
+  "category": "development",
+  "site": "https://verdaccio.org",
+  "image": "verdaccio/verdaccio:6",
+  "pin": {
+    "digest": "sha256:c6b0554b572ab2a4a31c15858912cbe84dab5969f7613b96bd65ec038468fa93",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "uid_entrypoint"
+    ],
+    "cmd": [
+      "/bin/sh",
+      "-c",
+      "verdaccio --config /verdaccio/conf/config.yaml --listen $VERDACCIO_PROTOCOL://$VERDACCIO_ADDRESS:$VERDACCIO_PORT"
+    ],
+    "version": "6.11.6"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4873,
+  "health": "/-/ping",
+  "user": 10001,
+  "memory": 256,
+  "download": 75,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/verdaccio/storage"
+    }
+  ],
+  "env": {
+    "VERDACCIO_PUBLIC_URL": "{{url}}"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

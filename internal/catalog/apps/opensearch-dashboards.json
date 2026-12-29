@@ -1,0 +1,68 @@
+{
+  "name": "OpenSearch Dashboards",
+  "about": {
+    "en": "OpenSearch with its charts and search page",
+    "tr": "OpenSearch ve grafik, arama sayfası"
+  },
+  "category": "monitoring",
+  "site": "https://opensearch.org",
+  "image": "opensearchproject/opensearch-dashboards:3",
+  "pin": {
+    "digest": "sha256:e4370aec7ab2eef7b99678101d0fa0c686669f3d85817bfefc97f5822ac05393",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./opensearch-dashboards-docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "opensearch-dashboards"
+    ],
+    "version": "3.10.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5601,
+  "health": "/api/status",
+  "user": 1000,
+  "memory": 1024,
+  "download": 486,
+  "env": {
+    "OPENSEARCH_HOSTS": "[\"http://opensearch:9200\"]",
+    "DISABLE_SECURITY_DASHBOARDS_PLUGIN": "true"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "parts": [
+    {
+      "name": "opensearch",
+      "title": "OpenSearch",
+      "image": "opensearchproject/opensearch:3",
+      "pin": {
+        "digest": "sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "3.10.1"
+      },
+      "port": 9200,
+      "user": 1000,
+      "memory": 1536,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/usr/share/opensearch/data"
+        }
+      ],
+      "env": {
+        "discovery.type": "single-node",
+        "DISABLE_SECURITY_PLUGIN": "true",
+        "DISABLE_INSTALL_DEMO_CONFIG": "true",
+        "OPENSEARCH_JAVA_OPTS": "-Xms512m -Xmx512m"
+      },
+      "download": 1107
+    }
+  ]
+}

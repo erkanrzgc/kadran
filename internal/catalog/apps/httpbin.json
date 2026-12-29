@@ -1,0 +1,31 @@
+{
+  "name": "httpbin",
+  "about": {
+    "en": "Test server for HTTP requests",
+    "tr": "HTTP istekleri için deneme sunucusu"
+  },
+  "category": "development",
+  "site": "https://github.com/mccutchen/go-httpbin",
+  "image": "ghcr.io/mccutchen/go-httpbin:latest",
+  "pin": {
+    "digest": "sha256:873b4fdb27fe7cc66fa12cb9362574e1b0bf31df7ca8a71b2502988327a0b8a4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/go-httpbin"
+    ],
+    "cmd": [],
+    "version": "2.26.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/status/200",
+  "user": 65532,
+  "memory": 64,
+  "download": 4,
+  "login": {
+    "kind": "public"
+  }
+}

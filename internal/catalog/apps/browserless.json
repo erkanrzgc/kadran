@@ -1,0 +1,39 @@
+{
+  "name": "Browserless",
+  "about": {
+    "en": "Headless Chrome for scraping and PDFs",
+    "tr": "Veri çekme ve PDF için arayüzsüz Chrome"
+  },
+  "category": "automation",
+  "site": "https://www.browserless.io",
+  "image": "ghcr.io/browserless/chromium:latest",
+  "pin": {
+    "digest": "sha256:5ac8afc07a2294f5787e1e34fd8e755c09d9a0d430bb3f6ab4115b194503c47c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "./scripts/start.sh"
+    ],
+    "version": "26.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/docs",
+  "user": 999,
+  "memory": 2048,
+  "download": 1016,
+  "env": {
+    "CONCURRENT": "5",
+    "EXTERNAL": "{{url}}"
+  },
+  "secrets": {
+    "TOKEN": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "TOKEN"
+  }
+}

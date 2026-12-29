@@ -1,0 +1,55 @@
+{
+  "name": "Airsonic-Advanced",
+  "about": {
+    "en": "Streams your music to phones and browsers",
+    "tr": "Müziğinizi telefona ve tarayıcıya yayınlar"
+  },
+  "category": "media",
+  "site": "https://github.com/airsonic-advanced/airsonic-advanced",
+  "image": "lscr.io/linuxserver/airsonic-advanced:latest",
+  "pin": {
+    "digest": "sha256:05ab3464406da71d377a8aef10a509022becbde3f6da1efece5f73bcb8ba3fc4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "11.1.4-ls201"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4040,
+  "health": "/login",
+  "user": 1000,
+  "memory": 1024,
+  "download": 246,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "music",
+      "path": "/music"
+    },
+    {
+      "name": "playlists",
+      "path": "/playlists"
+    },
+    {
+      "name": "podcasts",
+      "path": "/podcasts"
+    }
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "admin"
+  },
+  "start_seconds": 150,
+  "dockerfile": [
+    "RUN chown 1000:1000 /run"
+  ]
+}

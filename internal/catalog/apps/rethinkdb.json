@@ -1,0 +1,47 @@
+{
+  "name": "RethinkDB",
+  "about": {
+    "en": "Database that pushes changes to your app",
+    "tr": "Değişiklikleri uygulamanıza ileten veritabanı"
+  },
+  "category": "databases",
+  "site": "https://rethinkdb.com",
+  "image": "rethinkdb:latest",
+  "pin": {
+    "digest": "sha256:f8d398858e302959d350766eb940df4976359f5e3f49d4cc079625ad218eb916",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "rethinkdb",
+      "--bind",
+      "all"
+    ],
+    "version": "2.4.4~0bookworm"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 45,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "rethinkdb",
+    "--bind",
+    "all",
+    "--directory",
+    "/data/db",
+    "--no-update-check"
+  ]
+}

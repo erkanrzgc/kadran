@@ -1,0 +1,79 @@
+{
+  "name": "Easy!Appointments",
+  "about": {
+    "en": "Lets customers book appointments",
+    "tr": "Müşteriler randevusunu kendi alır"
+  },
+  "category": "business",
+  "site": "https://easyappointments.org",
+  "image": "alextselegidis/easyappointments:latest",
+  "pin": {
+    "digest": "sha256:6d3a927dc16db11827018bcbc708e6ee7d4be7f577e5d0967e90a1b08b71e2e0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 256,
+  "download": 209,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/www/html/storage"
+    }
+  ],
+  "env": {
+    "BASE_URL": "{{url}}",
+    "DEBUG_MODE": "FALSE",
+    "DB_HOST": "mysql",
+    "DB_NAME": "app",
+    "DB_USERNAME": "app"
+  },
+  "secrets": {
+    "DB_PASSWORD": 24
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{DB_PASSWORD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ]
+}

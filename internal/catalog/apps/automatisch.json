@@ -1,0 +1,71 @@
+{
+  "name": "Automatisch",
+  "about": {
+    "en": "Connects your services, like Zapier",
+    "tr": "Servislerinizi Zapier gibi birbirine bağlar"
+  },
+  "category": "automation",
+  "site": "https://automatisch.io",
+  "image": "automatischio/automatisch:latest",
+  "pin": {
+    "digest": "sha256:3bace7a12d5fb3f5b1305a6a52232270e0e0abd8465a8b78baacb07f6ea89594",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "sh",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 803,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/automatisch/storage"
+    }
+  ],
+  "env": {
+    "APP_ENV": "production",
+    "HOST": "{{host}}",
+    "PROTOCOL": "https",
+    "PORT": "3000",
+    "WEB_APP_URL": "{{url}}",
+    "API_URL": "{{url}}"
+  },
+  "secrets": {
+    "ENCRYPTION_KEY": 32,
+    "WEBHOOK_SECRET_KEY": 32,
+    "APP_SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "POSTGRES_HOST": "${db_host}",
+    "POSTGRES_PORT": "${db_port}",
+    "POSTGRES_DATABASE": "${db_name}",
+    "POSTGRES_USERNAME": "${db_user}",
+    "POSTGRES_PASSWORD": "${db_password}",
+    "REDIS_HOST": "${redis_host}",
+    "REDIS_PORT": "${redis_port}",
+    "REDIS_PASSWORD": "${redis_password}"
+  },
+  "start": [
+    "(sleep 30; WORKER=true exec \"$@\") &"
+  ],
+  "dockerfile": [
+    "RUN mkdir -p /automatisch/logs /automatisch/storage /automatisch/packages/backend/logs /automatisch/packages/backend/storage && chown -R 1000:1000 /automatisch/logs /automatisch/storage /automatisch/packages/backend/logs /automatisch/packages/backend/storage"
+  ]
+}

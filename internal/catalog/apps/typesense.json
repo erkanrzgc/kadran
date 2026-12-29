@@ -1,0 +1,45 @@
+{
+  "name": "Typesense",
+  "about": {
+    "en": "Typo-tolerant search engine",
+    "tr": "Yazım hatasını anlayan arama motoru"
+  },
+  "category": "databases",
+  "site": "https://typesense.org",
+  "image": "typesense/typesense:29.0",
+  "pin": {
+    "digest": "sha256:316b7e71c21f7e5e5caa8daa150e1b3f2be8c876081ee1f77bc2d92cd7f137d0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/opt/typesense-server"
+    ],
+    "cmd": [],
+    "version": "22.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8108,
+  "health": "/health",
+  "user": 1000,
+  "memory": 512,
+  "download": 327,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "TYPESENSE_DATA_DIR": "/data",
+    "TYPESENSE_THREAD_POOL_SIZE": "16"
+  },
+  "secrets": {
+    "TYPESENSE_API_KEY": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "TYPESENSE_API_KEY"
+  }
+}

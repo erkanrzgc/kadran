@@ -1,0 +1,55 @@
+{
+  "name": "Apache Superset",
+  "about": {
+    "en": "Charts and dashboards from your data",
+    "tr": "Verinizden grafik ve panolar"
+  },
+  "category": "analytics",
+  "site": "https://superset.apache.org",
+  "image": "apache/superset:latest",
+  "pin": {
+    "digest": "sha256:16b50bbef6648912a79e3293d418fefa743ce555d36c5af6b85d859119ed7f88",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/app/docker/entrypoints/run-server.sh"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8088,
+  "health": "/health",
+  "user": 1000,
+  "memory": 1536,
+  "download": 308,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/superset_home"
+    }
+  ],
+  "env": {
+    "SUPERSET_HOME": "/app/superset_home"
+  },
+  "secrets": {
+    "SUPERSET_SECRET_KEY": 32,
+    "ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "start_seconds": 330,
+  "start": [
+    "superset db upgrade",
+    "if [ ! -e /app/superset_home/.kadran ]; then",
+    "  superset fab create-admin --username admin --firstname Admin --lastname User --email admin@example.com --password \"$ADMIN_PASSWORD\"",
+    "  superset init",
+    "  touch /app/superset_home/.kadran",
+    "fi"
+  ]
+}

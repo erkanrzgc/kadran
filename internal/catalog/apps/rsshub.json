@@ -1,0 +1,36 @@
+{
+  "name": "RSSHub",
+  "about": {
+    "en": "Turns almost any site into an RSS feed",
+    "tr": "Neredeyse her siteyi RSS'e çevirir"
+  },
+  "category": "media",
+  "site": "https://docs.rsshub.app",
+  "image": "diygod/rsshub:latest",
+  "pin": {
+    "digest": "sha256:14cc3bf19632ecc98fa1bd5b0632f7c74a4e3b83ccf56fb78433ef49baa4830c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "dumb-init",
+      "--"
+    ],
+    "cmd": [
+      "npm",
+      "run",
+      "start"
+    ],
+    "version": "latest"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 1200,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 512,
+  "download": 123,
+  "login": {
+    "kind": "public"
+  }
+}

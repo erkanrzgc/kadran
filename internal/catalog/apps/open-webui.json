@@ -1,0 +1,46 @@
+{
+  "name": "Open WebUI",
+  "about": {
+    "en": "ChatGPT-like page for your own models",
+    "tr": "Kendi modelleriniz için ChatGPT benzeri sayfa"
+  },
+  "category": "ai",
+  "site": "https://openwebui.com",
+  "image": "ghcr.io/open-webui/open-webui:main",
+  "pin": {
+    "digest": "sha256:f910de1a833329094ae470cf4dafadebd11dbc597e18a40023e6dc1ae551edd6",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "bash",
+      "start.sh"
+    ],
+    "version": "main"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health",
+  "user": 1000,
+  "memory": 2048,
+  "download": 1513,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/backend/data"
+    }
+  ],
+  "env": {
+    "WEBUI_URL": "{{url}}",
+    "HOME": "/app/backend/data"
+  },
+  "secrets": {
+    "WEBUI_SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 840
+}

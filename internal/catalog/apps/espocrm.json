@@ -1,0 +1,70 @@
+{
+  "name": "EspoCRM",
+  "about": {
+    "en": "Customers, deals and calendars",
+    "tr": "Müşteri, satış ve takvim takibi"
+  },
+  "category": "business",
+  "site": "https://www.espocrm.com",
+  "image": "espocrm/espocrm:latest",
+  "pin": {
+    "digest": "sha256:d2cd685f3e88578d302be67af95bcd3fa2a55f4f3e2e05fb44be7544e49843fd",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "10.1.10"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 512,
+  "download": 307,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/www/html/data"
+    },
+    {
+      "name": "custom",
+      "path": "/var/www/html/custom"
+    },
+    {
+      "name": "client-custom",
+      "path": "/var/www/html/client/custom"
+    }
+  ],
+  "env": {
+    "ESPOCRM_DATABASE_PLATFORM": "Postgresql",
+    "ESPOCRM_ADMIN_USERNAME": "admin",
+    "ESPOCRM_SITE_URL": "{{url}}"
+  },
+  "secrets": {
+    "ESPOCRM_ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ESPOCRM_ADMIN_PASSWORD"
+  },
+  "connect": {
+    "ESPOCRM_DATABASE_HOST": "${db_host}",
+    "ESPOCRM_DATABASE_PORT": "${db_port}",
+    "ESPOCRM_DATABASE_NAME": "${db_name}",
+    "ESPOCRM_DATABASE_USER": "${db_user}",
+    "ESPOCRM_DATABASE_PASSWORD": "${db_password}"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /var/www/html && chown -R 33:33 /var/www/html"
+  ]
+}

@@ -1,0 +1,101 @@
+{
+  "name": "AFFiNE",
+  "about": {
+    "en": "Notes, whiteboards and databases together",
+    "tr": "Not, beyaz tahta ve tablo bir arada"
+  },
+  "category": "productivity",
+  "site": "https://affine.pro",
+  "image": "ghcr.io/toeverything/affine:stable",
+  "pin": {
+    "digest": "sha256:972600b96043648d6ddc5587298d18ad020507c969c779475877157567d0c687",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "sh",
+      "-c",
+      "node ./scripts/upgrade-config.js && exec node ./dist/main.js"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3010,
+  "health": "/",
+  "user": 1000,
+  "memory": 2048,
+  "download": 220,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/root/.affine/storage"
+    },
+    {
+      "name": "config",
+      "path": "/root/.affine/config"
+    }
+  ],
+  "env": {
+    "DATABASE_URL": "postgresql://app:{{AFFINE_DB_PASSWORD}}@postgres:5432/app",
+    "AFFINE_SERVER_EXTERNAL_URL": "{{url}}",
+    "AFFINE_INDEXER_ENABLED": "false",
+    "HOME": "/root"
+  },
+  "secrets": {
+    "AFFINE_DB_PASSWORD": 24
+  },
+  "needs": [
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "postgres",
+      "title": "Postgres",
+      "image": "pgvector/pgvector:pg17",
+      "pin": {
+        "digest": "sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "17.12-1.pgdg13+1"
+      },
+      "port": 5432,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/postgresql/data"
+        }
+      ],
+      "env": {
+        "POSTGRES_DB": "app",
+        "POSTGRES_USER": "app",
+        "POSTGRES_PASSWORD": "{{AFFINE_DB_PASSWORD}}",
+        "PGDATA": "/var/lib/postgresql/data/db"
+      },
+      "download": 164
+    }
+  ],
+  "start_seconds": 120,
+  "connect": {
+    "REDIS_SERVER_HOST": "${redis_host}",
+    "REDIS_SERVER_PASSWORD": "${redis_password}"
+  },
+  "dockerfile": [
+    "RUN chmod 0755 /root && mkdir -p /root/.affine/storage /root/.affine/config && chown -R 1000:1000 /root"
+  ],
+  "cmd": [
+    "sh",
+    "-c",
+    "node ./scripts/self-host-predeploy.js && exec node ./dist/main.js"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Slash",
+  "about": {
+    "en": "Short links for you and your team",
+    "tr": "Siz ve ekibiniz için kısa bağlantılar"
+  },
+  "category": "productivity",
+  "site": "https://github.com/yourselfhosted/slash",
+  "image": "yourselfhosted/slash:latest",
+  "pin": {
+    "digest": "sha256:ce3cc51f39f0a55fc7d493e0968949bf3b2d78fe7f5b0f8376f38f4390aaca5d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./slash"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5231,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 128,
+  "download": 21,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/opt/slash"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

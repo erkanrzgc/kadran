@@ -1,0 +1,42 @@
+{
+  "name": "Trilium Notes",
+  "about": {
+    "en": "Large personal knowledge base",
+    "tr": "Büyük kişisel bilgi tabanı"
+  },
+  "category": "productivity",
+  "site": "https://triliumnotes.org",
+  "image": "triliumnext/trilium:latest",
+  "pin": {
+    "digest": "sha256:c7552787839c7a4971d11680f414934115b352275dc4731822502fb88e0bdcbd",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "-g",
+      "--"
+    ],
+    "cmd": [
+      "sh",
+      "./start-docker.sh"
+    ],
+    "version": "v0.109.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/api/health-check",
+  "user": 1000,
+  "memory": 512,
+  "download": 132,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/home/node/trilium-data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

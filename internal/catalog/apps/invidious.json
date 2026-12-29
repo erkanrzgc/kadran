@@ -1,0 +1,49 @@
+{
+  "name": "Invidious",
+  "about": {
+    "en": "Watches YouTube without tracking",
+    "tr": "YouTube'u izlenmeden izleyin"
+  },
+  "category": "media",
+  "site": "https://invidious.io",
+  "image": "quay.io/invidious/invidious:latest",
+  "pin": {
+    "digest": "sha256:90115ee1781332e988d357249fd2b2460244a8ef380a0c0772ad7fbe1318427f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--"
+    ],
+    "cmd": [
+      "/invidious/invidious"
+    ],
+    "version": "2.20261114.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 28,
+  "env": {
+    "INVIDIOUS_DOMAIN": "{{host}}",
+    "INVIDIOUS_HTTPS_ONLY": "true",
+    "INVIDIOUS_EXTERNAL_PORT": "443",
+    "INVIDIOUS_CHECK_TABLES": "true"
+  },
+  "secrets": {
+    "INVIDIOUS_HMAC_KEY": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "INVIDIOUS_DATABASE_URL": "${db_url}"
+  }
+}

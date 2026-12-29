@@ -1,0 +1,43 @@
+{
+  "name": "Ollama",
+  "about": {
+    "en": "Runs language models on your server",
+    "tr": "Dil modellerini sunucunuzda çalıştırır"
+  },
+  "category": "ai",
+  "site": "https://ollama.com",
+  "image": "ollama/ollama:latest",
+  "pin": {
+    "digest": "sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/ollama"
+    ],
+    "cmd": [
+      "serve"
+    ],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 11434,
+  "health": "/",
+  "user": 1000,
+  "memory": 4096,
+  "download": 3351,
+  "volumes": [
+    {
+      "name": "models",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "HOME": "/data",
+    "OLLAMA_MODELS": "/data/models"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

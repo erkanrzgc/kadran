@@ -1,0 +1,43 @@
+{
+  "name": "SABnzbd",
+  "about": {
+    "en": "Usenet downloader",
+    "tr": "Usenet indiricisi"
+  },
+  "category": "media",
+  "site": "https://sabnzbd.org",
+  "image": "ghcr.io/home-operations/sabnzbd:rolling",
+  "pin": {
+    "digest": "sha256:ad31f86a7bcbdb6503ccef8e1df94b02271106de9d857de4ce9f303f3a46b810",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "5.2.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 65534,
+  "memory": 512,
+  "download": 46,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

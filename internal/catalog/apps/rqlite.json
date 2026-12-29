@@ -1,0 +1,44 @@
+{
+  "name": "rqlite",
+  "about": {
+    "en": "Small database built on SQLite with an HTTP API",
+    "tr": "SQLite üstüne kurulu, HTTP API'li küçük veritabanı"
+  },
+  "category": "databases",
+  "site": "https://rqlite.io",
+  "image": "rqlite/rqlite:latest",
+  "pin": {
+    "digest": "sha256:53ab8928b39d0c9e01e97458bbbed27a78ff0718908a14664ccd58dec90faa01",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "run"
+    ],
+    "version": "v10.11.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4001,
+  "health": "/readyz",
+  "user": 1000,
+  "memory": 256,
+  "download": 27,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/rqlite/file"
+    }
+  ],
+  "env": {
+    "NODE_ID": "node1",
+    "HTTP_ADV_ADDR": "localhost:4001",
+    "RAFT_ADV_ADDR": "localhost:4002"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

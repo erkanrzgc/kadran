@@ -1,0 +1,31 @@
+{
+  "name": "Pushgateway",
+  "about": {
+    "en": "Takes metrics from short jobs",
+    "tr": "Kısa işlerden ölçüm alır"
+  },
+  "category": "monitoring",
+  "site": "https://github.com/prometheus/pushgateway",
+  "image": "prom/pushgateway:latest",
+  "pin": {
+    "digest": "sha256:7332ee96119c0b927a3e64971189d884718939b6102c3e9e047bc11e83715d6f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/pushgateway"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9091,
+  "health": "/-/healthy",
+  "user": 65534,
+  "memory": 128,
+  "download": 13,
+  "login": {
+    "kind": "none"
+  }
+}

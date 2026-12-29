@@ -1,0 +1,49 @@
+{
+  "name": "OpenVSCode Server",
+  "about": {
+    "en": "Plain VS Code in the browser",
+    "tr": "Tarayıcıda sade VS Code"
+  },
+  "category": "development",
+  "site": "https://github.com/gitpod-io/openvscode-server",
+  "image": "gitpod/openvscode-server:latest",
+  "pin": {
+    "digest": "sha256:5e7b8750749f282940a799ed59ccd02fac698ef6744f9113ac01c0ef8e76485e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/sh",
+      "-c",
+      "exec ${OPENVSCODE_SERVER_ROOT}/bin/openvscode-server --host 0.0.0.0 --without-connection-token \"${@}\"",
+      "--"
+    ],
+    "cmd": [],
+    "version": "22.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/version",
+  "user": 1000,
+  "memory": 1024,
+  "download": 191,
+  "volumes": [
+    {
+      "name": "workspace",
+      "path": "/home/workspace"
+    }
+  ],
+  "secrets": {
+    "CONNECTION_TOKEN": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "CONNECTION_TOKEN"
+  },
+  "entrypoint": [
+    "/bin/sh",
+    "-c",
+    "exec ${OPENVSCODE_SERVER_ROOT}/bin/openvscode-server --host 0.0.0.0 --connection-token \"$CONNECTION_TOKEN\""
+  ]
+}

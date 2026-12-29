@@ -1,0 +1,52 @@
+{
+  "name": "MinIO",
+  "about": {
+    "en": "S3-compatible file storage",
+    "tr": "S3 uyumlu dosya deposu"
+  },
+  "category": "files",
+  "site": "https://www.min.io",
+  "image": "cgr.dev/chainguard/minio:latest",
+  "pin": {
+    "digest": "sha256:a983f12acfd924339915814eac52147034055aaf58d3f1374f1f51dd4a1bc8e9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/minio"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9001,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 61,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "MINIO_ROOT_USER": "admin",
+    "MINIO_BROWSER_REDIRECT_URL": "{{url}}"
+  },
+  "secrets": {
+    "MINIO_ROOT_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "MINIO_ROOT_PASSWORD"
+  },
+  "cmd": [
+    "server",
+    "/data",
+    "--console-address",
+    ":9001"
+  ]
+}

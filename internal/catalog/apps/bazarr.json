@@ -39,5 +39,6 @@
   ],
   "login": {
     "kind": "none"
-  }
+  },
+  "start_seconds": 150
 }

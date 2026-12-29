@@ -1,0 +1,51 @@
+{
+  "name": "RustFS",
+  "about": {
+    "en": "S3 storage written in Rust",
+    "tr": "Rust ile yazılmış S3 deposu"
+  },
+  "category": "files",
+  "site": "https://rustfs.com",
+  "image": "rustfs/rustfs:latest",
+  "pin": {
+    "digest": "sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/etc/rustfs/entrypoint.sh"
+    ],
+    "cmd": [
+      "rustfs"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9001,
+  "health": "/rustfs/console/index.html",
+  "user": 10001,
+  "memory": 512,
+  "download": 273,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "RUSTFS_VOLUMES": "/data",
+    "RUSTFS_ADDRESS": "0.0.0.0:9000",
+    "RUSTFS_CONSOLE_ADDRESS": "0.0.0.0:9001",
+    "RUSTFS_CONSOLE_ENABLE": "true",
+    "RUSTFS_ACCESS_KEY": "admin"
+  },
+  "secrets": {
+    "RUSTFS_SECRET_KEY": 24
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "RUSTFS_SECRET_KEY"
+  }
+}

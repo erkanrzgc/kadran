@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CATEGORIES, categoryCounts, domainOf, fitOf, installLine, searchCatalog, sizeText, type CatalogApp } from "../src/renderer/lib/catalog.ts";
+import { CATEGORIES, LETTER_ONLY, categoryCounts, domainOf, fitOf, installLine, searchCatalog, sizeText, type CatalogApp } from "../src/renderer/lib/catalog.ts";
 import type { FleetCard } from "../src/renderer/lib/fleet.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -65,9 +65,6 @@ test("alan adı yapıştırılan adresten çıkar; komuta başka hiçbir şey gi
 test("boyutlar yuvarlak yazılır", () => {
   assert.deepEqual([64, 512, 1024, 1536, 2048].map(sizeText), ["64 MB", "512 MB", "1 GB", "1.5 GB", "2 GB"]);
 });
-
-/** Kendi logosu olmayan proje; mağaza baş harfini gösterir. */
-const LETTER_ONLY = ["httpbin"];
 
 test("her hazır uygulamanın gerçek logosu, bilinen kategorisi ve kayıtlı kaynağı var", async () => {
   const recipes = join(desktop, "..", "internal", "catalog", "apps");

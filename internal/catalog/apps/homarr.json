@@ -1,0 +1,47 @@
+{
+  "name": "Homarr",
+  "about": {
+    "en": "Dashboard that shows and controls your services",
+    "tr": "Servislerinizi gösteren ve yöneten pano"
+  },
+  "category": "home",
+  "site": "https://homarr.dev",
+  "image": "ghcr.io/homarr-labs/homarr:latest",
+  "pin": {
+    "digest": "sha256:b0b3ce2b5c025331b78c899938eefc56e073bfe973cb387a0d44957cf60ef33a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/entrypoint.sh"
+    ],
+    "cmd": [
+      "sh",
+      "run.sh"
+    ],
+    "version": "main"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 7575,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 209,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/appdata"
+    }
+  ],
+  "secrets": {
+    "SECRET_ENCRYPTION_KEY": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 120,
+  "dockerfile": [
+    "RUN mkdir -p /run/nginx /var/cache/nginx /var/log/nginx /var/lib/nginx /app/apps/nextjs/.next/cache && chown -R 1000:1000 /run/nginx /var/cache/nginx /var/log/nginx /var/lib/nginx /etc/nginx /app/apps/nextjs/.next/cache"
+  ]
+}

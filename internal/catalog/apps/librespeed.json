@@ -1,0 +1,41 @@
+{
+  "name": "LibreSpeed",
+  "about": {
+    "en": "Internet speed test on your server",
+    "tr": "Sunucunuzda internet hız testi"
+  },
+  "category": "monitoring",
+  "site": "https://librespeed.org",
+  "image": "ghcr.io/librespeed/speedtest:latest",
+  "pin": {
+    "digest": "sha256:2e1e2f83b427c4bd020cc3a2308239a9e87cce93e530d939a5b1238e1fbb91e9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-php-entrypoint"
+    ],
+    "cmd": [
+      "bash",
+      "/entrypoint.sh"
+    ],
+    "version": "master"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 33,
+  "memory": 256,
+  "download": 198,
+  "env": {
+    "MODE": "standalone",
+    "WEBPORT": "8080"
+  },
+  "login": {
+    "kind": "public"
+  },
+  "dockerfile": [
+    "RUN chown -R 33:33 /etc/apache2 /var/www/html /var/run/apache2 /var/log/apache2"
+  ]
+}

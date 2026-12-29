@@ -1,0 +1,56 @@
+{
+  "name": "Documenso",
+  "about": {
+    "en": "Sign documents online",
+    "tr": "Belgeleri çevrimiçi imzalatın"
+  },
+  "category": "business",
+  "site": "https://documenso.com",
+  "image": "documenso/documenso:latest",
+  "pin": {
+    "digest": "sha256:0a3221a7075fd88f029bfb132c1bf863f70cc8b2c2302535b983b6b47eca52c2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "sh",
+      "start.sh"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/health",
+  "user": 1001,
+  "memory": 1024,
+  "download": 443,
+  "env": {
+    "NEXTAUTH_URL": "{{url}}",
+    "NEXT_PUBLIC_WEBAPP_URL": "{{url}}",
+    "NEXT_PRIVATE_INTERNAL_WEBAPP_URL": "http://localhost:3000",
+    "NEXT_PRIVATE_SMTP_TRANSPORT": "smtp-auth",
+    "NEXT_PRIVATE_SMTP_HOST": "127.0.0.1",
+    "NEXT_PRIVATE_SMTP_PORT": "2500",
+    "NEXT_PRIVATE_SMTP_FROM_NAME": "Documenso",
+    "NEXT_PRIVATE_SMTP_FROM_ADDRESS": "noreply@{{host}}"
+  },
+  "secrets": {
+    "NEXTAUTH_SECRET": 32,
+    "NEXT_PRIVATE_ENCRYPTION_KEY": 32,
+    "NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "NEXT_PRIVATE_DATABASE_URL": "${db_url}",
+    "NEXT_PRIVATE_DIRECT_DATABASE_URL": "${db_url}"
+  }
+}

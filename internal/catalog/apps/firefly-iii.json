@@ -1,0 +1,57 @@
+{
+  "name": "Firefly III",
+  "about": {
+    "en": "Tracks your spending, accounts and budgets",
+    "tr": "Harcama, hesap ve bütçe takibi"
+  },
+  "category": "finance",
+  "site": "https://www.firefly-iii.org",
+  "image": "fireflyiii/core:latest",
+  "pin": {
+    "digest": "sha256:872d7a85ec354a008f386806865b89614ec3b9fb06563374be42f3c7ff12bd0c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-php-serversideup-entrypoint"
+    ],
+    "cmd": [
+      "/init"
+    ],
+    "version": "v6.7.24"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health",
+  "user": 33,
+  "memory": 512,
+  "download": 276,
+  "volumes": [
+    {
+      "name": "upload",
+      "path": "/var/www/html/storage/upload"
+    }
+  ],
+  "env": {
+    "APP_URL": "{{url}}",
+    "TRUSTED_PROXIES": "**",
+    "DB_CONNECTION": "pgsql"
+  },
+  "secrets": {
+    "APP_KEY": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "DB_DATABASE": "${db_name}",
+    "DB_USERNAME": "${db_user}",
+    "DB_PASSWORD": "${db_password}"
+  }
+}

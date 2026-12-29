@@ -1,0 +1,45 @@
+{
+  "name": "Termix",
+  "about": {
+    "en": "SSH terminal and tunnels in the browser",
+    "tr": "Tarayıcıda SSH terminali ve tünel"
+  },
+  "category": "tools",
+  "site": "https://termix.site",
+  "image": "ghcr.io/lukegus/termix:latest",
+  "pin": {
+    "digest": "sha256:7d91608715874d2739ddb3f8a5510046ee155fee125559d08174b4b24380a314",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/entrypoint.sh"
+    ],
+    "version": "v0.19.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 214,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "env": {
+    "PORT": "8080"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /app/data /app/nginx /app/uploads /tmp/nginx && chown -R 1000:1000 /app/data /app/nginx /app/uploads /tmp/nginx"
+  ]
+}

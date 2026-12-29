@@ -150,6 +150,7 @@ func parse() ([]App, error) {
 		}
 		apps = append(apps, app)
 	}
+	slices.SortFunc(apps, func(a, b App) int { return strings.Compare(a.ID, b.ID) })
 	return apps, nil
 }
 

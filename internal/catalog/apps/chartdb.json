@@ -1,0 +1,34 @@
+{
+  "name": "ChartDB",
+  "about": {
+    "en": "Draws your database schema",
+    "tr": "Veritabanı şemanızı çizer"
+  },
+  "category": "databases",
+  "site": "https://chartdb.io",
+  "image": "ghcr.io/chartdb/chartdb:latest",
+  "pin": {
+    "digest": "sha256:88664866464034f3fb3f6840f149e5beb6cc40d1b1665dbd787ab54b876d751c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "1.21.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 101,
+  "memory": 128,
+  "download": 135,
+  "login": {
+    "kind": "public"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /var/cache/nginx /run && chown -R 101:101 /var/cache/nginx /run /etc/nginx /usr/share/nginx/html"
+  ]
+}

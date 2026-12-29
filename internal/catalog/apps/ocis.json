@@ -1,0 +1,57 @@
+{
+  "name": "ownCloud Infinite Scale",
+  "about": {
+    "en": "Fast file sharing from ownCloud",
+    "tr": "ownCloud'dan hızlı dosya paylaşımı"
+  },
+  "category": "files",
+  "site": "https://owncloud.dev/ocis/",
+  "image": "owncloud/ocis:latest",
+  "pin": {
+    "digest": "sha256:0a0b1bb4967e560a1298c74e73ee87bc07ca7faffc6ff9327ca0442f74526b71",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/ocis"
+    ],
+    "cmd": [
+      "server"
+    ],
+    "version": "9.0.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9200,
+  "health": "/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 81,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/etc/ocis"
+    },
+    {
+      "name": "data",
+      "path": "/var/lib/ocis"
+    }
+  ],
+  "env": {
+    "OCIS_URL": "{{url}}",
+    "PROXY_TLS": "false",
+    "OCIS_INSECURE": "false",
+    "PROXY_HTTP_ADDR": "0.0.0.0:9200"
+  },
+  "secrets": {
+    "IDM_ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "IDM_ADMIN_PASSWORD"
+  },
+  "start": [
+    "[ -e /etc/ocis/ocis.yaml ] || ocis init --insecure no --admin-password \"$IDM_ADMIN_PASSWORD\""
+  ]
+}

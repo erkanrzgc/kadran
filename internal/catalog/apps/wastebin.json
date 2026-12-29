@@ -1,0 +1,42 @@
+{
+  "name": "Wastebin",
+  "about": {
+    "en": "Small, fast pastebin",
+    "tr": "Küçük ve hızlı metin paylaşımı"
+  },
+  "category": "tools",
+  "site": "https://github.com/matze/wastebin",
+  "image": "quxfoo/wastebin:latest",
+  "pin": {
+    "digest": "sha256:d441b009827b896b67d7df5d7bf849cc5cff970c505cb50d72c946c3d3fd0a5e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/app/wastebin"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8088,
+  "health": "/",
+  "user": 10001,
+  "memory": 128,
+  "download": 7,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "WASTEBIN_DATABASE_PATH": "/data/state.db",
+    "WASTEBIN_BASE_URL": "{{url}}",
+    "WASTEBIN_ADDRESS_PORT": "0.0.0.0:8088"
+  },
+  "login": {
+    "kind": "public"
+  }
+}

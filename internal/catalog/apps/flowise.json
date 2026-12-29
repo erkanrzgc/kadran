@@ -1,0 +1,59 @@
+{
+  "name": "Flowise",
+  "about": {
+    "en": "Build AI agents by dragging blocks",
+    "tr": "Blok sürükleyerek yapay zekâ ajanı kurun"
+  },
+  "category": "ai",
+  "site": "https://flowiseai.com",
+  "image": "flowiseai/flowise:latest",
+  "pin": {
+    "digest": "sha256:cf880b17b1290fbaebebc76c33954bde67b3775aff95feec72a1d060cc81e43d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "flowise",
+      "start"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/v1/ping",
+  "user": 1000,
+  "memory": 1024,
+  "download": 1476,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/home/node/.flowise"
+    }
+  ],
+  "env": {
+    "APP_URL": "{{url}}",
+    "HOME": "/home/node",
+    "DATABASE_TYPE": "postgres"
+  },
+  "secrets": {
+    "FLOWISE_SECRETKEY_OVERWRITE": 32,
+    "JWT_AUTH_TOKEN_SECRET": 32,
+    "JWT_REFRESH_TOKEN_SECRET": 32,
+    "EXPRESS_SESSION_SECRET": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "DATABASE_HOST": "${db_host}",
+    "DATABASE_PORT": "${db_port}",
+    "DATABASE_USER": "${db_user}",
+    "DATABASE_PASSWORD": "${db_password}",
+    "DATABASE_NAME": "${db_name}"
+  }
+}

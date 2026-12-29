@@ -221,7 +221,7 @@ func TestAppInstallContinuesAnUnfinishedInstall(t *testing.T) {
 		t.Errorf("çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 	// Parola ilk denemede yazıldı; bu koşudaki değer sunucudaki değil.
-	if strings.Contains(out.String(), "Password") {
+	if strings.Contains(out.String(), "Password ") || !strings.Contains(out.String(), "when it first ran") {
 		t.Errorf("sunucudakiyle ilgisiz bir parola yazıldı:\n%s", out)
 	}
 	rpc.app.ActiveReleaseId, rpc.calls = proto.String("r1"), nil

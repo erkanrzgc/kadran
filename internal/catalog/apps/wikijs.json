@@ -1,0 +1,48 @@
+{
+  "name": "Wiki.js",
+  "about": {
+    "en": "Beautiful wiki for teams",
+    "tr": "Ekipler için güzel bir viki"
+  },
+  "category": "productivity",
+  "site": "https://js.wiki",
+  "image": "ghcr.io/requarks/wiki:2",
+  "pin": {
+    "digest": "sha256:46ac4884805b0ebb2101659024890f9a280a9d65bc35767585f859698a5f01ad",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "--no-deprecation",
+      "server"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 512,
+  "download": 165,
+  "env": {
+    "DB_TYPE": "postgres"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "DB_PASS": "${db_password}",
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "DB_USER": "${db_user}",
+    "DB_NAME": "${db_name}"
+  }
+}

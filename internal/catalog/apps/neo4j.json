@@ -1,0 +1,50 @@
+{
+  "name": "Neo4j",
+  "about": {
+    "en": "The best-known graph database",
+    "tr": "En bilinen çizge veritabanı"
+  },
+  "category": "databases",
+  "site": "https://neo4j.com",
+  "image": "neo4j:latest",
+  "pin": {
+    "digest": "sha256:cc4a557fe6ca37e102b27f2955cacc761d5eb7429d1c7d44da85f3cf28f80fea",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "-g",
+      "--",
+      "/startup/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "neo4j"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 7474,
+  "health": "/",
+  "user": 7474,
+  "memory": 1536,
+  "download": 373,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "secrets": {
+    "NEO4J_AUTH_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "neo4j",
+    "secret": "NEO4J_AUTH_PASSWORD"
+  },
+  "start": [
+    "export NEO4J_AUTH=\"neo4j/$NEO4J_AUTH_PASSWORD\"; unset NEO4J_AUTH_PASSWORD"
+  ]
+}

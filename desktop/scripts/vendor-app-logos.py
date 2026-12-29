@@ -33,9 +33,44 @@ SOURCES = {
     "soketi": "gh:soketi", "sqlpad": "gh:sqlpad", "teable": "gh:teableio", "twenty": "gh:twentyhq", "unleash": "gh:Unleash",
     "zincsearch": "gh:zincsearch", "zipkin": "gh:openzipkin",
     "goatcounter": "https://raw.githubusercontent.com/arp242/goatcounter/c031008a8d28c85b36708824f23b28957e7ed262/public/favicon/apple-touch-icon.png",
+    "airflow": "apache-airflow",
+    "airsonic-advanced": "airsonic",
+    "answer": "apache-answer",
+    "picoshare": "mtlynch-picoshare",
+    "superset": "apache-superset",
+    "opensearch-dashboards": "opensearch",
+    "rocketchat": "rocket-chat",
+    "growthbook": "gh:growthbook",
+    "langfuse": "gh:langfuse",
+    "trino": "gh:trinodb",
+    "temporal": "gh:temporalio",
+    "weaviate": "gh:weaviate",
+    "rethinkdb": "gh:rethinkdb",
+    "greptimedb": "gh:GreptimeTeam",
+    "ravendb": "gh:ravendb",
+    "cratedb": "gh:crate",
+    "dgraph": "gh:dgraph-io",
+    "eventstoredb": "gh:kurrent-io",
+    "immudb": "gh:codenotary",
+    "libsql": "gh:tursodatabase",
+    "memgraph-lab": "gh:memgraph",
+    "manticore": "gh:manticoresoftware",
+    "postgrest": "gh:PostgREST",
+    "rqlite": "gh:rqlite",
+    "automatisch": "gh:automatisch",
+    "weblate": "gh:WeblateOrg",
+    "continuwuity": "gh:continuwuity",
+    "davos": "https://raw.githubusercontent.com/linuxserver/davos/fd3a46bffa8d221d2db88144441bda853648b0ca/src/main/resources/static/apple-touch-icon.png",
+    "gokapi": "https://raw.githubusercontent.com/Forceu/Gokapi/0ff1dd9666cd7cc725ca7bb10162cdccee8cddfc/internal/webserver/web/static/defaultFavicon.png",
+    "cops": "https://raw.githubusercontent.com/mikespub-org/seblucas-cops/82cfb74213b348db634a061a708664829a22cd55/images/icons/icon144.png",
+    "easy-appointments": "https://raw.githubusercontent.com/alextselegidis/easyappointments/b81e68d732db079dea595b3a94cdb3ad2420c340/logo.png",
+    "shynet": "https://raw.githubusercontent.com/milesmcc/shynet/ca35caba3af2b888acc990b99152c500a1c44461/images/slogo.png",
+    "activemq-artemis": "https://raw.githubusercontent.com/apache/activemq-website/ccdcbf83fe63a5c6542c4e3233d8dcf056038b09/src/assets/img/activemq_logo_icon.png",
+    "wastebin": "https://raw.githubusercontent.com/matze/wastebin/c0ec9687ba41e8806654f34841e9a739f0264ced/assets/favicon.png",
 }
 
-LETTER_ONLY = {"httpbin"}
+# Kendi logosu bulunamayanlar.
+LETTER_ONLY = {"httpbin", "ackee", "tika"}
 
 here = pathlib.Path(__file__).resolve().parent
 out = here.parent / "public" / "logos" / "apps"

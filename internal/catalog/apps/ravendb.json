@@ -1,0 +1,44 @@
+{
+  "name": "RavenDB",
+  "about": {
+    "en": "Document database with a rich web page",
+    "tr": "Zengin web sayfalı belge veritabanı"
+  },
+  "category": "databases",
+  "site": "https://ravendb.net",
+  "image": "ravendb/ravendb:latest",
+  "pin": {
+    "digest": "sha256:24801fb3b03459e552988d2689f16ca87b3c047c9537e031b47005f5d0800ca7",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/bin/bash",
+      "/usr/lib/ravendb/scripts/run-raven.sh"
+    ],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/setup/alive",
+  "user": 999,
+  "memory": 1024,
+  "download": 365,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/ravendb/data"
+    }
+  ],
+  "env": {
+    "RAVEN_Setup_Mode": "None",
+    "RAVEN_License_Eula_Accepted": "true",
+    "RAVEN_Security_UnsecuredAccessAllowed": "PublicNetwork",
+    "RAVEN_ServerUrl": "http://0.0.0.0:8080"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

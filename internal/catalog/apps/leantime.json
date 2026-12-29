@@ -1,0 +1,90 @@
+{
+  "name": "Leantime",
+  "about": {
+    "en": "Project management that stays simple",
+    "tr": "Sade kalan proje yönetimi"
+  },
+  "category": "business",
+  "site": "https://leantime.io",
+  "image": "leantime/leantime:latest",
+  "pin": {
+    "digest": "sha256:c68d2bbaf41a0dd53eca9cb66019b89b72ad91b26c5a71706bcc24bb0f69633d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--",
+      "/start.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 293,
+  "volumes": [
+    {
+      "name": "files",
+      "path": "/var/www/html/userfiles"
+    },
+    {
+      "name": "public",
+      "path": "/var/www/html/public/userfiles"
+    },
+    {
+      "name": "plugins",
+      "path": "/var/www/html/app/Plugins"
+    }
+  ],
+  "env": {
+    "LEAN_DB_HOST": "mysql",
+    "LEAN_DB_PORT": "3306",
+    "LEAN_DB_USER": "app",
+    "LEAN_DB_DATABASE": "app",
+    "LEAN_APP_URL": "{{url}}"
+  },
+  "secrets": {
+    "LEAN_DB_PASSWORD": 24,
+    "LEAN_SESSION_PASSWORD": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{LEAN_DB_PASSWORD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ]
+}

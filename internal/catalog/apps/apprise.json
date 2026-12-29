@@ -1,0 +1,40 @@
+{
+  "name": "Apprise",
+  "about": {
+    "en": "One API that sends notifications to 100+ services",
+    "tr": "Tek API ile 100'den fazla servise bildirim"
+  },
+  "category": "automation",
+  "site": "https://appriseit.com",
+  "image": "caronc/apprise:latest",
+  "pin": {
+    "digest": "sha256:f45f635d939ec647b5f99a410020ee8fc17eea122290137072d3b5825af0703f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/opt/apprise/webapp/supervisord-startup"
+    ],
+    "version": "2.4.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/status",
+  "user": 1000,
+  "memory": 256,
+  "download": 97,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "env": {
+    "APPRISE_WORKER_COUNT": "1"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

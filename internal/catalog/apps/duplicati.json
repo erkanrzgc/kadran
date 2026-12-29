@@ -1,0 +1,50 @@
+{
+  "name": "Duplicati",
+  "about": {
+    "en": "Encrypted backups to cloud storage",
+    "tr": "Bulut depolamaya şifreli yedek"
+  },
+  "category": "files",
+  "site": "https://duplicati.com",
+  "image": "duplicati/duplicati:latest",
+  "pin": {
+    "digest": "sha256:c0bd06e8175b40ace43c3bfe1a4ba3e2f4e37127a27bd91a1b92846a35946937",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/tini",
+      "--",
+      "/run-as-user.sh"
+    ],
+    "cmd": [
+      "duplicati-server"
+    ],
+    "version": "2.4.1.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8200,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 192,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "DUPLICATI__WEBSERVICE_ALLOWED_HOSTNAMES": "*",
+    "HOME": "/data"
+  },
+  "secrets": {
+    "DUPLICATI__WEBSERVICE_PASSWORD": 16,
+    "SETTINGS_ENCRYPTION_KEY": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "DUPLICATI__WEBSERVICE_PASSWORD"
+  }
+}

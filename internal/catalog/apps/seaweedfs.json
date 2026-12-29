@@ -1,0 +1,46 @@
+{
+  "name": "SeaweedFS",
+  "about": {
+    "en": "Storage for billions of files",
+    "tr": "Milyarlarca dosya için depo"
+  },
+  "category": "files",
+  "site": "https://github.com/seaweedfs/seaweedfs",
+  "image": "chrislusf/seaweedfs:latest",
+  "pin": {
+    "digest": "sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "mini",
+      "-dir=/data"
+    ],
+    "version": "4.59"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8888,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 286,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "server",
+    "-dir=/data",
+    "-filer",
+    "-s3"
+  ]
+}

@@ -55,6 +55,9 @@ export function categoryCounts(apps: readonly CatalogApp[]): { name: string; cou
   return CATEGORIES.map((name) => ({ name, count: apps.filter((app) => app.category === name).length })).filter(({ count }) => count > 0);
 }
 
+/** Kendi logosu bulunamayan projeler; baş harfleri gösterilir. */
+export const LETTER_ONLY: readonly string[] = ["httpbin", "ackee", "tika"];
+
 export type Fit = "fits" | "memory" | "disk" | "arch" | "unknown";
 
 const MB = 1024 ** 2;

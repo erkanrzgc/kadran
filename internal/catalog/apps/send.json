@@ -1,0 +1,52 @@
+{
+  "name": "Send",
+  "about": {
+    "en": "Encrypted file links that expire",
+    "tr": "Süresi dolan şifreli dosya bağlantıları"
+  },
+  "category": "files",
+  "site": "https://github.com/timvisee/send",
+  "image": "registry.gitlab.com/timvisee/send:latest",
+  "pin": {
+    "digest": "sha256:bf4e8a328e8ffdc21122b7ee47f6934a0c208f69f46bbef8adea862e937e64ae",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "server/bin/prod.js"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 1443,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "uploads",
+      "path": "/uploads"
+    }
+  ],
+  "env": {
+    "BASE_URL": "{{url}}",
+    "FILE_DIR": "/uploads"
+  },
+  "needs": [
+    "redis"
+  ],
+  "login": {
+    "kind": "public"
+  },
+  "connect": {
+    "REDIS_HOST": "${redis_host}",
+    "REDIS_PORT": "${redis_port}",
+    "REDIS_PASSWORD": "${redis_password}"
+  }
+}

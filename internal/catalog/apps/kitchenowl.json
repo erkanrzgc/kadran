@@ -43,5 +43,6 @@
   },
   "login": {
     "kind": "signup"
-  }
+  },
+  "start_seconds": 180
 }

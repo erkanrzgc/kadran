@@ -1,0 +1,52 @@
+{
+  "name": "CouchDB",
+  "about": {
+    "en": "JSON document database that syncs",
+    "tr": "Eşitlenen JSON belge veritabanı"
+  },
+  "category": "databases",
+  "site": "https://couchdb.apache.org",
+  "image": "couchdb:3",
+  "pin": {
+    "digest": "sha256:5f8a06dd9abc87a90bebd86aee882d402314d68ebc3149b916f82677d63ade8e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/opt/couchdb/bin/couchdb"
+    ],
+    "version": "3.5.4.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5984,
+  "health": "/_up",
+  "user": 5984,
+  "memory": 512,
+  "download": 106,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opt/couchdb/data"
+    }
+  ],
+  "env": {
+    "COUCHDB_USER": "admin"
+  },
+  "secrets": {
+    "COUCHDB_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "COUCHDB_PASSWORD"
+  },
+  "dockerfile": [
+    "RUN printf '[couchdb]\\nsingle_node=true\\n' > /opt/couchdb/etc/local.d/00-single.ini && chown -R 5984:5984 /opt/couchdb/etc"
+  ]
+}

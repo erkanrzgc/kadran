@@ -1,0 +1,44 @@
+{
+  "name": "davos",
+  "about": {
+    "en": "Fetches files from FTP servers on a schedule",
+    "tr": "FTP sunucularından düzenli dosya çeker"
+  },
+  "category": "files",
+  "site": "https://github.com/linuxserver/davos",
+  "image": "lscr.io/linuxserver/davos:latest",
+  "pin": {
+    "digest": "sha256:3d623a05753ad37db517180a2b397add40984112751aa5aa54e14ba432a1f314",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "2.2.2-ls220"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 109,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "downloads",
+      "path": "/download"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "dockerfile": [
+    "RUN chown 1000:1000 /run"
+  ]
+}

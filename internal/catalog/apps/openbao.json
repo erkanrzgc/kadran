@@ -1,0 +1,49 @@
+{
+  "name": "OpenBao",
+  "about": {
+    "en": "Open secrets vault",
+    "tr": "Açık kaynak sır kasası"
+  },
+  "category": "security",
+  "site": "https://openbao.org",
+  "image": "openbao/openbao:latest",
+  "pin": {
+    "digest": "sha256:6e7c059d654591ae0bc342e9d86d7f8e8c63ecc3353d1b7ea9087da302969908",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "server",
+      "-dev",
+      "-dev-no-store-token"
+    ],
+    "version": "v2.7.4"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8200,
+  "health": "/v1/sys/health?uninitcode=200&sealedcode=200",
+  "user": 100,
+  "memory": 256,
+  "download": 76,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/openbao/file"
+    }
+  ],
+  "env": {
+    "SKIP_SETCAP": "true",
+    "SKIP_CHOWN": "true",
+    "BAO_LOCAL_CONFIG": "{\"storage\":{\"raft\":{\"path\":\"/openbao/file\",\"node_id\":\"kadran\"}},\"listener\":[{\"tcp\":{\"address\":\"0.0.0.0:8200\",\"tls_disable\":true}}],\"ui\":true,\"disable_mlock\":true,\"api_addr\":\"{{url}}\",\"cluster_addr\":\"http://127.0.0.1:8201\"}"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "cmd": [
+    "server"
+  ]
+}

@@ -48,6 +48,8 @@ const (
 	// KindRedisDown ve KindRedisBackup, aynı ikisinin Redis için olanıdır (K-172).
 	KindRedisDown   = "redis_down"
 	KindRedisBackup = "redis_backup"
+	// KindPartDown, bağlantı kabul etmeyen bir yan servistir (K-194); hedef uygulama.
+	KindPartDown = "part_down"
 	// KindLoginLockout, çok fazla yanlış TOTP kodu yüzünden kilitlenen bir
 	// anahtardır (K-155); hedef anahtarın parmak izi.
 	KindLoginLockout = "login_lockout"

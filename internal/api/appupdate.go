@@ -394,6 +394,14 @@ func namesNotIn(a, b []string) []string {
 // çağrı bittikten sonra gRPC tarafından yeniden kullanılabilir.
 func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	var upd store.AppUpdate
+	if req.StartSeconds != nil {
+		v := req.GetStartSeconds()
+		upd.StartSeconds = &v
+	}
+	if req.StopFirst != nil {
+		v := req.GetStopFirst()
+		upd.StopFirst = &v
+	}
 	if req.Domain != nil {
 		v := req.GetDomain()
 		upd.Domain = &v
@@ -454,6 +462,12 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 // Zincir ekle-sadece: bir kez yazılan yanlış bilgi düzeltilemez.
 func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	params := map[string]string{}
+	if req.StartSeconds != nil {
+		params["start_seconds"] = strconv.FormatUint(uint64(req.GetStartSeconds()), 10)
+	}
+	if req.StopFirst != nil {
+		params["stop_first"] = strconv.FormatBool(req.GetStopFirst())
+	}
 	if req.Domain != nil {
 		params["domain"] = req.GetDomain()
 	}

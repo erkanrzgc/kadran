@@ -97,6 +97,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 
 	req := buildUpdateRequest(fs.Arg(0), v, set)
+	req.StartSeconds, req.StopFirst = o.start.seconds, o.start.stop
 	password := ""
 	switch {
 	case *o.protect:
@@ -106,7 +107,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if isEmptyUpdate(req) {
 		return c.usageError("nothing to change — " +
-			"use -domain, -branch, -health-path, -replicas, -env, " +
+			"use -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -health-path, -replicas, -env, " +
 			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
 			"-protect or -no-protect")
 	}
@@ -158,7 +159,8 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		touchesNames, fs.Arg(1), *o.skipDNS)
 
 	if *o.asJSON {
-		hideEnvValues(s.GetEnv())
+		resp = proto.CloneOf(resp)
+		redactApp(resp.GetApp().GetSpec())
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -257,6 +259,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 
 // appUpdateOpts, `app update` komutunun bayrak değerleri: v doğrudan bağlananlar, öbürleri yardımcıların işaretçileri.
 type appUpdateOpts struct {
+	start          *startFlags
 	v              appUpdateFlags
 	env            *[]string
 	envRemove      *[]string
@@ -276,7 +279,7 @@ type appUpdateOpts struct {
 // appUpdateFlagSet, `app update` için bayrak kümesini kurar; çalıştırma ve Inspect aynı kurucuyu kullanır.
 func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	fs := c.newFlagSet("app update")
-	o := &appUpdateOpts{}
+	o := &appUpdateOpts{start: bindStart(fs)}
 	v := &o.v
 	fs.StringVar(&v.domain, "domain", "",
 		"domain to serve the app on; an empty value (-domain=\"\") REMOVES the app from the proxy")
@@ -413,7 +416,7 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		len(req.GetEnv()) == 0 && len(req.GetEnvRemove()) == 0 &&
 		len(req.GetVolumes()) == 0 && len(req.GetVolumeRemove()) == 0 &&
 		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
-		req.Gate == nil
+		req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil
 }
 
 // orNone, boş değeri görünür kılar.

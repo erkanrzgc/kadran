@@ -114,9 +114,9 @@ type Executor interface {
 	//
 	// ListReplicas veritabanını göstermez; ListDatabase yalnız onu gösterir (K-171).
 	ListReplicas(ctx context.Context, appID string) ([]execclient.Replica, error)
+	deploy.PartExecutor
 	ListDatabase(ctx context.Context, appID string) ([]execclient.Replica, error)
 	StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error)
-	StopReplica(ctx context.Context, appID, releaseID string, index uint32, grace time.Duration) (uint32, error)
 	RemoveRelease(ctx context.Context, appID, releaseID string) (uint32, error)
 }
 

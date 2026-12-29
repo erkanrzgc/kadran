@@ -1,8 +1,10 @@
-// Package appdb, bir uygulamanın kendi ağında çalışan Postgres'in (K-171) ve
-// Redis'in (K-172) ayrılmış adlarını tanımlar.
+// Package appdb, uygulama ağındaki yan servislerin ayrılmış adlarını tanımlar.
 package appdb
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // Veritabanı, uygulamanın kendi app_id'si altında çalışır; onu uygulamanın
 // sürümlerinden ayıran tek şey sürüm adıdır. Deponun ürettiği sürüm adları
@@ -25,9 +27,11 @@ const (
 // eski verinin üstüne kurulum olmaz.
 var dataVolumePat = regexp.MustCompile(`^(pgdata|redisdata)-[0-9a-f]{16}$`)
 
-// ReservedRelease, adın bir uygulama sürümüne değil veritabanına ya da Redis'e
-// ait olduğunu söyler.
-func ReservedRelease(id string) bool {
+const PartPrefix = "part-"
+
+func IsPart(id string) bool          { return strings.HasPrefix(id, PartPrefix) }
+func ReservedRelease(id string) bool { return IsPart(id) || IsDatabase(id) }
+func IsDatabase(id string) bool {
 	switch id {
 	case ReleaseID, JobReleaseID, RedisReleaseID, RedisJobReleaseID:
 		return true

@@ -78,6 +78,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if spec == nil {
 		return errors.New("app spec is required")
 	}
+	if n := spec.GetStartSeconds(); n != 0 && (n < 30 || n > 900) {
+		return errors.New("start_seconds must be 0 or between 30 and 900")
+	}
 	if !appIDPattern.MatchString(spec.GetAppId()) {
 		return fmt.Errorf(
 			"invalid app_id (%q) — must start with a lowercase letter; only lowercase letters, "+
@@ -116,6 +119,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	}
 	if gate := spec.GetGate(); gate != "" && !proxydrv.ValidGate(gate) {
 		return errors.New("gate must be the hex SHA-256 of the app's password")
+	}
+	if err := validateParts(spec); err != nil {
+		return err
 	}
 	return validateLimits(spec.GetLimits())
 }

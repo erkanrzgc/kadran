@@ -113,6 +113,7 @@ func (systemClock) Sleep(ctx context.Context, d time.Duration) error {
 
 // Options, gözetmenin davranışını belirler.
 type Options struct {
+	Parts PartService
 	// Coordinator is shared with API lifecycle mutations in the daemon.
 	Coordinator *deploy.Coordinator
 	// Interval, ölçümler arası bekleme.
@@ -178,6 +179,7 @@ var DefaultOptions = Options{
 // kaybeder. Kabul edilen bir ödünç — kalıcılaştırmak her yoklamada yazma
 // demekti ve gözetmenin kendisi bir sorun kaynağına dönüşürdü.
 type appState struct {
+	parts      map[string]*partState
 	releaseID  string
 	failures   int
 	unhealthy  bool
@@ -368,11 +370,18 @@ func (s *Supervisor) visit(ctx context.Context, d store.Deployment, threshold in
 		return
 	}
 
+	if len(app.Parts) > 0 && !s.partsReady(ctx, d, st) {
+		return
+	}
 	ready, why := s.healer.Check(ctx, app, d.ReleaseID)
 	// İptal edilmiş bağlamda düşen ölçüm sağlık bilgisi taşımaz: kadrand
 	// duruyor. Sayılsaydı açılış turu (eşik 1) kapanışı "app unhealthy"
 	// diye yazardı (Hetzner v0.15.0 yükseltmesi, K-169).
 	if ctx.Err() != nil {
+		return
+	}
+	if why == deploy.Starting {
+		st.failures = 0
 		return
 	}
 	if ready >= app.Replicas {
@@ -480,7 +489,9 @@ func (s *Supervisor) heal(ctx context.Context, app store.App, d store.Deployment
 		slog.Warn("supervision: current app could not be read", "app", d.AppID, "error", err)
 		return
 	}
-	if ready, _ := s.healer.Check(ctx, app, d.ReleaseID); ready >= app.Replicas {
+	if ready, why := s.healer.Check(ctx, app, d.ReleaseID); why == deploy.Starting {
+		return
+	} else if ready >= app.Replicas {
 		s.markHealthy(ctx, d.AppID, st)
 		return
 	}

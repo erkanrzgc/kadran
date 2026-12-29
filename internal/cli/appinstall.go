@@ -124,7 +124,8 @@ func (c *cli) recipeSpec(recipe catalog.App, o *appInstallOpts) (*kadranv1.AppSp
 }
 
 func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, spec *kadranv1.AppSpec) int {
-	existing, err := c.unfinishedInstall(ctx, rpc, recipe, spec.GetAppId())
+	spec = proto.CloneOf(spec)
+	existing, err := c.unfinishedInstall(ctx, rpc, recipe, spec)
 	if err != nil {
 		return c.fail(err)
 	}
@@ -147,6 +148,9 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 		created, err := rpc.CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
 		if err != nil {
 			return c.fail(fmt.Errorf("could not create the app: %w", err))
+		}
+		if err := checkParts(spec, created.GetApp().GetSpec()); err != nil {
+			return c.fail(err)
 		}
 		if gatePassword != "" && !serverKnowsGate(created.GetApp().GetSpec()) {
 			return c.fail(fmt.Errorf("%s has no login of its own and was saved but NOT opened: %s", recipe.Name, gateUnsupported))
@@ -180,7 +184,8 @@ func (c *cli) installStopped(recipe catalog.App, code int) int {
 
 // unfinishedInstall, aynı tariften kaydedilmiş ama hiç yayına girmemiş bir
 // uygulama olup olmadığına bakar. Başka bir uygulamanın adı alınmaz.
-func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, name string) (bool, error) {
+func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, wanted *kadranv1.AppSpec) (bool, error) {
+	name := wanted.GetAppId()
 	resp, err := rpc.GetApp(ctx, &kadranv1.GetAppRequest{AppId: name})
 	if status.Code(err) == codes.NotFound {
 		return false, nil
@@ -191,6 +196,9 @@ func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceC
 	spec := resp.GetApp().GetSpec()
 	from, ok := catalog.FromSource(spec.GetGitHost(), spec.GetGitOwner(), spec.GetGitRepo(), spec.GetGitBranch(), spec.GetDockerfilePath())
 	if ok && from.ID == recipe.ID && resp.GetActiveReleaseId() == "" {
+		if err := checkParts(wanted, spec); err != nil {
+			return false, err
+		}
 		return true, nil
 	}
 	return false, fmt.Errorf("there is already an app named %s — choose another name with -name", name)

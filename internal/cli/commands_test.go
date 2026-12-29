@@ -242,7 +242,7 @@ func TestInspectUsesRunFlags(t *testing.T) {
 // acceptsFlag, bayrağı kendi türüne uyan bir değerle verip Inspect'in
 // kabul ettiğini ve kaydettiğini denetler.
 func acceptsFlag(path []string, f Flag) bool {
-	values := []string{"1", "1s", "A=1", "vol:/data", "x"}
+	values := []string{"30", "1", "1s", "A=1", "vol:/data", "x"}
 	if f.Bool {
 		values = []string{""}
 	}

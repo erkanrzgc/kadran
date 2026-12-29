@@ -72,6 +72,8 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 
 	spec := &kadranv1.AppSpec{
 		AppId:          fs.Arg(0),
+		StartSeconds:   o.start.seconds,
+		StopFirst:      o.start.stop,
 		GitHost:        host,
 		GitOwner:       owner,
 		GitRepo:        name,
@@ -90,6 +92,12 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 			CpuMillis:   uint32(*o.cpu),   //nolint:gosec // sunucu doğruluyor
 			BlkioWeight: uint32(*o.blkio), //nolint:gosec // sunucu 10-1000 doğruluyor
 		},
+	}
+	if *o.parts != "" {
+		spec.Parts, err = readParts(*o.parts)
+		if err != nil {
+			return c.usageError("%v", err)
+		}
 	}
 	if *o.domain != "" {
 		spec.Www = proto.Bool(!*o.noWWW)
@@ -126,6 +134,9 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 
 	s := resp.GetApp().GetSpec()
+	if err := checkParts(spec, s); err != nil {
+		return c.fail(err)
+	}
 	if password != "" && !serverKnowsGate(s) {
 		return c.fail(errors.New(gateUnsupported))
 	}
@@ -133,7 +144,8 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		true, fs.Arg(1), *o.skipDNS)
 
 	if *o.asJSON {
-		hideEnvValues(s.GetEnv())
+		resp = proto.CloneOf(resp)
+		redactApp(resp.GetApp().GetSpec())
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -157,6 +169,8 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 
 // appCreateOpts, `app create` komutunun bayrak değerleri.
 type appCreateOpts struct {
+	parts      *string
+	start      *startFlags
 	repo       *string
 	branch     *string
 	dockerfile *string
@@ -201,7 +215,13 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 		"persistent volume NAME:/mount/point[:ro] (repeatable)")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
 	timeout := fs.Duration("timeout", defaultTimeout, "overall time limit")
-	return fs, &appCreateOpts{repo: repo, branch: branch, dockerfile: dockerfile, domain: domain, skipDNS: skipDNS, noWWW: noWWW, protect: protect, redirects: redirects, port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio, buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout}
+	return fs, &appCreateOpts{
+		parts: fs.String("parts", "", "path to an AppParts JSON file with an items array"),
+		start: bindStart(fs), repo: repo, branch: branch, dockerfile: dockerfile,
+		domain: domain, skipDNS: skipDNS, noWWW: noWWW, protect: protect, redirects: redirects,
+		port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio,
+		buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout,
+	}
 }
 
 func (c *cli) runAppList(ctx context.Context, args []string) int {
@@ -228,6 +248,10 @@ func (c *cli) runAppList(ctx context.Context, args []string) int {
 	}
 
 	if *o.asJSON {
+		resp = proto.CloneOf(resp)
+		for _, app := range resp.GetApps() {
+			redactApp(app.GetSpec())
+		}
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -293,6 +317,8 @@ func (c *cli) runAppShow(ctx context.Context, args []string) int {
 	}
 
 	if *o.asJSON {
+		resp = proto.CloneOf(resp)
+		redactApp(resp.GetApp().GetSpec())
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -337,6 +363,13 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	}
 	fmt.Fprintf(c.stdout, "  Port     : %d · replicas: %d · health: %s\n",
 		s.GetContainerPort(), s.GetReplicas(), s.GetHealthPath())
+	if s.StartSeconds != nil && s.StopFirst != nil {
+		seconds := s.GetStartSeconds()
+		if seconds == 0 {
+			seconds = 90
+		}
+		fmt.Fprintf(c.stdout, "  Startup  : %ds · stop-first: %t\n", seconds, s.GetStopFirst())
+	}
 	if l := s.GetLimits(); l != nil {
 		fmt.Fprintf(c.stdout, "  Limits   : %s memory · %d millicpu · blkio %d\n",
 			formatSize(l.GetMemoryBytes()), l.GetCpuMillis(), l.GetBlkioWeight())
@@ -354,6 +387,7 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	// "hangi disk nereye bagli" sorusunun cevabi olmadan bu bolum ise
 	// yaramaz. Host yolu yine de basilmiyor -- onu executor kuruyor ve
 	// burada gostermek istekten geldigi izlenimini verirdi.
+	c.printParts(resp)
 	if vols := s.GetVolumes(); len(vols) > 0 {
 		fmt.Fprintf(c.stdout, "  Disk     : %d volumes\n", len(vols))
 		for _, v := range vols {

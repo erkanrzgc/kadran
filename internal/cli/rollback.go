@@ -7,22 +7,11 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/client"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
-// rollbackTimeout, geri almanın varsayılan süre sınırı.
-//
-// ── Neden defaultTimeout (30 sn) DEĞİL? ─────────────────────────────
-//
-// Geri alma hiçbir şey derlemez ama sağlık kapısından geçer ve kapının
-// kendi sınırı 90 saniye (deploy.DefaultGate). 30 saniyelik bir istemci
-// sınırı, kapı daha karar vermeden bağlantıyı koparırdı: sunucu geri
-// almayı tamamlar, kullanıcı "başarısız" görürdü ve muhtemelen ikinci kez
-// çalıştırırdı. Bu, K-044'ün (60 sn'lik istemci sınırı 75 sn'lik derlemeyi
-// öldürüyordu) aynı sınıfı.
-//
-// Kapının üstüne konteyner başlatma ve ters vekil yüklemesi için pay
-// bırakılıyor.
+// Açılış ve gerekirse geri dönüş süresi ayrıca eklenir.
 const rollbackTimeout = 3 * time.Minute
 
 // runRollback, trafiği bir önceki sürüme geri çevirir.
@@ -39,15 +28,33 @@ func (c *cli) runRollback(ctx context.Context, args []string) int {
 			"options go BEFORE the app name")
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
+	explicit := false
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "timeout" {
+			explicit = true
+		}
+	})
+	setup, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
 
-	conn, _, err := c.connect(ctx, fs.Arg(1))
+	conn, _, err := c.connect(setup, fs.Arg(1))
 	if err != nil {
 		return c.fail(err)
 	}
 	defer func() { _ = conn.Close() }()
 
+	info, err := conn.RPC().GetApp(setup, &kadranv1.GetAppRequest{AppId: fs.Arg(0), ReleaseLimit: 1})
+	if err != nil {
+		return c.fail(fmt.Errorf("rollback: %w", err))
+	}
+	spec := info.GetApp().GetSpec()
+	if explicit {
+		ctx = setup
+	} else {
+		run, stop := context.WithTimeout(ctx, rollbackTimeout+client.StartBudget(spec, false))
+		defer stop()
+		ctx = run
+	}
 	resp, err := conn.RPC().Rollback(ctx, &kadranv1.RollbackRequest{AppId: fs.Arg(0)})
 	if err != nil {
 		// ⚠ "geri alınamadı" ÖN EKİ YOK ve bu K-068'in dersi. Sunucunun
@@ -72,9 +79,12 @@ func (c *cli) runRollback(ctx context.Context, args []string) int {
 	// Konteynerlerin yeniden kurulup kurulmadığı SUSULMUYOR: operatörün
 	// "neden saniyeler değil de yarım dakika sürdü" sorusunu günlüğe
 	// bakmadan yanıtlaması gerekiyor.
+	if len(spec.GetParts().GetItems()) > 0 {
+		fmt.Fprintln(c.stdout, "  Side services were left unchanged.")
+	}
 	if resp.GetRecreated() {
 		fmt.Fprintf(c.stdout,
-			"  Not: konteynerler hostta yoktu, imajdan yeniden kuruldu.\n")
+			"  Missing containers were recreated from the image.\n")
 	}
 	return ExitOK
 }

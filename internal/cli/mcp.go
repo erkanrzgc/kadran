@@ -149,7 +149,7 @@ func mcpStatus(ctx context.Context, rpc kadranv1.KadranServiceClient, _ mcp.Args
 // hideSpec, yardımcıya gitmemesi gereken değerleri siler; adları kalır.
 func hideSpec(app *kadranv1.App) {
 	spec := app.GetSpec()
-	hideEnvValues(spec.GetEnv())
+	redactApp(spec)
 	hideEnvValues(spec.GetBuildArgs())
 	if spec.GetGate() != "" {
 		spec.Gate = proto.String("set")

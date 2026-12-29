@@ -114,7 +114,9 @@ type AppUpdate struct {
 	RedirectRemove []string
 
 	// Gate, Kadran parolasının özetini değiştirir (nil = dokunma, "" = kaldır).
-	Gate *string
+	Gate         *string
+	StartSeconds *uint32
+	StopFirst    *bool
 }
 
 // IsEmpty, hiçbir alanın belirtilmediğini söyler.
@@ -124,7 +126,7 @@ func (u AppUpdate) IsEmpty() bool {
 		len(u.Env) == 0 && len(u.EnvRemove) == 0 &&
 		len(u.Volumes) == 0 && len(u.VolumeRemove) == 0 &&
 		u.WWW == nil && len(u.RedirectAdd) == 0 && len(u.RedirectRemove) == 0 &&
-		u.Gate == nil
+		u.Gate == nil && u.StartSeconds == nil && u.StopFirst == nil
 }
 
 // ChangesNames, güncellemenin www değerini ya da sonuç ad listesini
@@ -198,6 +200,12 @@ func (u AppUpdate) applyTo(app *App) {
 		app.WWW = *u.WWW
 	}
 	applyRedirects(app, u.RedirectAdd, u.RedirectRemove)
+	if u.StartSeconds != nil {
+		app.StartSeconds = *u.StartSeconds
+	}
+	if u.StopFirst != nil {
+		app.StopFirst = *u.StopFirst
+	}
 	if u.Gate != nil {
 		app.Gate = *u.Gate
 	}
@@ -372,13 +380,13 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 		UPDATE apps SET
 			git_branch = ?, health_path = ?, domain = ?, replicas = ?,
 			env_json = ?, volumes_json = ?, updated_at = ?,
-			www = ?, redirects_json = ?, gate = ?
+			www = ?, redirects_json = ?, gate = ?, start_seconds = ?, stop_first = ?
 		WHERE id = ?`
 
 	if _, err := tx.ExecContext(ctx, q,
 		app.GitBranch, app.HealthPath, app.Domain, app.Replicas,
 		string(env), string(vols), app.UpdatedAt.UnixNano(),
-		app.WWW, redirects, app.Gate, app.ID,
+		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, app.ID,
 	); err != nil {
 		if isUniqueViolation(err) {
 			// Kimlik değişmiyor, dolayısıyla ihlal edilebilecek TEK kısıt

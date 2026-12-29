@@ -19,8 +19,12 @@ Usage of app create:
     	machine-readable JSON output
   -memory string
     	memory limit (e.g. 512Mi, 2Gi) (default "512Mi")
+  -no-stop-first
+    	keep the old release running until the new one is ready
   -no-www
     	do not also serve and redirect the www partner of the domain
+  -parts string
+    	path to an AppParts JSON file with an items array
   -port uint
     	port the app listens on inside the container (default 8080)
   -protect
@@ -33,6 +37,10 @@ Usage of app create:
     	source repository: host/owner/name (e.g. github.com/user/blog)
   -skip-dns-check
     	continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)
+  -start-seconds value
+    	startup time in seconds (30-900, 0 = default 90)
+  -stop-first
+    	stop the old release before starting the new one
   -timeout duration
     	overall time limit (default 30s)
   -volume value

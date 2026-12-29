@@ -20,20 +20,7 @@ import (
 
 const maxDesktopOutput = 512 << 10
 
-// lifecycleTimeout, geri alma ve silmenin istemci süresi. İş sunucuda
-// önce uygulamanın kuyruğuna girer, sonra çalışır. Kuyruktayken dolan
-// süre işi temiz iptal eder (koordinatör iptale dayanıklı); ÇALIŞIRKEN
-// dolan süre ise geri almayı boşaltmanın ortasında kesebilir. Bu yüzden
-// sunucunun en kötü çalışma süresinden büyük olmalı:
-//
-//	sağlık kapısı            90 sn  (deploy.DefaultGate.Timeout)
-//	boşaltma + durdurma      20 sn  (deploy.DefaultDrain: Window + Grace)
-//	mühür                    10 sn  (api sealTimeout)
-//	konteyner kurma/silme   ~60 sn  (Docker'a bağlı pay)
-//	                       ≈ 3 dk;  kısa bir kuyruk beklemesi için +1 dk
-//
-// Sunucu sabitleri istemciye içe aktarılmıyor (istemci ikilisine sunucu
-// kodu girmesin); biri değişirse bu hesap da güncellenmeli.
+// Kuyruk ve konteyner işlemleri için pay. Açılış ayrıca hesaplanır.
 const lifecycleTimeout = 4 * time.Minute
 
 var desktopAppID = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
@@ -152,15 +139,32 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 	}
 	timeout := d.deps.CallTimeout
 	switch method {
-	case "apps.deploy":
-		timeout = 10 * time.Minute
-	case "apps.rollback", "apps.delete":
+	case "apps.deploy", "apps.rollback":
+		// Sekiz parça ve iki uygulama kapısı için üst sınır.
+		timeout = 7 * time.Hour
+	case "apps.delete":
 		timeout = lifecycleTimeout
 	case "backups.create":
 		timeout = 90 * time.Second
 	}
 	return d.withConnTimeout(ctx, params, timeout, func(ctx context.Context, conn *client.Client) (any, error) {
 		rpc := conn.RPC()
+		if method == "apps.deploy" || method == "apps.rollback" {
+			lookup, done := context.WithTimeout(ctx, d.deps.CallTimeout)
+			info, err := rpc.GetApp(lookup, &kadranv1.GetAppRequest{AppId: p.AppID, ReleaseLimit: 1})
+			done()
+			if err != nil {
+				return nil, err
+			}
+			build := method == "apps.deploy"
+			base := lifecycleTimeout
+			if build {
+				base = 10 * time.Minute
+			}
+			run, stop := context.WithTimeout(ctx, base+client.StartBudget(info.GetApp().GetSpec(), build))
+			defer stop()
+			ctx = run
+		}
 		switch method {
 		case "databases.list":
 			return listDatabases(ctx, rpc)

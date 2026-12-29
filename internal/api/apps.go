@@ -109,7 +109,7 @@ func (s *Server) GetApp(
 		return nil, err
 	}
 	return &kadranv1.GetAppResponse{
-		App: item, Releases: out, ActiveReleaseId: &active,
+		App: item, Releases: out, ActiveReleaseId: &active, Parts: s.partStatus(ctx, app),
 	}, nil
 }
 
@@ -125,6 +125,9 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 	l := spec.GetLimits()
 	return store.App{
 		ID:             spec.GetAppId(),
+		Parts:          partsFromProto(spec.GetParts()),
+		StartSeconds:   spec.GetStartSeconds(),
+		StopFirst:      spec.GetStopFirst(),
 		GitHost:        spec.GetGitHost(),
 		GitOwner:       spec.GetGitOwner(),
 		GitRepo:        spec.GetGitRepo(),
@@ -151,6 +154,9 @@ func appToProto(a store.App) *kadranv1.App {
 		AutoDeploy: &kadranv1.AutoDeploy{},
 		Spec: &kadranv1.AppSpec{
 			AppId:          a.ID,
+			Parts:          partsToProto(a.Parts),
+			StartSeconds:   proto.Uint32(a.StartSeconds),
+			StopFirst:      proto.Bool(a.StopFirst),
 			GitHost:        a.GitHost,
 			GitOwner:       a.GitOwner,
 			GitRepo:        a.GitRepo,
@@ -224,11 +230,13 @@ func appTarget(appID string) string { return "app/" + appID }
 // ama burada adları da ayrıca ayrıştırılmıyor: değer hiç girmiyor.
 func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	params := map[string]string{
-		"source": spec.GetGitHost() + "/" + spec.GetGitOwner() + "/" + spec.GetGitRepo(),
-		"branch": spec.GetGitBranch(),
-		"domain": spec.GetDomain(),
-		"www":    strconv.FormatBool(spec.GetWww()),
-		"port":   strconv.FormatUint(uint64(spec.GetContainerPort()), 10),
+		"source":        spec.GetGitHost() + "/" + spec.GetGitOwner() + "/" + spec.GetGitRepo(),
+		"branch":        spec.GetGitBranch(),
+		"start_seconds": strconv.FormatUint(uint64(spec.GetStartSeconds()), 10),
+		"stop_first":    strconv.FormatBool(spec.GetStopFirst()),
+		"domain":        spec.GetDomain(),
+		"www":           strconv.FormatBool(spec.GetWww()),
+		"port":          strconv.FormatUint(uint64(spec.GetContainerPort()), 10),
 		"replicas": strconv.FormatUint(
 			uint64(spec.GetReplicas()), 10),
 	}
@@ -240,6 +248,11 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	}
 	for k := range spec.GetBuildArgs() {
 		params["build_arg."+k] = "[REDACTED]"
+	}
+	for _, p := range spec.GetParts().GetItems() {
+		for key := range p.GetEnv() {
+			params["part."+p.GetName()+".env."+key] = "[REDACTED]"
+		}
 	}
 	for k := range spec.GetEnv() {
 		params["env."+k] = "[REDACTED]"

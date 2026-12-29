@@ -92,7 +92,10 @@ func (f *fakeExec) ListDatabase(_ context.Context, appID string) ([]execclient.R
 	if f.dbListErr != nil {
 		return nil, f.dbListErr
 	}
-	return f.listed(appID, appdb.ReservedRelease), nil
+	return f.listed(appID, appdb.IsDatabase), nil
+}
+func (f *fakeExec) ListParts(_ context.Context, appID string) ([]execclient.Replica, error) {
+	return f.listed(appID, appdb.IsPart), f.listErr
 }
 
 func (f *fakeExec) listed(appID string, want func(string) bool) []execclient.Replica {

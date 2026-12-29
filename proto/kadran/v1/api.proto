@@ -332,7 +332,7 @@ message AlarmInfo {
   string id = 1;
 
   // Alarm türü: heal_exhausted, auto_deploy_failed, backup_failed, proxy_unreconciled,
-  // disk_low, database_down, database_backup, redis_down, redis_backup, login_lockout,
+  // disk_low, database_down, database_backup, redis_down, redis_backup, part_down, login_lockout,
   // login_recovery.
   string kind = 2;
 
@@ -836,6 +836,48 @@ message AppSpec {
   // açık. Parola sunucuya HİÇ gelmez: istemci rastgele üretir, özetini gönderir.
   // Yanıtta her zaman doludur; yokluğu "eski sunucu" demektir (K-193).
   optional string gate = 17;
+
+  // Yeni sürümün cevap vermesi için tanınan süre (saniye, 30–900); 0 varsayılan
+  // 90 saniyedir. Yanıtta her zaman doludur; yokluğu "eski sunucu" demektir.
+  optional uint32 start_seconds = 18;
+
+  // Dağıtımda önce eski sürüm durur, sonra yenisi başlar: aynı diske iki sürüm
+  // birden yazamayan uygulamalar için. Kısa kesinti olur; yenisi açılmazsa eskisi
+  // geri başlatılır. Varsayılan kapalı.
+  optional bool stop_first = 19;
+
+  // Uygulamanın yanında çalışan servisler (K-194): MySQL, arama sunucusu gibi.
+  AppParts parts = 20;
+}
+
+message AppParts {
+  // En çok 8.
+  repeated AppPart items = 1;
+}
+
+// AppPart, uygulamanın kendi ağında duran ek konteyner. İmajı uygulamanın AYNI
+// deposundan ve commit'inden derlenir; dışarıya port açmaz, alan adı almaz.
+message AppPart {
+  // ^[a-z][a-z0-9-]{0,15}$ — uygulama ona bu adla bağlanır ("mysql:3306").
+  // "db" ve "redis" Kadran'ın kendi veritabanlarına ayrılmıştır.
+  string name = 1;
+  // Depo köküne göreli Dockerfile.
+  string dockerfile_path = 2;
+  ResourceLimits limits = 3;
+  // Uygulamanın env'i gibi mühürlü saklanır; denetime yalnız adları yazılır.
+  map<string, string> env = 4;
+  // Diskte uygulamanın hacimleriyle aynı yerde, "<parça>-<ad>" adıyla durur.
+  repeated AppVolume volumes = 5;
+  // Bu TCP portu bağlantı kabul edince parça hazır sayılır.
+  uint32 port = 6;
+}
+
+// AppPartStatus, `app show` için parçanın şu anki durumu.
+message AppPartStatus {
+  string name = 1;
+  bool running = 2;
+  // Çalışmıyorsa kısa neden; sır ve ortam değeri içermez.
+  string detail = 3;
 }
 
 // AppVolume, kullanıcıya görünen hacim tanımıdır.
@@ -1039,6 +1081,10 @@ message UpdateAppRequest {
   // Kadran parolasının özeti (AppSpec.gate); boş değer korumayı kaldırır,
   // belirtilmezse dokunulmaz.
   optional string gate = 13;
+
+  // Bkz. AppSpec; belirtilmezse dokunulmaz.
+  optional uint32 start_seconds = 14;
+  optional bool stop_first = 15;
 }
 
 message UpdateAppResponse {
@@ -1115,6 +1161,9 @@ message GetAppResponse {
   //   alan YOK    → sunucu bilmiyor (eski sürüm), CLI "bilinmiyor" der;
   //   alan boş    → aktif dağıtım yok.
   optional string active_release_id = 3;
+
+  // Tanımdaki sırayla; parçası olmayan uygulamada boş.
+  repeated AppPartStatus parts = 4;
 }
 
 message DeployRequest {

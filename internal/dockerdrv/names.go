@@ -3,6 +3,7 @@ package dockerdrv
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"strconv"
 )
 
@@ -49,7 +50,17 @@ const (
 	redisJobReleaseID = "redisjob"
 )
 
-// ImageTag, imaj etiketini kurar: kadran/<app_id>:<commit_sha>, Redis için
+var partID = regexp.MustCompile(`^part-[a-z][a-z0-9-]{0,15}$`)
+
+// PartName, geçerli yan servis kimliğinden ağ adını çıkarır.
+func PartName(id string) string {
+	if !partID.MatchString(id) || id == "part-db" || id == "part-redis" {
+		return ""
+	}
+	return id[len("part-"):]
+}
+
+// ImageTag, parçalar için sürüm adını önek yapar. Redis için
 // kadran/<app_id>:redis-<commit_sha>. Uygulamanın Postgres'i de Kadran'ın aynı
 // commit'inden derlenir; ad aynı olsaydı biri ötekinin yerine geçerdi.
 //
@@ -64,6 +75,8 @@ const (
 func ImageTag(appID, releaseID, commitSHA string) string {
 	if releaseID == redisReleaseID || releaseID == redisJobReleaseID {
 		commitSHA = "redis-" + commitSHA
+	} else if PartName(releaseID) != "" {
+		commitSHA = releaseID + "-" + commitSHA
 	}
 	return fmt.Sprintf("kadran/%s:%s", appID, commitSHA)
 }

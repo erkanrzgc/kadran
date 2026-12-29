@@ -92,6 +92,11 @@ func (s *Server) DeleteApp(
 	for _, v := range app.Volumes {
 		kept = append(kept, v.Name)
 	}
+	for _, p := range app.Parts {
+		for _, v := range p.Volumes {
+			kept = append(kept, p.Name+"-"+v.Name)
+		}
+	}
 	if len(kept) > 0 {
 		params["volumes_kept"] = strconv.Itoa(len(kept))
 	}
@@ -104,6 +109,9 @@ func (s *Server) DeleteApp(
 	// kapatmazdı. Alarm uygulamanın sırası tutulurken açılır: buradan sonra açılmaz.
 	if s.alarms != nil {
 		s.alarms.Clear(ctx, alarm.KindHealExhausted+":"+appID)
+		for _, p := range app.Parts {
+			s.alarms.Clear(ctx, alarm.KindPartDown+":"+appID+":"+p.Name)
+		}
 	}
 	params["releases_deleted"] = strconv.FormatUint(uint64(counts.Releases), 10)
 	params["deployments_deleted"] = strconv.FormatUint(uint64(counts.Deployments), 10)
@@ -233,8 +241,12 @@ func (s *Server) removeContainers(ctx context.Context, appID string) (uint32, er
 		return 0, fmt.Errorf("could not list containers: %w", err)
 	}
 
+	parts, err := s.exec.ListParts(ctx, appID)
+	if err != nil {
+		return 0, errors.New("could not list parts")
+	}
 	replicas := map[string][]uint32{}
-	for _, r := range reps {
+	for _, r := range slices.Concat(reps, parts) {
 		replicas[r.ReleaseID] = append(replicas[r.ReleaseID], r.Index)
 	}
 

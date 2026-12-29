@@ -88,7 +88,11 @@ type App struct {
 
 	// Gate, uygulamanın önündeki Kadran parolasının SHA-256'sı (64 hex); boşsa
 	// herkese açık (K-193).
-	Gate string
+	Gate         string
+	Parts        []AppPart
+	PartStates   map[string]PartState
+	StartSeconds uint32
+	StopFirst    bool
 
 	ContainerPort uint32
 	Replicas      uint32
@@ -134,6 +138,12 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		return App{}, err
 	}
 	app.Env = sortedArgs(sealed)
+	parts, rawParts, err := s.sealParts(app.ID, app.Parts)
+	if err != nil {
+		return App{}, err
+	}
+	app.Parts = parts
+	app.PartStates = map[string]PartState{}
 	env, err := json.Marshal(app.Env)
 	if err != nil {
 		return App{}, fmt.Errorf("could not serialize environment variables: %w", err)
@@ -171,8 +181,8 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			container_port, replicas, health_path, domain,
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
-			www, redirects_json, gate
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?)`
+			www, redirects_json, gate, start_seconds, stop_first, parts_json
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -180,7 +190,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.ContainerPort, app.Replicas, app.HealthPath, app.Domain,
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
-		app.WWW, redirects, app.Gate,
+		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -269,7 +279,7 @@ const appSelect = `
 	       container_port, replicas, health_path, domain,
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
-	       www, redirects_json, gate
+	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -280,6 +290,7 @@ func scanApp(sc scanner) (App, error) {
 		volsJSON      string
 		created, upd  int64
 		redirectsJSON string
+		parts, states string
 	)
 	err := sc.Scan(
 		&app.ID, &app.GitHost, &app.GitOwner, &app.GitRepo, &app.GitBranch,
@@ -287,10 +298,16 @@ func scanApp(sc scanner) (App, error) {
 		&app.ContainerPort, &app.Replicas, &app.HealthPath, &app.Domain,
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
-		&app.WWW, &redirectsJSON, &app.Gate,
+		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
 	)
 	if err != nil {
 		return App{}, err
+	}
+	if err := json.Unmarshal([]byte(parts), &app.Parts); err != nil {
+		return App{}, errors.New("invalid app parts")
+	}
+	if err := json.Unmarshal([]byte(states), &app.PartStates); err != nil {
+		return App{}, errors.New("invalid part state")
 	}
 	if err := json.Unmarshal([]byte(argsJSON), &app.BuildArgs); err != nil {
 		return App{}, fmt.Errorf("could not decode build args: %w", err)

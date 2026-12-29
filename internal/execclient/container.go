@@ -278,7 +278,18 @@ func (c *Client) ListReplicas(ctx context.Context, appID string) ([]Replica, err
 // ListDatabase, uygulamanın veritabanına ait konteynerleri döndürür:
 // veritabanının kendisi ve tek seferlik işleri. Durmuş olanlar da dahildir.
 func (c *Client) ListDatabase(ctx context.Context, appID string) ([]Replica, error) {
-	return c.listContainers(ctx, appID, appdb.ReservedRelease)
+	return c.listContainers(ctx, appID, appdb.IsDatabase)
+}
+
+func (c *Client) ListParts(ctx context.Context, appID string) ([]Replica, error) {
+	return c.listContainers(ctx, appID, appdb.IsPart)
+}
+
+func (c *Client) RemoveReplica(ctx context.Context, appID, id string, index uint32) error {
+	ctx, cancel := context.WithTimeout(ctx, containerTimeout)
+	defer cancel()
+	_, err := c.rpc.ContainerRemove(ctx, &kadranv1.ContainerRemoveRequest{Selector: replicaSelector(appID, id, index)})
+	return err
 }
 
 // listContainers, sürüm adı want'tan geçen konteynerleri döndürür.

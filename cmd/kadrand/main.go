@@ -344,6 +344,7 @@ func run() error {
 	proxyWake, onHealed := newProxyWake()
 	supOpts := health.DefaultOptions
 	supOpts.OnHealed = onHealed
+	supOpts.Parts = deploy.Parts{Exec: exec, Store: db}
 	supOpts.Coordinator = coordinator
 	supOpts.Progress = registerLoop(beats, "supervisor", supOpts.Interval).Mark
 	supervisor, err := health.New(

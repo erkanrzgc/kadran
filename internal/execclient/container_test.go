@@ -58,7 +58,7 @@ func TestDatabaseContainersAreNotReplicas(t *testing.T) {
 			name: "çalışan veritabanı",
 			app:  "site",
 			host: []*kadranv1.ManagedContainer{
-				onHost("site", "r1", exited), onHost("site", "r2", running),
+				onHost("site", "part-mysql", running), onHost("site", "r1", exited), onHost("site", "r2", running),
 				onHost("site", appdb.ReleaseID, running), onHost("site", appdb.JobReleaseID, exited),
 			},
 			wantApp: []string{"r1", "r2"},

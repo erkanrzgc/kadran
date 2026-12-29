@@ -35,7 +35,7 @@ func TestReservedVolume(t *testing.T) {
 }
 
 func TestReservedRelease(t *testing.T) {
-	for _, id := range []string{ReleaseID, JobReleaseID, RedisReleaseID, RedisJobReleaseID} {
+	for _, id := range []string{"part-my-sql", ReleaseID, JobReleaseID, RedisReleaseID, RedisJobReleaseID} {
 		if !ReservedRelease(id) {
 			t.Errorf("%q ayrılmış değil", id)
 		}

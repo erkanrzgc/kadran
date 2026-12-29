@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -10,9 +11,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
 	"github.com/erkanrzgc/kadran/internal/deploy"
+	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -132,16 +135,20 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 
-	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, sha),
-		func(data []byte, isStderr bool) error {
-			return send(&kadranv1.DeployResponse{
-				Event: &kadranv1.DeployResponse_Output{Output: &kadranv1.BuildOutput{
-					Data:     data,
-					IsStderr: isStderr,
-				}},
-			})
+	output := func(data []byte, isStderr bool) error {
+		return send(&kadranv1.DeployResponse{
+			Event: &kadranv1.DeployResponse_Output{Output: &kadranv1.BuildOutput{
+				Data:     data,
+				IsStderr: isStderr,
+			}},
 		})
+	}
+	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, sha), output)
 
+	var images map[string]string
+	if buildErr == nil {
+		images, buildErr = s.buildParts(ctx, app, sha, output)
+	}
 	if buildErr != nil {
 		// ⚠ Hata METNİ sürüm satırına yazılır ama denetim zincirine
 		// YAZILMAZ. Ayrım kasıtlı ve önemli: zincir ekle-sadece'dir, bir
@@ -164,6 +171,10 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 	// üretildi ve bu, dağıtımın devamı başarısız olsa bile doğru.
 	// Başarısızlık hâlinde değişmeyen şey TRAFİK — eski sürüm canlıda
 	// kalır ve istemci hata alır.
+	parts := deploy.Parts{Exec: s.exec, Store: s.store}
+	if err := parts.Apply(ctx, app, sha, images); err != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+	}
 	rel.CommitSHA = sha
 	if err := s.rollout.Run(ctx, app, rel); err != nil {
 		skipped, warningOnly := unrelatedSkippedRoutes(err, app.ID)
@@ -286,4 +297,24 @@ func (s *Server) sealBuilt(ctx context.Context, rel store.Release, imageID strin
 
 func releaseTarget(appID, releaseID string) string {
 	return "app/" + appID + "/release/" + releaseID
+}
+
+// buildParts, parçaların imajlarını uygulamanınkiyle aynı commit'ten derler.
+// Uygulamanın derleme argümanları parçaya VERİLMEZ.
+func (s *Server) buildParts(ctx context.Context, app store.App, sha string, output execclient.BuildSink) (map[string]string, error) {
+	images := make(map[string]string, len(app.Parts))
+	for _, p := range app.Parts {
+		req := buildRequest(app, store.Release{ID: appdb.PartPrefix + p.Name}, sha)
+		req.DockerfilePath = p.DockerfilePath
+		req.BuildArgs = nil
+		image, err := s.exec.ImageBuild(ctx, req, output)
+		if err != nil {
+			return nil, fmt.Errorf("could not build part %s: %w", p.Name, err)
+		}
+		if image == "" {
+			return nil, fmt.Errorf("could not build part %s: no image", p.Name)
+		}
+		images[p.Name] = image
+	}
+	return images, nil
 }

@@ -233,6 +233,12 @@ func TestOnlyServersGetANetworkAlias(t *testing.T) {
 		{appdb.JobReleaseID, ""},
 		{appdb.RedisReleaseID, `{"EndpointsConfig":{"kadran-blog":{"Aliases":["redis"]}}}`},
 		{appdb.RedisJobReleaseID, ""},
+		{"part-my-sql", `{"EndpointsConfig":{"kadran-blog":{"Aliases":["my-sql"]}}}`},
+		{"part-", ""},
+		{"part-db", ""},
+		{"part-redis", ""},
+		{"xpart-mysql", ""},
+		{"part-1", ""},
 		{"r1", ""},
 	} {
 		t.Run(tc.release, func(t *testing.T) {
@@ -847,6 +853,8 @@ func TestImageNameFollowsTheRelease(t *testing.T) {
 		appdb.JobReleaseID:      "kadran/blog:" + sha,
 		appdb.RedisReleaseID:    "kadran/blog:redis-" + sha,
 		appdb.RedisJobReleaseID: "kadran/blog:redis-" + sha,
+		"part-my-sql":           "kadran/blog:part-my-sql-" + sha,
+		"xpart-my-sql":          "kadran/blog:" + sha,
 	} {
 		f := newFakeDocker(t)
 		f.imageUser = "999"

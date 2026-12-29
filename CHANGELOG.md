@@ -21,7 +21,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   publications. Use `close 3306/tcp` to block new external traffic and `open 3306/tcp` to remove
   that block. Closing a port requires confirmation over a second SSH connection.
   Kadran checks for SSH sockets and VPN listeners before closing a port and restores
-  saved blocks at boot and every 15 minutes.
+  saved blocks at boot and every 15 minutes. The Security page shows closed ports and has a Close or Open button for each port other than
+  SSH and web; `kadran status` lists them too.
 
 ### Changed
 

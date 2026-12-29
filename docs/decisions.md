@@ -14152,6 +14152,10 @@ kayıt sonradan oluşunca da tetiklendi.
 **Ölçülmedi** — Özel SSH soketleri ve VPN tespiti (yalnız sahte araçlarla), sudo ile giriş, gerçek yeniden başlatma, gerçek sunucu
 çekirdeğinde Docker yönlendirmesi ve yükseltmede Caddy'nin sürekliliği.
 
+**Sayfada:** kadrand bu kaydı okur (`ReadClosed`; 40 dakikadan eski, tanınmayan ya da eksik kayıt "bilinmiyor" sayılır) ve
+`SecurityStatus.closed_ports` ile gönderir. Security sayfası SSH ve web dışındaki portları düğmeyle gösterir; düğme `security close|open`
+satırını konsola yazar, Enter'a kullanıcı basar. Dinleyicisi görünmeyen kapalı port da listede kalır, yoksa açma düğmesi kaybolurdu.
+
 ## K-190 — Bildirim kanalı: Discord ve Slack (2026-12-29)
 
 K-185'in kalıbı: anahtarı yalnız root okur, komut yönetici SSH'ıyla gider, önce deneme mesajı, başarısızsa hiçbir şey kaydedilmez.

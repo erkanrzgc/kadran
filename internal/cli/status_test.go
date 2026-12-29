@@ -145,6 +145,9 @@ func TestStatusSecurity(t *testing.T) {
 		}), []string{"Sign-ins", "fail2ban", "Updates", "Listening"}, []string{" 0", "nothing", "none", "blocking"}},
 		"port yok":   {fresh(func(s *pb.SecurityStatus) { s.Ports = nil }), []string{"none"}, nil},
 		"fazla port": {fresh(func(s *pb.SecurityStatus) { s.MorePorts = 3 }), []string{"udp/443 and 3 more"}, nil},
+		"kapatılan": {fresh(func(s *pb.SecurityStatus) {
+			s.ClosedPorts = []*pb.ListeningPort{{Protocol: "tcp", Number: 3306}, {Protocol: "\x1b[2J", Number: 1}}
+		}), []string{"Closed", "tcp/3306"}, []string{"\x1b"}},
 		"kaçış":      {fresh(func(s *pb.SecurityStatus) { s.Ports[0].Protocol = "\x1b[2J" }), []string{"udp/443"}, []string{"\x1b"}},
 		"eski kayıt": {&pb.SecurityStatus{Report: pb.SecurityReport_SECURITY_REPORT_STALE, Updates: new(int32(5))}, []string{"Security", "status unknown"}, []string{"waiting"}},
 	} {

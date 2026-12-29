@@ -52,6 +52,7 @@ const (
 	defaultCaddySocket = "/run/kadran-proxy/proxy.sock"
 	notifyStatusPath   = "/run/kadran-notify.status"
 	securityStatusPath = "/run/kadran-guard.status"
+	closedPortsPath    = "/run/kadran-ports-status/kadran-ports.status"
 	// defaultGitAdminSocket, kadran-git yönetim soketi (K-167). Bayrak yok:
 	// birim dosyasına yazılmaz. Soket yoksa kadrand yine başlar.
 	defaultGitAdminSocket = "/run/kadran-git/admin.sock"
@@ -265,7 +266,7 @@ func run() error {
 	service, err := api.NewServer(api.ServerOptions{
 		Store: db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
 		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
-		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath,
+		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath, ClosedPortsPath: closedPortsPath,
 	})
 	if err != nil {
 		return err

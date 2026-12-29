@@ -496,6 +496,11 @@ message SecurityStatus {
   repeated ListeningPort ports = 12;
   // Listeye sığmayan port sayısı.
   int32 more_ports = 13;
+  // `security close` ile kapatılan portlar (K-189). Ayrı bir kayıttan gelir:
+  // report FRESH olmasa da dolu olabilir. An yoksa kayıt yok, eski ya da
+  // okunamadı; o zaman boş liste "kapatılmış port yok" demek değildir.
+  optional int64 closed_checked_unix = 14;
+  repeated ListeningPort closed_ports = 15;
 }
 
 // NotifyReport, göndericinin durum satırının okunup okunamadığıdır. Kanallar

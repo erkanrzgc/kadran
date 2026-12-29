@@ -70,6 +70,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "help.key.${}": SHORTCUTS.map((s) => s.key),
     "integrations.about.${}": ["github", ...CHANNELS],
     "integrations.action.${}": ["connect", "test", "off"],
+    "security.action.${}": ["close", "open"],
     "security.state.${}": ["loading", "totp", "unreachable", "old", "missing", "unknown"],
     "security.fail2ban.${}": ["none", "stopped", "running", "broken", "unknown"],
     "security.fail2ban_note.${}": ["none", "stopped", "running", "broken", "unknown"],

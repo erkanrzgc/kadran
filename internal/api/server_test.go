@@ -167,7 +167,7 @@ func TestGetSystemInfoSecurity(t *testing.T) {
 	_, db := newTestServer(t)
 	path := filepath.Join(t.TempDir(), "guard")
 	srv, err := NewServer(ServerOptions{
-		Store: db, Executor: &fakeExec{}, SecurityStatusPath: path,
+		Store: db, Executor: &fakeExec{}, SecurityStatusPath: path, ClosedPortsPath: path + ".closed",
 		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{}, Redis: &fakeDatabases{},
 	})
 	if err != nil {
@@ -196,6 +196,14 @@ func TestGetSystemInfoSecurity(t *testing.T) {
 		Updates: new(int32(21)), SecurityUpdates: new(int32(18)), RebootRequired: true, ListsUnix: new(int64(1699990000)),
 		PortsKnown: true, Ports: []*kadranv1.ListeningPort{{Protocol: "tcp", Number: 22}, {Protocol: "udp", Number: 443}},
 	}
+	// Kapatılan portlar ayrı dosyadan gelir; o yokken alan da yok.
+	if got := read(); got.ClosedCheckedUnix != nil {
+		t.Errorf("kayıt yokken okundu: %v", got)
+	}
+	if err := os.WriteFile(path+".closed", []byte("v1 1699999990 blocked=tcp/3306\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	want.ClosedCheckedUnix, want.ClosedPorts = new(int64(1699999990)), []*kadranv1.ListeningPort{{Protocol: "tcp", Number: 3306}}
 	// bans okunamadı: sıfır değil, yok.
 	if got := read(); !proto.Equal(got, want) || got.Bans != nil {
 		t.Fatalf("durum = %v\nbeklenen %v", got, want)

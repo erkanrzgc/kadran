@@ -61,6 +61,7 @@ type Server struct {
 	runAsUser          string
 	notifyStatusPath   string
 	securityStatusPath string
+	closedPortsPath    string
 }
 
 // Alarms, TOTP kilidinin ve kurtarma kodu kullanımının bildirildiği
@@ -163,6 +164,8 @@ type ServerOptions struct {
 	NotifyStatusPath string
 	// SecurityStatusPath, güvenlik okuyucusunun adres taşımayan durum dosyası (K-188).
 	SecurityStatusPath string
+	// ClosedPortsPath, kapatılan portların durum dosyası (K-189).
+	ClosedPortsPath string
 
 	// İsteğe bağlı: istek sayaçları. Nil ise GetTraffic Unavailable döner.
 	Traffic Traffic
@@ -258,6 +261,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		runAsUser:          runAs,
 		notifyStatusPath:   opts.NotifyStatusPath,
 		securityStatusPath: opts.SecurityStatusPath,
+		closedPortsPath:    opts.ClosedPortsPath,
 	}, nil
 }
 
@@ -323,6 +327,11 @@ func (s *Server) Ping(ctx context.Context, req *kadranv1.PingRequest) (*kadranv1
 	return resp, nil
 }
 
+func (s *Server) securityStatus() *kadranv1.SecurityStatus {
+	now := s.now()
+	return guardstatus.AddClosed(guardstatus.Read(s.securityStatusPath, now).Proto(), guardstatus.ReadClosed(s.closedPortsPath, now))
+}
+
 // GetSystemInfo, daemon ve host durumunu döner.
 func (s *Server) GetSystemInfo(ctx context.Context, _ *kadranv1.GetSystemInfoRequest) (*kadranv1.GetSystemInfoResponse, error) {
 	resp := &kadranv1.GetSystemInfoResponse{
@@ -330,7 +339,7 @@ func (s *Server) GetSystemInfo(ctx context.Context, _ *kadranv1.GetSystemInfoReq
 		DaemonUptimeSeconds: int64(time.Since(s.startedAt).Seconds()),
 		RunningAsUser:       s.runAsUser,
 		Notify:              notifystatus.Read(s.notifyStatusPath, s.now()),
-		Security:            guardstatus.Read(s.securityStatusPath, s.now()).Proto(),
+		Security:            s.securityStatus(),
 	}
 	if h, err := os.Hostname(); err == nil {
 		resp.Hostname = h

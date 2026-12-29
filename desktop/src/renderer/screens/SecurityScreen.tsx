@@ -10,7 +10,7 @@ import type { Tone } from "../lib/chain.ts";
 import type { FleetCard } from "../lib/fleet.ts";
 import { formatCount, relativeTime } from "../lib/format.ts";
 import { providerView } from "../lib/providers.ts";
-import { fleetSecurity, portService, securityLine, securityView, type FleetSecurity, type SecurityView } from "../lib/security.ts";
+import { fleetSecurity, portList, portService, portText, securityLine, securityView, type FleetSecurity, type SecurityView } from "../lib/security.ts";
 
 interface Props {
   profiles: readonly Profile[];
@@ -121,18 +121,36 @@ function UpdatesCell({ view, prepare }: { view: SecurityView; prepare: Props["pr
   );
 }
 
-function PortsCell({ view }: { view: SecurityView }) {
+type PortRow = ReturnType<typeof portList>["others"][number];
+
+function PortItem({ port, view, prepare }: { port: PortRow; view: SecurityView; prepare: Props["prepare"] }) {
+  const t = useT();
+  const name = portText(port);
+  const verb = port.closed ? "open" : "close";
+  const label = t(`security.action.${verb}`);
+  return (
+    <li data-state={port.closed ? "closed" : "listening"}>
+      <span className="mono">{name}</span>
+      {port.closed ? <span className="sec-port-state"><LineIcon name="lock" />{t("security.port_closed")}</span> : null}
+      <button type="button" className="btn btn-ghost" aria-label={`${label}: ${name}, ${view.name}`} onClick={() => prepare(view.name, `${securityLine[verb]}${name}`)} data-testid={`security-port-${view.target}-${port.protocol}-${port.number}`}><LineIcon name={port.closed ? "globe" : "lock"} />{label}</button>
+    </li>
+  );
+}
+
+function PortsCell({ view, prepare }: { view: SecurityView; prepare: Props["prepare"] }) {
   const t = useT();
   const { ports, morePorts } = view;
+  const { basic, others } = portList(view);
   const value = ports === null ? t("security.unknown") : ports.length === 0 ? t("security.ports_none") : t("security.ports_count", { count: ports.length + morePorts });
   return (
     <Cell icon="globe" label={t("security.ports")} value={value} note={t("security.ports_note")}>
-      {ports && ports.length > 0 ? (
+      {basic.length > 0 || morePorts > 0 ? (
         <ul className="sec-ports">
-          {ports.map((port) => <li className="chip" key={`${port.protocol}/${port.number}`}><span className="mono">{port.number}/{port.protocol}</span>{portService(port)}</li>)}
+          {basic.map((port) => <li className="chip" key={`${port.protocol}/${port.number}`}><span className="mono">{portText(port)}</span>{portService(port)}</li>)}
           {morePorts > 0 ? <li className="chip">{t("security.ports_more", { count: morePorts })}</li> : null}
         </ul>
       ) : null}
+      {others.length > 0 ? <ul className="sec-port-rows">{others.map((port) => <PortItem key={portText(port)} port={port} view={view} prepare={prepare} />)}</ul> : null}
     </Cell>
   );
 }
@@ -164,7 +182,7 @@ function ServerCard({ view, provider, prepare, onLogin }: { view: SecurityView; 
           <RejectedCell view={view} />
           <BlockingCell view={view} prepare={prepare} />
           <UpdatesCell view={view} prepare={prepare} />
-          <PortsCell view={view} />
+          <PortsCell view={view} prepare={prepare} />
         </div>
       ) : null}
     </article>

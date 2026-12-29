@@ -50,8 +50,8 @@ const notify = { report: "NOTIFY_REPORT_FRESH", checked_unix: "1790000000", chan
 ] };
 // Güvenlik kaydı (K-188): optional sayılar yalnız okunabildiyse var, 64 bitler metin.
 const security = { report: "SECURITY_REPORT_FRESH", checked_unix: "1790000000", rejected_logins: 1610, fail2ban: "FAIL2BAN_STATE_RUNNING", banned: 1, bans: 12, updates: 21, security_updates: 18, reboot_required: true, lists_unix: "1789990000", ports_known: true, ports: [
-  { protocol: "tcp", number: 22 }, { protocol: "tcp", number: 80 }, { protocol: "tcp", number: 443 }, { protocol: "udp", number: 443 },
-], more_ports: 0 };
+  { protocol: "tcp", number: 22 }, { protocol: "tcp", number: 80 }, { protocol: "tcp", number: 443 }, { protocol: "tcp", number: 8080 }, { protocol: "udp", number: 443 },
+], more_ports: 0, closed_checked_unix: "1790000000", closed_ports: [{ protocol: "tcp", number: 3306 }] };
 // Çalışan ama engellemeyen fail2ban ve okunamayan güncelleme sayısı.
 const brokenSecurity = { ...security, fail2ban: "FAIL2BAN_STATE_BROKEN", banned: 0, bans: 0, reboot_required: false, updates: undefined, security_updates: undefined };
 const healthyStatus = { ...status, executor_reachable: true, notify, security };

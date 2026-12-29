@@ -8,6 +8,7 @@ oku=internal/guardstatus/status.go
 betik=deploy/guard/kadran-guard.sh
 birim=deploy/systemd/kadran-guard.service
 proto=internal/guardstatus/proto.go
+kapali=internal/guardstatus/closed.go
 yazi=internal/cli/securitystatus.go
 kur=internal/bootstrap/goc.sh
 if ! go test -count=1 ./internal/guardstatus/ ||
@@ -71,6 +72,9 @@ mutate "$oku" 'return Status{Report: Stale}' 'return s' 'eski ölçüm gösteril
 mutate "$oku" 'int64(n) <= limit' 'true' 'gelecek zaman kabul ediliyor'
 mutate "$oku" 'int(n) <= prev.Number' 'int(n) < prev.Number' 'yinelenen port kabul ediliyor'
 mutate "$oku" 'ParseUint(num, 10, 16)' 'ParseUint(num, 10, 32)' 'port aralığı aşılıyor'
+mutate "$kapali" 'checked < now.Add(-freshFor).Unix()' 'false' 'eski kayıttan kapalı port gösteriliyor'
+mutate "$kapali" 'more && len(ports) != maxClosed' 'more && len(ports) < 0' 'eksik liste tam sanılıyor'
+mutate "$proto" 'if c.CheckedUnix == 0 {' 'if false {' 'okunamayan kayıt "kapatılmış port yok" diye gidiyor'
 mutate "$birim" 'IPAddressDeny=any' 'IPAddressDeny=localhost' 'dış ağ açılıyor'
 mutate "$betik" 'by (authenticating|invalid) user' 'by (invalid) user' 'var olan hesaba gelen deneme sayılmıyor'
 mutate "$betik" 'if (/^Accepted [^ ]+ for /) delete d[k]' 'if (0) delete d[k]' 'başarılı giriş deneme sayılıyor'

@@ -59,6 +59,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Fixed
 
+- A health path with a query (`/health?full=1`) is now sent as written; the `?` used to be escaped, so the app was never considered ready.
 - Deleting a database or Redis right after a restore no longer fails with "a backup … already exists": two backups in the same second now get
   different names.
 - When an app or its side service does not start, `kadran deploy` and `app install` now show its last 40 lines of output. Before, the app was

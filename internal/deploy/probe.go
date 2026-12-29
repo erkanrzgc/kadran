@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -86,10 +87,13 @@ func (p *HTTPProber) Probe(ctx context.Context, ip string, port uint32, path str
 	// URL bir YAPIDAN kuruluyor, dize birleştirmesinden değil: konak
 	// alanı ayrı bir alan olduğu için hiçbir yol değeri hedefi
 	// kaydıramaz.
+	name, query, _ := strings.Cut(path, "?")
 	u := url.URL{
 		Scheme: "http",
 		Host:   net.JoinHostPort(ip, strconv.FormatUint(uint64(port), 10)),
-		Path:   path,
+		Path:   name,
+		// Path içinde kalsaydı "?" %3F olur, sorgu sunucuya hiç gitmezdi.
+		RawQuery: query,
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)

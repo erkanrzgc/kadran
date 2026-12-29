@@ -297,7 +297,7 @@ mutate_in "$CFCLI" "başka DNS firmasındaki ad için deneniyor" \
 
 # Sunucunun geri çevireceği komut geride kayıt bırakmamalı.
 mutate_in "$CLI" "kayıt sunucuya sorulmadan ekleniyor" \
-    "s=s.replace('\tif add == nil {','\tif add != nil {\n\t\trep = add()\n\t}\n\tif rep.Domain != \\"\\" {',1)"
+    "s=s.replace('\treturn func() error { return c.judgeDomain(add(), rawTarget) }, nil','\trep = add()\n\treturn func() error { return c.judgeDomain(rep, rawTarget) }, nil',1)"
 
 mutate_in "$CFCLI" "hiçbir alan adı görmeyen anahtar saklanıyor" \
     "s=s.replace('if len(zones) == 0 {','if len(zones) < 0 {',1)"

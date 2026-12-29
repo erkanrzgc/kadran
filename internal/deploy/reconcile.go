@@ -301,6 +301,7 @@ type plan struct {
 	routes         []proxydrv.AppRoute
 	skippedDomains map[string]string   // uygulama → alan adı (atlananlar)
 	traffic        map[string]string   // uygulama → trafik sayaçlarının anahtarı
+	gates          map[string]string   // uygulama → İSTENEN Kadran parolasının özeti
 	skippedNames   map[string][]string // uygulama → İSTENEN yönlendirme adları (atlananlar)
 	// uygulama → çalışan replikalar (yalnız iyileştirmesi sürenlerde dolu)
 	skippedRunning map[string][]proxydrv.Upstream
@@ -373,7 +374,7 @@ func (p plan) carrySkippedRoutes(live *proxydrv.Config) []proxydrv.AppRoute {
 				redirects = append(redirects, name)
 			}
 		}
-		routes = append(routes, proxydrv.AppRoute{AppID: appID, Domain: domain, Upstreams: ups, Traffic: p.traffic[appID], Redirects: redirects})
+		routes = append(routes, proxydrv.AppRoute{AppID: appID, Domain: domain, Upstreams: ups, Traffic: p.traffic[appID], Gate: p.gates[appID], Redirects: redirects})
 	}
 	return routes
 }
@@ -398,7 +399,7 @@ func stillRunning(live, running []proxydrv.Upstream) []proxydrv.Upstream {
 // plan'ı kurar. Çağıran rc.gate'i tutmalı.
 // except adlı uygulama hiç yokmuş gibi davranılır.
 func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
-	p := plan{traffic: map[string]string{}, skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
+	p := plan{traffic: map[string]string{}, gates: map[string]string{}, skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
 		skippedRunning: map[string][]proxydrv.Upstream{},
 		res:            Result{Skipped: map[string]string{}, SkippedRedirects: map[string]string{}},
 		domains:        map[string]string{}, redirectTo: map[string]string{}}
@@ -416,6 +417,7 @@ func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
 			p.domains[d.Domain] = d.AppID
 		}
 		p.traffic[d.AppID] = proxydrv.TrafficKey(d.AppID, d.AppCreatedAt)
+		p.gates[d.AppID] = d.Gate
 	}
 
 	p.routes = make([]proxydrv.AppRoute, 0, len(deps))
@@ -456,6 +458,7 @@ func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
 			Domain:    d.Domain,
 			Upstreams: ups,
 			Traffic:   p.traffic[d.AppID],
+			Gate:      p.gates[d.AppID],
 			Redirects: redirects,
 		})
 		p.res.Routed = append(p.res.Routed, d.AppID)

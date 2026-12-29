@@ -1,0 +1,52 @@
+{
+  "name": "DocuSeal",
+  "about": {
+    "en": "Fill in and sign documents online",
+    "tr": "Belgeleri çevrimiçi doldurup imzalayın"
+  },
+  "category": "business",
+  "site": "https://www.docuseal.com",
+  "image": "docuseal/docuseal:latest",
+  "pin": {
+    "digest": "sha256:6656895f8a5cb2c260844a823b7ed6159fc8e641eaf72f81a518d89f8d636de2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/app/bin/bundle",
+      "exec",
+      "puma",
+      "-C",
+      "/app/config/puma.rb",
+      "--dir",
+      "/app"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3000,
+  "health": "/up",
+  "user": 2000,
+  "memory": 1024,
+  "download": 237,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data/docuseal"
+    }
+  ],
+  "env": {
+    "HOST": "{{host}}"
+  },
+  "secrets": {
+    "SECRET_KEY_BASE": 64
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

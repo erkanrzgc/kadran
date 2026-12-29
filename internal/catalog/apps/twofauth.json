@@ -1,0 +1,44 @@
+{
+  "name": "2FAuth",
+  "about": {
+    "en": "Keeps your two-step codes",
+    "tr": "İki adımlı giriş kodlarınızı saklar"
+  },
+  "category": "security",
+  "site": "https://docs.2fauth.app",
+  "image": "2fauth/2fauth:latest",
+  "pin": {
+    "digest": "sha256:b32d2096ea02496bd90d152e2f05f57fff8a048a363589823c554a9e07b55795",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "10.0.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 43,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/2fauth"
+    }
+  ],
+  "env": {
+    "APP_URL": "{{url}}",
+    "TRUSTED_PROXIES": "*"
+  },
+  "secrets": {
+    "APP_KEY": 16
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

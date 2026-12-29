@@ -158,6 +158,9 @@ type Handler struct {
 
 	// kadran_traffic
 	Key string `json:"key,omitempty"`
+
+	// kadran_gate
+	SHA256 string `json:"sha256,omitempty"`
 }
 
 // Upstream, vekilin bağlanacağı arka uçtur.
@@ -204,6 +207,9 @@ type AppRoute struct {
 	// Traffic, uygulamanın trafik sayaçlarının anahtarı (TrafficKey). Boşsa
 	// sayılmaz.
 	Traffic string
+	// Gate, uygulamanın önündeki parolanın SHA-256'sı (64 hex); boşsa herkese
+	// açık.
+	Gate string
 	// Redirects, bu rotanın Domain alanına 308 ile yönlenen adlardır (verilen
 	// sırayla). Her ad geçerli bir alan adı olmalı ve hiçbir domaine ya da
 	// başka bir yönlendirmeye eşit olmamalı; aksi hâlde BuildConfig hata verir.
@@ -306,6 +312,13 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 			counted[r.Traffic] = r.Domain
 			// En önde: ziyaretçinin gördüğü son hâli sayar.
 			handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic})
+		}
+		if r.Gate != "" {
+			if !ValidGate(r.Gate) {
+				return nil, fmt.Errorf("invalid gate for %q", r.Domain)
+			}
+			// Vekilden önce: parolasız istek uygulamaya ulaşmaz.
+			handle = append(handle, Handler{Handler: gateHandler, SHA256: r.Gate})
 		}
 		out = append(out, Route{
 			Match: []Match{{Host: []string{r.Domain}}},

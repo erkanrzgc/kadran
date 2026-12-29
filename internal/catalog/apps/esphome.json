@@ -1,0 +1,44 @@
+{
+  "name": "ESPHome",
+  "about": {
+    "en": "Program ESP32 and ESP8266 smart devices",
+    "tr": "ESP32 ve ESP8266 akıllı cihazları programlayın"
+  },
+  "category": "home",
+  "site": "https://esphome.io",
+  "image": "ghcr.io/esphome/esphome:stable",
+  "pin": {
+    "digest": "sha256:ea612bdd139049795a2198cf11535867a393342de2e4c131d3d776be808cfa22",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "dashboard",
+      "/config"
+    ],
+    "version": "2026.12.3"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 6052,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 254,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "env": {
+    "HOME": "/config",
+    "PLATFORMIO_CORE_DIR": "/config/.platformio"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

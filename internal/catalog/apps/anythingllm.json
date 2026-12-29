@@ -1,0 +1,44 @@
+{
+  "name": "AnythingLLM",
+  "about": {
+    "en": "Chat with your own documents using any AI model",
+    "tr": "Kendi belgelerinizle istediğiniz yapay zekâ üzerinden sohbet"
+  },
+  "category": "ai",
+  "site": "https://anythingllm.com",
+  "image": "mintplexlabs/anythingllm:latest",
+  "pin": {
+    "digest": "sha256:4dab68427a7db7dfeeb1b28a7dab289210a637093187b8040f1d63dc1f65ecdb",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/bash",
+      "/usr/local/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "master"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3001,
+  "health": "/api/ping",
+  "user": 1000,
+  "memory": 2048,
+  "download": 1102,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/app/server/storage"
+    }
+  ],
+  "env": {
+    "STORAGE_DIR": "/app/server/storage"
+  },
+  "secrets": {
+    "JWT_SECRET": 32
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

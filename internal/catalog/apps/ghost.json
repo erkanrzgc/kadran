@@ -1,0 +1,46 @@
+{
+  "name": "Ghost",
+  "about": {
+    "en": "Blog and newsletter with paid members",
+    "tr": "Üyelikli blog ve bülten"
+  },
+  "category": "cms",
+  "site": "https://ghost.org",
+  "image": "ghost:6",
+  "pin": {
+    "digest": "sha256:a120d3f6c0ee507c36246d6e911bc43f2e88f49a829f6cca714d1365ada55a4b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "current/index.js"
+    ],
+    "version": "1.35.1"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 2368,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 208,
+  "volumes": [
+    {
+      "name": "content",
+      "path": "/var/lib/ghost/content"
+    }
+  ],
+  "env": {
+    "url": "{{url}}",
+    "database__client": "sqlite3",
+    "database__connection__filename": "/var/lib/ghost/content/data/ghost.db",
+    "database__useNullAsDefault": "true"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

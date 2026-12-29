@@ -139,6 +139,7 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		Domain:         spec.GetDomain(),
 		WWW:            spec.GetWww(),
 		Redirects:      spec.GetRedirects(),
+		Gate:           spec.GetGate(),
 		MemoryBytes:    l.GetMemoryBytes(),
 		CPUMillis:      l.GetCpuMillis(),
 		BlkioWeight:    l.GetBlkioWeight(),
@@ -165,6 +166,7 @@ func appToProto(a store.App) *kadranv1.App {
 			// Her zaman dolu: yokluğu "eski sunucu" demek (yeni sunucunun işareti).
 			Www:       proto.Bool(a.WWW),
 			Redirects: a.Redirects,
+			Gate:      proto.String(a.Gate),
 			Limits: &kadranv1.ResourceLimits{
 				MemoryBytes: a.MemoryBytes,
 				CpuMillis:   a.CPUMillis,
@@ -232,6 +234,9 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	}
 	if len(spec.GetRedirects()) > 0 {
 		params["redirects"] = strings.Join(spec.GetRedirects(), ",")
+	}
+	if spec.GetGate() != "" {
+		params["password"] = "on"
 	}
 	for k := range spec.GetBuildArgs() {
 		params["build_arg."+k] = "[REDACTED]"

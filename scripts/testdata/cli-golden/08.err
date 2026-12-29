@@ -12,7 +12,7 @@ Usage of app create:
   -domain string
     	domain to serve the app on; if empty the app is reachable only from the internal network
   -env value
-    	environment variable KEY=VALUE (repeatable); sealed at rest, but the running container gets it as a plain variable that docker inspect shows
+    	Set KEY=VALUE (repeatable). In the CLI, KEY alone reads the process environment. Unset is an error, empty is allowed. Sealed at rest, but the running container gets a plain variable visible in docker inspect.
   -health-path string
     	health check path (default "/")
   -json
@@ -23,6 +23,8 @@ Usage of app create:
     	do not also serve and redirect the www partner of the domain
   -port uint
     	port the app listens on inside the container (default 8080)
+  -protect
+    	ask visitors for a password that Kadran generates
   -redirect value
     	extra name that redirects (308) to the domain (repeatable)
   -replicas uint

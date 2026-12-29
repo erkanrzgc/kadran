@@ -826,6 +826,11 @@ message AppSpec {
 
   // Ek yönlendirme adları; domaine 308 ile yönlenir.
   repeated string redirects = 16;
+
+  // Uygulamanın önündeki Kadran parolasının SHA-256'sı (64 hex); boşsa herkese
+  // açık. Parola sunucuya HİÇ gelmez: istemci rastgele üretir, özetini gönderir.
+  // Yanıtta her zaman doludur; yokluğu "eski sunucu" demektir (K-193).
+  optional string gate = 17;
 }
 
 // AppVolume, kullanıcıya görünen hacim tanımıdır.
@@ -1025,6 +1030,10 @@ message UpdateAppRequest {
   // çıkarmak sessizdir).
   repeated string redirect_add = 11;
   repeated string redirect_remove = 12;
+
+  // Kadran parolasının özeti (AppSpec.gate); boş değer korumayı kaldırır,
+  // belirtilmezse dokunulmaz.
+  optional string gate = 13;
 }
 
 message UpdateAppResponse {
@@ -1063,6 +1072,9 @@ message UpdateAppResponse {
 
   // Yönlendirme adlarının durumu. BOŞ ise adlara dokunulmadı.
   string redirect_detail = 5;
+
+  // Kadran parolasının durumu. BOŞ ise dokunulmadı.
+  string gate_detail = 6;
 }
 
 message ListAppsRequest {}

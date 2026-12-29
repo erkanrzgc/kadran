@@ -1,0 +1,42 @@
+{
+  "name": "Drupal",
+  "about": {
+    "en": "Content management for large websites",
+    "tr": "Büyük siteler için içerik yönetimi"
+  },
+  "category": "cms",
+  "site": "https://www.drupal.org",
+  "image": "drupal:latest",
+  "pin": {
+    "digest": "sha256:59b6f619417b1f7665aa6684e24951d1de4d9989c593df40310e174390d63eb9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-php-entrypoint"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "12.0.1"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 512,
+  "download": 202,
+  "volumes": [
+    {
+      "name": "sites",
+      "path": "/var/www/html/sites"
+    }
+  ],
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "Homepage",
+  "about": {
+    "en": "Fast start page with live widgets",
+    "tr": "Canlı bileşenli hızlı başlangıç sayfası"
+  },
+  "category": "home",
+  "site": "https://gethomepage.dev",
+  "image": "ghcr.io/gethomepage/homepage:latest",
+  "pin": {
+    "digest": "sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "server.js"
+    ],
+    "version": "v2.11.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3000,
+  "health": "/api/healthcheck",
+  "user": 1000,
+  "memory": 256,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/app/config"
+    }
+  ],
+  "env": {
+    "HOMEPAGE_ALLOWED_HOSTS": "*"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

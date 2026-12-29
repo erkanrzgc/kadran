@@ -1,0 +1,38 @@
+{
+  "name": "Memos",
+  "about": {
+    "en": "Quick private notes, like your own feed",
+    "tr": "Kendi akışınız gibi hızlı özel notlar"
+  },
+  "category": "productivity",
+  "site": "https://usememos.com",
+  "image": "neosmemo/memos:stable",
+  "pin": {
+    "digest": "sha256:544d36b5f2a0747addb16e320bd601fddf626e29d71ddcbd371c3443c2636274",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/memos/entrypoint.sh",
+      "/usr/local/memos/memos"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 5230,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 256,
+  "download": 29,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/opt/memos"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

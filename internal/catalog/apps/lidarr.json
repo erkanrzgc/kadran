@@ -1,0 +1,43 @@
+{
+  "name": "Lidarr",
+  "about": {
+    "en": "Manages your music collection",
+    "tr": "Müzik arşivinizi yönetir"
+  },
+  "category": "media",
+  "site": "https://lidarr.audio",
+  "image": "ghcr.io/home-operations/lidarr:rolling",
+  "pin": {
+    "digest": "sha256:84dfd8cd27ea4b0358be81f415893cd9da9728a4f416e08da93721f54240aafb",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "4.0.0.5292"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8686,
+  "health": "/ping",
+  "user": 65534,
+  "memory": 512,
+  "download": 126,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

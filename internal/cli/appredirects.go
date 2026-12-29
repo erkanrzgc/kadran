@@ -48,20 +48,20 @@ func (c *cli) afterRedirectReply(ctx context.Context, spec *kadranv1.AppSpec, as
 	return true
 }
 
-// oldServerRejectedNames, yalnız ad alanı (-www/-no-www/-redirect/-redirect-rm)
-// taşıyan bir güncellemenin ESKİ sunucuda reddedildiğini tanır: alanları
+// oldServerRejected, yalnız yeni alan (-www/-no-www/-redirect/-redirect-rm,
+// -protect/-no-protect) taşıyan bir güncellemenin ESKİ sunucuda reddedildiğini tanır: alanları
 // bilmeyen sunucu isteği boş sayar ve "no field given" ile InvalidArgument
 // döner. Yeni sunucunun doğrulama hataları (dokuzuncu ad, geçersiz ad) da
 // InvalidArgument; onlar METİNLERİYLE ayrılır ve olduğu gibi basılır.
-func oldServerRejectedNames(req *kadranv1.UpdateAppRequest, err error) bool {
-	if req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 {
+func oldServerRejected(req *kadranv1.UpdateAppRequest, err error) bool {
+	if req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 && req.Gate == nil {
 		return false
 	}
 	rest, ok := proto.Clone(req).(*kadranv1.UpdateAppRequest)
 	if !ok {
 		return false
 	}
-	rest.Www, rest.RedirectAdd, rest.RedirectRemove = nil, nil, nil
+	rest.Www, rest.RedirectAdd, rest.RedirectRemove, rest.Gate = nil, nil, nil, nil
 	if !isEmptyUpdate(rest) {
 		return false
 	}

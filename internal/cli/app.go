@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"slices"
@@ -17,12 +18,14 @@ import (
 // runApp, `app` alt komutlarını dağıtır.
 func (c *cli) runApp(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usageError("`app` needs a subcommand: create, update, auto-deploy, list, show or delete")
+		return c.usageError("`app` needs a subcommand: create, install, update, auto-deploy, list, show or delete")
 	}
 
 	switch args[0] {
 	case "create":
 		return c.runAppCreate(ctx, args[1:])
+	case "install":
+		return c.runAppInstall(ctx, args[1:])
 	case "auto-deploy":
 		return c.runAutoDeploy(ctx, args[1:])
 	case "update":
@@ -35,7 +38,7 @@ func (c *cli) runApp(ctx context.Context, args []string) int {
 		return c.runAppDelete(ctx, args[1:])
 	default:
 		return c.usageError(
-			"unknown app subcommand %q — create, update, auto-deploy, list, show or delete", args[0])
+			"unknown app subcommand %q — create, install, update, auto-deploy, list, show or delete", args[0])
 	}
 }
 
@@ -91,6 +94,16 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	if *o.domain != "" {
 		spec.Www = proto.Bool(!*o.noWWW)
 	}
+	password := ""
+	if *o.protect {
+		if *o.asJSON {
+			return c.usageError("-protect prints a password once and cannot be used with -json")
+		}
+		if *o.domain == "" {
+			return c.usageError("-protect needs -domain: without a domain nobody can open the app from outside")
+		}
+		password, spec.Gate = newGate()
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
@@ -113,6 +126,9 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 
 	s := resp.GetApp().GetSpec()
+	if password != "" && !serverKnowsGate(s) {
+		return c.fail(errors.New(gateUnsupported))
+	}
 	known := c.afterRedirectReply(ctx, s, spec.GetWww() || len(spec.GetRedirects()) > 0,
 		true, fs.Arg(1), *o.skipDNS)
 
@@ -132,6 +148,9 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	if known {
 		fmt.Fprint(c.stdout, redirectsLine(s))
 	}
+	if password != "" {
+		c.printGate(s.GetDomain(), password)
+	}
 	fmt.Fprintf(c.stdout, "\nTo deploy: kadran deploy %s\n", s.GetAppId())
 	return ExitOK
 }
@@ -144,6 +163,7 @@ type appCreateOpts struct {
 	domain     *string
 	skipDNS    *bool
 	noWWW      *bool
+	protect    *bool
 	redirects  *[]string
 	port       *uint
 	replicas   *uint
@@ -167,6 +187,7 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	domain := fs.String("domain", "", "domain to serve the app on; if empty the app is reachable only from the internal network")
 	skipDNS := fs.Bool(skipDNSCheckFlag, false, "continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)")
 	noWWW := fs.Bool("no-www", false, "do not also serve and redirect the www partner of the domain")
+	protect := fs.Bool("protect", false, "ask visitors for a password that Kadran generates")
 	redirects := c.stringSliceFlag(fs, "redirect", "extra name that redirects (308) to the domain (repeatable)")
 	port := fs.Uint("port", 8080, "port the app listens on inside the container")
 	replicas := fs.Uint("replicas", 1, "number of replicas")
@@ -180,7 +201,7 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 		"persistent volume NAME:/mount/point[:ro] (repeatable)")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
 	timeout := fs.Duration("timeout", defaultTimeout, "overall time limit")
-	return fs, &appCreateOpts{repo: repo, branch: branch, dockerfile: dockerfile, domain: domain, skipDNS: skipDNS, noWWW: noWWW, redirects: redirects, port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio, buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout}
+	return fs, &appCreateOpts{repo: repo, branch: branch, dockerfile: dockerfile, domain: domain, skipDNS: skipDNS, noWWW: noWWW, protect: protect, redirects: redirects, port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio, buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout}
 }
 
 func (c *cli) runAppList(ctx context.Context, args []string) int {
@@ -310,6 +331,9 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	}
 	if serverKnowsRedirects(s) {
 		fmt.Fprint(c.stdout, redirectsLine(s))
+	}
+	if s.GetDomain() != "" && serverKnowsGate(s) {
+		fmt.Fprintf(c.stdout, "  Access   : %s\n", gateLine(s))
 	}
 	fmt.Fprintf(c.stdout, "  Port     : %d · replicas: %d · health: %s\n",
 		s.GetContainerPort(), s.GetReplicas(), s.GetHealthPath())

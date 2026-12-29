@@ -85,11 +85,26 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		return c.usageError("-www and -no-www cannot be used together")
 	}
 
+	if *o.protect && *o.noProtect {
+		return c.usageError("-protect and -no-protect cannot be used together")
+	}
+	if *o.protect && *o.asJSON {
+		return c.usageError("-protect prints a password once and cannot be used with -json")
+	}
+
 	req := buildUpdateRequest(fs.Arg(0), v, set)
+	password := ""
+	switch {
+	case *o.protect:
+		password, req.Gate = newGate()
+	case *o.noProtect:
+		req.Gate = proto.String("")
+	}
 	if isEmptyUpdate(req) {
 		return c.usageError("nothing to change — " +
 			"use -domain, -branch, -health-path, -replicas, -env, " +
-			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect or -redirect-rm")
+			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
+			"-protect or -no-protect")
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
@@ -111,13 +126,19 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 
 	resp, err := conn.RPC().UpdateApp(ctx, req)
 	if err != nil {
-		if oldServerRejectedNames(req, err) {
+		if oldServerRejected(req, err) {
+			if req.Gate != nil {
+				return c.failUpdate(errors.New(gateUnsupported))
+			}
 			return c.failUpdate(errors.New(redirectsUnsupported))
 		}
 		return c.failUpdate(err)
 	}
 
 	s := resp.GetApp().GetSpec()
+	if req.Gate != nil && !serverKnowsGate(s) {
+		return c.failUpdate(errors.New(gateUnsupported))
+	}
 	touchesNames := req.Domain != nil || req.Www != nil || len(req.GetRedirectAdd()) > 0
 	known := c.afterRedirectReply(ctx, s, req.GetWww() || len(req.GetRedirectAdd()) > 0,
 		touchesNames, fs.Arg(1), *o.skipDNS)
@@ -197,6 +218,13 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		fmt.Fprintf(c.stdout, "\n%s\n", d)
 	}
 
+	if d := resp.GetGateDetail(); d != "" {
+		fmt.Fprintf(c.stdout, "\n%s\n", d)
+	}
+	if password != "" {
+		c.printGate(s.GetDomain(), password)
+	}
+
 	// Env uyarısı da SUSULAMAZ ve ayrı basılıyor: env değişikliği
 	// çalışan konteynerlere ULAŞMAZ. Bunu yutmak, kullanıcının
 	// DATABASE_URL'in devreye girdiğini sanması demek — ve uygulama
@@ -223,6 +251,8 @@ type appUpdateOpts struct {
 	noWWW          *bool
 	redirectAdd    *[]string
 	redirectRemove *[]string
+	protect        *bool
+	noProtect      *bool
 	skipDNS        *bool
 	asJSON         *bool
 	timeout        *time.Duration
@@ -250,6 +280,8 @@ func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	noWWW := fs.Bool("no-www", false, "stop serving the www partner of the domain")
 	redirectAdd := c.stringSliceFlag(fs, "redirect", "extra name that redirects (308) to the domain (repeatable)")
 	redirectRemove := c.stringSliceFlag(fs, "redirect-rm", "extra redirect name to remove (repeatable)")
+	o.protect = fs.Bool("protect", false, "ask visitors for a NEW password that Kadran generates")
+	o.noProtect = fs.Bool("no-protect", false, "remove the Kadran password: anyone who knows the address can open the app")
 	skipDNS := fs.Bool(skipDNSCheckFlag, false, "continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
 	timeout := fs.Duration("timeout", defaultTimeout, "overall time limit")
@@ -365,7 +397,8 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		req.HealthPath == nil && req.Replicas == nil &&
 		len(req.GetEnv()) == 0 && len(req.GetEnvRemove()) == 0 &&
 		len(req.GetVolumes()) == 0 && len(req.GetVolumeRemove()) == 0 &&
-		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0
+		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
+		req.Gate == nil
 }
 
 // orNone, boş değeri görünür kılar.

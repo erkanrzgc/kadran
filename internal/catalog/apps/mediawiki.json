@@ -1,0 +1,43 @@
+{
+  "name": "MediaWiki",
+  "about": {
+    "en": "The software behind Wikipedia",
+    "tr": "Wikipedia'nın kullandığı yazılım"
+  },
+  "category": "productivity",
+  "site": "https://www.mediawiki.org",
+  "image": "mediawiki:latest",
+  "pin": {
+    "digest": "sha256:6d864b91c32430983e5fd0f3167f35615f437fb7ccef8a525bc22ef566256de0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-php-entrypoint"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "1.47"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 512,
+  "download": 338,
+  "volumes": [
+    {
+      "name": "images",
+      "path": "/var/www/html/images"
+    },
+    {
+      "name": "data",
+      "path": "/var/www/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

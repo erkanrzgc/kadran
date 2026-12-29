@@ -1,0 +1,35 @@
+{
+  "name": "draw.io",
+  "about": {
+    "en": "Draw diagrams and flowcharts",
+    "tr": "Diyagram ve akış şeması çizin"
+  },
+  "category": "tools",
+  "site": "https://www.drawio.com",
+  "image": "jgraph/drawio:latest",
+  "pin": {
+    "digest": "sha256:81fd604e330b2c96fd057a7225361e2032b95a9bdafaeb19c84906fccd9a112d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/dumb-init",
+      "--rewrite",
+      "2:15",
+      "--",
+      "/opt/drawio/server/selfhost/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "33.0.9"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/",
+  "user": 1001,
+  "memory": 1024,
+  "download": 124,
+  "login": {
+    "kind": "public"
+  }
+}

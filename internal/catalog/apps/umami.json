@@ -1,0 +1,42 @@
+{
+  "name": "Umami",
+  "about": {
+    "en": "Web statistics that respect privacy",
+    "tr": "Gizliliğe saygılı site istatistiği"
+  },
+  "category": "analytics",
+  "site": "https://umami.is",
+  "image": "ghcr.io/umami-software/umami:latest",
+  "pin": {
+    "digest": "sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "sh",
+      "scripts/start-docker.sh"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3000,
+  "health": "/api/heartbeat",
+  "user": 1001,
+  "memory": 512,
+  "download": 304,
+  "secrets": {
+    "APP_SECRET": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "umami"
+  }
+}

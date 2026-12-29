@@ -1,0 +1,46 @@
+{
+  "name": "linkding",
+  "about": {
+    "en": "Fast bookmark manager",
+    "tr": "Hızlı yer imi yöneticisi"
+  },
+  "category": "productivity",
+  "site": "https://linkding.link",
+  "image": "sissbruecker/linkding:latest",
+  "pin": {
+    "digest": "sha256:e35cb50e0581178f245125ffaa909c565416c94c9f22ace305a7d234a4345522",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "./bootstrap.sh"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 9090,
+  "health": "/health",
+  "user": 33,
+  "memory": 512,
+  "download": 135,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/etc/linkding/data"
+    }
+  ],
+  "env": {
+    "LD_SUPERUSER_NAME": "admin",
+    "LD_CSRF_TRUSTED_ORIGINS": "{{url}}"
+  },
+  "secrets": {
+    "LD_SUPERUSER_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "LD_SUPERUSER_PASSWORD"
+  }
+}

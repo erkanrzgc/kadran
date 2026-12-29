@@ -86,6 +86,10 @@ type App struct {
 	// yoksa nil).
 	Redirects []string
 
+	// Gate, uygulamanın önündeki Kadran parolasının SHA-256'sı (64 hex); boşsa
+	// herkese açık (K-193).
+	Gate string
+
 	ContainerPort uint32
 	Replicas      uint32
 	HealthPath    string
@@ -167,8 +171,8 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			container_port, replicas, health_path, domain,
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
-			www, redirects_json
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?)`
+			www, redirects_json, gate
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -176,7 +180,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.ContainerPort, app.Replicas, app.HealthPath, app.Domain,
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
-		app.WWW, redirects,
+		app.WWW, redirects, app.Gate,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -265,7 +269,7 @@ const appSelect = `
 	       container_port, replicas, health_path, domain,
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
-	       www, redirects_json
+	       www, redirects_json, gate
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -283,7 +287,7 @@ func scanApp(sc scanner) (App, error) {
 		&app.ContainerPort, &app.Replicas, &app.HealthPath, &app.Domain,
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
-		&app.WWW, &redirectsJSON,
+		&app.WWW, &redirectsJSON, &app.Gate,
 	)
 	if err != nil {
 		return App{}, err

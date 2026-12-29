@@ -114,6 +114,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if err := validateRedirects(spec.GetDomain(), spec.GetRedirects()); err != nil {
 		return err
 	}
+	if gate := spec.GetGate(); gate != "" && !proxydrv.ValidGate(gate) {
+		return errors.New("gate must be the hex SHA-256 of the app's password")
+	}
 	return validateLimits(spec.GetLimits())
 }
 

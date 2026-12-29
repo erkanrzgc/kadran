@@ -1,0 +1,43 @@
+{
+  "name": "Mealie",
+  "about": {
+    "en": "Recipes and meal plans for the family",
+    "tr": "Aile için tarifler ve yemek planı"
+  },
+  "category": "home",
+  "site": "https://mealie.io",
+  "image": "ghcr.io/mealie-recipes/mealie:latest",
+  "pin": {
+    "digest": "sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/run.sh"
+    ],
+    "cmd": [],
+    "version": "v3.33.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 9000,
+  "health": "/api/app/about",
+  "user": 911,
+  "memory": 1024,
+  "download": 375,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "env": {
+    "BASE_URL": "{{url}}",
+    "ALLOW_SIGNUP": "false"
+  },
+  "login": {
+    "kind": "default",
+    "user": "changeme@example.com",
+    "password": "MyPassword"
+  }
+}

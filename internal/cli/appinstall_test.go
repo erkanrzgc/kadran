@@ -1,0 +1,305 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/erkanrzgc/kadran/internal/catalog"
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/proxydrv"
+)
+
+// installRPC, kurulumun çağrılarını sırayla kaydeder.
+type installRPC struct {
+	kadranv1.KadranServiceClient
+	calls    []string
+	host     *kadranv1.HostInfo
+	disk     *uint64
+	app      *kadranv1.GetAppResponse
+	ready    bool
+	spec     *kadranv1.AppSpec
+	commit   string
+	deployed bool
+	// oldGate, parolayı bilmeyen eski sunucu: cevabında alan yoktur.
+	oldGate bool
+}
+
+func (r *installRPC) GetSystemInfo(context.Context, *kadranv1.GetSystemInfoRequest, ...grpc.CallOption) (*kadranv1.GetSystemInfoResponse, error) {
+	return &kadranv1.GetSystemInfoResponse{Host: r.host}, nil
+}
+
+func (r *installRPC) GetResourceUsage(context.Context, *kadranv1.GetResourceUsageRequest, ...grpc.CallOption) (*kadranv1.GetResourceUsageResponse, error) {
+	return &kadranv1.GetResourceUsageResponse{Host: &kadranv1.HostUsage{DiskAvailableBytes: r.disk}}, nil
+}
+
+func (r *installRPC) GetApp(context.Context, *kadranv1.GetAppRequest, ...grpc.CallOption) (*kadranv1.GetAppResponse, error) {
+	if r.app == nil {
+		return nil, status.Error(codes.NotFound, "no app")
+	}
+	return r.app, nil
+}
+
+func (r *installRPC) CreateApp(_ context.Context, req *kadranv1.CreateAppRequest, _ ...grpc.CallOption) (*kadranv1.CreateAppResponse, error) {
+	r.calls, r.spec = append(r.calls, "app"), req.GetSpec()
+	saved, _ := proto.Clone(req.GetSpec()).(*kadranv1.AppSpec)
+	if saved.Gate == nil {
+		saved.Gate = proto.String("")
+	}
+	if r.oldGate {
+		saved.Gate = nil
+	}
+	return &kadranv1.CreateAppResponse{App: &kadranv1.App{Spec: saved}}, nil
+}
+
+func (r *installRPC) GetDatabase(context.Context, *kadranv1.GetDatabaseRequest, ...grpc.CallOption) (*kadranv1.GetDatabaseResponse, error) {
+	if !r.ready {
+		return nil, status.Error(codes.NotFound, "no database")
+	}
+	return &kadranv1.GetDatabaseResponse{Database: &kadranv1.Database{Status: kadranv1.DatabaseStatus_DATABASE_STATUS_READY}}, nil
+}
+
+func (r *installRPC) CreateDatabase(context.Context, *kadranv1.CreateDatabaseRequest, ...grpc.CallOption) (grpc.ServerStreamingClient[kadranv1.CreateDatabaseResponse], error) {
+	r.calls = append(r.calls, "db")
+	return &fakeDBStream{msgs: []*kadranv1.CreateDatabaseResponse{{Event: &kadranv1.CreateDatabaseResponse_Created{Created: &kadranv1.Database{AppId: "notes"}}}}}, nil
+}
+
+type installStream struct {
+	grpc.ClientStream
+	msgs []*kadranv1.DeployResponse
+}
+
+func (s *installStream) Recv() (*kadranv1.DeployResponse, error) {
+	if len(s.msgs) == 0 {
+		return nil, io.EOF
+	}
+	m := s.msgs[0]
+	s.msgs = s.msgs[1:]
+	return m, nil
+}
+
+func (r *installRPC) Deploy(_ context.Context, req *kadranv1.DeployRequest, _ ...grpc.CallOption) (grpc.ServerStreamingClient[kadranv1.DeployResponse], error) {
+	r.calls, r.commit = append(r.calls, "deploy"), req.GetCommitSha()
+	msgs := []*kadranv1.DeployResponse{{Event: &kadranv1.DeployResponse_Accepted{Accepted: &kadranv1.DeployAccepted{ReleaseId: "r1", CommitSha: req.GetCommitSha()}}}}
+	if r.deployed {
+		msgs = append(msgs, &kadranv1.DeployResponse{Event: &kadranv1.DeployResponse_Succeeded{Succeeded: &kadranv1.DeploySucceeded{ReleaseId: "r1", ImageId: "sha256:abc"}}})
+	}
+	return &installStream{msgs: msgs}, nil
+}
+
+var notesRecipe = catalog.App{
+	ID: "notes", Name: "Notes", Port: 3000, Health: "/ok", Memory: 256, Download: 50, Commit: strings.Repeat("a", 40),
+	Pin: catalog.Pin{Arch: []string{"amd64"}}, Volumes: []catalog.Volume{{Name: "data", Path: "/data"}},
+	Env: map[string]string{"BASE": "{{url}}"}, Secrets: map[string]int{"ADMIN_PASSWORD": 16},
+	Needs: []string{catalog.Postgres}, Login: catalog.Login{Kind: catalog.LoginSecret, User: "admin", Secret: "ADMIN_PASSWORD"},
+}
+
+func roomyServer() *installRPC {
+	return &installRPC{
+		host: &kadranv1.HostInfo{Architecture: "amd64", MemoryAvailableBytes: 4 << 30},
+		disk: proto.Uint64(50 << 30), deployed: true,
+	}
+}
+
+func notesSpec(t *testing.T, args ...string) *kadranv1.AppSpec {
+	t.Helper()
+	c, _, _ := dbCLI()
+	fs, o := c.appInstallFlags()
+	if err := fs.Parse(append([]string{"-domain", "notes.example.org"}, args...)); err != nil {
+		t.Fatal(err)
+	}
+	spec, err := c.recipeSpec(notesRecipe, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return spec
+}
+
+func TestAppInstallRunsEveryStepInOrder(t *testing.T) {
+	rpc, spec := roomyServer(), notesSpec(t, "-env", "EXTRA=1")
+	c, out, _ := dbCLI()
+	if code := c.install(t.Context(), rpc, notesRecipe, spec); code != ExitOK {
+		t.Fatalf("çıkış %d", code)
+	}
+	if want := []string{"app", "db", "deploy"}; !slices.Equal(rpc.calls, want) || rpc.commit != notesRecipe.Commit {
+		t.Errorf("çağrılar %v, commit %s", rpc.calls, rpc.commit)
+	}
+	s := rpc.spec
+	if s.GetAppId() != "notes" || s.GetGitBranch() != "catalog" || s.GetDockerfilePath() != "notes/Dockerfile" ||
+		s.GetContainerPort() != 3000 || s.GetHealthPath() != "/ok" || s.GetReplicas() != 1 || s.GetWww() ||
+		s.GetLimits().GetMemoryBytes() != 256<<20 || len(s.GetVolumes()) != 1 || s.GetVolumes()[0].GetMountPath() != "/data" {
+		t.Errorf("tanım: %v", s)
+	}
+	password := s.GetEnv()["ADMIN_PASSWORD"]
+	if s.GetEnv()["BASE"] != "https://notes.example.org" || s.GetEnv()["EXTRA"] != "1" || !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(password) {
+		t.Errorf("ortam: %v", s.GetEnv())
+	}
+	for _, want := range []string{"https://notes.example.org", "User     : admin", "Password : " + password, "cannot show it again"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("çıktıda %q yok:\n%s", want, out)
+		}
+	}
+}
+
+// Kurulamayacak uygulama sunucuda yarım bir kayıt bırakmamalı.
+func TestAppInstallStopsBeforeCreatingWhenItDoesNotFit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change func(r *installRPC)
+		want   string
+	}{
+		"bellek":  {func(r *installRPC) { r.host.MemoryAvailableBytes = 200 << 20 }, "256 MB of memory but the server has only 200 MB free"},
+		"disk":    {func(r *installRPC) { r.disk = proto.Uint64(150 << 20) }, "about 200 MB of disk but the server has only 150 MB free"},
+		"işlemci": {func(r *installRPC) { r.host.Architecture = "arm64" }, "no image for this server's processor (arm64, only amd64)"},
+		"ad alınmış": {func(r *installRPC) {
+			r.app = &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: &kadranv1.AppSpec{AppId: "notes"}}}
+		}, "choose another name with -name"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rpc := roomyServer()
+			tc.change(rpc)
+			c, _, errOut := dbCLI()
+			if code := c.install(t.Context(), rpc, notesRecipe, notesSpec(t)); code != ExitError || len(rpc.calls) != 0 {
+				t.Errorf("çıkış %d, çağrılar %v", code, rpc.calls)
+			}
+			if !strings.Contains(errOut.String(), tc.want) {
+				t.Errorf("%q yok:\n%s", tc.want, errOut)
+			}
+		})
+	}
+}
+
+func TestAppInstallUnknownDiskIsOnlyAWarning(t *testing.T) {
+	rpc := roomyServer()
+	rpc.disk = nil
+	c, _, errOut := dbCLI()
+	if code := c.install(t.Context(), rpc, notesRecipe, notesSpec(t)); code != ExitOK || !strings.Contains(errOut.String(), "could not read the server's free disk") {
+		t.Errorf("çıkış %d:\n%s", code, errOut)
+	}
+}
+
+// Yarım kalan kurulum aynı komutla sürer; canlıya çıkmış uygulama ezilmez.
+func TestAppInstallContinuesAnUnfinishedInstall(t *testing.T) {
+	recipe, ok := catalog.Find(catalog.All()[0].ID)
+	if !ok {
+		t.Fatal("tarif yok")
+	}
+	recipe.Needs = []string{catalog.Postgres}
+	source := &kadranv1.AppSpec{
+		AppId: "notes", GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo,
+		GitBranch: catalog.GitBranch, DockerfilePath: recipe.DockerfilePath(),
+	}
+	rpc := roomyServer()
+	rpc.app, rpc.ready = &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: source}}, true
+	c, out, _ := dbCLI()
+	if code := c.install(t.Context(), rpc, recipe, &kadranv1.AppSpec{AppId: "notes"}); code != ExitOK || !slices.Equal(rpc.calls, []string{"deploy"}) {
+		t.Errorf("çıkış %d, çağrılar %v", code, rpc.calls)
+	}
+	// Parola ilk denemede yazıldı; bu koşudaki değer sunucudaki değil.
+	if strings.Contains(out.String(), "Password") {
+		t.Errorf("sunucudakiyle ilgisiz bir parola yazıldı:\n%s", out)
+	}
+	rpc.app.ActiveReleaseId, rpc.calls = proto.String("r1"), nil
+	if code := c.install(t.Context(), rpc, recipe, &kadranv1.AppSpec{AppId: "notes"}); code != ExitError || len(rpc.calls) != 0 {
+		t.Errorf("canlı uygulama: çıkış %d, çağrılar %v", code, rpc.calls)
+	}
+}
+
+// Girişi olmayan uygulama yalnız Kadran parolasının arkasında açılır.
+func TestAppInstallProtectsAnAppWithoutALogin(t *testing.T) {
+	recipe := notesRecipe
+	recipe.Login, recipe.Needs = catalog.Login{Kind: catalog.LoginNone}, nil
+	rpc := roomyServer()
+	c, out, _ := dbCLI()
+	if code := c.install(t.Context(), rpc, recipe, notesSpec(t)); code != ExitOK {
+		t.Fatalf("çıkış %d", code)
+	}
+	m := regexp.MustCompile(`Password : ([a-z0-9]{26,})\n`).FindStringSubmatch(out.String())
+	if m == nil || proxydrv.GateHash(m[1]) != rpc.spec.GetGate() {
+		t.Errorf("yazılan parola kapınınki değil (%q):\n%s", rpc.spec.GetGate(), out)
+	}
+
+	rpc = roomyServer()
+	rpc.oldGate = true
+	c, out, errOut := dbCLI()
+	if code := c.install(t.Context(), rpc, recipe, notesSpec(t)); code != ExitError || !slices.Equal(rpc.calls, []string{"app"}) ||
+		!strings.Contains(errOut.String(), "NO password was set") || strings.Contains(out.String(), "Password") {
+		t.Errorf("eski sunucu: çıkış %d, çağrılar %v\n%s%s", code, rpc.calls, out, errOut)
+	}
+	first := catalog.All()[0]
+	recipe.ID = first.ID
+	rpc.calls, rpc.app = nil, &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: &kadranv1.AppSpec{
+		AppId: "notes", GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo,
+		GitBranch: catalog.GitBranch, DockerfilePath: first.DockerfilePath(),
+	}}}
+	if code := c.install(t.Context(), rpc, recipe, notesSpec(t)); code != ExitError || len(rpc.calls) != 0 {
+		t.Errorf("eski sunucuda ikinci deneme uygulamayı açık kurdu: çıkış %d, çağrılar %v", code, rpc.calls)
+	}
+}
+
+func TestAppInstallExplainsTheFirstSignIn(t *testing.T) {
+	for _, tc := range []struct {
+		login catalog.Login
+		want  string
+	}{
+		{catalog.Login{Kind: catalog.LoginSignup}, "create your account"},
+		{catalog.Login{Kind: catalog.LoginDefault, User: "root@{{host}}", Password: "umami"}, "User     : root@notes.example.org\n  Password : umami\n  Everyone knows"},
+		{catalog.Login{Kind: catalog.LoginLogs, User: "admin"}, "kadran logs notes"},
+		{catalog.Login{Kind: catalog.LoginPublic}, "kadran app update -protect notes"},
+	} {
+		recipe := notesRecipe
+		recipe.Login = tc.login
+		c, out, _ := dbCLI()
+		if code := c.install(t.Context(), roomyServer(), recipe, notesSpec(t)); code != ExitOK || !strings.Contains(out.String(), tc.want) {
+			t.Errorf("%s: çıkış %d, %q yok:\n%s", tc.login.Kind, code, tc.want, out)
+		}
+	}
+}
+
+func TestAppInstallFailureSaysHowToContinue(t *testing.T) {
+	rpc := roomyServer()
+	rpc.deployed = false
+	c, out, errOut := dbCLI()
+	if code := c.install(t.Context(), rpc, notesRecipe, notesSpec(t)); code != ExitError || !strings.Contains(errOut.String(), "Run the same command again") {
+		t.Errorf("çıkış %d:\n%s", code, errOut)
+	}
+	if !strings.Contains(out.String(), "Password :") {
+		t.Error("yarıda kalan kurulumda parola hiç yazılmadı")
+	}
+}
+
+func TestAppInstallNeedsADomainAndAKnownApp(t *testing.T) {
+	for want, args := range map[string][]string{
+		"-domain is required": {catalog.All()[0].ID},
+		"not in the catalog":  {"-domain", "a.example.org", "no-such-app"},
+		"usage: kadran app":   {},
+	} {
+		c, _, errOut := dbCLI()
+		if code := c.runAppInstall(t.Context(), args); code != ExitUsage || !strings.Contains(errOut.String(), want) {
+			t.Errorf("%v: çıkış %d:\n%s", args, code, errOut)
+		}
+	}
+}
+
+func TestCatalogSearch(t *testing.T) {
+	first := catalog.All()[0]
+	c, out, _ := dbCLI()
+	if code := c.runCatalog(t.Context(), []string{"-json", strings.ToUpper(first.Name)}); code != ExitOK {
+		t.Fatalf("çıkış %d", code)
+	}
+	var found []catalogEntry
+	if err := json.Unmarshal(out.Bytes(), &found); err != nil || !slices.ContainsFunc(found, func(e catalogEntry) bool { return e.ID == first.ID }) {
+		t.Errorf("%v: %s", err, out)
+	}
+	if code := c.runCatalog(t.Context(), []string{"no-such-app-here"}); code != ExitError {
+		t.Errorf("boş arama: çıkış %d", code)
+	}
+}

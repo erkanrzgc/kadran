@@ -290,7 +290,7 @@ func TestPortEffects(t *testing.T) {
 func TestBuildConsoleEffectsComplete(t *testing.T) {
 	keys := consoleEffectKeys()
 	// Boş ya da eksik okunan liste döngüyü sessizce geçirirdi.
-	if len(keys) < 40 {
+	if len(keys) < 41 {
 		t.Fatalf("yalnız %d anahtar: %v", len(keys), keys)
 	}
 	for _, key := range keys {

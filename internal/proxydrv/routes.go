@@ -30,6 +30,9 @@ type ProxyRoute struct {
 	// Traffic, trafik sayaçlarının anahtarı. Redirects gibi omitempty: anahtarsız
 	// küme eski aracının okuduğu JSON'dur.
 	Traffic string `json:"traffic,omitempty"`
+	// Gate, parolanın özeti. Onu tanımayan eski aracı bütün kümeyi reddeder:
+	// uygulama parolasız açılmaz.
+	Gate string `json:"gate,omitempty"`
 }
 type ProxyUpstream struct {
 	IP   string `json:"ip"`
@@ -38,7 +41,9 @@ type ProxyUpstream struct {
 
 // MaxRouteRequest: trafik anahtarları (rota başına 45 bayt) eklenmeden önce 1 MiB
 // idi; o sınıra dayanan bir küme anahtarlarla da sığmalı.
-const MaxRouteRequest = 1<<20 + MaxRoutes*64
+//
+// Parola özeti (rota başına 74 bayt) için de aynı pay.
+const MaxRouteRequest = 1<<20 + MaxRoutes*(64+80)
 const MaxRoutes = 1024
 const MaxRouteUpstreams = 64
 const MaxRedirects = 1024
@@ -84,7 +89,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 			seen[dial.Dial] = true
 			upstreams = append(upstreams, dial)
 		}
-		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic})
+		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate})
 		routeIndex[r.Domain] = i
 	}
 	// kadrand güvenilmez: hedef kümedeki bir domain olmalı, kaynak hiçbir
@@ -202,10 +207,17 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				}
 				handle = handle[1:]
 			}
+			gate := ""
+			if len(handle) > 0 && handle[0].Handler == gateHandler {
+				if gate = handle[0].SHA256; gate == "" {
+					return set, fmt.Errorf("unsupported proxy route/handler")
+				}
+				handle = handle[1:]
+			}
 			if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(handle) != 2 || handle[0].Handler != "encode" || handle[1].Handler != "reverse_proxy" {
 				return set, fmt.Errorf("unsupported proxy route/handler")
 			}
-			route := ProxyRoute{Domain: r.Match[0].Host[0], Traffic: traffic}
+			route := ProxyRoute{Domain: r.Match[0].Host[0], Traffic: traffic, Gate: gate}
 			for _, u := range handle[1].Upstreams {
 				addr, err := netip.ParseAddrPort(u.Dial)
 				if err != nil {

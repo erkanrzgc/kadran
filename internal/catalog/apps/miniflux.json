@@ -1,0 +1,48 @@
+{
+  "name": "Miniflux",
+  "about": {
+    "en": "Minimal and fast feed reader",
+    "tr": "Sade ve hızlı haber okuyucu"
+  },
+  "category": "media",
+  "site": "https://miniflux.app",
+  "image": "miniflux/miniflux:latest",
+  "pin": {
+    "digest": "sha256:7dee4a95e5b8a954f95568d5ac9dac4571e7ff41a4432cbe9d59d5f8e4b0a58a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/usr/bin/miniflux"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/healthcheck",
+  "user": 65534,
+  "memory": 256,
+  "download": 13,
+  "env": {
+    "RUN_MIGRATIONS": "1",
+    "CREATE_ADMIN": "1",
+    "ADMIN_USERNAME": "admin",
+    "BASE_URL": "{{url}}"
+  },
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "connect": {
+    "DATABASE_URL": "${db_url}?sslmode=disable"
+  }
+}

@@ -59,6 +59,10 @@ func TestMigration0016AutoDeploy(t *testing.T) {
 	if err := s.applyMigration(ctx, "0016_autodeploy.sql"); err != nil {
 		t.Fatalf("0016 uygulanamadı: %v", err)
 	}
+	// GetApp en güncel sütunları seçer.
+	if err := s.applyMigration(ctx, "0017_app_gate.sql"); err != nil {
+		t.Fatalf("0017 uygulanamadı: %v", err)
+	}
 
 	app, err := s.GetApp(ctx, "portfolio")
 	if err != nil {

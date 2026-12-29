@@ -1,0 +1,41 @@
+{
+  "name": "Navidrome",
+  "about": {
+    "en": "Streams your music collection",
+    "tr": "Müzik arşivinizi her yerden dinletir"
+  },
+  "category": "media",
+  "site": "https://www.navidrome.org",
+  "image": "deluan/navidrome:latest",
+  "pin": {
+    "digest": "sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/navidrome"
+    ],
+    "cmd": [],
+    "version": "0.66.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 4533,
+  "health": "/ping",
+  "user": 1000,
+  "memory": 512,
+  "download": 91,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    },
+    {
+      "name": "music",
+      "path": "/music"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

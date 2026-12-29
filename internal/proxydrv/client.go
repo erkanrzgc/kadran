@@ -435,6 +435,9 @@ func routesByHost(cfg *Config) map[string][]string {
 				if h.Handler == trafficHandler {
 					dials = append(dials, "traffic "+h.Key)
 				}
+				if h.Handler == gateHandler {
+					dials = append(dials, "gate "+h.SHA256)
+				}
 				if h.Handler == "static_response" {
 					for _, loc := range h.Headers["Location"] {
 						dials = append(dials, "redirect "+loc)

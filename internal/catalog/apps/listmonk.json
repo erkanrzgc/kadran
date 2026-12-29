@@ -1,0 +1,58 @@
+{
+  "name": "listmonk",
+  "about": {
+    "en": "Newsletters and mailing lists",
+    "tr": "Bülten ve e-posta listeleri"
+  },
+  "category": "communication",
+  "site": "https://listmonk.app",
+  "image": "listmonk/listmonk:latest",
+  "pin": {
+    "digest": "sha256:f535d59e14991337a9f2d570273685378ae86b0d7698c3e00da444e3bc205286",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "./listmonk"
+    ],
+    "version": "6.2.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 9000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 14,
+  "volumes": [
+    {
+      "name": "uploads",
+      "path": "/listmonk/uploads"
+    }
+  ],
+  "env": {
+    "LISTMONK_app__address": "0.0.0.0:9000",
+    "LISTMONK_db__ssl_mode": "disable"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "LISTMONK_db__host": "${db_host}",
+    "LISTMONK_db__port": "${db_port}",
+    "LISTMONK_db__user": "${db_user}",
+    "LISTMONK_db__password": "${db_password}",
+    "LISTMONK_db__database": "${db_name}"
+  },
+  "cmd": [
+    "sh",
+    "-c",
+    "./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && exec ./listmonk --config ''"
+  ]
+}

@@ -124,6 +124,7 @@ func (s *Server) UpdateApp(
 	// www ve yönlendirme adları da rota kümesinin parçası (appnames.Names):
 	// değişirse ters vekil yeniden uzlaştırılmalı.
 	namesChanged := upd.ChangesNames(current)
+	gateChanged := upd.Gate != nil && *upd.Gate != current.Gate
 
 	// Env, ters vekili İLGİLENDİRMİYOR — uzlaştırma tetiklemiyor.
 	// Konteynerin ortamı rota tablosundan değil, oluşturma anından
@@ -146,14 +147,17 @@ func (s *Server) UpdateApp(
 	// adlar yeni hedefe gider): ad varsa ya da vardıysa cevap onları anlatır,
 	// yoksa taşınırken atlanan bir eş sessiz kalırdı.
 	reportNames := namesChanged || (domainMoved && hasNames(current, app))
-	if domainMoved || replicasChanged || namesChanged {
+	if domainMoved || replicasChanged || namesChanged || gateChanged {
 		proxy, redirect, err := s.moveTraffic(ctx, appID, current, app,
-			domainMoved || replicasChanged, reportNames)
+			domainMoved || replicasChanged, reportNames, gateChanged)
 		if err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)
 		}
 		resp.ProxyDetail = proxy
 		resp.RedirectDetail = redirect
+		if gateChanged {
+			resp.GateDetail = gateDetail(app)
+		}
 	}
 	if envChanged {
 		resp.EnvDetail = envNeedsRedeploy(appID)
@@ -165,6 +169,16 @@ func (s *Server) UpdateApp(
 		return nil, err
 	}
 	return resp, nil
+}
+
+// gateDetail, geçerli kuralı söyler. Rotalanmayan uygulama için de doğrudur:
+// uygulama açıldığında rotası bu kuralla kurulur, taşınan canlı rota da onu
+// taşır (deploy.plan.carrySkippedRoutes).
+func gateDetail(app store.App) string {
+	if app.Gate == "" {
+		return "the password was removed — anyone who knows the address can open the app"
+	}
+	return "visitors now need the password; the old one no longer works"
 }
 
 // envForValidation, birleşik tanımın ortamını doğrulama için kurar (K-123).
@@ -236,7 +250,7 @@ func envNeedsRedeploy(appID string) string {
 // (reportNames) redirect cevabı döner. Yalnız adlar değiştiyse proxy cevabı
 // BOŞ kalır.
 func (s *Server) moveTraffic(
-	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames bool,
+	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateChanged bool,
 ) (proxy, redirect string, err error) {
 	from, to := before.Domain, after.Domain
 	res, err := s.reconciler.Reconcile(ctx)
@@ -247,6 +261,9 @@ func (s *Server) moveTraffic(
 		what := fmt.Sprintf("domain %q → %q", from, to)
 		if !routeChanged {
 			what = "redirect names"
+		}
+		if gateChanged {
+			what = "password setting"
 		}
 		return "", "", status.Errorf(codes.Unavailable,
 			"%s SAVED, but the reverse proxy "+
@@ -416,6 +433,10 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	if len(req.GetRedirectRemove()) > 0 {
 		upd.RedirectRemove = append([]string(nil), req.GetRedirectRemove()...)
 	}
+	if req.Gate != nil {
+		v := req.GetGate()
+		upd.Gate = &v
+	}
 	return upd
 }
 
@@ -465,6 +486,9 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	if len(req.GetRedirectRemove()) > 0 {
 		params["redirect_remove"] = strings.Join(req.GetRedirectRemove(), ",")
+	}
+	if req.Gate != nil {
+		params["password"] = map[bool]string{true: "on", false: "off"}[req.GetGate() != ""]
 	}
 	return params
 }

@@ -1,0 +1,48 @@
+{
+  "name": "n8n",
+  "about": {
+    "en": "Connects your apps with visual workflows",
+    "tr": "Uygulamalarınızı görsel akışlarla bağlar"
+  },
+  "category": "automation",
+  "site": "https://n8n.io",
+  "image": "n8nio/n8n:latest",
+  "pin": {
+    "digest": "sha256:159f0a34add1ebc16dfc788997f2c2d7efafc505527ce735564245520df7d7b4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "3.7.6"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 5678,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 1024,
+  "download": 297,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/home/node/.n8n"
+    }
+  ],
+  "env": {
+    "N8N_HOST": "{{host}}",
+    "N8N_PROTOCOL": "https",
+    "WEBHOOK_URL": "{{url}}/",
+    "N8N_PROXY_HOPS": "1"
+  },
+  "secrets": {
+    "N8N_ENCRYPTION_KEY": 32
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

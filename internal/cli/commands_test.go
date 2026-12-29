@@ -37,7 +37,7 @@ func joinPath(p []string) string { return strings.Join(p, " ") }
 // tutulan liste. Yeni bir komut ya da alt komut eklenince burası da
 // güncellenmek zorunda; ağaç unutulursa test düşer.
 var dispatchedLeaves = []string{
-	"status", "app create", "app update", "app auto-deploy", "app list", "app show", "app delete",
+	"status", "catalog", "app create", "app install", "app update", "app auto-deploy", "app list", "app show", "app delete",
 	"deploy", "rollback", "logs", "prune", "alarms",
 	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
 	"redis create", "redis status", "redis backup", "redis backups", "redis restore", "redis upgrade", "redis delete", "domain check",
@@ -98,7 +98,7 @@ func TestCommandsMatchUsageTable(t *testing.T) {
 }
 
 func TestNoTargetFlags(t *testing.T) {
-	want := map[string]bool{"version": true, "sidecar": true, "server": true, "help": true}
+	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "help": true}
 	for _, cmd := range Commands() {
 		if cmd.NoTarget != want[cmd.Name] {
 			t.Errorf("%q NoTarget = %v, beklenen %v", cmd.Name, cmd.NoTarget, want[cmd.Name])

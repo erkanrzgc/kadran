@@ -1,0 +1,42 @@
+{
+  "name": "Glance",
+  "about": {
+    "en": "Feeds, weather and markets on one page",
+    "tr": "Haber, hava ve piyasalar tek sayfada"
+  },
+  "category": "home",
+  "site": "https://github.com/glanceapp/glance",
+  "image": "glanceapp/glance:latest",
+  "pin": {
+    "digest": "sha256:fc61df09f3fcd996df2a860687af6103556bcf88477c9b6a58b2754ef295a24a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/glance",
+      "--config",
+      "/app/config/glance.yml"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 128,
+  "download": 9,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/app/config"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "start": [
+    "[ -e /app/config/glance.yml ] || printf \"pages:\\n  - name: Home\\n    columns:\\n      - size: full\\n        widgets:\\n          - type: calendar\\n          - type: hacker-news\\n\" > /app/config/glance.yml"
+  ]
+}

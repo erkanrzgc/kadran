@@ -1,0 +1,54 @@
+{
+  "name": "Etherpad",
+  "about": {
+    "en": "Write a document together in real time",
+    "tr": "Bir belgeyi aynı anda birlikte yazın"
+  },
+  "category": "productivity",
+  "site": "https://etherpad.org",
+  "image": "etherpad/etherpad:latest",
+  "pin": {
+    "digest": "sha256:ab32a8f31cf49391625c3c16889db3da0c4f05080d5e956a5ce2fa43482699ef",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "sh",
+      "-c",
+      "cd src && exec node --require tsx/cjs node/server.ts"
+    ],
+    "version": "3.5.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 9001,
+  "health": "/health",
+  "user": 5001,
+  "memory": 512,
+  "download": 233,
+  "env": {
+    "DB_TYPE": "postgres",
+    "TRUST_PROXY": "true"
+  },
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "connect": {
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "DB_NAME": "${db_name}",
+    "DB_USER": "${db_user}",
+    "DB_PASS": "${db_password}"
+  }
+}

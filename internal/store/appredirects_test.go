@@ -106,6 +106,10 @@ func TestMigrationLeavesExistingAppsWithoutWWW(t *testing.T) {
 	if err := s.applyMigration(ctx, "0010_app_redirects.sql"); err != nil {
 		t.Fatalf("0010 uygulanamadı: %v", err)
 	}
+	// GetApp en güncel sütunları seçer.
+	if err := s.applyMigration(ctx, "0017_app_gate.sql"); err != nil {
+		t.Fatalf("0017 uygulanamadı: %v", err)
+	}
 
 	app, err := s.GetApp(ctx, "portfolio")
 	if err != nil {

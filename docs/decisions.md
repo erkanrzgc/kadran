@@ -14087,3 +14087,42 @@ bellek tepesi ilk koşuda 301 MB, ikincide 137 MB (sayfa önbelleği dahil). 15 
 **Testler:** `scripts/check-guard-status.sh` (sahte journal ve araçlar, gerçek kod), `internal/guardstatus`, `internal/bootstrap` (`TestSecurity…`),
 masaüstünde `test/security.test.ts` ve pencere yolculuğu (`test/smoke/security-journey.ts`: her düğme, eksik ölçüm, komut sonrası yenileme).
 Mutantlar `mutate-guard.sh` ve `mutate-security.sh` içinde.
+
+## K-189 — Port kapatma ve yeni SSH bağlantısıyla onay (2026-12-29)
+
+[Tasarım](specs/2026-12-29-port-kapatma-design.md). Yönetici SSH üzerinden
+`security ports|close|open` çalıştırır. Kadrand ve executor yeni yetki almaz.
+`inet kadran_ports` yalnız seçili protokol ve portu engeller. Gelen TCP için SYN,
+UDP için yeni bağlantı, yönlendirmede DNAT öncesi hedef port kullanılır.
+`open` yalnız bu tablodaki engeli kaldırır.
+
+İlk bağlantı 90 saniyelik öğe ve tek kullanımlık kimlik bırakır. İkinci SSH süreci
+bağlantı paylaşımını kapatır ve korunan portları tekrar bulur. Önce liste aynı dizinde
+yeniden adlandırılarak yazılır, sonra tek nft işleminde ekle, sil, ekle yapılır.
+Çekirdek reddederse liste geri alınır. İki adım arasında ölürse engel süreyle kalkar,
+`ports` "out of sync" der ve kayıt sonraki açılışta uygulanır.
+
+Yalnız loopback dinleyen portlar listelenmez; sshd ise yine korunur. Açılış birimi
+süreç adlarını okuyacak yetkiyi (CAP_SYS_PTRACE) almaz: orada SSH portları `sshd -T`
+ve socket birimlerinden bulunur, `sshd -p` ile elle açılmış bir port görülmez.
+
+Açılış birimi kayıtlı SSH portlarını ve 22, 80, 443'ü atlar. Sonradan engelli bir
+porta taşınan SSH için diğer oturumdan `open` veya yeniden başlatma gerekir.
+
+**ÖLÇÜLDÜ** — Yalnız tasarımdaki deneme makinesi sonuçları (nftables 1.0.9).
+Süre dolunca IPv4 ve IPv6 erişimi döndü. 40 geçişte 722 denemenin hiçbiri geçmedi.
+Süresi dolmuş öğeyi doğrudan silmek işlemi düşürdü, ekle/sil/ekle düşürmedi.
+Conntrack sonradan devreye girince TCP'de yeni durum eşleşmesi bağlantıyı kopardı,
+SYN eşleşmesi koparmadı. Yalnız giriş zincirinde Docker IPv4 yayını açık kaldı.
+Yönlendirme zinciriyle IPv4 ve IPv6 yayını kapandı, makine ve konteynerden uzaktaki
+aynı porta çıkış sürdü. `fib daddr type local` her çekirdekte bulunmadı.
+
+Komutlar aynı makinede gerçek SSH, nft ve Docker ile koştu: Docker'ın yayınladığı port
+IPv4 ve IPv6'da 530 ms'de kapandı ve `open` ile geri açıldı. 22, 80, 443 ve makinenin
+kendi SSH portu (2222) reddedildi. Yalnız ilk adımı yapılan kapatma "waiting for
+confirmation" göründü. Tablo elle silinince liste "out of sync" dedi, birim kısıtlarıyla
+yeniden yükledi.
+
+**Ölçülmedi** — sudo ile giriş, UDP engeli, gerçek yeniden başlatma, ikinci bağlantı
+kurulamadığında baştan sona geri dönüş, gerçek sunucu çekirdeğinde Docker yönlendirmesi
+ve yükseltmede Caddy'nin sürekliliği.

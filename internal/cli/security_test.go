@@ -10,6 +10,9 @@ import (
 func TestSecurityCLI(t *testing.T) {
 	for _, tc := range []struct{ line, suffix string }{
 		{"bans -sudo ops@h", "'bans'"},
+		{"ports -sudo ops@h", "'list'"},
+		{"close -sudo 65535/udp ops@h", "'hold' 'udp' '65535'"},
+		{"open 1/tcp root@h", "'open' 'tcp' '1'"},
 		{"unban -sudo 2001:0DB8:0::1 ops@h", "'unban' '2001:db8::1'"},
 		{"unban 203.0.113.7 root@h", "'unban' '203.0.113.7'"},
 		{"fail2ban -sudo ops@h", "'fail2ban'"},
@@ -43,7 +46,14 @@ func TestSecurityCLI(t *testing.T) {
 }
 
 func TestSecurityRejectsBeforeSSH(t *testing.T) {
-	for _, line := range []string{"", "bad root@h", "unban root@h", "bans -install root@h", "updates a root@h", "fail2ban", "bans kadran-client@h", "unban fe80::1%eth0 root@h", "unban 1.2.3.4/32 root@h", "unban name root@h", "unban 1.2.3.4;id root@h", "unban 999.1.1.1 root@h"} {
+	for _, line := range []string{
+		"ports 1/tcp root@h", "close root@h", "open root@h", "close 0/tcp root@h",
+		"open 65536/udp root@h", "close +2/tcp root@h", "open 022/tcp root@h", "close 42 root@h",
+		"close 22/TCP root@h", "open 42/udp;id root@h", "close 2/tcp kadran-client@h",
+		"", "bad root@h", "unban root@h", "bans -install root@h", "updates a root@h", "fail2ban",
+		"bans kadran-client@h", "unban fe80::1%eth0 root@h", "unban 1.2.3.4/32 root@h",
+		"unban name root@h", "unban 1.2.3.4;id root@h", "unban 999.1.1.1 root@h",
+	} {
 		c, _, e := newTestCLI("")
 		hook := &sshKancasi{}
 		c.command = hook.command

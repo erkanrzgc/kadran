@@ -246,6 +246,21 @@ dene "maskelenmiş birim (/dev/null'a bağ) olduğu gibi kalıyor, kurulmuyor" \
     "$(sgon y3) secimli_guncelle; [ \"\$(readlink \$KOK/etc/systemd/system/kadran-notify.timer)\" = /dev/null ] && [ ! -e \$KOK/lib/notify ]"
 
 echo
+echo "== ports_kur: port koruması =="
+pg() { sg "$1"; cp deploy/ports/kadran-ports.sh deploy/systemd/kadran-ports.service "$KOK/$1/stage/"; }
+pg p31
+dene "port betiği kuruluyor, ilk kurulumda yalnız açılışa ekleniyor" \
+    "$(sgon p31) ports_kur; [ -x \$LIB_DIR/ports ] && cmp \$LIB_DIR/ports \$STAGE/kadran-ports.sh && cmp \$KOK/etc/systemd/system/kadran-ports.service \$STAGE/kadran-ports.service && [ \"\$(tr '\n' ',' < \$KOK/systemctl.log)\" = 'daemon-reload,enable kadran-ports.service,' ]"
+pg p32; ln -s /dev/null "$KOK/p32/etc/systemd/system/kadran-ports.service"
+dene "maskeli port birimine dokunulmuyor" \
+    "$(sgon p32) ports_kur; [ -L \$KOK/etc/systemd/system/kadran-ports.service ] && [ ! -e \$LIB_DIR/ports ] && [ ! -e \$KOK/systemctl.log ]"
+pg p33; echo ESKİ >"$KOK/p33/etc/systemd/system/kadran-ports.service"
+dene "kapatılmış port biriminin dosyaları yenileniyor, birim kapalı kalıyor" \
+    "$(sgon p33) systemctl(){ [ \"\$1\" = daemon-reload ] || exit 1; }; ports_kur; cmp \$LIB_DIR/ports \$STAGE/kadran-ports.sh && cmp \$KOK/etc/systemd/system/kadran-ports.service \$STAGE/kadran-ports.service"
+pg p34; echo ESKİ >"$KOK/p34/etc/systemd/system/kadran-ports.service"
+dene "etkin port birimi yenileniyor, hiçbir hizmet yeniden başlatılmıyor" \
+    "$(sgon p34) systemctl(){ case \"\$1\" in is-enabled) echo enabled;; daemon-reload) :;; *) exit 1;; esac; }; ports_kur; cmp \$LIB_DIR/ports \$STAGE/kadran-ports.sh && cmp \$KOK/etc/systemd/system/kadran-ports.service \$STAGE/kadran-ports.service"
+
 echo "== okuyucu_kur: güvenlik okuyucusu her sunucuya kuruluyor =="
 og() { local f; sg "$1"; for f in kadran-guard.sh kadran-guard.service kadran-guard.timer; do echo "YENİ $f" > "$KOK/$1/stage/$f"; done; }
 og g1

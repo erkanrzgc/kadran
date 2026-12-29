@@ -170,6 +170,7 @@ var serverScripts = []string{
 	"../../deploy/offsite/kadran-offsite.sh",
 	"../../deploy/offsite/kadran-volume-backup.sh",
 	"../../deploy/notify/kadran-notify.sh",
+	"../../deploy/ports/kadran-ports.sh",
 }
 
 // trailingComment, satır sonu yorumu: boşluk, #, boşluk. `${#dizi[@]}`

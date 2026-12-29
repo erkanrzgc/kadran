@@ -49,7 +49,7 @@ Port `1..65535`, protokol `tcp|udp`; CLI ve betik ayrı ayrı doğrular. Sınıf
 ## Kapatma sırası
 
 1. **A bağlantısı** `hold <proto> <port>`: korunan portları bulur, öğeyi `timeout 90s` ile ekler, `/run/kadran-ports/pending` içine rastgele kimlik, çift ve bitiş anını yazar, kimliği döndürür.
-2. **B bağlantısı**, ayrı bir `ssh` süreci ve yeni TCP bağlantısı (`ControlMaster=no`, `ControlPath=none`): `keep <kimlik>`. Korunan portları yeniden bulur, kaydı ve öğeyi doğrular, listeyi kalıcı yazar, öğeyi tek işlemde kalıcıya çevirir.
+2. **B bağlantısı**, ayrı bir `ssh` süreci ve yeni TCP bağlantısı (`ControlMaster=no`, `ControlPath=none`): `keep <kimlik>`. Korunan portları yeniden bulur, kaydı ve öğeyi doğrular, listeyi kalıcı yazar, öğeyi tek işlemde kalıcıya çevirir. Arada ölürse engel süreyle kalkar ve `ports` "out of sync" der; çekirdek reddederse liste geri alınır.
 3. B bağlanamazsa hiçbir şey yapılmaz: çekirdek süresi dolunca engel kalkar. Ayrı zamanlayıcı yok; istemci ölse de, SSH kopsa da, systemd takılsa da aynı.
 
 `open` erişimi genişletir; tek bağlantıda biter. İki komut da kendi kilidini alır (`/run/kadran-ports/lock`, en çok 10 sn).
@@ -67,7 +67,7 @@ Keşif yapılamazsa kapatma reddedilir; boş liste "korunan yok" sayılmaz. `hol
 
 ## Listeleme
 
-`ports` her dinleyicinin portunu, süreç adını (yol, argüman, PID yok), Docker'ın dışarı yayınladıklarını ve durumu gösterir: `open`, `protected`, `blocked`. Dosya ile çekirdek ayrıysa `out of sync` der. nft yoksa listeler; `close`, "install nftables first" der ve hiçbir şey kurmaz.
+`ports` her dinleyicinin portunu, süreç adını (yol, argüman, PID yok), Docker'ın dışarı yayınladıklarını ve durumu gösterir (yalnız loopback dinleyen portlar listelenmez): `open`, `protected`, `blocked`. Dosya ile çekirdek ayrıysa `out of sync` der. nft yoksa listeler; `close`, "install nftables first" der ve hiçbir şey kurmaz.
 
 ## Bu dilimde yok
 

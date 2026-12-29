@@ -79,6 +79,8 @@ var unitFiles = map[string]string{
 	"kadran-guard.service": "deploy/systemd/kadran-guard.service",
 	"kadran-guard.timer":   "deploy/systemd/kadran-guard.timer",
 	"kadran-guard.sh":      "deploy/guard/kadran-guard.sh",
+	"kadran-ports.service": "deploy/systemd/kadran-ports.service",
+	"kadran-ports.sh":      "deploy/ports/kadran-ports.sh",
 }
 
 // migrationFiles, seçimli birimlerin (bildirim, uzak yedek, hacim yedeği)
@@ -128,6 +130,9 @@ type Options struct {
 
 	// Command, ssh başlatan her yerden geçer (nil: exec.CommandContext).
 	Command func(ctx context.Context, name string, args ...string) *exec.Cmd
+
+	// Port onayı eski SSH bağlantısını kullanamaz.
+	freshConnection bool
 
 	// Stdout/Stderr, uzak betiğin çıktısının aktarılacağı akışlar.
 	Stdout io.Writer
@@ -508,6 +513,9 @@ func sshArgs(opts Options, remoteCommand string) []string {
 	}
 	if opts.Port != 0 {
 		args = append(args, "-p", fmt.Sprint(opts.Port))
+	}
+	if opts.freshConnection {
+		args = append(args, "-o", "ControlMaster=no", "-o", "ControlPath=none")
 	}
 	return append(args, opts.Host, remoteCommand)
 }

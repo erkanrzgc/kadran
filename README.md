@@ -722,6 +722,9 @@ kadran security bans root@your-server             # or -sudo you@your-server
 kadran security unban 203.0.113.7 root@your-server
 kadran security fail2ban root@your-server         # set it up or repair it
 kadran security updates root@your-server          # add -install to install them
+kadran security ports root@your-server            # listeners, Docker publications and blocks
+kadran security close 3306/tcp root@your-server
+kadran security open 3306/tcp root@your-server
 ```
 
 A small unprivileged job on the server counts rejected SSH sign-ins, bans, waiting updates and listening ports about every 15 minutes. It
@@ -730,6 +733,13 @@ writes numbers only, never addresses. The desktop's **Security** page and `kadra
 The commands above run over your own admin SSH login, so the Kadran service gets no new rights (K-188). `fail2ban` also installs `nftables` if
 it is missing: without it, fail2ban reports bans that block nothing. `updates -install` refuses a plan that removes packages and never reboots.
 A listening port is not always reachable: your provider's firewall may still close it.
+
+`close` needs nftables. It blocks new external traffic for 90 seconds. A second SSH connection
+confirms the block and saves it for reboot. If that connection cannot be made, the block expires.
+`open` removes only Kadran’s block. Ports 22, 80, 443 and detected SSH ports are protected for
+both TCP and UDP. **Open a blocked port before moving SSH to it.** Otherwise SSH on that port
+stays blocked until you run `open` from another connection or reboot. Check `ports` for
+`blocked, but SSH uses it` or `out of sync` when saved and active rules differ.
 
 ## Continuous deployment
 

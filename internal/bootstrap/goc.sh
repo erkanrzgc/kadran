@@ -525,6 +525,23 @@ okuyucu_kur() {
         say "kadran-guard.timer could not start: kadran status will not show security information"
 }
 
+# İlk kurulum yalnız sonraki açılışı hazırlar. Yükseltme dosyaları yeniler,
+# kuralları yeniden yüklemez ve operatörün kapattığı birimi açmaz.
+ports_kur() {
+    local z=kadran-ports.service d="$KOK/etc/systemd/system" ilk=1
+    if [ -L "$d/$z" ] || [ -L "$KOK/run/systemd/system/$z" ]; then
+        say "skipping linked or masked $z"
+        return 0
+    fi
+    [ ! -e "$d/$z" ] || ilk=0
+    install -m 0755 -o root -g root "$STAGE/kadran-ports.sh" "$LIB_DIR/ports"
+    goc_birim_kur "$z"
+    systemctl daemon-reload
+    if [ "$ilk" -eq 1 ]; then
+        systemctl enable "$z" || say "could not enable $z. Port blocks may not survive a reboot"
+    fi
+}
+
 # goc_kurulu_secimliler — eski adla KURULU seçimli birimler, zamanlayıcısı
 # etkin olsun olmasın. Kapalı bir zamanlayıcı da kullanıcının kurduğu bir
 # birim: göç onu yeni adla kurar ama açmaz (rc6 provası: kapalı bildirim

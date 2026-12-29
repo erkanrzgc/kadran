@@ -103,7 +103,8 @@ func TestDatabasesLeavePreviewsOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows := v.(map[string]any)["apps"].([]databaseRow); len(rows) != 1 || rows[0].ID != "blog" {
-		t.Fatalf("listelenen: %+v", rows)
+	out, _ := v.(map[string]any)
+	if rows, ok := out["apps"].([]databaseRow); !ok || len(rows) != 1 || rows[0].ID != "blog" {
+		t.Fatalf("listelenen: %+v", v)
 	}
 }

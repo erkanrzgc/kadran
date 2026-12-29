@@ -69,6 +69,7 @@ func (c *cli) printStatus(target string, ping *kadranv1.PingResponse, info *kadr
 	row("Running as", daemonUserCell(info.GetRunningAsUser()))
 	row("Executor", executorCell(info))
 	notifyRows(info.GetNotify(), row)
+	securityRows(info.GetSecurity(), row)
 
 	if host := info.GetHost(); host != nil {
 		fmt.Fprintf(tw, "\t\n")

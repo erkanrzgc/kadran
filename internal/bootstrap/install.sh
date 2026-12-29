@@ -1088,6 +1088,7 @@ if [ "$GOC" -eq 1 ]; then
 else
     secimli_guncelle
 fi
+okuyucu_kur
 
 # ── Kurulum sonrası doğrulama ────────────────────────────────────────
 #

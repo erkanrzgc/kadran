@@ -22,31 +22,30 @@ export function useFleet(profiles: readonly Profile[], foreground: boolean): { c
   const latest = useRef(profiles);
   latest.current = profiles;
 
-  const load = useCallback(
-    (target: string) =>
-      flight(target, async () => {
-        const [status, apps, alarms] = await Promise.allSettled([bridge.status(target), bridge.appsList(target), bridge.alarmsList(target)]);
-        const next = cardData(status, apps, alarms);
-        setData((prev) => new Map(prev).set(target, next));
-      }),
-    [flight],
-  );
+  const read = useCallback(async (target: string) => {
+    const [status, apps, alarms] = await Promise.allSettled([bridge.status(target), bridge.appsList(target), bridge.alarmsList(target)]);
+    const next = cardData(status, apps, alarms);
+    setData((prev) => new Map(prev).set(target, next));
+  }, []);
 
-  const refresh = useCallback(() => {
+  const each = useCallback((run: (target: string) => Promise<void>) => {
     if (document.hidden) return;
-    for (const p of latest.current) void load(p.target);
-  }, [load]);
+    for (const p of latest.current) void run(p.target);
+  }, []);
+  const poll = useCallback(() => each((target) => flight(target, () => read(target))), [each, flight, read]);
+  // Düğme ya da biten komut: süren tur olaydan önce okumuş olabilir, onun cevabı yetmez.
+  const refresh = useCallback(() => each((target) => flight.after(target, () => read(target))), [each, flight, read]);
 
   const targets = profiles.map((p) => p.target).join("\n");
   useEffect(() => {
-    refresh();
-    const timer = window.setInterval(refresh, foreground ? FAST_MS : SLOW_MS);
-    document.addEventListener("visibilitychange", refresh);
+    poll();
+    const timer = window.setInterval(poll, foreground ? FAST_MS : SLOW_MS);
+    document.addEventListener("visibilitychange", poll);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", poll);
     };
-  }, [foreground, targets, refresh]);
+  }, [foreground, targets, poll]);
 
   const cards = useMemo(() => profiles.map((p) => cardOf(p, data.get(p.target) ?? {})), [profiles, data]);
   return { cards, refresh };

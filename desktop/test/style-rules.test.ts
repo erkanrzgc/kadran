@@ -258,7 +258,7 @@ test("uygulama Overview'da açılır; her menü satırının bir ekranı var", a
   assert.match(app, /useState<FleetView>\("overview"\)/);
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
   const views = [...rail.matchAll(/\{\.\.\.item\("(\w+)"\)\}/g)].map((m) => m[1]);
-  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "integrations", "traffic", "alarms", "audit", "settings", "help"]);
+  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "integrations", "traffic", "security", "alarms", "audit", "settings", "help"]);
   // Settings son dal: koşulsuz else.
   for (const view of views.filter((v) => v !== "settings")) assert.ok(app.includes(`view === "${view}" ? (`), view);
 });
@@ -396,7 +396,7 @@ test("K-183: kartların içeriği kendi yüzeyinde (çift çerçeve)", async () 
       // sites-detail bir sayfa bölümüdür, ızgaradaki kart değil.
       for (const card of source.split(/<article className="kart(?! sites-detail)[ "]|className="resource-card"/).slice(1)) {
         seen += 1;
-        assert.match(card.split(/<\/article>|<\/button> : null/)[0]!, /className="kart-ic"/, name);
+        assert.match(card.split(/<\/article>|<\/button> : null/)[0]!, /className="kart-ic[ "]/, name);
       }
     }
   }

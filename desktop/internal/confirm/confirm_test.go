@@ -258,6 +258,17 @@ func consoleEffectKeys() []string {
 	return keys
 }
 
+func TestSecurityUpdatesEffect(t *testing.T) {
+	for lang, want := range map[Language]string{
+		English: "Upgrading Docker can restart your apps",
+		Turkish: "Docker güncellemesi uygulamalarınızı yeniden başlatabilir",
+	} {
+		if got, ok := ConsoleEffect(lang, "security updates"); !ok || !strings.Contains(got, want) {
+			t.Errorf("%s: %q", lang, got)
+		}
+	}
+}
+
 func TestBuildConsoleEffectsComplete(t *testing.T) {
 	keys := consoleEffectKeys()
 	// 5 değiştirme yaprağı + prune -dry-run, 6 tehlikeli, 4 root, 1 ayar.

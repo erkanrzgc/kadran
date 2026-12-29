@@ -48,7 +48,13 @@ const notify = { report: "NOTIFY_REPORT_FRESH", checked_unix: "1790000000", chan
   { name: "telegram", state: "NOTIFY_STATE_OK", last_sent_unix: "1790000000" },
   { name: "gmail", state: "NOTIFY_STATE_AUTH", last_sent_unix: "0" },
 ] };
-const healthyStatus = { ...status, executor_reachable: true, notify };
+// Güvenlik kaydı (K-188): optional sayılar yalnız okunabildiyse var, 64 bitler metin.
+const security = { report: "SECURITY_REPORT_FRESH", checked_unix: "1790000000", rejected_logins: 1610, fail2ban: "FAIL2BAN_STATE_RUNNING", banned: 1, bans: 12, updates: 21, security_updates: 18, reboot_required: true, lists_unix: "1789990000", ports_known: true, ports: [
+  { protocol: "tcp", number: 22 }, { protocol: "tcp", number: 80 }, { protocol: "tcp", number: 443 }, { protocol: "udp", number: 443 },
+], more_ports: 0 };
+// Çalışan ama engellemeyen fail2ban ve okunamayan güncelleme sayısı.
+const brokenSecurity = { ...security, fail2ban: "FAIL2BAN_STATE_BROKEN", banned: 0, bans: 0, reboot_required: false, updates: undefined, security_updates: undefined };
+const healthyStatus = { ...status, executor_reachable: true, notify, security };
 const healthyVerify = { ...verify, executor_status: "CHAIN_STATUS_VALID" };
 
 export const LATEST = 1284;
@@ -294,7 +300,7 @@ rl.on("line", (line) => {
         return;
       }
       if (["fake@verifyfail", "fake@slow"].includes(params.target)) { reply({ result: healthyStatus }); return; }
-      if (params.target === "fake@root") { reply({ result: { ...healthyStatus, running_as_user: "root" } }); return; }
+      if (params.target === "fake@root") { reply({ result: { ...healthyStatus, running_as_user: "root", security: brokenSecurity } }); return; }
       reply({ result: status });
       return;
     case "resources":

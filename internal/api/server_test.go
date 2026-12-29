@@ -14,6 +14,7 @@ import (
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/version"
+	"google.golang.org/protobuf/proto"
 )
 
 func newTestServer(t *testing.T) (*Server, *store.Store) {
@@ -151,11 +152,57 @@ func TestGetSystemInfoReportsUnreachableExecutor(t *testing.T) {
 	if resp.GetNotify() == nil {
 		t.Error("executor yokken bildirim durumu eksik")
 	}
+	if resp.GetSecurity() == nil {
+		t.Error("executor yokken güvenlik durumu eksik")
+	}
 	if resp.GetDaemonVersion() != version.Version {
 		t.Errorf("sürüm = %q", resp.GetDaemonVersion())
 	}
 	if resp.GetRunningAsUser() == "" {
 		t.Error("çalışılan kullanıcı bildirilmedi")
+	}
+}
+
+func TestGetSystemInfoSecurity(t *testing.T) {
+	_, db := newTestServer(t)
+	path := filepath.Join(t.TempDir(), "guard")
+	srv, err := NewServer(ServerOptions{
+		Store: db, Executor: &fakeExec{}, SecurityStatusPath: path,
+		Rollout: &fakeRollout{}, Reconciler: &fakeReconciler{}, Databases: &fakeDatabases{}, Redis: &fakeDatabases{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Unix(1700000000, 0)
+	srv.now = func() time.Time { return now }
+	read := func() *kadranv1.SecurityStatus {
+		t.Helper()
+		resp, err := srv.GetSystemInfo(t.Context(), &kadranv1.GetSystemInfoRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.GetSecurity()
+	}
+	if got := read(); got.GetReport() != kadranv1.SecurityReport_SECURITY_REPORT_MISSING {
+		t.Fatalf("dosya yok: %v", got)
+	}
+	record := "v1 1700000000 ssh=1610 fail2ban=broken banned=0 bans=- updates=21 security=18 reboot=1 lists=1699990000 ports=tcp/22,udp/443 more=0"
+	if err := os.WriteFile(path, fmt.Appendf(nil, "%-1023s\n", record), 0600); err != nil {
+		t.Fatal(err)
+	}
+	want := &kadranv1.SecurityStatus{
+		Report: kadranv1.SecurityReport_SECURITY_REPORT_FRESH, CheckedUnix: 1700000000,
+		RejectedLogins: new(int32(1610)), Fail2Ban: kadranv1.Fail2BanState_FAIL2BAN_STATE_BROKEN, Banned: new(int32(0)),
+		Updates: new(int32(21)), SecurityUpdates: new(int32(18)), RebootRequired: true, ListsUnix: new(int64(1699990000)),
+		PortsKnown: true, Ports: []*kadranv1.ListeningPort{{Protocol: "tcp", Number: 22}, {Protocol: "udp", Number: 443}},
+	}
+	// bans okunamadı: sıfır değil, yok.
+	if got := read(); !proto.Equal(got, want) || got.Bans != nil {
+		t.Fatalf("durum = %v\nbeklenen %v", got, want)
+	}
+	now = now.Add(time.Hour)
+	if got := read(); !proto.Equal(got, &kadranv1.SecurityStatus{Report: kadranv1.SecurityReport_SECURITY_REPORT_STALE}) {
+		t.Fatalf("eski kayıt ölçüm taşıyor: %v", got)
 	}
 }
 

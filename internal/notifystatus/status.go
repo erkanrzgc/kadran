@@ -3,13 +3,13 @@ package notifystatus
 
 import (
 	"errors"
-	"io"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	pb "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/statusfile"
 )
 
 // Status, GetSystemInfo'nun bildirim alanıdır.
@@ -33,23 +33,14 @@ var states = map[string]pb.NotifyState{
 // kosu tam 512 bayt yazar. Eksik kaydı ve sondaki fazlalığı kabul etmeyiz.
 func Read(path string, now time.Time) Status {
 	bad := &pb.NotifyStatus{Report: pb.NotifyReport_NOTIFY_REPORT_UNREADABLE}
-	f, err := openStatus(path)
+	line, err := statusfile.Read(path, recordSize)
 	if errors.Is(err, os.ErrNotExist) {
 		return &pb.NotifyStatus{Report: pb.NotifyReport_NOTIFY_REPORT_MISSING}
 	}
 	if err != nil {
 		return bad
 	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Size() != recordSize {
-		return bad
-	}
-	data, err := io.ReadAll(io.LimitReader(f, recordSize+1))
-	if err != nil || len(data) != recordSize || data[recordSize-1] != '\n' {
-		return bad
-	}
-	fields := strings.Split(strings.TrimRight(string(data[:recordSize-1]), " "), " ")
+	fields := strings.Split(line, " ")
 	if len(fields) < 3 || len(fields) > 4 || fields[0] != "v1" {
 		return bad
 	}

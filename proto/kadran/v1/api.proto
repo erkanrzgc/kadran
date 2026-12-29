@@ -440,6 +440,62 @@ message GetSystemInfoResponse {
   // Bildirim göndericisinin son durumu (K-185). Alan yoksa sunucu eski:
   // "kanal bağlı değil" demek değildir.
   NotifyStatus notify = 8;
+  // Sunucunun güvenlik durumu (K-188). Alan yoksa sunucu eski.
+  SecurityStatus security = 9;
+}
+
+// SecurityReport, güvenlik okuyucusunun kaydının okunup okunamadığıdır.
+// Ölçümler yalnız FRESH iken doludur.
+enum SecurityReport {
+  SECURITY_REPORT_UNSPECIFIED = 0;
+  // Kayıt yok: okuyucu hiç koşmadı.
+  SECURITY_REPORT_MISSING = 1;
+  // Kayıt eski: okuyucu durmuş olabilir.
+  SECURITY_REPORT_STALE = 2;
+  // Kayıt tanınmadı ya da okunamadı.
+  SECURITY_REPORT_UNREADABLE = 3;
+  SECURITY_REPORT_FRESH = 4;
+}
+
+enum Fail2banState {
+  // Okunamadı: "kapalı" demek değildir.
+  FAIL2BAN_STATE_UNSPECIFIED = 0;
+  FAIL2BAN_STATE_NOT_INSTALLED = 1;
+  FAIL2BAN_STATE_STOPPED = 2;
+  FAIL2BAN_STATE_RUNNING = 3;
+  // Çalışıyor ama yasakları uygulayamıyor: hiçbir şey engellenmiyor.
+  FAIL2BAN_STATE_BROKEN = 4;
+}
+
+message ListeningPort {
+  // "tcp" ya da "udp".
+  string protocol = 1;
+  int32 number = 2;
+}
+
+// SecurityStatus yalnız sayı taşır: IP adresleri kişisel veridir ve bu
+// kayda hiç girmez. Yokluğu "okunamadı" demek olan sayılar optional.
+message SecurityStatus {
+  SecurityReport report = 1;
+  // Ölçümün anı, Unix saniyesi; yalnız FRESH iken dolu.
+  int64 checked_unix = 2;
+  // Son 24 saatte girişe varamayan SSH bağlantıları.
+  optional int32 rejected_logins = 3;
+  Fail2banState fail2ban = 4;
+  // Şu an yasaklı adres sayısı ve son 24 saatteki yasaklar.
+  optional int32 banned = 5;
+  optional int32 bans = 6;
+  // Bekleyen paket güncellemeleri ve bunların güvenlik olanları.
+  optional int32 updates = 7;
+  optional int32 security_updates = 8;
+  bool reboot_required = 9;
+  // Paket listelerinin son yenilendiği an.
+  optional int64 lists_unix = 10;
+  // Yanlışsa portlar okunamadı; doğru ve boşsa dışarıdan görünen dinleyici yok.
+  bool ports_known = 11;
+  repeated ListeningPort ports = 12;
+  // Listeye sığmayan port sayısı.
+  int32 more_ports = 13;
 }
 
 // NotifyReport, göndericinin durum satırının okunup okunamadığıdır. Kanallar

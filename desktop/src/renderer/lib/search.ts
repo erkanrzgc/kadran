@@ -55,6 +55,7 @@ export const SEARCH_PAGES = [
   { view: "backups", icon: "archive" },
   { view: "integrations", icon: "plug" },
   { view: "traffic", icon: "activity" },
+  { view: "security", icon: "lock" },
   { view: "alarms", icon: "bell" },
   { view: "audit", icon: "shield" },
   { view: "help", icon: "help" },

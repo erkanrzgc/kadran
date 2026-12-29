@@ -80,6 +80,10 @@ jobs:
       - name: Alarm göndericisinin kanalları
         run: bash scripts/check-notify-channels.sh
 
+      # Güvenlik okuyucusu (K-188): okunamayan değer sıfır sayılmamalı, adres sızmamalı.
+      - name: Güvenlik okuyucusu
+        run: bash scripts/check-guard-status.sh
+
       # PR'da hangi mutasyon betiklerinin koşacağını seçen betik (K-160).
       - name: Mutasyon seçicisi
         run: bash scripts/check-mutation-select.sh

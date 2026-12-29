@@ -118,6 +118,7 @@ FILES=(
     src/renderer/components/settings/UpdateSettings.tsx
     src/renderer/lib/auto-deploy.ts
     src/renderer/lib/integrations.ts
+    src/renderer/lib/security.ts
     src/renderer/lib/consoleSession.ts
     src/renderer/lib/consoleRedact.ts
     src/renderer/lib/consoleBuffer.ts
@@ -399,6 +400,8 @@ mutate_in src/renderer/lib/fleet-follow.ts "değişmeyen okuma her turda yeniliy
     "s=s.replace('before.failed !== now.failed','true',1)"
 mutate_in src/renderer/lib/single-flight.ts "aynı sunucuya üst üste istek" \
     "s=s.replace('if (existing) return existing;','void existing;',1)"
+mutate_in src/renderer/lib/single-flight.ts "yenileme süren eski okumanın cevabını alıyor" \
+    "s=s.replace('running.get(key)?.then(next, next) ?? next()','next()',1)"
 mutate_in src/renderer/lib/serial.ts "profil yazmaları sırasız" \
     "s=s.replace('const result = tail.then(job, job);','const result = job();',1)"
 mutate_in src/renderer/lib/profile-store.ts "odakta yeniden okumuyor (CLI'ın eklediği görünmez)" \
@@ -897,6 +900,19 @@ mutate_go internal/appearance/appearance.go "kapatılan ziyaretçi adresleri yen
 mutate_go internal/bridge/bridge.go "gizliyken de adres isteniyor" \
     "s=s.replace('\"include_visitors\": includeVisitors','\"include_visitors\": includeVisitors || true',1)"
 
+echo "== Güvenlik sayfası (K-188) =="
+mutate_in src/renderer/lib/security.ts "eski kayıttan güvenlik sayısı çıkıyor" \
+    "s=s.replace('if (raw.report !== \"SECURITY_REPORT_FRESH\") return plain(\"unknown\");','',1)"
+mutate_in src/renderer/lib/security.ts "okunamayan ölçümle yapılacak bir şey yok deniyor" \
+    "s=s.replace('tone: read ? \"ok\" : \"muted\"','tone: \"ok\"',1)"
+mutate_in src/renderer/lib/security.ts "eksik toplam tam görünüyor" \
+    "s=s.replace('complete: known.length === values.length','complete: true',1)"
+mutate_in src/renderer/lib/security.ts "engellemeyen fail2ban'ın yasakları sayılıyor" \
+    "s=s.replace('fail2ban === \"FAIL2BAN_STATE_RUNNING\" ? count(raw.banned) : null','count(raw.banned)',1)"
+mutate_in src/renderer/lib/security.ts "okunamayan sunucu engellemiyor sayılıyor" \
+    "s=s.replace('views.filter((v) => v.fail2ban !== \"unknown\").length','views.length',1)"
+mutate_in src/renderer/lib/security.ts "eksik port listesi tam gösteriliyor" \
+    "s=s.replace(' || !raw.ports.every(isPort)','',1)"
 echo "== Integrations (K-185) =="
 mutate_in src/renderer/lib/integrations.ts "eski kayıttan bağlı kanal çıkıyor" \
     "s=s.replace('raw.report !== \"NOTIFY_REPORT_FRESH\" || ','',1)"

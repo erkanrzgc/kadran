@@ -1,0 +1,27 @@
+/* Güvenlik sayfası (K-188): üstte filo toplamı, altında her sunucunun dört ölçümü. */
+.sec-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ov-tile.is-still { cursor: default; }
+.ov-tile.is-still:hover { background-color: var(--inner); }
+.ov-tile.is-still:hover .ov-tile-head { color: var(--fg-dim); }
+
+.sec-cards { display: grid; gap: 16px; }
+.sec-card > .kart-bas { flex-wrap: wrap; row-gap: 8px; }
+.kart.sec-card > .kart-bas { padding-right: 10px; }
+.sec-card > .kart-bas > .kart-kim { flex: 1; min-width: 120px; }
+.sec-verdict { height: auto; min-height: 24px; white-space: normal; line-height: 16px; }
+
+/* Hücreler ortak zeminde, aralarında ince çizgi. */
+.kart-ic.sec-cells { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; padding: 0; overflow: hidden; background: var(--line-soft); }
+.sec-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 14px; background: var(--inner); }
+.sec-cell-head { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--fg-dim); }
+.sec-cell-value { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 18px; font-weight: 500; line-height: 26px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
+.sec-cell-note { margin: 0; font-size: 12px; line-height: 17px; color: var(--fg-faint); text-wrap: pretty; }
+.sec-cell-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 10px; }
+.sec-cell-actions .btn { height: 28px; font-size: 12px; }
+.sec-rate { align-self: flex-start; margin: auto 0 0; }
+.sec-ports { display: flex; flex-wrap: wrap; gap: 6px; margin: auto 0 0; padding: 10px 0 0; list-style: none; }
+.sec-ports .chip { height: 24px; padding: 0 8px; }
+
+@media (width < 1050px) {
+  .sec-totals, .kart-ic.sec-cells { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -101,7 +101,7 @@ mutate "basarisizlik sayaci basarida sifirlanmiyor" "TestFailureStreakResetsOnRe
 
 mutate "saglikli uygulama da iyilestiriliyor" "TestHealthyAppIsNeverHealed" \
     "s=s.replace('''	if ready >= app.Replicas {
-		s.markHealthy(ctx, d.AppID, st)
+		s.healthyAfterCheck(ctx, d, st)
 		return
 	}''','''	if false {
 		s.markHealthy(ctx, d.AppID, st)
@@ -126,8 +126,8 @@ mutate "denetim kaydi her turda (gecis degil)" "TestUnhealthyAndHealedAreRecorde
 
 mutate "yaris korumasi silindi (eskiyen surum ayaga kaldirilir)" "TestHealIsSkippedWhenActiveReleaseChanged" \
     "s=s.replace('''	cur, err := s.store.ActiveDeployment(ctx, d.AppID)
-	if err != nil || cur.ReleaseID != d.ReleaseID {''','''	cur, err := s.store.ActiveDeployment(ctx, d.AppID)
-	if false && (err != nil || cur.ReleaseID != d.ReleaseID) {''',1)"
+	if err != nil || cur.AsleepSince != 0 || cur.ReleaseID != d.ReleaseID {''','''	cur, err := s.store.ActiveDeployment(ctx, d.AppID)
+	if false && (err != nil || cur.AsleepSince != 0 || cur.ReleaseID != d.ReleaseID) {''',1)"
 
 mutate "surum degisince durum sifirlanmiyor" "TestStateResetsWhenReleaseChanges" \
     "s=s.replace('if !ok || st.releaseID != d.ReleaseID {','if !ok {',1)"

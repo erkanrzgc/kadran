@@ -1,0 +1,2 @@
+FROM getmeili/meilisearch@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
+USER 1000

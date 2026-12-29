@@ -1,0 +1,2 @@
+FROM postgis/postgis@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6
+USER 999

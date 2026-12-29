@@ -1,0 +1,2 @@
+FROM typesense/typesense@sha256:316b7e71c21f7e5e5caa8daa150e1b3f2be8c876081ee1f77bc2d92cd7f137d0
+USER 1000

@@ -1,0 +1,2 @@
+FROM ghcr.io/browserless/chromium@sha256:0c6474fddeec5cfbe449c0d243bdc071442c1fd09e684bd3b074fdbb99b9a4a0
+USER 999

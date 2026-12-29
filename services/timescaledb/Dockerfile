@@ -1,0 +1,2 @@
+FROM timescale/timescaledb@sha256:5e9d87b4a007faff6d15c1c9cef8dfecdb7a178a5dcc5cc01aac942504c97764
+USER 70

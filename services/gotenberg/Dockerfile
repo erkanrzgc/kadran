@@ -1,0 +1,2 @@
+FROM gotenberg/gotenberg@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
+USER 1001

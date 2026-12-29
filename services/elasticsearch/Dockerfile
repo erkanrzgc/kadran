@@ -1,0 +1,2 @@
+FROM docker.elastic.co/elasticsearch/elasticsearch@sha256:5dde04a980faf9105d6380c39469c645579684f1eab571f224989c22253c13e3
+USER 1000

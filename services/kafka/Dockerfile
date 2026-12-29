@@ -1,0 +1,2 @@
+FROM apache/kafka@sha256:bff074a5d0051dbc0bbbcd25b045bb1fe84833ec0d3c7c965d1797dd289ec88f
+USER 1000

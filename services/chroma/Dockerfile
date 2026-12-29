@@ -1,0 +1,2 @@
+FROM chromadb/chroma@sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6
+USER 1000

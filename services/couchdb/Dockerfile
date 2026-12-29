@@ -1,0 +1,2 @@
+FROM couchdb@sha256:5f8a06dd9abc87a90bebd86aee882d402314d68ebc3149b916f82677d63ade8e
+USER 5984

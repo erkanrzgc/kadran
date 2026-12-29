@@ -717,6 +717,30 @@ Kadran sends a test message first and changes nothing on the server if it fails.
 the keys on the server; the daemon never sees them (K-185, K-190). Details:
 [deploy/notify/README.md](deploy/notify/README.md).
 
+## Ready-made apps
+
+```sh
+kadran catalog monitoring                                   # what can be installed
+kadran app install -domain status.example.com uptime-kuma   # installs it on the current server
+```
+
+Kadran builds each app from a pinned official image, creates the Postgres or Redis it needs, and prints the first sign-in. Apps never run as
+root and get no access to Docker or the host. An app without a login of its own opens behind a password that Kadran creates; put the same
+password in front of any other app with `kadran app update -protect <app>`.
+
+A server that limits its Git sources with `--allow-repo` also has to allow `erkanrzgc/kadran`, where the recipes live.
+
+## Ask an AI assistant
+
+`kadran mcp` gives an AI assistant a read-only view of one server: status, apps, logs, alarms, traffic and backups. Add it to Claude Code with:
+
+```sh
+claude mcp add kadran -- kadran mcp -s my-server
+```
+
+It cannot change anything. Values of environment variables and visitor addresses are never sent, but log lines are, and whoever can write to
+your app's log can write text the assistant will read.
+
 ## Security checks
 
 ```bash

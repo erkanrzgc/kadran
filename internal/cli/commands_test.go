@@ -43,7 +43,7 @@ var dispatchedLeaves = []string{
 	"redis create", "redis status", "redis backup", "redis backups", "redis restore", "redis upgrade", "redis delete", "domain check",
 	"audit list", "audit verify",
 	"server add", "server list", "server rm", "server rename",
-	"sidecar", "bootstrap",
+	"mcp", "sidecar", "bootstrap",
 	"github connect", "github status", "github disconnect",
 	"key list", "key add", "key remove",
 	"notify telegram", "notify gmail", "notify discord", "notify slack", "notify test", "notify off",
@@ -165,6 +165,7 @@ func TestClassTable(t *testing.T) {
 		{[]string{"notify", "off", "telegram", "root@h"}, ClassRoot},
 
 		{[]string{"sidecar"}, ClassBanned},
+		{[]string{"mcp"}, ClassBanned},
 		{[]string{"server", "add", "a", "b"}, ClassBanned},
 		{[]string{"server", "rm", "a"}, ClassBanned},
 		{[]string{"server", "rename", "a", "b"}, ClassBanned},

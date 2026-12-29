@@ -14198,3 +14198,53 @@ Kullanıcı sayfa içi yazıyı "rezalet", düğme, ikon ve durum etiketlerini "
 
 **Ölçülen:** eski ve yeni biçim dosyaları 14 sayfa + sunucu sayfasında, koyu/açık/girişsiz ve iki genişlikte 23.775 öğede karşılaştırıldı.
 İkon okuma beş gerçek sitede (kullanıcının üç sitesi, github.com, n8n.io) ikonu getirdi.
+
+## K-192 — Uygulama kataloğu (2026-12-29)
+
+`kadran app install -domain ad.example.com <uygulama>` hazır bir uygulamayı veritabanı ve Redis'iyle kurar; masaüstünde **App store** sayfası
+aynı listeyi gösterir ve komutu konsola yazar. Tasarım: `docs/specs/2026-12-29-uygulama-katalogu-design.md`.
+
+- **Yürütücü değişmedi.** Konteyner açarken imaj adı alan bir alan yok ve eklenmedi. Tarif, resmî imajı özetiyle (`FROM imaj@sha256:…`)
+  sabitleyen küçük bir Dockerfile'dır ve bu deponun `catalog` dalında durur; sunucu onu herhangi bir uygulama gibi derler.
+- **Kaynak JSON'dur** (`internal/catalog/apps/`), dal ondan üretilir (`internal/catalog/gen`). Her tarif kendi klasörünü en son değiştiren
+  commit'e sabitlenir: başka bir tarifin değişmesi kurulu uygulamayı etkilemez.
+- **Hiçbir tarif root çalışmaz** (test `user > 0` ister); docker.sock, host dizini ve host portu isteyen uygulama listeye alınmaz.
+- **Listeye girmenin ölçütü denemedir:** yürütücünün kısıtlarıyla (bütün yetkiler düşük, `no-new-privileges`, bellek ve pid sınırı) derlenir,
+  açılır, konteyner silinip aynı diskle yeniden kurulunca yine açılır.
+- **Üretilen parola iki kez yazılır:** kurulumdan önce ve sonra. Yarıda kalan kurulum aynı komutla sürer.
+- **Logolar gerçektir** (Dashboard Icons, Apache-2.0, sabit commit; orada olmayanlar projenin kendi deposundan). Logosu olmayan proje baş
+  harfiyle görünür; uydurma simge ve kişisel hesap fotoğrafı konmaz. Kaynak ve özet `desktop/scripts/app-logos.json`'da.
+- Mağaza sunucuya sormaz ve kurmaz: liste uygulamanın içindedir, düğme `app install` satırını konsola yazar, Enter'a kullanıcı basar.
+
+**Ölçülen:** denenen uygulamaların sonuçları deneme makinesinde (WSL, 32 çekirdek, 23 GB) alındı; gerçek bir Kadran sunucusunda kurulum
+henüz denenmedi.
+
+## K-193 — Uygulamanın önünde Kadran parolası (2026-12-29)
+
+Kendi girişi olmayan uygulama (Adminer, Prometheus…) internete parolasız açılmasın. `app create -protect`, `app update -protect` ve
+`-no-protect`; katalogdaki girişsiz uygulamalarda kendiliğinden açık.
+
+- **Parola sunucuya gitmez.** İstemci rastgele 26 karakter üretir, SHA-256'sını yollar. Düz SHA-256 yeterli, çünkü parolayı insan seçmez.
+- **Kapı ters vekildedir** (`build/caddy/gate`). Basic ile bir kez sorar, sonra `__Host-` önekli, yalnız HTTPS çerezi verir: uygulamanın kendi
+  `Authorization` başlığı ve WebSocket bağlantısı çalışmaya devam eder. Parola ve çerez uygulamaya iletilmez, yanıtlar ortak önbelleğe yazılmaz.
+- **Bozuk özet yüklenmez**; kapı sessizce açık kalmaz. Eski sunucu alanı düşürürse komut "parola kondu" demez, uygulama da açılmaz.
+- **Codex'in incelemesi sonrası:** yarım kalan kurulum sunucu yükseltilince parolasız sürmüyor; aynı ayarın yinelenmesi vekili yeniden
+  uzlaştırıyor (kayıt yazılıp vekil düştüyse rota onarılıyor); ikinci bir `Authorization` başlığı reddediliyor; alan adı olmayan uygulamaya
+  parola konmuyor; hata metninde özet yok; denetimde `protection=on|off` okunuyor.
+- **Kabul edilen iki artık:** `-no-protect`'ten sonra tarayıcı eski çerezi 30 güne kadar gönderir ve uygulama onu görebilir; o parola artık hiçbir
+  şeyi açmaz, çünkü her `-protect` yeni parola üretir. Parola konmadan önce bir CDN'in sakladığı kopyalar orada kalır; komut bunu söyler.
+
+**Ölçülen:** gerçek Caddy içinde parolasız istek 401, parolalı istek uygulamaya ulaşıyor. **Ölçülmeyen:** gerçek sunucuda canlı bir uygulama.
+
+## K-195 — Yapay zekâ yardımcısı için salt okur MCP (2026-12-29)
+
+`kadran mcp [hedef]` stdio üzerinde Model Context Protocol konuşur; Claude Code, Codex gibi araçlar sunucuyu okur.
+
+- **Yalnız okur:** durum, uygulamalar, günlük, alarm, trafik, yedek listesi, mağaza. Değiştiren araç yok; sonraki sürümün ayrı kararı.
+- **Verilmeyenler:** ortam değişkenlerinin ve derleme argümanlarının değerleri (adları kalır), parolanın özeti, ziyaretçi adresleri.
+- **Günlük güvenilmeyen metindir:** uygulama ve ziyaretçi yazar. Araç açıklaması bunu söyler, denetim karakterleri ve görünmez yön işaretleri
+  atılır, 500 satır ve 64 KB sınırı var. Bu, yardımcının kandırılamayacağı anlamına gelmez; zararı, değiştiren araç olmaması sınırlar.
+- **Yeni kütüphane yok:** protokolün araç kısmı küçük (`internal/mcp`); resmî SDK'nın getirdiği bağımlılıklara değmedi.
+- Sunucu tarafında yeni bir şey yok: aynı RPC'ler, aynı oturum, aynı denetim kaydı. Oturum gerekiyorsa `kadran login` ayrı bir terminalde açılır.
+
+**Ölçülen:** protokol, sınırlar ve sızıntı testleri sahte sunucuyla. **Ölçülmeyen:** gerçek sunucu ve gerçek bir yardımcıyla uçtan uca.

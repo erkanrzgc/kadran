@@ -7,6 +7,13 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Added
 
+- **An app store (K-192).** Pick a ready-made app such as n8n, Grafana or Vaultwarden, give it an address, and Kadran installs it with its own
+  Postgres or Redis when it needs one: `kadran app install -domain n8n.example.com n8n`, or the App store page in the desktop app. Every app in
+  the list was really installed and opened first, runs as a non-root user, and shows its own logo. `kadran catalog` lists them.
+- **A password in front of any app (K-193).** `kadran app update -protect <app>` makes visitors enter a password Kadran creates; `-no-protect`
+  removes it. Apps from the store that have no login of their own get it by themselves.
+- **Ask an AI assistant about your server (K-195).** `kadran mcp` lets Claude Code, Codex and other MCP clients read status, apps, logs, alarms
+  and traffic. It is read-only, and environment values and visitor addresses are never included.
 - **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
   sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
   `@everyone` or `<!channel>` in an alarm text notifies nobody.

@@ -1,0 +1,2 @@
+FROM superseriousbusiness/gotosocial@sha256:6bf55df3624400b791f33a18eceb4aa6405cefc1f2fdadd1b0092653fdc55aea
+USER 1000

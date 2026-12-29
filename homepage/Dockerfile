@@ -1,0 +1,2 @@
+FROM ghcr.io/gethomepage/homepage@sha256:4a82cc6e2cd63d709039a9ea8827274751a1bb04575ef354b8f7295c1d5403b3
+USER 1000

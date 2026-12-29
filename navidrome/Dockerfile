@@ -1,0 +1,2 @@
+FROM deluan/navidrome@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
+USER 1000

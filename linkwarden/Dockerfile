@@ -1,0 +1,2 @@
+FROM ghcr.io/linkwarden/linkwarden@sha256:10136c166f73e45e7db677bec1a8051353fff44dbef45875621719464f52da0d
+USER 1000

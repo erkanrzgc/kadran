@@ -1,0 +1,2 @@
+FROM lissy93/dashy@sha256:8bfd927dde60b0dedf3d5184bfd34ec821e19857aaa05e7c2b0832a251328ae2
+USER 1000

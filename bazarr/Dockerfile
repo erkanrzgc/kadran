@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/bazarr@sha256:5afbb62d26aab61e98f0e238176d0d0e06618c17f48e02a7c201262de2bfe1a9
+USER 65534

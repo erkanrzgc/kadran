@@ -1,0 +1,2 @@
+FROM mintplexlabs/anythingllm@sha256:4dab68427a7db7dfeeb1b28a7dab289210a637093187b8040f1d63dc1f65ecdb
+USER 1000

@@ -1,0 +1,2 @@
+FROM docuseal/docuseal@sha256:6656895f8a5cb2c260844a823b7ed6159fc8e641eaf72f81a518d89f8d636de2
+USER 2000

@@ -1,0 +1,2 @@
+FROM ghcr.io/umami-software/umami@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+USER 1001

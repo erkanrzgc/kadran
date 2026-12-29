@@ -1,0 +1,2 @@
+FROM libretranslate/libretranslate@sha256:5c6668ebcb06f7f9427ce6c0545b33e36e283a971173740ea10f17f84e78c9be
+USER 1032

@@ -1,0 +1,2 @@
+FROM jgraph/drawio@sha256:81fd604e330b2c96fd057a7225361e2032b95a9bdafaeb19c84906fccd9a112d
+USER 1001

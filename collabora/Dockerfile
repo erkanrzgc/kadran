@@ -1,0 +1,2 @@
+FROM collabora/code@sha256:4bd55e0ce1d019bd491c661136c69eac51d8e2d0b273ce3d3da33f54f2fc798d
+USER 1001

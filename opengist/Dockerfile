@@ -1,0 +1,2 @@
+FROM ghcr.io/thomiceli/opengist@sha256:a6f90c5ce5f62b484e40646c84518fcb45b16da86e653913f7faef0f7f9509f0
+USER 1000

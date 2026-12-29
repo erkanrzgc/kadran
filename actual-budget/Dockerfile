@@ -1,0 +1,2 @@
+FROM actualbudget/actual-server@sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316
+USER 1001

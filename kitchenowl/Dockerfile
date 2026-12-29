@@ -1,0 +1,2 @@
+FROM tombursch/kitchenowl@sha256:e7526a4df44c779dfd70da6e46d9ec77b2d934fbafd1e7ebbcab75e4d49d8ac1
+USER 1000

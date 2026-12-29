@@ -1,0 +1,2 @@
+FROM ghcr.io/esphome/esphome@sha256:ea612bdd139049795a2198cf11535867a393342de2e4c131d3d776be808cfa22
+USER 1000

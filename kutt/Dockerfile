@@ -1,0 +1,2 @@
+FROM kutt/kutt@sha256:17b447cf8541ce42ea25a928c24dec95fdfbdbeb59f8c302590b7674058eb93b
+USER 1000

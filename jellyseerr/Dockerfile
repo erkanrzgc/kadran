@@ -1,0 +1,2 @@
+FROM fallenbagel/jellyseerr@sha256:91edd5620e51ed512ecdfd8b2e157c473faf385edf88c3764dc9ec32d310c0df
+USER 1000

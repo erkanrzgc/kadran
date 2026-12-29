@@ -15,63 +15,73 @@ STATE_DIRECTORY=${STATE_DIRECTORY:-/var/lib/kadran-guard}
 # Ham satırları kabuğa, dosyaya veya hata günlüğüne taşımadan süz.
 sinirli() { timeout -k 1s 10s "$@" 2>/dev/null; }
 
-# Adını verip giremeyen her BAĞLANTI bir denemedir (adres + port). Yalnız
-# "Failed" saymak yetmez: parolası kapalı sshd onu yazmıyor, var olan hesaba
-# gelen deneme "closed by authenticating user" diye bitiyor. Ölçüldü
-# (Hetzner, 24 saat): 0 "Failed", 1018 böyle kapanış.
-# Aynı bağlantıdan sonunda girilmişse deneme sayılmaz.
+# Adını verip giremeyen her BAĞLANTI bir denemedir. Yalnız "Failed" saymak
+# yetmez: parolası kapalı sshd onu yazmıyor, var olan hesaba gelen deneme
+# "closed by authenticating user" diye bitiyor. Ölçüldü (Hetzner, 24 saat):
+# 0 "Failed", 1018 böyle kapanış.
+# Bağlantıyı süreç numarası tanır: satırdaki kullanıcı adını karşı taraf
+# seçiyor, adres ve port ondan okunmaz. Sonunda girilmişse deneme sayılmaz.
 ssh_say() {
+    local ilk
+    # Günlük 24 saatten yeniyse sayı eksik olurdu.
+    ilk=$(sinirli journalctl --system -q --no-pager -o short-unix | head -n 1)
+    ilk=${ilk%%.*}
+    [[ $ilk =~ ^[0-9]{1,11}$ && 10#$ilk -le $1 ]] || return 1
     # Erişim uyarısı sıfır çıkış koduyla da gelebilir.
-    timeout -k 1s 20s journalctl --system --no-pager --since "@$1" -o cat -t sshd -t sshd-session 2>&1 |
+    timeout -k 1s 20s journalctl --system --no-pager --since "@$1" -o short-unix -t sshd -t sshd-session 2>&1 |
         timeout -k 1s 25s awk '
         /^(No journal files|Failed to open|Hint: You are currently not seeing)/ { exit 1 }
-        !/^(Invalid user|Failed [^ ]+ for|Accepted [^ ]+ for|Connection (closed|reset) by (authenticating|invalid) user|Disconnected from (authenticating|invalid) user) / { next }
+        $3 !~ /^sshd(-session)?\[[0-9]+\]:$/ { next }
         {
-            giris = /^Accepted /
-            sub(/ ssh2(: .*)?$/,""); sub(/ \[preauth\]$/,"")
-            # Kullanıcı adını karşı taraf seçiyor: adres ve port sondan okunur.
-            if ($(NF-1)!="port") next
-            k=$(NF-2) SUBSEP $NF
-            if (giris) delete d[k]; else d[k]=1
+            k=$3
+            sub(/^[^ ]+ +[^ ]+ +[^ ]+ /,"")
+            if (/^Accepted [^ ]+ for /) delete d[k]
+            else if (/^(Invalid user|Failed [^ ]+ for|Connection (closed|reset) by (authenticating|invalid) user|Disconnected from (authenticating|invalid) user) /) d[k]=1
         }
         END { for (k in d) n++; print n+0 }' 2>/dev/null
 }
 
 gunlukler() {
-    # Döndürme son başlatmayı veya son 24 saatin bir bölümünü ayırabilir.
-    if [[ -f $FAIL2BAN_LOG.1 ]]; then
-        sinirli cat "$FAIL2BAN_LOG.1" || return 1
-    elif [[ -f $FAIL2BAN_LOG.1.gz ]]; then
-        sinirli gzip -dc "$FAIL2BAN_LOG.1.gz" || return 1
-    fi
+    # Günlük haftada bir döner; son başlatma eski dosyalarda kalmış olabilir.
+    local i
+    for i in 9 8 7 6 5 4 3 2 1; do
+        if [[ -f $FAIL2BAN_LOG.$i.gz ]]; then
+            sinirli gzip -dc "$FAIL2BAN_LOG.$i.gz" || return 1
+        elif [[ -f $FAIL2BAN_LOG.$i ]]; then
+            sinirli cat "$FAIL2BAN_LOG.$i" || return 1
+        fi
+    done
     sinirli cat "$FAIL2BAN_LOG"
 }
 
 yasaklar() {
     # fail2ban.log yerel saat taşır. Günlük yasak toplamı, süreç yeniden
     # başlasa da korunur. Restore Ban o toplamı artırmaz.
+    # Uzun süre yeniden başlamayan sunucuda başlangıç satırı silinmiş olur:
+    # hapsin kendi satırları da çalıştığını kanıtlar. Günlüklerden (haftalar)
+    # eski olup hâlâ süren bir yasak o zaman sayılamaz.
     gunlukler | sinirli awk -v bas="$1" -v son="$2" '
         /^[0-9][0-9][0-9][0-9]-/ && substr($0,1,19)<=bas { tam=1 }
-        /Starting Fail2ban/ {
-            basladi=1; bozuk=0; etkin=0; delete adres
-        }
+        /Starting Fail2ban/ { etkin=0; bozuk=0; delete adres }
         /Jail \047sshd\047 started/ { etkin=1; delete adres }
         /Jail \047sshd\047 stopped/ { etkin=0; delete adres }
-        /Failed to execute ban/ { bozuk=1 }
+        # Son deneme belirler: hata satırı kendi "Ban" satırından sonra gelir.
+        /Failed to execute ban jail \047sshd\047/ { bozuk=1; delete adres[yeni] }
+        /\[sshd\] Found / { etkin=1 }
         /\[sshd\] (Restore Ban|Ban|Unban) / {
+            etkin=1
             if ($(NF-1)=="Unban") delete adres[$NF]
             else if ($(NF-1)=="Ban") {
-                adres[$NF]=1
+                bozuk=0; yeni=$NF; adres[yeni]=1
                 zaman=substr($0,1,19)
                 if ($(NF-2)!="Restore" && zaman>=bas && zaman<=son) n++
             }
         }
         END {
             durum="unknown"; sayi="-"
-            if (basladi && bozuk) durum="broken"
-            else if (basladi && etkin) durum="running"
-            if (basladi && etkin) {
-                sayi=0
+            if (etkin && bozuk) durum="broken"
+            else if (etkin) {
+                durum="running"; sayi=0
                 for (k in adres) sayi++
             }
             # Günlüğün başı 24 saatten yeniyse önceki yasaklar eksik olabilir.
@@ -135,6 +145,14 @@ guncellemeler() {
         sinirli mv -f "$dosya.yeni" "$dosya"
 }
 
+# Haftalarca yenilenmemiş listede "bekleyen yok" bir şey kanıtlamaz: apt
+# listeleri günde bir yeniler, 3 günden eskiyse sıfır yazılmaz.
+eski_liste() {
+    if [[ $lists != - ]] && (( now - lists <= 3*86400 )); then return; fi
+    if [[ $updates == 0 ]]; then updates=-; fi
+    if [[ $security == 0 ]]; then security=-; fi
+}
+
 dinleyiciler() {
     sinirli ss -H -lntu |
         sinirli awk '
@@ -160,6 +178,7 @@ main() {
     ssh=$(ssh_say "$((now-86400))") || ssh=-
     fail2ban_oku || :
     guncellemeler || :
+    eski_liste
     [[ ! -e $REBOOT_REQUIRED ]] || reboot=1
     if sonuc=$(dinleyiciler); then read -r ports more <<< "$sonuc"; fi
     satir="v1 $now ssh=$ssh fail2ban=$f2b banned=$banned bans=$bans updates=$updates security=$security"

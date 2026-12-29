@@ -5,6 +5,17 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+A Security page: who is trying to get in, whether they are blocked, and which updates wait. Upgrade the servers to fill it.
+
+### Added
+
+- **A Security page (K-188).** For every server: rejected SSH sign-ins in the last 24 hours, whether attackers are really blocked, waiting
+  updates, and listening ports. A number that could not be read says "Unknown", never zero.
+- **`kadran security bans|unban|fail2ban|updates root@server` (K-188).** See and lift blocks, set up or repair fail2ban, list and install system
+  updates. They use your admin SSH login; the Kadran service on the server gets no new rights. Setting up fail2ban counts as done only after a
+  test address really showed up in the firewall.
+- `kadran status` shows the same security numbers.
+
 ## v0.29.0 — 2026-12-29
 
 Alerts by Gmail as well as Telegram, a page to connect them, and a Help page. Upgrade the servers to use the alert channels.

@@ -1,5 +1,5 @@
 /** Integrations: durum satırları, düğmelerin yazdığı komutlar ve konsolda gizli yanıt (K-185). */
-import { click, evaluate, expect, fill, id, noHorizontalOverflow, prepared, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
+import { click, evaluate, expect, fill, freshRun, id, noHorizontalOverflow, prepared, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
 
 const CONNECTED = "fake@verifyfail";
 const OLD = "fake@test";
@@ -31,8 +31,6 @@ async function channels(win: Page) {
 
 const enter = (win: Page) => evaluate(win, `void ${q(INPUT)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);
 // Biten çalışmanın kimliği yeniden benimsenmez: her koşuya yenisi.
-const freshRun = () => Date.now().toString(16).padStart(16, "0");
-
 /** Elle yazılan `github disconnect` bitince açık sayfa GitHub durumunu yeniden okur. */
 async function typedDisconnect(win: Page, page: string) {
   const run = freshRun();

@@ -26,7 +26,7 @@ func securityRows(s *kadranv1.SecurityStatus, row func(string, string)) {
 	row("Sign-ins", signIns)
 	row("fail2ban", fail2banText(s))
 	row("Updates", updatesText(s))
-	row("Open ports", portsText(s))
+	row("Listening", portsText(s))
 }
 
 func fail2banText(s *kadranv1.SecurityStatus) string {

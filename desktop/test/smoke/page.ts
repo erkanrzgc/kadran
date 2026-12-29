@@ -190,6 +190,9 @@ export async function clickCalls(win: Page, selector: string, method: string, ..
 }
 
 /** Komut konsola yazıldı, çalışmadı; satırı siler ve konsolu kapatır. */
+/** Bitmiş koşu numarası yeniden benimsenmez; her sahte koşu yenisini alır. */
+export const freshRun = () => Date.now().toString(16).padStart(16, "0");
+
 export async function prepared(win: Page, line: string, server: string): Promise<void> {
   const input = id("console-input");
   await waitFor(win, `${q(input)}?.value === ${JSON.stringify(line)} && ${q(id("console-prompt"))}?.textContent.includes(${JSON.stringify(server + " ›")})`, `"${line}" prepared on ${server}`);

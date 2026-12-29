@@ -29,12 +29,18 @@ apt-get)
  *" install "*) for x in nft fail2ban-client; do
    if [ -f "$K/$x" ]; then mv "$K/$x" "$K/bin/$x"; fi
  done;;
- *" upgrade "*) [ ! -f "$K/broken" ] || exit 1; touch "$K/run/reboot-required";;
+ *" upgrade "*)
+   [[ /proc/$$/fd/1 -ef /dev/null ]] || exit 1
+   if [[ -f $K/want-note ]]; then grep -Fxq -f "$K/want-note" "$K/output" || exit 1; fi
+   [ ! -f "$K/broken" ] || exit 1
+   touch "$K/run/reboot-required";;
  esac;;
 sshd) echo 'port 2022'; echo 'port 2222';;
 systemctl) [ ! -f "$K/broken" ] || exit 1; touch "$K/started";;
 systemd-run)
  unset NEEDRESTART_MODE DEBIAN_FRONTEND
+ [[ " $* " == *" --pipe "* ]] || exec >/dev/null
+ if [[ -f $K/disconnected ]]; then exec > >(exit 0); wait; fi
  while [[ $1 == -* ]]; do
   if [[ $1 == -p ]]; then shift; fi
   shift
@@ -60,7 +66,7 @@ iptables|ip6tables) sed 's|^|-A f2b-sshd -s |;s|$| -j DROP|' "$K/rules";;
 esac`
 
 // Sayfa sonucu bir sonraki zamanlayıcı koşusunu beklemeden görsün.
-const guardRefresh = "systemctl start kadran-guard.service"
+const guardRefresh = "systemctl restart kadran-guard.service"
 
 const jailFile = "etc/fail2ban/jail.d/zz-kadran-sshd.local"
 
@@ -118,11 +124,18 @@ func (e securityEnv) run(ok bool, args ...string) string {
 	} else {
 		cmd.Env = append(cmd.Env, "SSH_CONNECTION="+connection)
 	}
-	out, err := cmd.CombinedOutput()
-	if (err == nil) != ok || strings.Contains(string(out), "private") || (args[0] != "bans" && strings.Contains(string(out), "198.51.100.27")) {
+	f, err := os.Create(filepath.Join(e.root, "output"))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	cmd.Stdout, cmd.Stderr = f, f
+	err = cmd.Run()
+	f.Close()
+	out := e.read("output")
+	if (err == nil) != ok || strings.Contains(out, "private") || (args[0] != "bans" && strings.Contains(out, "198.51.100.27")) {
 		e.t.Fatalf("%v: %v %s\n%s", args, err, out, e.read("log"))
 	}
-	return string(out)
+	return out
 }
 func securityContains(t *testing.T, s string, parts ...string) {
 	t.Helper()
@@ -141,6 +154,9 @@ func TestSecurityBans(t *testing.T) {
 		t.Fatal(got)
 	}
 	securityContains(t, e.run(true, "unban", "203.0.113.10"), "not blocked")
+	if log := e.read("log"); strings.Contains(log, "kadran-guard.service") {
+		t.Fatal(log)
+	}
 	if err := os.Remove(e.root + "/started"); err != nil {
 		t.Fatal(err)
 	}
@@ -253,11 +269,31 @@ func TestSecurityRollback(t *testing.T) {
 	}
 }
 func TestSecurityUpdatesWarnsAboutDocker(t *testing.T) {
-	for _, name := range []string{"docker-ce", "docker.io", "containerd", "containerd.io"} {
-		e := newSecurityEnv(t)
-		e.write("plan", "Inst "+name+" [1] (2 Docker:x [amd64])\n")
-		securityContains(t, e.run(true, "updates"), "total: 1", "note: upgrading Docker restarts your apps")
+	const note = "note: upgrading Docker can restart your apps, so sites may be unreachable for a short time"
+	for _, name := range []string{"docker-ce", "docker.io", "containerd", "containerd.io", "docker-ce-cli"} {
+		for _, args := range [][]string{{"updates"}, {"updates", "install"}} {
+			e := newSecurityEnv(t)
+			e.write("plan", "Inst "+name+" [1] (2 Docker:x [amd64])\n")
+			want := name == "docker-ce" || name == "docker.io"
+			if want {
+				e.write("want-note", note+"\n")
+			}
+			out := e.run(true, args...)
+			if strings.Contains(out, "note:") != want || strings.Count(e.read("log"), "-s upgrade") != 1 {
+				t.Fatalf("%s %v: %s\n%s", name, args, out, e.read("log"))
+			}
+			if want {
+				securityContains(t, out, note)
+			}
+		}
 	}
+}
+
+func TestSecurityUpdatesDisconnected(t *testing.T) {
+	e := newSecurityEnv(t)
+	e.write("plan", "Inst docker-ce [1] (2 Docker:x [amd64])\n")
+	e.write("disconnected", "")
+	securityContains(t, e.run(true, "updates", "install"), "upgrade completed", "reboot required: yes")
 }
 
 func TestSecurityUpdates(t *testing.T) {
@@ -275,8 +311,9 @@ func TestSecurityUpdates(t *testing.T) {
 				e.write("etc/os-release", "ID=fedora\n")
 			}
 			e.write("plan", plan)
-			if mode == "broken" {
-				e.write(mode, "")
+			if mode == "broken" || mode == "plan" {
+				// Listeleme, guard yeniden başlatılamasa da başarılı olmalı.
+				e.write("broken", "")
 			}
 			args := []string{"updates"}
 			if mode != "plan" {
@@ -293,7 +330,8 @@ func TestSecurityUpdates(t *testing.T) {
 			securityContains(t, log, "update", "-s upgrade")
 			if mode == "plan" {
 				securityContains(t, out, "openssl 1.1 → 1.2 (security)", "foo-security 2 → 3 (regular)", "total: 2", "reboot required: no")
-				if strings.Contains(out, "Docker") || strings.Contains(log, guardRefresh) {
+				securityContains(t, log, guardRefresh)
+				if strings.Contains(out, "Docker") {
 					t.Fatal(out, log)
 				}
 				if strings.Contains(log, "systemd-run") {
@@ -310,7 +348,7 @@ func TestSecurityUpdates(t *testing.T) {
 			if (mode == "remove" || mode == "summary" || mode == "plan") && strings.Contains(log, "--force-confold") {
 				t.Fatal(log)
 			}
-			if strings.Contains(log, "--pipe") || strings.Contains(log, "systemctl reboot") {
+			if strings.Contains(log, "systemctl reboot") {
 				t.Fatal(log)
 			}
 		})

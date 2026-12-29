@@ -79,8 +79,8 @@ func Security(ctx context.Context, opts KeyOptions, verb, value string, stdout i
 // install_updates biriminin kilidi SSH oturumundan bağımsızdır. Sabit
 // işlevler dosyadan okunur, systemd komut satırında $ genişletmesi olmaz.
 // in_rules adresi tam öğe olarak arar. Okuma hatası yasağın kalktığını göstermez.
-// refresh_guard, masaüstündeki durumu bir sonraki zamanlayıcı koşusuna bırakmaz;
-// okuyucusu olmayan eski sunucuda bir şey yapmaz.
+// Guard yenilenemese de komut başarılı olabilir. Kurulumda yalnız Docker
+// notu için stdout kullanılır. SSH koparsa SIGPIPE alt kabukta kalır.
 const remoteSecurity = `set -euo pipefail
 export LC_ALL=C DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l
 exec 3>&2 2>/dev/null
@@ -100,7 +100,12 @@ apt() { local seconds=$1; shift; limited "$seconds" apt-get -o DPkg::Lock::Timeo
 refresh() {
     apt 300 -o APT::Update::Error-Mode=any update >/dev/null || die "check apt sources and retry apt-get update" 11
 }
-refresh_guard() { limited 30 systemctl start kadran-guard.service || :; }
+refresh_guard() { limited 30 systemctl restart kadran-guard.service || :; }
+docker_note() {
+    if grep -qE '^Inst[[:space:]]+(docker-ce|docker\.io)[[:space:]]' <<<"$1"; then
+        (echo "note: upgrading Docker can restart your apps, so sites may be unreachable for a short time") || :
+    fi
+}
 reboot_status() {
     if [[ -e /run/reboot-required ]]; then echo "reboot required: yes"; else echo "reboot required: no"; fi
 }
@@ -113,7 +118,9 @@ updates() {
         if grep -Eq '^(Remv|Purg)[[:space:]]|[1-9][0-9]* to remove' <<<"$plan"; then
             die "upgrade would remove packages. Review apt-get -s upgrade" 13
         fi
-        apt 3000 -y --no-remove -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade >/dev/null ||
+        docker_note "$plan"
+        exec >/dev/null
+        apt 3000 -y --no-remove -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade ||
             die "upgrade failed. Check apt history and dpkg status before retrying" 14
         return
     fi
@@ -127,13 +134,10 @@ updates() {
         security=0
         for (j=i+1;j<=NF;j++) if (tolower($j) ~ /[-\/]security([,\/:]|$)/) security=1
         print $2,old,"→",ver,(security ? "(security)" : "(regular)")
-        if ($2 ~ /^(docker-ce|docker\.io|containerd|containerd\.io)$/) docker=1
         n++
     }
-    END {
-        print "total:",n+0
-        if (docker) print "note: upgrading Docker restarts your apps, so sites can be unreachable for a short time"
-    }' <<<"$plan" || die "check the format of apt-get -s upgrade"
+    END {print "total:",n+0}' <<<"$plan" || die "check the format of apt-get -s upgrade"
+    docker_note "$plan"
 }
 
 install_updates() {
@@ -144,10 +148,10 @@ install_updates() {
         echo 'rm -f -- "$0"'
         echo 'exec 3>&2 2>/dev/null'
         echo 'export LC_ALL=C DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l'
-        declare -f die limited lock apt refresh updates
+        declare -f die limited lock apt refresh docker_note updates
         echo 'updates install'
     } >"$job"
-    limited 3800 systemd-run --quiet --wait --collect -p RuntimeMaxSec=3600 /bin/bash "$job" </dev/null >/dev/null || rc=$?
+    limited 3800 systemd-run --quiet --wait --pipe --collect -p RuntimeMaxSec=3600 /bin/bash "$job" </dev/null || rc=$?
     rm -f -- "$job"
     case $rc in
     0) echo "upgrade completed" ;;
@@ -315,7 +319,8 @@ setup() {
 case "$1" in
 updates)
     require_apt
-    if [[ ${2-} == install ]]; then install_updates; refresh_guard; else updates plan; fi
+    if [[ ${2-} == install ]]; then install_updates; else updates plan; fi
+    refresh_guard
     reboot_status ;;
 bans|unban)
     command -v fail2ban-client >/dev/null || die "fail2ban is not installed. Run kadran security fail2ban"

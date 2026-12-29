@@ -6,7 +6,7 @@ import { BrandWordmark } from "./BrandWordmark.tsx";
 import { GlassIcon } from "./LineIcon.tsx";
 import { NavButton } from "./NavButton.tsx";
 
-export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "integrations" | "traffic" | "alarms" | "audit" | "settings" | "help";
+export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "integrations" | "traffic" | "security" | "alarms" | "audit" | "settings" | "help";
 
 /** Menüdeki sayılar; bilinmeyen sayı yazılmaz. */
 export interface RailCounts {
@@ -55,6 +55,7 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
         <NavButton icon="plug" label={t("nav.integrations")} {...item("integrations")} testId="rail-integrations" />
         <p className="nav-group">{t("nav.group.monitoring")}</p>
         <NavButton icon="activity" label={t("nav.traffic")} {...item("traffic")} testId="rail-traffic" />
+        <NavButton icon="lock" label={t("nav.security")} {...item("security")} testId="rail-security" />
         <NavButton icon="bell" label={t("nav.alarms")} {...item("alarms")} testId="rail-alarms" count={counts.alarms || undefined} alert />
         <NavButton icon="shield" label={t("nav.audit")} {...item("audit")} testId="rail-audit" />
         <NavButton icon="settings" label={t("nav.settings")} {...item("settings")} testId="nav-settings" />

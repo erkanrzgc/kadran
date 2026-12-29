@@ -138,7 +138,7 @@ func TestStatusSecurity(t *testing.T) {
 		"durmuş": {fresh(func(s *pb.SecurityStatus) { s.Fail2Ban = pb.Fail2BanState_FAIL2BAN_STATE_STOPPED }), []string{"installed but stopped"}, []string{"blocking"}},
 		"okunamadı": {fresh(func(s *pb.SecurityStatus) {
 			s.RejectedLogins, s.Updates, s.Fail2Ban, s.PortsKnown, s.Ports = nil, nil, 99, false, nil
-		}), []string{"Sign-ins", "fail2ban", "Updates", "Open ports"}, []string{" 0", "nothing", "none", "blocking"}},
+		}), []string{"Sign-ins", "fail2ban", "Updates", "Listening"}, []string{" 0", "nothing", "none", "blocking"}},
 		"port yok":   {fresh(func(s *pb.SecurityStatus) { s.Ports = nil }), []string{"none"}, nil},
 		"fazla port": {fresh(func(s *pb.SecurityStatus) { s.MorePorts = 3 }), []string{"udp/443 and 3 more"}, nil},
 		"kaçış":      {fresh(func(s *pb.SecurityStatus) { s.Ports[0].Protocol = "\x1b[2J" }), []string{"udp/443"}, []string{"\x1b"}},
@@ -173,7 +173,7 @@ func TestStatusSecurity(t *testing.T) {
 func securityLines(out string) string {
 	var b strings.Builder
 	for line := range strings.Lines(out) {
-		for _, label := range []string{"Security", "Sign-ins", "fail2ban", "Updates", "Open ports"} {
+		for _, label := range []string{"Security", "Sign-ins", "fail2ban", "Updates", "Listening"} {
 			if strings.HasPrefix(strings.TrimSpace(line), label) {
 				b.WriteString(line)
 			}

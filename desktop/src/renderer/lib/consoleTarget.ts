@@ -69,6 +69,11 @@ export function isGitHubLine(line: string): boolean {
   return words[0] === "github" && words[1] !== "status";
 }
 
+/** Satır güvenlik durumunu değiştirebilir mi: sunucuların `status` yanıtı yeniden okunur. */
+export function isSecurityLine(line: string): boolean {
+  return commandWords(line)[0] === "security";
+}
+
 /** Sunucu başına sayaç: bir sunucuda biten komut öbürünün yarım formunu silmesin. */
 export function bump(counts: Record<string, number>, server: string): Record<string, number> {
   return { ...counts, [server]: (counts[server] ?? 0) + 1 };

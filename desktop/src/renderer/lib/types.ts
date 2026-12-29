@@ -44,6 +44,8 @@ export interface StatusPayload {
   host: HostInfo | null;
   /** Bildirim göndericisinin durumu (K-185); eski sunucuda yok. Biçimi integrations.ts denetler. */
   notify?: unknown;
+  /** Sunucunun güvenlik durumu (K-188); eski sunucuda yok. Biçimi security.ts denetler. */
+  security?: unknown;
 }
 
 export interface Actor {

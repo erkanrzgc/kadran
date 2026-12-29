@@ -507,12 +507,14 @@ secimli_guncelle() {
 # operatörün kapattığı kapalı kalır. Açılamazsa kurulum durmaz: sitelerin
 # buna ihtiyacı yok, sayfa durumu "bilinmiyor" gösterir.
 okuyucu_kur() {
-    local z="$KOK/etc/systemd/system/kadran-guard.timer" ilk=1
-    if [ "$(readlink "$z")" = /dev/null ]; then
-        say "security reader is masked, not updated: kadran-guard"
-        return 0
-    fi
-    [ ! -e "$z" ] || ilk=0
+    local d="$KOK/etc/systemd/system" ilk=1 z
+    for z in kadran-guard.service kadran-guard.timer; do
+        if [ "$(readlink "$d/$z")" = /dev/null ]; then
+            say "security reader is masked, not updated: $z"
+            return 0
+        fi
+    done
+    [ ! -e "$d/kadran-guard.timer" ] || ilk=0
     install -d -m 0755 -o root -g root "$LIB_DIR/guard"
     install -m 0755 -o root -g root "$STAGE/kadran-guard.sh" "$LIB_DIR/guard/kadran-guard.sh"
     goc_birim_kur kadran-guard.service

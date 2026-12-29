@@ -14028,3 +14028,50 @@ tanımı da kabul etti; sonradan yalnız en düşük Windows sürümü değişti
 **Canlı (2026-12-29, v0.28.0):** iş yayınla birlikte koştu ve `0.28.0` ile `latest`i koydu. Paket ilk gönderimde herkese açık geldi,
 girişsiz çekiliyor. Çekilen amd64 imajı ağsız ve salt okunur koşup `kadran v0.28.0` yazdı. `brew tap` + `brew install` + `brew test`
 GitHub'daki formülle Linux konteynerinde geçti.
+
+## K-188 — Güvenlik sayfası: yetkisiz okuyucu, yönetici SSH'ı (2026-12-29)
+
+Kullanıcı başarısız girişleri, engellenen adresleri, fail2ban'ı ve bekleyen güncellemeleri tek sayfada görmek ve yönetmek istedi. Tasarım ve
+seçenekler: [`docs/specs/2026-12-29-guvenlik-sayfasi-design.md`](specs/2026-12-29-guvenlik-sayfasi-design.md).
+
+- **Okuyan ile değiştiren ayrı.** `kadran-guard` (root değil, `DynamicUser`, yetki kümesi boş, ağsız) 15 dakikada bir yalnız sayıları
+  `/run/kadran-guard.status` dosyasına yazar; kadrand okur. Değiştiren her komut `kadran security …` olarak kullanıcının yönetici SSH'ıyla gider.
+  Sunucuda yeni ayrıcalıklı program yok: kadrand ele geçse bile güvenlik duvarına ya da paketlere dokunamaz.
+- **Okuyucu iki okuma grubu alır:** `systemd-journal` (SSH günlüğü) ve `adm` (fail2ban günlüğü). İkisi olmadan ölçüm boş çıkıyordu.
+- **Adresler dosyada yok.** IP kişisel veridir (K-180): yalnız `kadran security bans` ile, istenince görünür.
+- **Reddedilen giriş, bağlantı başına bir kez sayılır.** Yalnız "Failed" satırlarını saymak, parolası kapalı sunucuda yanlış sonuç veriyordu:
+  Hetzner'de 24 saatte 0 "Failed", ama 1018 "closed by authenticating user" satırı vardı. Yeni sayım aynı sunucuda 1610 bağlantı buldu.
+  Bağlantıyı sshd'nin süreç numarası tanır: satırdaki kullanıcı adını saldırgan seçtiği için adres ondan okunmaz (sonraki bir 24 saatte
+  süreç ile 1684, süreç + adres + port ile 1684). Günlük 24 saati kapsamıyorsa sayı yazılmaz.
+- **"Engelliyor" kanıt ister.** fail2ban çalışıyor, sshd hapsi açık ve başarısız yasak satırı yoksa. `nftables` paketi yokken fail2ban
+  "1 yasaklı" diyor ama hiçbir şeyi engellemiyordu (deneme makinesinde ölçüldü); sayfa bunu "hiçbir şeyi engellemiyor" diye gösterir.
+  Son yasak denemesi belirler, başka hapsin hatası sayılmaz. fail2ban günlüğü haftada bir döner: başlangıç satırı silinmiş olsa da hapsin
+  kendi satırları çalıştığını kanıtlar; günlüklerden (4 hafta) eski olup hâlâ süren bir yasak o durumda sayılamaz.
+- **Kurulum da kanıtla biter.** `kadran security fail2ban` belge aralığından bir adresi yasaklar, nft kümesinde görür ve kaldırır; görmezse
+  kuruldu demez. Var olan sshd ayarının üstüne yazmaz.
+- **Güncelleme** önce listeyi gösterir, paket kaldıran planı reddeder, sunucuyu yeniden başlatmaz. Docker listedeyse uygulamaların kısa süre
+  kapanacağını söyler.
+- **Bilinmeyen sayı sıfır değildir.** Alan sözleşmede `optional`: okunamayan ölçüm hiç gitmez, sayfa "bilinmiyor" yazar ve toplamın eksik
+  olduğunu söyler. 40 dakikadan eski kayıt okunmamış sayılır; 3 günden eski paket listesiyle "bekleyen yok" denmez.
+- **Yazılan adres geçmişe düşmez:** `security unban` satırı konsol geçmişine adresi gizlenerek yazılır.
+- **Port için "açık" değil "dinliyor" yazılır:** sağlayıcının duvarı sunucudan görünmez. Port kapatma v0.31'e bırakıldı.
+- Komut bitince okuyucu bir kez daha koşar ve sayfa, süren bir okuma varsa onun ardından, yeniden okur.
+
+**İnceleme (Codex, 29 Aralık), düzeltilenler:** `unban` ile yazılan adres konsol geçmişinde kalıyordu; kullanıcı adındaki "ssh2:" denemeyi
+sayımdan düşürebiliyordu; kısa günlük "0 giriş", eski paket listesi "güncel" gösteriyordu; tek bir okunamayan sunucu varken toplam yeşil sıfırdı.
+
+**Ölçülen (deneme makinesi, Ubuntu 24.04, systemd 255):** okuyucu tam kum havuzunda 0,8–2,5 sn, `systemd-analyze security` puanı 1.1;
+fail2ban'ın çalışan, bozuk ve durmuş hâlini doğru ayırdı. Dört komut gerçek fail2ban ve nftables ile koştu. `updates -install` bekleyen 21 paketi
+11 saniyede kurdu, sonra listede 0 kaldı ve çalışan konteyner ayakta kaldı. SSH istemcisi öldürülünce `systemd-run --pipe` ile başlayan iş sürdü. 24 saatlik SSH günlüğünü okumak
+Hetzner'de 0,4, GCP'de (e2-micro) 5,8 saniye sürdü; zamanlayıcı bu yüzden 5 değil 15 dakika.
+
+**Debian 13 süzgeci (konteyner, fail2ban 1.1.0-8):** `sshd-session` satırları tanınıyor. Varsayılan kip "Invalid user" ve "Failed password"
+satırlarını sayıyor, "Connection closed by authenticating/invalid user" satırlarını saymıyor; `mode = aggressive` onları da sayıyor. Kip
+değiştirilmedi: aggressive, girişten önce kapanan her bağlantıyı da sayar ve kullanıcının kendi adresini engelleyebilir. Bu yüzden
+reddedilen giriş sayısı yüksekken engel sayısı düşük kalabilir.
+
+**Ölçülmeyen:** `kadran security fail2ban`ın systemd'li gerçek bir Debian 13'te koşması ve okuyucunun e2-micro'daki bellek yükü.
+
+**Testler:** `scripts/check-guard-status.sh` (sahte journal ve araçlar, gerçek kod), `internal/guardstatus`, `internal/bootstrap` (`TestSecurity…`),
+masaüstünde `test/security.test.ts` ve pencere yolculuğu (`test/smoke/security-journey.ts`: her düğme, eksik ölçüm, komut sonrası yenileme).
+Mutantlar `mutate-guard.sh` ve `mutate-security.sh` içinde.

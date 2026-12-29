@@ -77,6 +77,7 @@ const GLASS = {
   activity: ["pulse-fill", "19e97e53f5ef27fc826b29eeabb9204f2d439da24b53f389aac3c8ab03bf433f"],
   bell: ["bell-fill", "26437565edc7418a2c326a74078fb4519aa2316e84fcf1adefbdd1b2c89f4ac5"],
   shield: ["shield-check-fill", "16ebdabca38405206b1d36869ae74b0e9f69d34a23bc77d7cbe61dfa34bef1d7"],
+  lock: ["lock-key-fill", "0a12a30d74b447649cd0e3855b9a5131629e8c2cd499f58106c7a398d8dff0ca"],
   plug: ["plugs-connected-fill", "0310a1554853763657b1d44f771c3a0f4322a2ff3ea1f0bf7cfefbc89dfc8c60"],
   help: ["lifebuoy-fill", "f40a18283b196c3bb5a6187f071b5d15d0db25ba541dee7e3994ffb46eacabb5"],
   settings: ["gear-six-fill", "dc303bf88571d9aa8d56c30d2630303aa7aba4ca21c21010be3549d6c17666ce"],

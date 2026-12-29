@@ -62,6 +62,7 @@ test("İngilizce dosyada Türkçe harf yok", async () => {
  */
 const SAME_IN_BOTH = new Set([
   "platform.kind",
+  "security.ports_count_one",
   "connect.placeholder",
   "rail.target_placeholder",
   "topbar.rtt",

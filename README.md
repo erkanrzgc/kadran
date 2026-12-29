@@ -135,6 +135,7 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Volume backups** *(optional)* | Nightly, encrypted before anything leaves the unit. It can read every volume but has no network and no sockets. An archive restored from R2 on another machine matched the original file for file (owner, mode, checksum) |
 | **Alarms** | Heal exhausted, backup failed, proxy not reconciled, low disk. Edge-triggered and persisted, so a restart does not fire them again. `kadran alarms` and the journal |
 | **Alarm delivery** *(optional)* | Alarms, offsite failures and core-service crashes go to [Telegram or Gmail](deploy/notify/README.md). The daemon still has no network and cannot read the bot token. A real alarm arrived within 34 s; a killed daemon was reported in 69 s while the site answered 937 of 937 requests |
+| **Security checks** | Rejected SSH sign-ins, whether fail2ban really blocks, waiting updates and listening ports, for every server. [Details](#security-checks) |
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
 | **Automatic deploys** | [Watch a GitHub branch](#automatic-deploys-from-github) for new commits without a workflow or webhook. Off by default. |
@@ -713,6 +714,22 @@ kadran notify gmail root@your-server      # a Google app password, never your ac
 Kadran sends a test message first and changes nothing on the server if it fails. Only root can read
 the keys on the server; the daemon never sees them (K-185). Details:
 [deploy/notify/README.md](deploy/notify/README.md).
+
+## Security checks
+
+```bash
+kadran security bans root@your-server             # or -sudo you@your-server
+kadran security unban 203.0.113.7 root@your-server
+kadran security fail2ban root@your-server         # set it up or repair it
+kadran security updates root@your-server          # add -install to install them
+```
+
+A small unprivileged job on the server counts rejected SSH sign-ins, bans, waiting updates and listening ports about every 15 minutes. It
+writes numbers only, never addresses. The desktop's **Security** page and `kadran status` show them; what could not be read says "unknown".
+
+The commands above run over your own admin SSH login, so the Kadran service gets no new rights (K-188). `fail2ban` also installs `nftables` if
+it is missing: without it, fail2ban reports bans that block nothing. `updates -install` refuses a plan that removes packages and never reboots.
+A listening port is not always reachable: your provider's firewall may still close it.
 
 ## Continuous deployment
 

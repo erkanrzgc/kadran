@@ -21,6 +21,7 @@ import "./styles/traffic.css";
 import "./styles/applications.css";
 import "./styles/page.css";
 import "./styles/overview.css";
+import "./styles/security.css";
 import "./styles/search.css";
 import "./styles/console.css";
 

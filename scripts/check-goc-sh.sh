@@ -257,6 +257,9 @@ dene "yükseltmede dosyalar yenileniyor, kapatılmış zamanlayıcı kapalı kal
 og g3; ln -s /dev/null "$KOK/g3/etc/systemd/system/kadran-guard.timer"
 dene "maskelenmiş okuyucu olduğu gibi kalıyor" \
     "$(sgon g3) okuyucu_kur; [ \"\$(readlink \$KOK/etc/systemd/system/kadran-guard.timer)\" = /dev/null ] && [ ! -e \$KOK/lib/guard ] && [ ! -e \$KOK/systemctl.log ]"
+og g5; ln -s /dev/null "$KOK/g5/etc/systemd/system/kadran-guard.service"
+dene "yalnız servisi maskelenmiş okuyucu da olduğu gibi kalıyor" \
+    "$(sgon g5) okuyucu_kur; [ \"\$(readlink \$KOK/etc/systemd/system/kadran-guard.service)\" = /dev/null ] && [ ! -e \$KOK/lib/guard ] && [ ! -e \$KOK/systemctl.log ]"
 og g4
 dene "zamanlayıcı açılamazsa kurulum durmuyor, söyleniyor" \
     "$(sgon g4) say(){ echo \"\$*\"; }; systemctl(){ [ \"\$1\" != enable ]; }; okuyucu_kur | grep -q 'could not start'"

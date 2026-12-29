@@ -61,3 +61,24 @@ test("farklı anahtarlar birbirini beklemez", async () => {
   slow.resolve("A");
   assert.equal(await a, "A");
 });
+
+test("after: süren iş bitince yenisi koşar, boştayken hemen", async () => {
+  const flight = createSingleFlight<string>();
+  const first = deferred<string>();
+  const old = flight("a", () => first.promise);
+  const next = flight.after("a", async () => "yeni");
+  const same = flight.after("a", async () => "üçüncü");
+  first.resolve("eski");
+  assert.equal(await old, "eski");
+  assert.equal(await next, "yeni");
+  assert.equal(await same, "yeni", "bekleyenler tek yeni işi paylaşır");
+  assert.equal(await flight.after("a", async () => "boşta"), "boşta");
+});
+
+test("after: süren iş hata verse de yenisi koşar", async () => {
+  const flight = createSingleFlight<string>();
+  const old = flight("a", async () => { throw new Error("koptu"); });
+  const next = flight.after("a", async () => "yeni");
+  await assert.rejects(old, /koptu/);
+  assert.equal(await next, "yeni");
+});

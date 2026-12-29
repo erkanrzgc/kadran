@@ -28,10 +28,35 @@ func Redact(args []string) string {
 			out[at[i]] = w
 		}
 	}
+	maskUnbanAddress(rest, at, out)
 	for i, w := range out {
 		out[i] = quote(w)
 	}
 	return strings.Join(out, " ")
+}
+
+// maskUnbanAddress: yazılan adres kişisel veridir (K-180) ve satır geçmişe
+// doğrulanmadan önce düşer. `security unban`dan sonra yalnız -sudo ile
+// kullanıcı@sunucu görünür kalır; yanlış yazılmış satırda da öyle.
+func maskUnbanAddress(args []string, at []int, out []string) {
+	i := 0
+	if len(args) > 0 && args[0] == "kadran" {
+		i++
+	}
+	if i+1 >= len(args) || args[i] != "security" || args[i+1] != "unban" {
+		return
+	}
+	flags := true
+	for i += 2; i < len(args); i++ {
+		name, _, _ := strings.Cut(args[i], "=")
+		switch {
+		case flags && args[i] == "--":
+			flags = false
+		case flags && (name == "-sudo" || name == "--sudo"), strings.Contains(args[i], "@"):
+		default:
+			out[at[i]] = redacted
+		}
+	}
 }
 
 // maskWords, sır taşıyan sözcükleri gizlenmiş yeni bir dilim döner.

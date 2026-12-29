@@ -9,11 +9,15 @@
  * kayıt silinir.
  */
 
-export type SingleFlight<V> = (key: string, run: () => Promise<V>) => Promise<V>;
+export interface SingleFlight<V> {
+  (key: string, run: () => Promise<V>): Promise<V>;
+  /** Sonuç bu çağrıdan SONRA okunmuş olur: süren iş varsa bitmesini bekleyip yenisini koşar. */
+  after(key: string, run: () => Promise<V>): Promise<V>;
+}
 
 export function createSingleFlight<V>(): SingleFlight<V> {
   const running = new Map<string, Promise<V>>();
-  return (key, run) => {
+  const flight = (key: string, run: () => Promise<V>): Promise<V> => {
     const existing = running.get(key);
     if (existing) return existing;
     const job: Promise<V> = run().finally(() => {
@@ -22,4 +26,9 @@ export function createSingleFlight<V>(): SingleFlight<V> {
     running.set(key, job);
     return job;
   };
+  const after = (key: string, run: () => Promise<V>): Promise<V> => {
+    const next = () => flight(key, run);
+    return running.get(key)?.then(next, next) ?? next();
+  };
+  return Object.assign(flight, { after });
 }

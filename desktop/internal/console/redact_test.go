@@ -64,6 +64,31 @@ func TestRedactSharedCases(t *testing.T) {
 	}
 }
 
+func TestRedactSecurityUnban(t *testing.T) {
+	for _, tc := range []struct{ line, want string }{
+		{"security unban 192.0.2.1", "security unban ***"},
+		{"kadran security unban -sudo 2001:db8::1 root@host", "kadran security unban -sudo *** root@host"},
+		{"security unban -s prod -sudo 999.0.0.1", "security unban -s prod -sudo ***"},
+		{"security unban --sudo=true -s=prod fe80::1%eth0", "security unban --sudo=true -s=prod ***"},
+		{"security --s prod unban invalid --sudo", "security --s prod unban *** --sudo"},
+		{"kadran security unban -bad=value --s=prod", "kadran security unban *** --s=prod"},
+		{"security unban -- -sudo", "security unban -- ***"},
+		{"security unban -sudo -s prod", "security unban -sudo -s prod"},
+		{"security bans root@host", "security bans root@host"},
+	} {
+		args, err := ParseLine(tc.line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Redact(args); got != tc.want {
+			t.Errorf("%q: %q, beklenen %q", tc.line, got, tc.want)
+		}
+		if strings.Join(args, " ") != tc.line {
+			t.Errorf("komut değişti: %q", args)
+		}
+	}
+}
+
 func TestRedact(t *testing.T) {
 	args := []string{"app", "create", "-env", "A=1", "-env=B=2", "--env", "C=3", "--env=D", "web"}
 	want := "app create -env A=*** -env=B=*** --env C=*** --env=*** web"
@@ -178,6 +203,25 @@ func TestRedactLoginAndTotpPositionals(t *testing.T) {
 	for _, c := range cases {
 		if got := Redact(c.args); got != c.want {
 			t.Errorf("%q: got %q, want %q", c.args, got, c.want)
+		}
+	}
+}
+
+// CLI'ın reddedeceği yazımda da adres geçmişe düşmez.
+func TestRedactUnbanMisspelled(t *testing.T) {
+	for _, line := range []string{
+		"security unban -foo 192.0.2.7",
+		"security unban -foo=192.0.2.7",
+		"security unban -sudo -foo 192.0.2.7 root@server",
+		"security unban nonsense 192.0.2.7",
+		"kadran security unban -- 192.0.2.7 192.0.2.7",
+	} {
+		words, err := ParseLine(line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Redact(words); strings.Contains(got, "192.0.2.7") {
+			t.Errorf("Redact(%q) = %q", line, got)
 		}
 	}
 }

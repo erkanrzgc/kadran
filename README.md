@@ -736,10 +736,12 @@ A listening port is not always reachable: your provider's firewall may still clo
 
 `close` needs nftables. It blocks new external traffic for 90 seconds. A second SSH connection
 confirms the block and saves it for reboot. If that connection cannot be made, the block expires.
-`open` removes only Kadran’s block. Ports 22, 80, 443 and detected SSH ports are protected for
-both TCP and UDP. **Open a blocked port before moving SSH to it.** Otherwise SSH on that port
-stays blocked until you run `open` from another connection or reboot. Check `ports` for
-`blocked, but SSH uses it` or `out of sync` when saved and active rules differ.
+Use `open` to remove Kadran’s block because `kadran-ports.timer` restores saved blocks at boot
+and every 15 minutes, even if you delete the nftables table.
+Ports 22, 80, 443 and detected SSH ports are protected for both TCP and UDP. `close` also
+protects known VPN listeners and UDP ports with no visible owner. **Open a blocked port before
+moving SSH or a VPN to it.** The periodic check can lift a detected SSH block but cannot
+identify VPN processes. Check `ports` for `blocked, but SSH uses it` or `out of sync`.
 
 ## Continuous deployment
 

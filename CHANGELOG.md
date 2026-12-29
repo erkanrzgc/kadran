@@ -14,6 +14,8 @@ A Security page: who is trying to get in, whether they are blocked, and which up
 - **Port controls over admin SSH (K-189).** `kadran security ports` lists listeners and Docker
   publications. Use `close 3306/tcp` to block new external traffic and `open 3306/tcp` to remove
   that block. Closing a port requires confirmation over a second SSH connection.
+  Kadran checks for SSH sockets and VPN listeners before closing a port and restores
+  saved blocks at boot and every 15 minutes.
 - **A Security page (K-188).** For every server: rejected SSH sign-ins in the last 24 hours, whether attackers are really blocked, waiting
   updates, and listening ports. A number that could not be read says "Unknown", never zero.
 - **`kadran security bans|unban|fail2ban|updates root@server` (K-188).** See and lift blocks, set up or repair fail2ban, list and install system

@@ -14,6 +14,7 @@ SYSTEMCTL_BIN=${SYSTEMCTL_BIN:-/usr/bin/systemctl}
 DOCKER_BIN=${DOCKER_BIN:-/usr/bin/docker}
 FLOCK_BIN=${FLOCK_BIN:-flock}
 pending=$PORTS_RUN/pending
+status_dir=${PORTS_RUN}-status
 
 die() { echo "ports: $1" >&2; exit 1; }
 port_ok() { [[ $1 =~ ^[1-9][0-9]{0,4}$ && $1 -le 65535 ]]; }
@@ -36,7 +37,7 @@ table inet kadran_ports {
 NFT
 }
 
-declare -A saved=() live=() ssh=() listeners=()
+declare -A saved=() live=() ssh=() vpn=() listeners=()
 read_config() {
     local line
     [[ ! -L $PORTS_CONF ]] || die "ports.conf must not be a symlink"
@@ -55,36 +56,76 @@ protect() {
     port_ok "$1" || die "cannot identify the SSH port"
     ssh[$1]=1
 }
-protected() { [[ $1 == 22 || $1 == 80 || $1 == 443 || -n ${ssh[$1]-} ]]; }
+protected() {
+    local port=${1#* }
+    [[ $port == 22 || $port == 80 || $port == 443 || -n ${ssh[$port]-} || -n ${vpn[$1]-} ]]
+}
+
+# Standart soketler henüz yüklenmemiş olsa da sorgulanır. Özel
+# soketlerde yalnız TCP dinleyicisi olanların hizmetini okumak yeterli.
+discover_sockets() {
+    local units unit rest data line addr accept text
+    local entry='^([^(]+)[[:space:]]+\(([^)]+)\)[[:space:]]*(.*)$'
+    local -A sockets=([ssh.socket]=1 [sshd.socket]=1)
+    local -a ports triggers
+    units=$("$SYSTEMCTL_BIN" list-units --type=socket --plain --no-legend --all) ||
+        die "cannot list systemd sockets"
+    while read -r unit rest; do
+        [[ -n $unit ]] || continue
+        [[ $unit == *.socket ]] || die "cannot parse systemd socket list"
+        sockets[$unit]=1
+    done <<<"$units"
+    for unit in "${!sockets[@]}"; do
+        data=$("$SYSTEMCTL_BIN" show -p LoadState -p Listen -p Accept -p Triggers "$unit") ||
+            die "cannot inspect systemd socket"
+        [[ $data != *LoadState=not-found* ]] || continue
+        [[ $data == *LoadState=loaded* || $data == *LoadState=masked* ]] || die "unknown socket state"
+        ports=()
+        triggers=()
+        accept=no
+        while IFS= read -r line; do
+            case $line in
+                Accept=*) accept=${line#Accept=} ;;
+                Triggers=*) read -ra triggers <<<"${line#Triggers=}" ;;
+                Listen=*)
+                    rest=${line#Listen=}
+                    while [[ $rest =~ $entry ]]; do
+                        addr=${BASH_REMATCH[1]}
+                        rest=${BASH_REMATCH[3]}
+                        [[ ${BASH_REMATCH[2]} == Stream ]] || continue
+                        case $addr in /*|@*|vsock:*) continue ;; esac
+                        ports+=("${addr##*:}")
+                    done
+                    [[ -z $rest ]] || die "cannot parse systemd socket" ;;
+            esac
+        done <<<"$data"
+        if [[ $unit == ssh.socket || $unit == sshd.socket ]]; then
+            (( ${#ports[@]} )) || [[ $data == *LoadState=masked* ]] || die "missing SSH socket listener"
+        else
+            (( ${#ports[@]} )) || continue
+            if [[ $accept == yes ]]; then
+                triggers=("${unit%.socket}@.service")
+            elif (( ! ${#triggers[@]} )); then
+                triggers=("${unit%.socket}.service")
+            fi
+            text=$("$SYSTEMCTL_BIN" cat "${triggers[@]}") || die "cannot inspect socket service"
+            [[ ${text,,} == *sshd* ]] || continue
+        fi
+        for addr in "${ports[@]}"; do protect "$addr"; done
+    done
+}
 
 discover() {
-    local cfg key addr rest unit data line found=0 rows proto port name yer seen
+    local cfg key addr rest found=0 rows proto port name yer
     cfg=$("$SSHD_BIN" -T) || die "cannot read sshd configuration"
     while read -r key addr rest; do
-        case "$key" in
+        case "${key,,}" in
             port) protect "$addr"; found=1 ;;
             listenaddress) protect "${addr##*:}" ;;
         esac
     done <<<"$cfg"
     (( found )) || die "missing SSH port in sshd configuration"
-    for unit in ssh.socket sshd.socket; do
-        data=$("$SYSTEMCTL_BIN" show -p LoadState -p Listen "$unit") || die "cannot inspect SSH sockets"
-        [[ $data != *LoadState=not-found* ]] || continue
-        [[ $data == *LoadState=loaded* || $data == *LoadState=masked* ]] || die "unknown SSH socket state"
-        seen=0
-        while IFS= read -r line; do
-            [[ $line == Listen=* ]] || continue
-            rest=${line#Listen=}
-            while [[ -n $rest ]]; do
-                [[ $rest =~ ^([^[:space:]]+)[[:space:]]+\(Stream\)[[:space:]]*(.*)$ ]] || die "cannot parse SSH socket"
-                addr=${BASH_REMATCH[1]}
-                rest=${BASH_REMATCH[2]}
-                protect "${addr##*:}"
-                seen=1
-            done
-        done <<<"$data"
-        [[ $seen == 1 || $data == *LoadState=masked* ]] || die "missing SSH socket listener"
-    done
+    discover_sockets
     if [[ -n ${SSH_CONNECTION-} ]]; then
         read -r _ _ _ port rest <<<"$SSH_CONNECTION"
         protect "$port"
@@ -115,6 +156,15 @@ discover() {
         pair_ok "$proto" "$port" || die "invalid listener"
         [[ $name != docker-proxy ]] || name=Docker
         if [[ $name == sshd || $name == sshd-session ]]; then protect "$port"; fi
+        # boot kısıtlı birimde çalışır. Süreç adlarını göremediğinde
+        # bütün UDP dinleyicilerini çekirdek VPN'i sanmamak için bu
+        # denetimi yalnız list, hold ve keep sırasında yap.
+        if [[ $1 != boot ]]; then
+            case $name in
+                openvpn|tailscaled|charon|wireguard-go|zerotier-one|nebula) vpn["$proto $port"]=1 ;;
+                -) if [[ $proto == udp ]]; then vpn["$proto $port"]=1; fi ;;
+            esac
+        fi
         [[ $yer == local ]] || listener "$proto $port" "$name"
     done <<<"$rows"
 }
@@ -146,6 +196,7 @@ docker_ports() {
 # tablonun kümelerine ekleme yapma. Yalnız blocked öğelerini ayrıştır.
 snapshot() {
     local tables table pairs proto port kind
+    live=()
     exists=0
     tables=$("$NFT_BIN" list tables) || die "cannot list nftables tables"
     grep -Fxq 'table inet kadran_ports' <<<"$tables" || return 0
@@ -195,7 +246,7 @@ list_ports() {
             if [[ ${live[$key]} == timed ]]; then sync=" (waiting for confirmation)"
             elif [[ -z ${saved[$key]-} ]]; then sync=" (out of sync)"; fi
         else
-            if protected "$port"; then state=protected; fi
+            if protected "$key"; then state=protected; fi
             if [[ -n ${saved[$key]-} ]]; then sync=" (out of sync)"; fi
         fi
         printf '%s/%s %s %s%s\n' "$port" "${key% *}" "${listeners[$key]}" "$state" "$sync"
@@ -235,9 +286,15 @@ commit_file() {
     tmp=
 }
 
+check_close() {
+    protected "$*" || return 0
+    [[ -z ${vpn[$*]-} ]] || die "this port may carry a VPN connection"
+    die "this port is protected"
+}
+
 hold() {
     local id expires
-    protected "$2" && die "this port is protected"
+    check_close "$@"
     [[ ${live[$*]-} != timed ]] || die "this port is waiting for a confirmation. Try again in 90 seconds"
     [[ -z ${live[$*]-} ]] || die "this port is already blocked"
     id=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
@@ -258,7 +315,7 @@ keep() {
         [[ $id == "$1" && -z $extra && $expires =~ ^[1-9][0-9]{0,10}$ ]] &&
         pair_ok "$proto" "$port" || die "invalid port confirmation"
     key="$proto $port"
-    protected "$port" && die "this port is protected"
+    check_close "$proto" "$port"
     [[ ${live[$key]-} == timed ]] || die "temporary block not found"
     onceki=${saved[$key]-}
     saved[$key]=1
@@ -297,8 +354,14 @@ boot() {
     local key
     {
         init_table
+        for key in "${!live[@]}"; do
+            if protected "$key"; then
+                element add "$key"
+                element delete "$key"
+            fi
+        done
         for key in "${!saved[@]}"; do
-            if protected "${key#* }"; then
+            if protected "$key"; then
                 echo "ports: skipping protected port $key" >&2
             elif [[ ${live[$key]-} == timed ]]; then
                 replace_element "$key"
@@ -307,6 +370,24 @@ boot() {
             fi
         done
     } | apply
+}
+
+# Aynı kilit altında çekirdeği yeniden oku. Eksik ya da hâlâ süreli
+# bir öğeyi kalıcı engel olarak yayımlama.
+write_status() {
+    local key stamp
+    snapshot
+    stamp=$(date +%s)
+    tmp=$(mktemp "$status_dir/.status.XXXXXXXX")
+    for key in "${!saved[@]}"; do
+        if [[ ${live[$key]-} == fixed ]]; then echo "$key"; fi
+    done | sort -k1,1 -k2,2n | awk -v stamp="$stamp" '
+        NR <= 64 { ports = ports (NR > 1 ? "," : "") $1 "/" $2 }
+        END { print "v1 " stamp " blocked=" (NR ? ports : "-") (NR > 64 ? " more=1" : "") }
+    ' >"$tmp"
+    chmod 0644 "$tmp"
+    mv -fT -- "$tmp" "$status_dir/kadran-ports.status"
+    tmp=
 }
 
 main() {
@@ -320,29 +401,36 @@ main() {
     mkdir -p "$PORTS_RUN"
     exec 9>"$PORTS_RUN/lock"
     "$FLOCK_BIN" -w 10 9 || die "another port change is running"
+    if [[ $action != list ]]; then
+        # RuntimeDirectory iki dizini de 0700 açar. Yalnız durum
+        # dizinini okunabilir yap, pending ve kilit özel kalsın.
+        mkdir -p "$status_dir"
+        chmod 0755 "$status_dir"
+    fi
     trap cleanup EXIT
     trap 'exit 1' HUP INT TERM
     read_config
     if [[ ! -x $NFT_BIN ]]; then
         [[ $action == list ]] || die "install nftables first"
         echo "Warning: nftables unavailable. Kernel state unknown"
-        discover
+        discover "$action"
         list_ports
         return
     fi
     if [[ $action == hold || $action == keep ]]; then
         [[ -n ${SSH_CONNECTION-} ]] || die "cannot identify the current SSH connection"
     fi
-    if [[ $action != open ]]; then discover; fi
+    if [[ $action != open ]]; then discover "$action"; fi
     # Keşif süresince geçici öğenin süresi dolmuş olabilir.
     snapshot
     case $action in
         hold) hold "$2" "$3" ;;
         keep) keep "$2" ;;
         open) open_port "$2" "$3" ;;
-        list) list_ports ;;
+        list) list_ports; return ;;
         boot) boot ;;
     esac
+    write_status
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

@@ -79,7 +79,9 @@ var unitFiles = map[string]string{
 	"kadran-guard.service": "deploy/systemd/kadran-guard.service",
 	"kadran-guard.timer":   "deploy/systemd/kadran-guard.timer",
 	"kadran-guard.sh":      "deploy/guard/kadran-guard.sh",
+	// Port engelleri (K-189).
 	"kadran-ports.service": "deploy/systemd/kadran-ports.service",
+	"kadran-ports.timer":   "deploy/systemd/kadran-ports.timer",
 	"kadran-ports.sh":      "deploy/ports/kadran-ports.sh",
 }
 

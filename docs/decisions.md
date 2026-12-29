@@ -14100,14 +14100,31 @@ UDP için yeni bağlantı, yönlendirmede DNAT öncesi hedef port kullanılır.
 bağlantı paylaşımını kapatır ve korunan portları tekrar bulur. Önce liste aynı dizinde
 yeniden adlandırılarak yazılır, sonra tek nft işleminde ekle, sil, ekle yapılır.
 Çekirdek reddederse liste geri alınır. İki adım arasında ölürse engel süreyle kalkar,
-`ports` "out of sync" der ve kayıt sonraki açılışta uygulanır.
+`ports` "out of sync" der ve kayıt sonraki başarılı `boot` işleminde uygulanır.
 
-Yalnız loopback dinleyen portlar listelenmez; sshd ise yine korunur. Açılış birimi
-süreç adlarını okuyacak yetkiyi (CAP_SYS_PTRACE) almaz: orada SSH portları `sshd -T`
-ve socket birimlerinden bulunur, `sshd -p` ile elle açılmış bir port görülmez.
+**Sınır** — 90 saniyelik onay penceresinde dinleyici değişebilir veya yeni bir `hold`
+bekleyen kaydın yerini alabilir, uygulama sonrası keşif ve eşleşmeyen kayıt için ayrı işlem yapılmaz.
 
-Açılış birimi kayıtlı SSH portlarını ve 22, 80, 443'ü atlar. Sonradan engelli bir
-porta taşınan SSH için diğer oturumdan `open` veya yeniden başlatma gerekir.
+Yalnız loopback dinleyen portlar listelenmez, sshd ise yine korunur. `sshd -T`
+anahtarları küçük harfe çevrilir. Standart SSH soketlerine ek olarak systemd'nin
+listelediği soketler taranır. Tetiklenen hizmetin (`Accept=yes` için şablonun)
+metninde `sshd` geçen TCP soketleri korunur. Liste okunamazsa kapatma reddedilir.
+
+`list`, `hold` ve `keep` bilinen VPN süreçlerinin portlarını ve sahibi görünmeyen
+UDP dinleyicilerini korur. `boot` birimine süreç adlarını görmek için CAP_SYS_PTRACE
+verilmez. Bu yüzden VPN kuralı orada uygulanmaz ve yalnız `sshd -p` ile açılmış
+bir port gözden kaçabilir.
+
+`kadran-ports.timer` açılışta hemen ve 15 dakikada bir `boot` çalıştırmak üzere
+kurulur. Eksik tablo ve kayıtlı engeller geri gelir. 22, 80, 443 ve bulunan SSH
+portları atlanır, canlı engelleri aynı işlemde ekle ve sil ile kaldırılır.
+Kayıtları kalıcı silmenin yolu `open` komutudur. İlk kurulum zamanlayıcıyı açar,
+yükseltme kapalı zamanlayıcıyı açmaz. İki birimden biri maskeliyse ikisi de korunur.
+
+`hold`, `keep`, `open` ve `boot` sonunda nft tekrar okunur. Hem kayıtlı hem canlı
+süresiz çiftlerden en çok 64'ü adres olmadan `/run/kadran-ports-status/kadran-ports.status`
+dosyasına atomik yazılır (root, 0644). Ayrı `RuntimeDirectory` sayesinde yeniden
+adlandırma için tüm `/run` dizinine yazma izni gerekmez.
 
 **ÖLÇÜLDÜ** — Yalnız tasarımdaki deneme makinesi sonuçları (nftables 1.0.9).
 Süre dolunca IPv4 ve IPv6 erişimi döndü. 40 geçişte 722 denemenin hiçbiri geçmedi.
@@ -14123,6 +14140,14 @@ kendi SSH portu (2222) reddedildi. Yalnız ilk adımı yapılan kapatma "waiting
 confirmation" göründü. Tablo elle silinince liste "out of sync" dedi, birim kısıtlarıyla
 yeniden yükledi.
 
-**Ölçülmedi** — sudo ile giriş, UDP engeli, gerçek yeniden başlatma, ikinci bağlantı
-kurulamadığında baştan sona geri dönüş, gerçek sunucu çekirdeğinde Docker yönlendirmesi
-ve yükseltmede Caddy'nin sürekliliği.
+Claude aynı deneme makinesinde ikinci bağlantı hiç gelmediğinde UDP engelinin
+90. saniyede kalktığını, kalıcı listenin oluşmadığını ve geç onayın reddedildiğini ölçtü.
+
+Aynı makinede gerçek komutlarla (`kadran security ports|close|open`, dışarıyı ayrı bir ağ ad alanı oynuyor): kapatılan Docker portu
+IPv4 ve IPv6'dan yanıt vermeyi kesti, komut 0,8 saniye sürdü. nft tablosu silinince port açıldı ve zamanlayıcı (denemede 4 saniyeye
+indirildi) engeli geri kurdu. Elle 22 numaralı porta konan engeli sonraki `boot` kaldırdı ve atladığını yazdı. Durum dosyası kısıtlı
+birimden 0644 yazıldı, yetkisiz kullanıcı okudu, kilit dizini ona kapalı kaldı. Hiç port kapatılmamışken başlayan zamanlayıcı,
+kayıt sonradan oluşunca da tetiklendi.
+
+**Ölçülmedi** — Özel SSH soketleri ve VPN tespiti (yalnız sahte araçlarla), sudo ile giriş, gerçek yeniden başlatma, gerçek sunucu
+çekirdeğinde Docker yönlendirmesi ve yükseltmede Caddy'nin sürekliliği.

@@ -1,6 +1,6 @@
 # Port kapatma (v0.31, K-189)
 
-Güvenlik sayfası dinlenen portları gösteriyor. Bu dilim, seçilen bir portu dışarıya kapatır ve geri açar. SSH hiçbir yolla kapanmaz.
+Güvenlik sayfası dinlenen portları gösteriyor. Bu dilim, seçilen bir portu dışarıya kapatır ve geri açar. Kapatmadan önce SSH erişiminin kullandığı portlar denetlenir.
 
 ## Karar
 
@@ -50,20 +50,46 @@ Port `1..65535`, protokol `tcp|udp`; CLI ve betik ayrı ayrı doğrular. Sınıf
 
 1. **A bağlantısı** `hold <proto> <port>`: korunan portları bulur, öğeyi `timeout 90s` ile ekler, `/run/kadran-ports/pending` içine rastgele kimlik, çift ve bitiş anını yazar, kimliği döndürür.
 2. **B bağlantısı**, ayrı bir `ssh` süreci ve yeni TCP bağlantısı (`ControlMaster=no`, `ControlPath=none`): `keep <kimlik>`. Korunan portları yeniden bulur, kaydı ve öğeyi doğrular, listeyi kalıcı yazar, öğeyi tek işlemde kalıcıya çevirir. Arada ölürse engel süreyle kalkar ve `ports` "out of sync" der; çekirdek reddederse liste geri alınır.
-3. B bağlanamazsa hiçbir şey yapılmaz: çekirdek süresi dolunca engel kalkar. Ayrı zamanlayıcı yok; istemci ölse de, SSH kopsa da, systemd takılsa da aynı.
+3. B bağlanamazsa çekirdek süre dolunca engeli kaldırır. Geri alma için systemd gerekmez.
 
 `open` erişimi genişletir; tek bağlantıda biter. İki komut da kendi kilidini alır (`/run/kadran-ports/lock`, en çok 10 sn).
 
 ## Korunan portlar
 
-22, 80, 443 (tcp ve udp), `sshd -T` içindeki her `port` ve `listenaddress` portu, `ssh.socket`/`sshd.socket` `Listen` portları, dinleyen `sshd` süreçlerinin portları ve `SSH_CONNECTION`ın dördüncü alanı.
-Keşif yapılamazsa kapatma reddedilir; boş liste "korunan yok" sayılmaz. `hold`, `keep` ve açılışta yeniden hesaplanır.
+22, 80, 443 ve bulunan SSH portları TCP ve UDP için korunur. SSH kaynakları arasında
+`sshd -T` çıktısındaki `port` ve `listenaddress` (harf boyutu önemsiz), dinleyen
+`sshd` süreçleri ve `SSH_CONNECTION`ın dördüncü alanı bulunur.
+
+`ssh.socket` ve `sshd.socket` her zaman sorgulanır. Ayrıca `systemctl list-units --type=socket --plain --no-legend --all`
+çıktısındaki soketlerin `Listen`, `Accept` ve `Triggers` alanları okunur. TCP dinleyen özel
+soketin tetiklediği hizmetin (`Accept=yes` için aynı adlı `@.service` şablonunun)
+`systemctl cat` metninde `sshd` geçiyorsa TCP dinleme portları da SSH listesine girer.
+Cockpit gibi diğer hizmetler kapatılabilir. Keşif başarısız olursa kapatma reddedilir.
+
+`list`, `hold` ve `keep` ayrıca `openvpn`, `tailscaled`, `charon`, `wireguard-go`,
+`zerotier-one` ve `nebula` süreçlerinin dinlediği protokol ve port çiftlerini korur.
+Sahibi görünmeyen UDP dinleyicileri de WireGuard olabileceğinden korunur.
+Kısıtlı `boot` birimi süreç adlarını göremediği için bu VPN kuralını uygulamaz.
 
 ## Kalıcılık
 
 - `/etc/kadran/ports.conf`: satır başına `tcp 3306`. root, 0600; sembolik bağ ve bozuk satır reddedilir; geçici dosya + `rename`.
-- `kadran-ports.service`: oneshot, `RemainAfterExit`, `ConditionPathExists=/etc/kadran/ports.conf`, betiği `boot` ile çağırır. Korunan bir porta denk gelen kayıt uygulanmaz ve günlükte söylenir.
-- **Bilinen sınır:** engelli bir porta sonradan SSH taşınırsa, yeniden başlatmaya ya da `open`a kadar o porttan girilemez. `ports` bunu "blocked, but SSH uses it" diye gösterir. README söyler.
+- `kadran-ports.timer` açılışta hemen ve 15 dakikada bir `kadran-ports.service` birimini tetikler. Liste varsa oneshot birim `boot` çalıştırır. İlk timer kurulumunda `enable --now` çağrılır. Yükseltme kapalı timer'ı açmaz. Servis veya timer maskeliyse kurulum bu üç dosyayı atlar.
+- `boot` eksik tabloyu kurar, kayıtları ekler ve korunan canlı öğeleri aynı nft işleminde `add` ve `delete` ile kaldırır. Korunan kayıt dosyada kalır. Kalıcı olarak kaldırmak için `open` kullanılır.
+
+## Durum kaydı
+
+`hold`, `keep`, `open` ve `boot` sonunda kilit bırakılmadan nft yeniden okunur.
+Yalnız listede kayıtlı ve çekirdekte süresiz bulunan çiftler yazılır.
+Örnek satır `v1 1798502400 blocked=tcp/3306,udp/53`. Zaman Unix saniyesidir.
+Boşsa `blocked=-` yazılır. 64 çifti aşarsa ilk 64'ten sonra ` more=1` eklenir.
+Adres ve süreç bilgisi yoktur.
+
+`/run/kadran-ports-status/kadran-ports.status` (root, 0644) aynı dizinde geçici
+dosya ve yeniden adlandırmayla yayımlanır. Atomik değişim için üst dizine yazma
+izni gerekir. Bu yüzden `RuntimeDirectory` yalnız kilit ve durum dizinlerini açar,
+`ProtectSystem=strict` korunur. Yalnız durum dizini 0755 olur, kilit ve onay
+dizini 0700 kalır. `RuntimeDirectoryPreserve=yes` birim bitince kaydı korur.
 
 ## Listeleme
 

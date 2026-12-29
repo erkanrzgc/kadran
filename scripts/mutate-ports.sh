@@ -5,6 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 betik=deploy/ports/kadran-ports.sh
 birim=deploy/systemd/kadran-ports.service
+zaman=deploy/systemd/kadran-ports.timer
 istemci=internal/bootstrap/ports.go
 ssh=internal/bootstrap/bootstrap.go
 kur=internal/bootstrap/goc.sh
@@ -61,11 +62,32 @@ PY
 mutate "$ssh" 'ControlPath=none' 'ControlPath=default' 'ikinci bağlantı eski soketi kullanıyor'
 mutate "$istemci" 'if !holdID.MatchString(id)' 'if false && !holdID.MatchString(id)' 'geçersiz kimlik onaylanıyor'
 mutate "$birim" 'CapabilityBoundingSet=CAP_NET_ADMIN' 'CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_ADMIN' 'aşırı yetki'
+mutate "$birim" 'Type=oneshot' $'Type=oneshot\nRemainAfterExit=yes' 'ikinci onarım çalışmıyor'
+mutate "$birim" 'kadran-ports kadran-ports-status' 'kadran-ports' 'durum dizini salt okunur'
+mutate "$zaman" 'OnBootSec=0' 'OnBootSec=3min' 'açılışta engel gecikiyor'
+mutate "$zaman" 'OnUnitActiveSec=15min' 'OnUnitActiveSec=1h' 'onarım süresi uzuyor'
 mutate "$kur" 'if [ "$ilk" -eq 1 ]; then' 'if true; then' 'kapatılmış birim yeniden açılıyor'
-mutate "$betik" '$1 == 443' '$1 == 444' 'HTTPS korunmuyor'
+mutate "$kur" 'enable --now kadran-ports.timer' 'enable kadran-ports.timer' 'ilk kurulumda zamanlayıcı başlamıyor'
+mutate "$kur" 'for z in kadran-ports.service kadran-ports.timer' 'for z in kadran-ports.service' 'zamanlayıcı maskesi eziliyor'
+mutate "$kur" '[ ! -s "$f" ]; }; then' 'false; }; then' 'boş dosya maskesi eziliyor'
+mutate "$betik" '$port == 443' '$port == 444' 'HTTPS korunmuyor'
+mutate "$betik" 'case "${key,,}"' 'case "$key"' 'sshd anahtarları büyük harfte kaçıyor'
 mutate "$betik" 'protect "${addr##*:}" ;;' ': ;;' 'ListenAddress atlandı'
-mutate "$betik" 'ssh.socket sshd.socket' 'ssh.socket' 'sshd.socket atlandı'
-mutate "$betik" 'protected "$port" && die' 'false && die' 'onay sırasında SSH tekrar denetlenmiyor'
+mutate "$betik" ' [sshd.socket]=1' '' 'sshd.socket atlandı'
+mutate "$betik" 'die "cannot list systemd sockets"' 'units=' 'soket listesi okunmadan kapatılıyor'
+mutate "$betik" '== *sshd* ]] || continue' '== *sshd* ]] || true' 'Cockpit korunuyor'
+mutate "$betik" 'read -ra triggers' 'read -ra ignored' 'özel hizmet adı atlandı'
+mutate "$betik" '${unit%.socket}@.service' '${unit%.socket}.service' 'Accept=yes şablonu okunmuyor'
+mutate "$betik" 'openvpn|tailscaled' 'tailscaled' 'VPN süreci korunmuyor'
+mutate "$betik" 'if [[ $proto == udp ]]; then vpn' 'if false; then vpn' 'sahipsiz UDP korunmuyor'
+mutate "$betik" 'if [[ $1 != boot ]]; then' 'if true; then' 'kısıtlı birim sahipsiz UDP kaydını atlıyor'
+mutate "$betik" 'check_close "$proto" "$port"' ':' 'onay sırasında koruma tekrar denetlenmiyor'
+mutate "$betik" 'element delete "$key"' 'element add "$key"' 'korunan canlı engel kalıyor'
+mutate "$betik" '    write_status' '    discover "$action"; write_status' 'uygulamadan sonra tekrar keşif yapılıyor'
+mutate "$betik" $'    snapshot\n    stamp=' '    stamp=' 'durum eski tablodan yazılıyor'
+mutate "$betik" '${live[$key]-} == fixed' '-n ${live[$key]-}' 'geçici engel durum kaydına giriyor'
+mutate "$betik" 'NR <= 64' 'NR <= 65' 'durumda 64 sınırı aşılıyor'
+mutate "$betik" 'NR > 64' 'NR >= 64' 'tam 64 öğede fazlası var deniyor'
 mutate "$betik" '$id == "$1"' '-n $id' 'yanlış kimlik kabul edildi'
 mutate "$betik" '-lt $expires' '-gt 0' 'eski onay geçerli'
 mutate "$betik" '== timed ]] || die' '!= fixed ]] || die' 'kaybolan öğe kalıcı oluyor'

@@ -5,13 +5,12 @@ After=nftables.service ssh.service sshd.service ssh.socket sshd.socket
 
 [Service]
 Type=oneshot
-RemainAfterExit=yes
 ExecStart=/usr/local/lib/kadran/ports boot
 # nft ana makinenin ağ ad alanında NET_ADMIN ister. Root kendi 0600
-# listesini ve sshd anahtarlarını okur. Yalnız kilit dizini yazılabilir.
+# listesini ve sshd anahtarlarını okur. Kilit ve durum ayrı dizinlerde.
 CapabilityBoundingSet=CAP_NET_ADMIN
 AmbientCapabilities=
-RuntimeDirectory=kadran-ports
+RuntimeDirectory=kadran-ports kadran-ports-status
 RuntimeDirectoryMode=0700
 RuntimeDirectoryPreserve=yes
 ProtectSystem=strict
@@ -36,6 +35,3 @@ SystemCallErrorNumber=EPERM
 RestrictAddressFamilies=AF_NETLINK AF_UNIX AF_INET AF_INET6
 IPAddressDeny=any
 TimeoutStartSec=90s
-
-[Install]
-WantedBy=multi-user.target

@@ -525,20 +525,25 @@ okuyucu_kur() {
         say "kadran-guard.timer could not start: kadran status will not show security information"
 }
 
-# İlk kurulum yalnız sonraki açılışı hazırlar. Yükseltme dosyaları yeniler,
-# kuralları yeniden yüklemez ve operatörün kapattığı birimi açmaz.
+# Zamanlayıcı ilk kez kuruluyorsa hemen başlat. İki dosyadan biri
+# maskeliyse diğerini ve betiği de olduğu gibi bırak.
 ports_kur() {
-    local z=kadran-ports.service d="$KOK/etc/systemd/system" ilk=1
-    if [ -L "$d/$z" ] || [ -L "$KOK/run/systemd/system/$z" ]; then
-        say "skipping linked or masked $z"
-        return 0
-    fi
-    [ ! -e "$d/$z" ] || ilk=0
+    local z f d="$KOK/etc/systemd/system" ilk=1
+    for z in kadran-ports.service kadran-ports.timer; do
+        for f in "$d/$z" "$KOK/run/systemd/system/$z"; do
+            if [ -L "$f" ] || { [ -f "$f" ] && [ ! -s "$f" ]; }; then
+                say "skipping linked or masked $z"
+                return 0
+            fi
+        done
+    done
+    [ ! -e "$d/kadran-ports.timer" ] || ilk=0
     install -m 0755 -o root -g root "$STAGE/kadran-ports.sh" "$LIB_DIR/ports"
-    goc_birim_kur "$z"
+    goc_birim_kur kadran-ports.service
+    goc_birim_kur kadran-ports.timer
     systemctl daemon-reload
     if [ "$ilk" -eq 1 ]; then
-        systemctl enable "$z" || say "could not enable $z. Port blocks may not survive a reboot"
+        systemctl enable --now kadran-ports.timer || say "could not start kadran-ports.timer. Port blocks may not survive a reboot"
     fi
 }
 

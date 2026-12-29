@@ -78,12 +78,32 @@ func TestPortsSSH(t *testing.T) {
 }
 
 func TestPortsInstall(t *testing.T) {
-	if unitFiles["kadran-ports.sh"] != "deploy/ports/kadran-ports.sh" || unitFiles["kadran-ports.service"] != "deploy/systemd/kadran-ports.service" {
-		t.Fatal("port dosyaları pakette yok")
+	for name, path := range map[string]string{
+		"kadran-ports.sh":      "deploy/ports/kadran-ports.sh",
+		"kadran-ports.service": "deploy/systemd/kadran-ports.service",
+		"kadran-ports.timer":   "deploy/systemd/kadran-ports.timer",
+	} {
+		if unitFiles[name] != path {
+			t.Errorf("pakette %s bekleniyor, bulunan %q", path, unitFiles[name])
+		}
 	}
 	unit := unitOku(t, "kadran-ports.service")
-	for _, s := range []string{"Type=oneshot", "RemainAfterExit=yes", "ConditionPathExists=/etc/kadran/ports.conf", "ExecStart=/usr/local/lib/kadran/ports boot", "CapabilityBoundingSet=CAP_NET_ADMIN", "ProtectSystem=strict", "NoNewPrivileges=yes", "WantedBy=multi-user.target"} {
+	if strings.Contains(unit, "RemainAfterExit") || strings.Contains(unit, "ReadWritePaths") || strings.Contains(unit, "WantedBy=") {
+		t.Error("yalnız zamanlayıcı etkinleştirilmeli, birim ek yazma izni almadan tekrar çalışabilmeli")
+	}
+	for _, s := range []string{
+		"Type=oneshot", "ConditionPathExists=/etc/kadran/ports.conf",
+		"ExecStart=/usr/local/lib/kadran/ports boot", "CapabilityBoundingSet=CAP_NET_ADMIN",
+		"ProtectSystem=strict", "NoNewPrivileges=yes", "RuntimeDirectory=kadran-ports kadran-ports-status",
+		"RuntimeDirectoryMode=0700", "RuntimeDirectoryPreserve=yes",
+	} {
 		if !strings.Contains("\n"+unit+"\n", "\n"+s+"\n") {
+			t.Error(s)
+		}
+	}
+	timer := unitOku(t, "kadran-ports.timer")
+	for _, s := range []string{"OnBootSec=0", "OnUnitActiveSec=15min", "AccuracySec=1s", "WantedBy=timers.target"} {
+		if !strings.Contains("\n"+timer+"\n", "\n"+s+"\n") {
 			t.Error(s)
 		}
 	}

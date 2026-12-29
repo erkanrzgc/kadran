@@ -14331,3 +14331,25 @@ herkese açık DNS hizmetleridir; kayıt açmak gerekmez, sertifikayı Caddy her
 **Ölçülen:** sslip.io gerçek DNS'te çözüldü ve seçildi; ad seçimi ve durma halleri testlerde. Deneme makinesindeki gerçek Kadran'da Miniflux'un
 adresi bir sslip.io adına taşındı: `BASE_URL` yeni ada geçti, `kadran deploy` aynı commit'i 20 saniyede yeniden kurdu. **Ölçülmeyen:** bu adla gerçek
 sertifika (deneme makinesinin genel IP'si yok; sunucu adımı onay ister).
+
+## K-200 — Kendi Docker imajını yayınlama (2026-12-29)
+
+`kadran app create -image ghcr.io/ben/uygulama:1.2 uygulama` herkese açık bir imajı depo ve Dockerfile yazmadan yayınlar; masaüstü formunda "Docker
+imajı" seçimi vardır. Tasarım: `docs/specs/2026-12-29-kendi-imajin-design.md`.
+
+- **Yürütücü değişmedi.** İmaj adı alan bir çağrı `--allow-repo` listesini boşa düşürürdü. `kadran-git` iki satırlık Dockerfile'ı (`FROM ad@özet` ve
+  istenmişse `USER numara`) denetlenmiş alanlardan kendisi yazar; yürütücü onu özel depolar gibi `github.com/kadran.image/<uygulama>` kaynağı olarak
+  alır. GitHub adında nokta olamaz, gerçek bir hesapla karışmaz. Bu sahip adıyla depo uygulaması açılamaz.
+- **Her imaj sürümünün kendi kimliği var:** o Dockerfile'ın SHA-256'sının ilk 40 hanesi. Sabit bir commit kullanılsaydı ikinci sürüm birincinin
+  etiketini ezer, geri alma yanlış imajı açardı. kadrand dönen kimliği kendisi de hesaplar, uymazsa sürüm açmaz.
+- **Etiketi istemci çözer** (`internal/registry`): sunucunun ağa açılan yeni bir parçası yok. İçerik özetiyle doğrulanır; Docker Hub'da özet Hub'dan,
+  içerik kotasız aynadan (`mirror.gcr.io`) gelir.
+- **Çalışmayacak imaj sunucuya varmadan durur:** root ile başlıyorsa (`-user 1000` ile devam edilir, 0 kabul edilmez), kullanıcısı adla yazılmış ve
+  kalıcı disk istenmişse, sunucunun işlemcisini desteklemiyorsa, portunu söylemiyorsa. Kalıcı saydığı dizin diske bağlanmamışsa uyarılır.
+- **`kadran deploy` etiketi yeniden çözer** ve denetimleri yineler. `-digest sha256:…` CI içindir: tanımı okumaz, kayıt defterine gitmez.
+- **Kapsam dışı:** özel kayıt defteri (parolası yürütücüye alan eklemeyi gerektirir), otomatik dağıtım, yan servis.
+
+**Ölçülen:** 9 gerçek imaj altı kayıt defterinden okundu (Docker Hub, ghcr.io, gcr.io, mcr.microsoft.com, registry.gitlab.com, lscr.io). Deneme
+makinesindeki gerçek Kadran'da nginx 1.27 kuruldu, 1.28'e geçildi, geri alınca 1.27.5 çalıştı, `-digest` ile yeniden 1.28 açıldı; root imaj, adlı
+kullanıcı + disk, olmayan imaj ve commit istekleri durdu; `-user 1000` ile kurulan imaj bütün yetkileri düşürülmüş çalıştı. Masaüstü akışı pencere
+testinde. **Ölçülmeyen:** arm64 sunucu, `--allow-repo` listeli sunucuda imaj, eski sunucuya karşı gerçek deneme (sahte sunucuyla sınandı).

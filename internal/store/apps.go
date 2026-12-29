@@ -94,6 +94,11 @@ type App struct {
 	StartSeconds uint32
 	StopFirst    bool
 
+	// Image, hazır bir imajdan kurulan uygulamanın imajı; git alanları o zaman
+	// sunucunun yazdığı yer tutuculardır (K-200).
+	Image     string
+	ImageUser string
+
 	ContainerPort uint32
 	Replicas      uint32
 	HealthPath    string
@@ -181,8 +186,9 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			container_port, replicas, health_path, domain,
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
-			www, redirects_json, gate, start_seconds, stop_first, parts_json
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?)`
+			www, redirects_json, gate, start_seconds, stop_first, parts_json,
+			image, image_user
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -191,6 +197,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
+		app.Image, app.ImageUser,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -279,7 +286,8 @@ const appSelect = `
 	       container_port, replicas, health_path, domain,
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
-	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json
+	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json,
+	       image, image_user
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -299,6 +307,7 @@ func scanApp(sc scanner) (App, error) {
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
 		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
+		&app.Image, &app.ImageUser,
 	)
 	if err != nil {
 		return App{}, err

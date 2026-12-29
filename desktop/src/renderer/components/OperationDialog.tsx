@@ -6,7 +6,7 @@ import { LineIcon } from "./LineIcon.tsx";
 
 export type AppAction = "deploy" | "rollback" | "delete";
 
-export function OperationDialog({ action, appId, branch, pending, error, onConfirm, onClose }: { action: AppAction; appId: string; branch: string; pending: boolean; error: string | null; onConfirm: (ref: string, confirmation: string) => void; onClose: () => void }) {
+export function OperationDialog({ action, appId, branch, image, pending, error, onConfirm, onClose }: { action: AppAction; appId: string; branch: string; /** Hazır imajın adı: dal sorulmaz. */ image?: string; pending: boolean; error: string | null; onConfirm: (ref: string, confirmation: string) => void; onClose: () => void }) {
   const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const confirmationInput = useRef<HTMLInputElement>(null);
@@ -21,17 +21,17 @@ export function OperationDialog({ action, appId, branch, pending, error, onConfi
   }, []);
   return (
     <dialog ref={dialog} className="operation-dialog" aria-labelledby="operation-title" onCancel={(event) => { event.preventDefault(); if (!pending) onClose(); }} data-testid="operation-dialog">
-      <form onSubmit={(event) => { event.preventDefault(); if (!pending && confirmationMatches(appId, confirmation) && (action !== "deploy" || ref.trim())) onConfirm(ref.trim(), confirmation); }}>
+      <form onSubmit={(event) => { event.preventDefault(); if (!pending && confirmationMatches(appId, confirmation) && (action !== "deploy" || image || ref.trim())) onConfirm(image ? "" : ref.trim(), confirmation); }}>
         <p className="eyebrow">{t("operation.review")}</p>
         <h2 id="operation-title" className="title">{t(`operation.${action}_title`, { app: appId })}</h2>
         <p className="meta">{t(`operation.${action}_body`)}</p>
-        {action === "deploy" ? <label className="form-field">{t("operation.ref")}<input className="field mono" value={ref} disabled={pending} onChange={(event) => setRef(event.target.value)} data-testid="deploy-ref" /></label> : null}
+        {action === "deploy" && image ? <p className="meta">{t("operation.deploy_image")} <span className="mono" data-testid="deploy-image">{image}</span></p> : action === "deploy" ? <label className="form-field">{t("operation.ref")}<input className="field mono" value={ref} disabled={pending} onChange={(event) => setRef(event.target.value)} data-testid="deploy-ref" /></label> : null}
         <label className="form-field">{t("operation.confirm_name", { app: appId })}<input ref={confirmationInput} className="field mono" autoComplete="off" value={confirmation} disabled={pending} onChange={(event) => setConfirmation(event.target.value)} data-testid="operation-confirmation" /></label>
         {error ? <p className="operation-message is-bad" role="alert" data-testid="operation-error">{error}</p> : null}
         <p className="meta" role="status">{pending ? t("operation.running") : t("operation.review_hint")}</p>
         <div className="form-actions">
           <button className="btn btn-ghost" type="button" disabled={pending} onClick={onClose} data-testid="operation-cancel">{t("action.cancel")}</button>
-          <button className={action === "delete" ? "btn btn-danger" : "btn btn-primary"} type="submit" disabled={pending || !confirmationMatches(appId, confirmation) || (action === "deploy" && !ref.trim())} data-testid="operation-submit"><LineIcon name={action === "delete" ? "trash" : action} />{pending ? t("operation.running") : t(`action.${action}`)}</button>
+          <button className={action === "delete" ? "btn btn-danger" : "btn btn-primary"} type="submit" disabled={pending || !confirmationMatches(appId, confirmation) || (action === "deploy" && !image && !ref.trim())} data-testid="operation-submit"><LineIcon name={action === "delete" ? "trash" : action} />{pending ? t("operation.running") : t(`action.${action}`)}</button>
         </div>
       </form>
     </dialog>

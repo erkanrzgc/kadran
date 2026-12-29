@@ -356,8 +356,13 @@ rl.on("line", (line) => {
       return;
     case "apps.create":
       if (apps.has(params.spec.app_id)) { reply(rpcFail("call", "application already exists")); return; }
+      if (params.spec.image) {
+        // Sunucunun yaptığı (K-200): root imaj numara ister, port imajdan okunur, depo alanlarını sunucu doldurur.
+        if (params.spec.image.includes("rootful") && !params.spec.image_user) { reply(rpcFail("call", "this image runs as root, and Kadran gives containers no root rights")); return; }
+        Object.assign(params.spec, { git_host: "github.com", git_owner: "kadran.image", git_repo: params.spec.app_id, git_branch: "image", container_port: params.spec.container_port || 8080 });
+      }
       apps.set(params.spec.app_id, { ...app(params.spec), release_count: 0 });
-      reply({ result: { app: publicApp(apps.get(params.spec.app_id)) } });
+      reply({ result: { app: publicApp(apps.get(params.spec.app_id)), ...(params.spec.image ? { volume_detail: "The image keeps data in /data, and it is lost on every deploy without a persistent disk." } : {}) } });
       return;
     case "apps.update": {
       const current = apps.get(params.app_id);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { confirmationMatches, createRequestScope, deletePath, draftToSpec, editableUpdate, newAppDraft, specToDraft, validateAppDraft } from "../src/renderer/lib/management.ts";
+import { confirmationMatches, createRequestScope, deletePath, draftToSpec, editableUpdate, newAppDraft, releaseVersion, specToDraft, validateAppDraft, withSource } from "../src/renderer/lib/management.ts";
 
 function validDraft() {
   return { ...newAppDraft(), appId: "hello", gitOwner: "team", gitRepo: "site" };
@@ -20,6 +20,42 @@ test("create form requires a valid identity, source and bounded resources", () =
   assert.equal(validateAppDraft({ ...validDraft(), replicas: "65" }), "form.invalid_replicas");
   assert.equal(validateAppDraft({ ...validDraft(), containerPort: "65536" }), "form.invalid_port");
   assert.equal(validateAppDraft({ ...validDraft(), dockerfilePath: "../Dockerfile" }), "form.invalid_dockerfile");
+});
+
+test("an application can come from a ready-made image", () => {
+  const draft = { ...withSource(newAppDraft(), "image"), appId: "web", image: " ghcr.io/ben/web:1 " };
+  assert.equal(draft.containerPort, "");
+  assert.equal(draft.healthPath, "/");
+  assert.equal(validateAppDraft(draft), null);
+  const spec = draftToSpec(draft);
+  assert.equal(spec.image, "ghcr.io/ben/web:1");
+  assert.equal(spec.container_port, 0); // 0: imajın kendi portu
+  assert.deepEqual([spec.git_host, spec.git_owner, spec.git_repo, spec.git_branch, spec.dockerfile_path], ["", "", "", "", ""]);
+  for (const image of ["", "a b", "https://ghcr.io/ben/web"]) assert.equal(validateAppDraft({ ...draft, image }), "form.invalid_image", image);
+  for (const imageUser of ["0", "0:1000", "node", "-1"]) assert.equal(validateAppDraft({ ...draft, imageUser }), "form.invalid_image_user", imageUser);
+  assert.equal(validateAppDraft({ ...draft, imageUser: "1000:1000" }), null);
+  assert.equal(validateAppDraft({ ...draft, containerPort: "0" }), "form.invalid_port");
+  assert.equal(validateAppDraft({ ...withSource(draft, "repository"), gitOwner: "a", gitRepo: "b", containerPort: "" }), "form.invalid_port");
+});
+
+test("switching the source keeps what the user typed", () => {
+  const typed = { ...newAppDraft(), containerPort: "8080" };
+  assert.equal(withSource(typed, "image").containerPort, "8080");
+  assert.deepEqual(withSource(withSource(newAppDraft(), "image"), "repository"), newAppDraft());
+});
+
+test("editing an image application sends only the image fields that changed", () => {
+  const original = { ...draftToSpec({ ...withSource(newAppDraft(), "image"), appId: "web", image: "ghcr.io/ben/web:1" }), git_host: "github.com", git_owner: "kadran.image", git_repo: "web", git_branch: "image", container_port: 80 };
+  const draft = specToDraft(original);
+  assert.equal(draft.source, "image");
+  assert.equal(editableUpdate(draft, original), null);
+  assert.deepEqual(editableUpdate({ ...draft, image: "ghcr.io/ben/web:2", imageUser: "1000" }, original), { image: "ghcr.io/ben/web:2", image_user: "1000" });
+});
+
+test("a release is named by its commit or by its image digest", () => {
+  assert.equal(releaseVersion({ commit_sha: "a".repeat(40) }), "a".repeat(40));
+  assert.equal(releaseVersion({ commit_sha: "a".repeat(40), image: "" }), "a".repeat(40));
+  assert.equal(releaseVersion({ commit_sha: "a".repeat(40), image: "ghcr.io/ben/web:1@sha256:" + "b".repeat(64) }), "b".repeat(64));
 });
 
 test("editing leaves valid immutable source and exact non-MiB resource limits untouched", () => {

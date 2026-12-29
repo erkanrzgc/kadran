@@ -86,11 +86,12 @@ func run() error {
 	}
 	unsetActivationEnv()
 
-	svc, err := github.New(github.Config{ClientID: *clientID, AppSlug: *appSlug, StateFile: *stateFile})
+	gh, err := github.New(github.Config{ClientID: *clientID, AppSlug: *appSlug, StateFile: *stateFile})
 	if err != nil {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
-	defer svc.Close()
+	defer gh.Close()
+	svc := broker{Service: gh, imageStore: newImageStore()}
 
 	admin, err := newAdminServer(svc, adminUID)
 	if err != nil {

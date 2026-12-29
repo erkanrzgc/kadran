@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -123,6 +124,17 @@ func (c *Client) RepositoryID(ctx context.Context, owner, repo string) (int64, e
 		return 0, status.Error(codes.Internal, "invalid GitHub repository ID")
 	}
 	return resp.GetRepositoryId(), nil
+}
+
+// StageImage, imajdan kurulan uygulamanin kaynagini hazirlatir (K-200).
+func (c *Client) StageImage(ctx context.Context, src imageref.Source) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, shortTimeout)
+	defer cancel()
+	resp, err := c.rpc.StageImage(ctx, &kadranv1.StageImageRequest{Name: src.Name, Digest: src.Digest, User: src.User})
+	if err != nil {
+		return "", mapError(err)
+	}
+	return resp.GetCommitSha(), nil
 }
 
 // mapError, kadran-git hatasini kadrand'in KENDI sabit metniyle eslar.

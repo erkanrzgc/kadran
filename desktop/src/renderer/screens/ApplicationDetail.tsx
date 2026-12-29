@@ -4,7 +4,7 @@ import { bridge } from "../bridge.ts";
 import { AppIcon, PlaceLabel } from "../components/AppIcon.tsx";
 import { AppTraffic } from "../components/AppTraffic.tsx";
 import { AutoDeployPanel } from "../components/AutoDeploy.tsx";
-import { BrandTile } from "../components/BrandTile.tsx";
+import { BrandTile, SourceTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { OperationDialog } from "../components/OperationDialog.tsx";
 import { ReleaseState } from "../components/ReleaseState.tsx";
@@ -13,7 +13,7 @@ import { operations } from "../hooks/useApplications.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useResources } from "../hooks/useResources.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { operationBasis, type Link, type Release, type Row, type SiteResult } from "../lib/applications.ts";
+import { fromImage, operationBasis, type Link, type Release, type Row, type SiteResult } from "../lib/applications.ts";
 import { formatTime, humanBytes, percentNumber, relativeTime } from "../lib/format.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { AppLogs } from "./AppsScreen.tsx";
@@ -107,7 +107,7 @@ function Actions({ row, busy, onLogin, onSettings, onPlatform }: Props) {
     {failedAddress === row.domain && <p role="alert" className="is-bad" data-testid="sites-open-failed">{t("vc.openError")}</p>}
     {changed && <p role="status" className="meta" data-testid="sites-changed">{t("sites.changed")}</p>}
     {busy && <p role="status" className="meta">{t("operation.running")}</p>}
-    {asking && !stale && row.app && <OperationDialog action={asking.action} appId={row.name} branch={row.app.branch}
+    {asking && !stale && row.app && <OperationDialog action={asking.action} appId={row.name} branch={row.app.branch} {...(fromImage(row.app) ? { image: row.app.repository } : {})}
       pending={busy} error={null} onClose={() => setAsking(null)}
       onConfirm={(ref, confirmation) => { setAsking(null); run(row, asking.action, ref, confirmation); }} />}
     {logs && !blocked && <AppLogs key={row.live?.time} target={row.profile!.target} appId={row.name} />}
@@ -178,11 +178,11 @@ export function ApplicationDetail(props: Props) {
     <div className="mono sites-address">{row.domain || t(row.state === "failed" ? "sites.failed" : "sites.noDomain")}</div>
     <Actions {...props} />
     <Versions row={row} now={now} />
-    {fresh && row.profile && data?.app && <AutoDeployPanel app={data.app} pending={props.busy}
+    {fresh && row.profile && data?.app && !data.app.spec.image && <AutoDeployPanel app={data.app} pending={props.busy}
       prepare={line => props.prepare(row.label, line)} />}
     {row.app && <>
-      <div className="sites-source"><BrandTile icon="github" color="#24292f" size="sm" />
-        <strong>{row.app.repository}</strong><span className="mono">{row.app.branch}</span></div>
+      <div className="sites-source"><SourceTile image={fromImage(row.app)} size="sm" />
+        <strong>{row.app.repository}</strong>{fromImage(row.app) ? null : <span className="mono">{row.app.branch}</span>}</div>
       <dl className="sites-resources">
         <div><dt>{t("form.replicas")}</dt><dd>{row.app.replicas}</dd></div>
         {fresh && <Resources row={row} />}

@@ -89,6 +89,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if err := validateSource(spec); err != nil {
 		return err
 	}
+	if err := validateImage(spec); err != nil {
+		return err
+	}
 	if err := validateDockerfilePath(spec.GetDockerfilePath()); err != nil {
 		return err
 	}

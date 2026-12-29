@@ -32,3 +32,8 @@ export function BrandTile({ icon, color, ink, size = "md" }: Props) {
     </span>
   );
 }
+
+/** Uygulamanın geldiği yer: Docker imajı ya da GitHub deposu. */
+export function SourceTile({ image, size }: { image: boolean; size: "xs" | "sm" }) {
+  return image ? <BrandTile icon="docker" color="#1d63ed" ink="#fff" size={size} /> : <BrandTile icon="github" color="#24292f" size={size} />;
+}

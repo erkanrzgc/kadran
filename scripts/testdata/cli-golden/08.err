@@ -15,6 +15,8 @@ Usage of app create:
     	Set KEY=VALUE (repeatable). In the CLI, KEY alone reads the process environment. Unset is an error, empty is allowed. Sealed at rest, but the running container gets a plain variable visible in docker inspect.
   -health-path string
     	health check path (default "/")
+  -image string
+    	run a ready-made public Docker image instead of a repository (e.g. ghcr.io/user/app:1.2)
   -json
     	machine-readable JSON output
   -memory string
@@ -26,7 +28,7 @@ Usage of app create:
   -parts string
     	path to an AppParts JSON file with an items array
   -port uint
-    	port the app listens on inside the container (default 8080)
+    	port the app listens on inside the container; with -image the image's own port is used if it names one (default 8080)
   -protect
     	ask visitors for a password that Kadran generates
   -redirect value
@@ -43,6 +45,8 @@ Usage of app create:
     	stop the old release before starting the new one
   -timeout duration
     	overall time limit (default 30s)
+  -user string
+    	with -image: the user number to run as, e.g. 1000 (needed for images that start as root)
   -volume value
     	persistent volume NAME:/mount/point[:ro] (repeatable)
   -s name

@@ -25,6 +25,10 @@ func (s *Server) CreateApp(
 	tgt := appTarget(spec.GetAppId())
 	params := appAuditParams(spec)
 
+	spec, err := withImageSource(spec)
+	if err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
 	if err := validateAppSpec(spec); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
@@ -128,6 +132,8 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		Parts:          partsFromProto(spec.GetParts()),
 		StartSeconds:   spec.GetStartSeconds(),
 		StopFirst:      spec.GetStopFirst(),
+		Image:          spec.GetImage(),
+		ImageUser:      spec.GetImageUser(),
 		GitHost:        spec.GetGitHost(),
 		GitOwner:       spec.GetGitOwner(),
 		GitRepo:        spec.GetGitRepo(),
@@ -157,6 +163,8 @@ func appToProto(a store.App) *kadranv1.App {
 			Parts:          partsToProto(a.Parts),
 			StartSeconds:   proto.Uint32(a.StartSeconds),
 			StopFirst:      proto.Bool(a.StopFirst),
+			Image:          a.Image,
+			ImageUser:      a.ImageUser,
 			GitHost:        a.GitHost,
 			GitOwner:       a.GitOwner,
 			GitRepo:        a.GitRepo,
@@ -209,6 +217,7 @@ func releaseToProto(r store.Release) *kadranv1.Release {
 		ImageId:   r.ImageID,
 		StartedAt: timestamppb.New(r.StartedAt),
 		Detail:    r.Detail,
+		Image:     r.Image,
 	}
 	// Bitmemiş sürümde alan HİÇ doldurulmaz. timestamppb.New(zero) 1970'i
 	// üretirdi ve arayüzde "1 Ocak 1970'te bitti" diye görünürdü.
@@ -245,6 +254,9 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	}
 	if spec.GetGate() != "" {
 		params["protection"] = "on"
+	}
+	if spec.GetImage() != "" {
+		params["image"], params["image_user"] = spec.GetImage(), spec.GetImageUser()
 	}
 	for k := range spec.GetBuildArgs() {
 		params["build_arg."+k] = "[REDACTED]"

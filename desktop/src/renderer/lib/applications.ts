@@ -20,6 +20,8 @@ interface SavedApp {
   releaseCount: number;
   last?: Release;
 }
+/** Uygulama hazır bir imajdan mı kurulu (K-200)? İmajın tam adında hep "/" vardır, depo adında hiç. */
+export const fromImage = (app?: { repository: string }) => !!app?.repository.includes("/");
 export interface OverviewApp extends SavedApp {
   state: "live" | "never" | "unknown" | "inactive" | "outside_history" | "failed";
   live?: Release;

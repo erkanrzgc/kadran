@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/erkanrzgc/kadran/internal/catalog/address"
+	"github.com/erkanrzgc/kadran/internal/imageapp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -21,6 +22,8 @@ type appUpdateFlags struct {
 	branch   string
 	health   string
 	replicas uint
+	image    string
+	user     string
 
 	// env BİRLEŞTİRİLİR, envRemove siler. Yukarıdaki dört alandan farklı
 	// olarak bunların "açıkça boş verildi" hâli yok: proto3 harita
@@ -107,15 +110,25 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	case *o.noProtect:
 		req.Gate = proto.String("")
 	}
+	if set["image"] {
+		req.Image = &v.image
+	}
+	if set["user"] {
+		req.ImageUser = &v.user
+	}
 	if isEmptyUpdate(req) {
 		return c.usageError("nothing to change — " +
-			"use -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -health-path, -replicas, -env, " +
+			"use -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
 			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
 			"-protect or -no-protect")
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
+
+	if err := imageapp.PrepareUpdate(ctx, c.images(), req); err != nil {
+		return c.failUpdate(err)
+	}
 
 	// Yalnızca yeni bir alan adı verildiğinde; `-domain=""` vekilden
 	// çıkarır, denetlenecek ad yok (K-128).
@@ -167,6 +180,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 
 	s := resp.GetApp().GetSpec()
+	if err := imageapp.Applied(req, s); err != nil {
+		return c.failUpdate(err)
+	}
 	if req.Gate != nil && !serverKnowsGate(s) {
 		return c.failUpdate(errors.New(gateUnsupported))
 	}
@@ -190,6 +206,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if known {
 		fmt.Fprint(c.stdout, redirectsLine(s))
+	}
+	if req.Image != nil || req.ImageUser != nil {
+		fmt.Fprintf(c.stdout, "  Source  : %s (used by the next deploy)\n", sourceLine(s))
 	}
 	if req.GitBranch != nil {
 		fmt.Fprintf(c.stdout, "  Branch  : %s (used by the next deploy)\n", s.GetGitBranch())
@@ -303,6 +322,8 @@ func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	fs.StringVar(&v.domain, "domain", "",
 		"domain to serve the app on; an empty value (-domain=\"\") REMOVES the app from the proxy")
 	fs.StringVar(&v.branch, "branch", "", "default branch")
+	fs.StringVar(&v.image, "image", "", "for apps that run a ready-made image: the new image (used by the next deploy)")
+	fs.StringVar(&v.user, "user", "", "for apps that run a ready-made image: the user number to run as; an empty value uses the image's own user")
 	fs.StringVar(&v.health, "health-path", "",
 		"health check path; an empty value DISABLES the check")
 	fs.UintVar(&v.replicas, "replicas", 0, "number of replicas")
@@ -435,7 +456,8 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		len(req.GetEnv()) == 0 && len(req.GetEnvRemove()) == 0 &&
 		len(req.GetVolumes()) == 0 && len(req.GetVolumeRemove()) == 0 &&
 		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
-		req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil
+		req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil &&
+		req.Image == nil && req.ImageUser == nil
 }
 
 // orNone, boş değeri görünür kılar.

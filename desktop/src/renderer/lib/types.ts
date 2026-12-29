@@ -95,17 +95,20 @@ export interface AppSpec {
   dockerfile_path: string; build_args: Record<string, string>; container_port: number;
   replicas: number; health_path: string; domain: string; limits: ResourceLimits;
   env: Record<string, string>; volumes: AppVolume[];
+  /** Hazır imaj (K-200); boşsa uygulama depodan derlenir. */
+  image?: string; image_user?: string;
 }
 export interface AppUpdate {
   domain?: string; git_branch?: string; health_path?: string; replicas?: number;
   env?: Record<string, string>; env_remove?: string[]; volumes?: AppVolume[]; volume_remove?: string[];
+  image?: string; image_user?: string;
 }
 export interface AutoDeploy {
   enabled: boolean; paused: boolean; branch: string; seen_sha: string; checked_at: string | null;
   attempt_sha: string; release_id: string; outcome: string; detail: string; attempted_at: string | null; check_error: string;
 }
 export interface ManagedApp { spec: AppSpec; created_at: string | null; updated_at: string | null; release_count: number; auto_deploy?: AutoDeploy | null }
-export interface AppRelease { release_id: string; app_id: string; commit_sha: string; status: string; image_id: string; started_at: string | null; finished_at: string | null; detail: string }
+export interface AppRelease { release_id: string; app_id: string; commit_sha: string; status: string; image_id: string; started_at: string | null; finished_at: string | null; detail: string; image?: string }
 export interface AppsListPayload { apps: ManagedApp[] }
 export interface AppGetPayload { app: ManagedApp; releases: AppRelease[]; active_release_id?: string }
 export interface AppWritePayload { app: ManagedApp; proxy_detail?: string; env_detail?: string; volume_detail?: string }

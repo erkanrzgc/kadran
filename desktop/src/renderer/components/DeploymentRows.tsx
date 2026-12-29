@@ -1,8 +1,9 @@
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { formatTime, humanDuration, relativeTime } from "../lib/format.ts";
+import { fromImage } from "../lib/applications.ts";
 import type { Deployment } from "../lib/overview.ts";
 import { AppIcon } from "../components/AppIcon.tsx";
-import { BrandTile } from "./BrandTile.tsx";
+import { SourceTile } from "./BrandTile.tsx";
 import { ReleaseState } from "./ReleaseState.tsx";
 
 interface Props {
@@ -22,7 +23,7 @@ export function DeploymentRows({ items, now, onOpen }: Props) {
           <AppIcon row={row} size="sm" />
           <span className="dep-app"><strong>{row.name}</strong><span>{row.label}</span></span>
           <span className="dep-commit" title={release.commit || undefined}>
-            {release.commit ? <><BrandTile icon="github" color="#24292f" size="xs" /><span className={row.platform ? undefined : "mono"} dir="auto">{release.commit}</span></> : null}
+            {release.commit ? <><SourceTile image={fromImage(row.app)} size="xs" /><span className={row.platform ? undefined : "mono"} dir="auto">{release.commit}</span></> : null}
           </span>
           <ReleaseState state={release.state} />
           <span className="dep-time">

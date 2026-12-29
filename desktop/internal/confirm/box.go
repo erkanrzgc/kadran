@@ -214,16 +214,24 @@ func ConsoleEffect(language Language, key string) (string, bool) {
 type textFunc = func(key string, p params) string
 
 func createLines(t textFunc, names func([]string) string, s *jsonv.Object) []string {
-	lines := []string{
-		t("line.source", params{"host": safe(get(s, "git_host")), "owner": safe(get(s, "git_owner")), "repo": safe(get(s, "git_repo"))}),
-		t("line.branch", params{"branch": safe(get(s, "git_branch"))}),
+	var lines []string
+	if truthy(get(s, "image")) {
+		lines = append(lines, imageLines(t, s)...)
+	} else {
+		lines = append(lines,
+			t("line.source", params{"host": safe(get(s, "git_host")), "owner": safe(get(s, "git_owner")), "repo": safe(get(s, "git_repo"))}),
+			t("line.branch", params{"branch": safe(get(s, "git_branch"))}))
 	}
 	if truthy(get(s, "domain")) {
 		lines = append(lines, t("line.domain", params{"domain": safe(get(s, "domain"))}))
 	} else {
 		lines = append(lines, t("line.no_domain", nil))
 	}
-	lines = append(lines, t("line.port", params{"port": count(get(s, "container_port"))}))
+	if truthy(get(s, "image")) && !truthy(get(s, "container_port")) {
+		lines = append(lines, t("line.port_image", nil))
+	} else {
+		lines = append(lines, t("line.port", params{"port": count(get(s, "container_port"))}))
+	}
 	// Kopya sayısı ve sınırlar kaynak tüketimini belirler: 64 kopya ya da
 	// dev bir bellek sınırı kutuda görünmeden onaylanmasın.
 	lines = append(lines, t("line.replicas", params{"count": count(get(s, "replicas"))}))
@@ -247,6 +255,20 @@ func createLines(t textFunc, names func([]string) string, s *jsonv.Object) []str
 	return lines
 }
 
+// imageLines, hazır imajın adı ve çalıştıran kullanıcı (K-200).
+func imageLines(t textFunc, o *jsonv.Object) []string {
+	var lines []string
+	if truthy(get(o, "image")) {
+		lines = append(lines, t("line.image", params{"image": safe(get(o, "image"))}))
+	}
+	if truthy(get(o, "image_user")) {
+		lines = append(lines, t("line.image_user", params{"user": safe(get(o, "image_user"))}))
+	} else if o != nil && o.Has("image_user") {
+		lines = append(lines, t("line.image_user_own", nil))
+	}
+	return lines
+}
+
 func updateLines(t textFunc, names func([]string) string, u *jsonv.Object) []string {
 	var lines []string
 	has := func(key string) bool { return u != nil && u.Has(key) }
@@ -257,6 +279,7 @@ func updateLines(t textFunc, names func([]string) string, u *jsonv.Object) []str
 			lines = append(lines, t("line.no_domain", nil))
 		}
 	}
+	lines = append(lines, imageLines(t, u)...)
 	if has("git_branch") {
 		lines = append(lines, t("line.branch", params{"branch": safe(get(u, "git_branch"))}))
 	}

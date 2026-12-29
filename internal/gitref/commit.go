@@ -68,6 +68,9 @@ func ResolveCommit(
 		return "", fmt.Errorf("could not get the app definition: %w", err)
 	}
 	spec := resp.GetApp().GetSpec()
+	if spec.GetImage() != "" {
+		return "", &ImageAppError{Spec: spec}
+	}
 
 	if branch == "" {
 		if recipe, ok := catalog.FromSource(spec.GetGitHost(), spec.GetGitOwner(), spec.GetGitRepo(), spec.GetGitBranch(), spec.GetDockerfilePath()); ok {
@@ -93,6 +96,14 @@ func ResolveCommit(
 		return resolveViaServer(ctx, rpc, appID, branch, err, progress)
 	}
 	return sha, nil
+}
+
+// ImageAppError, uygulamanın hazır bir imajdan kurulduğunu söyler (K-200):
+// commit'i yoktur, çağıran imajın özetini çözmelidir.
+type ImageAppError struct{ Spec *kadranv1.AppSpec }
+
+func (e *ImageAppError) Error() string {
+	return e.Spec.GetAppId() + " runs the ready-made image " + e.Spec.GetImage() + " and has no commit to resolve"
 }
 
 // storeCommit, mağaza uygulamasının yeniden dağıtımı (K-199): çalışan sürümün

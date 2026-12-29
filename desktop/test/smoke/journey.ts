@@ -13,7 +13,7 @@
 
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
-import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
+import { click, dismissToasts, evaluate, expect, fill, id, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
 import { applicationsJourney } from "./applications-journey.ts";
 import { recordClicks, unclicked } from "./button-inventory.ts";
@@ -365,6 +365,39 @@ async function fleetJourney(win: Page): Promise<void> {
  * bağlı (ALL uyarısı, özel rozeti) -> kesme onayı yazılmadan düğme kapalı ->
  * kesildi. Sahte sunucu durumları sırayla verir: bağlı değil, bekliyor, bağlı.
  */
+/** Hazır imajdan uygulama (K-200): kaynak seçimi, root imajın durması, dal yerine imaj adı. */
+async function imageJourney(win: Page): Promise<void> {
+  await click(win, id("app-new"));
+  await click(win, id("app-source-image"));
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("app-gitRepo"))})`)), "repository fields stay for an image");
+  await fill(win, id("app-appId"), "site");
+  await click(win, id("app-save"));
+  await waitFor(win, q(id("form-validation")), "an image name is required");
+  await fill(win, id("app-image"), "ghcr.io/team/rootful:1");
+  await noHorizontalOverflow(win, "image form at 760x520");
+  await click(win, id("app-save"));
+  await waitFor(win, `${q(id("form-error"))}?.textContent.includes("runs as root")`, "a root image is explained");
+  await fill(win, id("app-imageUser"), "1000");
+  await screenshot(win, "image-form-760x520");
+  await click(win, id("app-save"));
+  await waitFor(win, `${q(id("operation-result"))}?.textContent.includes("/data")`, "folders without a disk are named");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("auto-deploy"))})`)), "auto-deploy is offered for an image");
+  await noHorizontalOverflow(win, "image application at 760x520");
+  await click(win, id("app-deploy"));
+  await waitFor(win, `${q(id("deploy-image"))}?.textContent === "ghcr.io/team/rootful:1"`, "the deploy dialog names the image");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("deploy-ref"))})`)), "the deploy dialog asks for a branch");
+  await click(win, id("operation-cancel"));
+  await click(win, id("app-tab-configuration"));
+  expect((await text(win, id("app-image-note"))).includes("next deployment"), "when a new image applies is not said");
+  await click(win, id("apps-back"));
+  await waitFor(win, `${q(id("app-card-site"))}?.textContent.includes("ghcr.io/team/rootful:1")`, "the card names the image");
+  await click(win, id("app-new"));
+  await click(win, id("app-source-image"));
+  await click(win, id("app-source-repository"));
+  await waitFor(win, q(id("app-gitRepo")), "back to a repository");
+  await click(win, id("app-form-cancel"));
+}
+
 async function githubJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-github"]');
   await waitFor(win, q('[data-testid="github-not_connected"]'), "GitHub not connected");
@@ -556,6 +589,8 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application list after deletion");
   await waitFor(win, `${q('[data-testid="app-deleted"]')}?.textContent.includes("demo")`, "confirmed deletion result");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="app-card-demo"]')})`)), "deleted definition still exists");
+
+  await imageJourney(win);
 
   await click(win, '[data-testid="nav-alarms"]');
   await waitFor(win, `${q('[data-testid="alarm-row"]')}?.textContent.includes("Auto-deploy needs attention")`, "automatic deploy alarm");

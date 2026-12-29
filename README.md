@@ -298,6 +298,18 @@ A root domain also gets its `www` partner by default: `www.example.com` redirect
 > Flags go **after the command and before positional arguments** (Go's `flag` package
 > stops at the first positional one): `kadran app update -replicas 2 site host`.
 
+**Already have a Docker image?** Publish it without a repository or a Dockerfile (K-200):
+
+```bash
+kadran app create -image ghcr.io/you/app:1.2 -domain app.example.com app
+kadran deploy app
+```
+
+Kadran reads the image first and uses the port it declares. It stops before changing anything when the image would not run: it starts as root
+(name another user with `-user 1000`, or look for an "unprivileged" version), or it has no version for the server's processor. Every `kadran deploy`
+looks the tag up again, each version can be rolled back, and `kadran deploy -digest sha256:… app` deploys an exact one, for example from CI. Only
+public images; no automatic deploys. A server with an `--allow-repo` list needs `kadran.image/<app>` on it.
+
 On `app create` and `app update`, use `-env KEY` to read a variable from the CLI
 process environment without putting its value on the command line. For example,
 if `DATABASE_URL` is already exported, run `kadran app update -env DATABASE_URL site host`.

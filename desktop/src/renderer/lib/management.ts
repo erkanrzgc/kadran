@@ -1,17 +1,41 @@
-import type { AppSpec, AppUpdate } from "./types.ts";
+import type { AppRelease, AppSpec, AppUpdate } from "./types.ts";
 
+/** Uygulama nereden gelir: depodan derlenir ya da hazır imajdan çalışır (K-200). */
+export type AppSource = "repository" | "image";
 export interface AppDraft {
+  source: AppSource; image: string; imageUser: string;
   appId: string; gitHost: string; gitOwner: string; gitRepo: string; gitBranch: string;
   dockerfilePath: string; containerPort: string; replicas: string; healthPath: string; domain: string;
   memoryMiB: string; cpuMillis: string; blkioWeight: string; envText: string; envRemoveText: string; volumesText: string;
 }
 
 export function newAppDraft(): AppDraft {
-  return { appId: "", gitHost: "github.com", gitOwner: "", gitRepo: "", gitBranch: "main", dockerfilePath: "Dockerfile", containerPort: "3000", replicas: "1", healthPath: "/healthz", domain: "", memoryMiB: "512", cpuMillis: "1000", blkioWeight: "100", envText: "", envRemoveText: "", volumesText: "" };
+  return { source: "repository", image: "", imageUser: "", appId: "", gitHost: "github.com", gitOwner: "", gitRepo: "", gitBranch: "main", dockerfilePath: "Dockerfile", containerPort: "3000", replicas: "1", healthPath: "/healthz", domain: "", memoryMiB: "512", cpuMillis: "1000", blkioWeight: "100", envText: "", envRemoveText: "", volumesText: "" };
 }
 
 export function specToDraft(spec: AppSpec): AppDraft {
-  return { appId: spec.app_id, gitHost: spec.git_host, gitOwner: spec.git_owner, gitRepo: spec.git_repo, gitBranch: spec.git_branch, dockerfilePath: spec.dockerfile_path, containerPort: String(spec.container_port), replicas: String(spec.replicas), healthPath: spec.health_path, domain: spec.domain, memoryMiB: String(Number(spec.limits.memory_bytes) / 1024 ** 2), cpuMillis: String(spec.limits.cpu_millis), blkioWeight: String(spec.limits.blkio_weight), envText: "", envRemoveText: "", volumesText: spec.volumes.map((v) => `${v.name}=${v.mount_path}${v.read_only ? ":ro" : ""}`).join("\n") };
+  return { source: spec.image ? "image" : "repository", image: spec.image ?? "", imageUser: spec.image_user ?? "", appId: spec.app_id, gitHost: spec.git_host, gitOwner: spec.git_owner, gitRepo: spec.git_repo, gitBranch: spec.git_branch, dockerfilePath: spec.dockerfile_path, containerPort: String(spec.container_port), replicas: String(spec.replicas), healthPath: spec.health_path, domain: spec.domain, memoryMiB: String(Number(spec.limits.memory_bytes) / 1024 ** 2), cpuMillis: String(spec.limits.cpu_millis), blkioWeight: String(spec.limits.blkio_weight), envText: "", envRemoveText: "", volumesText: spec.volumes.map((v) => `${v.name}=${v.mount_path}${v.read_only ? ":ro" : ""}`).join("\n") };
+}
+
+// Formun önerdiği port ve denetim yolu kaynağa göre değişir: hazır imajın portu
+// imajın kendisinden okunur, sağlık yolu da çoğunlukla ana sayfasıdır.
+const SOURCE_DEFAULTS: Record<AppSource, Pick<AppDraft, "containerPort" | "healthPath">> = {
+  repository: { containerPort: "3000", healthPath: "/healthz" },
+  image: { containerPort: "", healthPath: "/" },
+};
+
+/** Kaynağı değiştirir; elle değiştirilmiş port ve denetim yolu korunur. */
+export function withSource(draft: AppDraft, source: AppSource): AppDraft {
+  const from = SOURCE_DEFAULTS[draft.source], to = SOURCE_DEFAULTS[source];
+  return { ...draft, source,
+    containerPort: draft.containerPort === from.containerPort ? to.containerPort : draft.containerPort,
+    healthPath: draft.healthPath === from.healthPath ? to.healthPath : draft.healthPath };
+}
+
+/** Sürümün kısa kimliği: commit'i ya da imajının özeti. */
+export function releaseVersion(release: Pick<AppRelease, "commit_sha" | "image">): string {
+  const digest = release.image?.split("@sha256:")[1];
+  return digest ?? release.commit_sha;
 }
 
 const integer = (value: string, min: number, max: number) => /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max;
@@ -69,8 +93,12 @@ function parseVolumes(text: string): AppSpec["volumes"] | null {
 
 export function validateAppDraft(draft: AppDraft, update = false): string | null {
   if (!/^[a-z][a-z0-9-]{0,31}$/.test(draft.appId)) return "form.invalid_id";
-  if ((!update && (!/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(draft.gitHost) || !/^[a-zA-Z0-9_.-]+$/.test(draft.gitOwner) || !/^[a-zA-Z0-9_.-]+$/.test(draft.gitRepo))) || !draft.gitBranch || /[\s\0]/.test(draft.gitBranch)) return "form.invalid_source";
-  if (!update && !integer(draft.containerPort, 1, 65535)) return "form.invalid_port";
+  if (draft.source === "image") {
+    // Adın tam denetimi internal/imageref'te; burada yalnız yapıştırma hataları.
+    if (!draft.image.trim() || /[\s\0]/.test(draft.image.trim()) || draft.image.includes("://")) return "form.invalid_image";
+    if (draft.imageUser && !/^[1-9]\d{0,9}(?::\d{1,10})?$/.test(draft.imageUser)) return "form.invalid_image_user";
+  } else if ((!update && (!/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(draft.gitHost) || !/^[a-zA-Z0-9_.-]+$/.test(draft.gitOwner) || !/^[a-zA-Z0-9_.-]+$/.test(draft.gitRepo))) || !draft.gitBranch || /[\s\0]/.test(draft.gitBranch)) return "form.invalid_source";
+  if (!update && !(draft.source === "image" && draft.containerPort === "") && !integer(draft.containerPort, 1, 65535)) return "form.invalid_port";
   if (!integer(draft.replicas, 1, 64)) return "form.invalid_replicas";
   if (!update && (!integer(draft.memoryMiB, 6, 1048576) || !integer(draft.cpuMillis, 10, 64000) || !integer(draft.blkioWeight, 10, 1000))) return "form.invalid_limits";
   if (!update && draft.dockerfilePath && (draft.dockerfilePath.startsWith("/") || /(?:^|\/)\.\.(?:\/|$)/.test(draft.dockerfilePath) || /[\0\\]/.test(draft.dockerfilePath))) return "form.invalid_dockerfile";
@@ -87,7 +115,10 @@ export function validateAppDraft(draft: AppDraft, update = false): string | null
 export function draftToSpec(draft: AppDraft): AppSpec {
   const error = validateAppDraft(draft);
   if (error) throw new Error(error);
-  return { app_id: draft.appId, git_host: draft.gitHost, git_owner: draft.gitOwner, git_repo: draft.gitRepo, git_branch: draft.gitBranch, dockerfile_path: draft.dockerfilePath, container_port: Number(draft.containerPort), replicas: Number(draft.replicas), health_path: draft.healthPath, domain: draft.domain, limits: { memory_bytes: String(Number(draft.memoryMiB) * 1024 ** 2), cpu_millis: Number(draft.cpuMillis), blkio_weight: Number(draft.blkioWeight) }, build_args: {}, env: parseEnv(draft.envText)!, volumes: parseVolumes(draft.volumesText)! };
+  const source = draft.source === "image"
+    ? { image: draft.image.trim(), image_user: draft.imageUser, git_host: "", git_owner: "", git_repo: "", git_branch: "", dockerfile_path: "" }
+    : { git_host: draft.gitHost, git_owner: draft.gitOwner, git_repo: draft.gitRepo, git_branch: draft.gitBranch, dockerfile_path: draft.dockerfilePath };
+  return { app_id: draft.appId, ...source, container_port: Number(draft.containerPort), replicas: Number(draft.replicas), health_path: draft.healthPath, domain: draft.domain, limits: { memory_bytes: String(Number(draft.memoryMiB) * 1024 ** 2), cpu_millis: Number(draft.cpuMillis), blkio_weight: Number(draft.blkioWeight) }, build_args: {}, env: parseEnv(draft.envText)!, volumes: parseVolumes(draft.volumesText)! };
 }
 
 /**
@@ -101,7 +132,10 @@ export function editableUpdate(draft: AppDraft, original: AppSpec): AppUpdate | 
   if (error) throw new Error(error);
   const update: AppUpdate = {};
   if (draft.domain !== original.domain) update.domain = draft.domain;
-  if (draft.gitBranch !== original.git_branch) update.git_branch = draft.gitBranch;
+  if (original.image) {
+    if (draft.image.trim() !== original.image) update.image = draft.image.trim();
+    if (draft.imageUser !== (original.image_user ?? "")) update.image_user = draft.imageUser;
+  } else if (draft.gitBranch !== original.git_branch) update.git_branch = draft.gitBranch;
   if (draft.healthPath !== original.health_path) update.health_path = draft.healthPath;
   if (Number(draft.replicas) !== original.replicas) update.replicas = Number(draft.replicas);
   // Özgün env değerleri sunucuda gizli (yalnız adlar); yazılan her satır bilinçli bir değişikliktir.

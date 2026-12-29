@@ -66,6 +66,14 @@ func (s *Server) UpdateApp(
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
 
+	if upd.Image != nil {
+		image, err := canonicalImage(*upd.Image)
+		if err != nil {
+			return nil, s.denied(ctx, action, tgt, params, err)
+		}
+		upd.Image = &image
+	}
+
 	release, err := s.acquireApp(ctx, appID)
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, err)
@@ -407,6 +415,14 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 		v := req.GetStopFirst()
 		upd.StopFirst = &v
 	}
+	if req.Image != nil {
+		v := req.GetImage()
+		upd.Image = &v
+	}
+	if req.ImageUser != nil {
+		v := req.GetImageUser()
+		upd.ImageUser = &v
+	}
 	if req.Domain != nil {
 		v := req.GetDomain()
 		upd.Domain = &v
@@ -472,6 +488,12 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	if req.StopFirst != nil {
 		params["stop_first"] = strconv.FormatBool(req.GetStopFirst())
+	}
+	if req.Image != nil {
+		params["image"] = req.GetImage()
+	}
+	if req.ImageUser != nil {
+		params["image_user"] = req.GetImageUser()
 	}
 	if req.Domain != nil {
 		params["domain"] = req.GetDomain()

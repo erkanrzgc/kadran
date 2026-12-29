@@ -14,6 +14,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/connproto"
 	"github.com/erkanrzgc/kadran/internal/gitclient"
+	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -24,6 +25,7 @@ const (
 
 // fakeGit, GitAdmin'in sahtesi. Alanlar mutekse korunur: eszamanli testler.
 type fakeGit struct {
+	staged   []imageref.Source
 	mu       sync.Mutex
 	prompt   *kadranv1.GitHubUserCodePrompt
 	conn     *kadranv1.GitHubConnection
@@ -71,6 +73,19 @@ func (f *fakeGit) RepositoryID(_ context.Context, owner, repo string) (int64, er
 	f.idAfter = f.resolveN
 	f.idRef = [2]string{owner, repo}
 	return f.repoID, f.repoErr
+}
+
+func (f *fakeGit) StageImage(_ context.Context, src imageref.Source) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.staged = append(f.staged, src)
+	if f.err != nil {
+		return "", f.err
+	}
+	if f.sha != "" {
+		return f.sha, nil
+	}
+	return src.Commit()
 }
 
 func goodPrompt() *kadranv1.GitHubUserCodePrompt {

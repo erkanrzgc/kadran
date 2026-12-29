@@ -26,6 +26,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/client"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/registry"
 	"github.com/erkanrzgc/kadran/internal/servers"
 	"github.com/erkanrzgc/kadran/internal/version"
 )
@@ -59,6 +60,9 @@ type Deps struct {
 	LoadSession func(rawTarget string) (string, error)
 	// ResolveCommit, apps.deploy'un dal ya da commit'ini tam sha'ya çevirir.
 	ResolveCommit func(ctx context.Context, rpc kadranv1.KadranServiceClient, appID, commit, branch string) (string, error)
+	// Registry, imajdan kurulan uygulamanın imajını okur (K-200); nil ise
+	// gerçek kayıt defterleri.
+	Registry *registry.Client
 	// Warn, çağrıyı durdurmayan sorunlar (okunamayan oturum dosyası).
 	Warn func(message string)
 	// HideConsole, Windows'ta ssh'ye konsol penceresi açtırmaz (masaüstü;

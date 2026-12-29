@@ -848,6 +848,14 @@ message AppSpec {
 
   // Uygulamanın yanında çalışan servisler (K-194): MySQL, arama sunucusu gibi.
   AppParts parts = 20;
+
+  // image, uygulamanın hazır bir Docker imajından kurulduğunu söyler (K-200):
+  // "ghcr.io/ben/web:1.2". Doluysa git alanları istekte BOŞ olmalıdır; sunucu
+  // onları kendisi doldurur. Yalnız herkese açık imajlar.
+  string image = 22;
+  // image_user, imajın kullanıcısını değiştirir: "1000" ya da "1000:1000".
+  // Boşsa imajın kendi kullanıcısı. Root (0) kabul edilmez.
+  string image_user = 23;
 }
 
 message AppParts {
@@ -978,6 +986,9 @@ message Release {
   google.protobuf.Timestamp started_at = 6;
   google.protobuf.Timestamp finished_at = 7;
   string detail = 8;
+  // İmajdan kurulan sürümde "ad:etiket@sha256:…"; commit_sha o zaman depodaki
+  // bir commit değil, kaynağın kimliğidir.
+  string image = 9;
 }
 
 message CreateAppRequest {
@@ -1085,6 +1096,10 @@ message UpdateAppRequest {
   // Bkz. AppSpec; belirtilmezse dokunulmaz.
   optional uint32 start_seconds = 14;
   optional bool stop_first = 15;
+
+  // Yalnız imajdan kurulmuş uygulamada (K-200); sonraki dağıtımda geçerli olur.
+  optional string image = 20;
+  optional string image_user = 21;
 }
 
 message UpdateAppResponse {
@@ -1173,6 +1188,10 @@ message DeployRequest {
   // EDİLMEZ — bkz. AppSpec'teki "dalı kim çözer" notu ve exec.proto'daki
   // GitSource.commit_sha gerekçesi (tekrarlanabilirlik + fragment kaçışı).
   string commit_sha = 2;
+
+  // İmajdan kurulmuş uygulamada commit_sha YERİNE verilir (K-200): istemcinin
+  // etiketten çözdüğü "sha256:…". İmajın adı istekten değil kayıttan gelir.
+  string image_digest = 3;
 }
 
 // DeployResponse, dağıtım akışının tek bir olayıdır.

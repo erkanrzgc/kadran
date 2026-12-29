@@ -1,6 +1,7 @@
 import { bridge } from "../bridge.ts";
 import type { ManagedApp } from "../lib/types.ts";
 import type { Release, Row } from "../lib/applications.ts";
+import { releaseVersion } from "../lib/management.ts";
 
 const SECOND_MS = 1000;
 
@@ -30,7 +31,7 @@ export async function readDetail(row: Row): Promise<{ app?: ManagedApp; releases
   const releases = data.releases.filter((r) => r.app_id === row.name).map((r) => {
     const seconds = took(r.started_at, r.finished_at);
     return {
-      time: r.started_at ?? "", state: r.status.replace("RELEASE_STATUS_", "").toLowerCase(), commit: r.commit_sha.slice(0, 7),
+      time: r.started_at ?? "", state: r.status.replace("RELEASE_STATUS_", "").toLowerCase(), commit: releaseVersion(r).slice(0, 7),
       ...(seconds === undefined ? {} : { took: seconds }),
     };
   });

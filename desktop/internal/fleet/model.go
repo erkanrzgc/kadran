@@ -7,6 +7,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/desktop/internal/guard"
 	"github.com/erkanrzgc/kadran/desktop/internal/site"
+	"github.com/erkanrzgc/kadran/internal/imageref"
 )
 
 type Snapshot struct {
@@ -57,13 +58,23 @@ type Alarm struct {
 }
 
 var repo = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`)
+
+// source, uygulamanın depo adı ya da hazır imajının tam adıdır (K-200).
+func source(s string) bool {
+	if repo.MatchString(s) {
+		return true
+	}
+	ref, err := imageref.Parse(s)
+	return err == nil && ref.String() == s
+}
+
 var commit = regexp.MustCompile(`^[0-9a-f]{7}$`)
 var fingerprint = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
 
 func validID(id string) bool { v, e := guard.AppID(id); return e == nil && v == id }
 
 func (a App) valid() bool {
-	if !validID(a.Name) || a.Domain != "" && !site.Valid(a.Domain) || !guard.BranchPattern.MatchString(a.Branch) || !repo.MatchString(a.Repository) || a.Replicas < 1 || a.Replicas > 64 {
+	if !validID(a.Name) || a.Domain != "" && !site.Valid(a.Domain) || !guard.BranchPattern.MatchString(a.Branch) || !source(a.Repository) || a.Replicas < 1 || a.Replicas > 64 {
 		return false
 	}
 	r := a.Last

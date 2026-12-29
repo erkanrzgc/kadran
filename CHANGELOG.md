@@ -32,6 +32,10 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - **Kadran adds missing DNS records at Cloudflare (K-198).** After `kadran cloudflare connect`, give an app a name in one of your Cloudflare
   domains and Kadran adds the record itself, `www` included. It never changes or deletes a record that is already there. The token stays on your
   computer (encrypted for your Windows account on Windows) and no server gets it. The Integrations page has a Cloudflare card.
+- **Run your own Docker image (K-200).** `kadran app create -image ghcr.io/you/app:1.2 app` publishes a public image without a repository or a
+  Dockerfile; the New application form has a Docker image choice. Kadran reads the image first and stops with an explanation when it would not run:
+  it starts as root (`-user 1000` names another user), it has no version for the server's processor, or it does not say its port. Each deploy looks
+  the tag up again, every version can be rolled back, and `kadran deploy -digest sha256:…` deploys an exact one from CI.
 - **Port controls over admin SSH (K-189).** `kadran security ports` lists listeners and Docker
   publications. Use `close 3306/tcp` to block new external traffic and `open 3306/tcp` to remove
   that block. Closing a port requires confirmation over a second SSH connection.

@@ -22,7 +22,7 @@ func (s *Server) AutoDeployLoop() *autodeploy.Loop {
 		DB: s.store, Git: s.git, Alarms: s.alarms,
 		Acquire: s.acquireApp, Serial: &s.autoSerial,
 		Deploy: func(ctx context.Context, id, sha string) (autodeploy.Outcome, error) {
-			return s.deployLocked(ctx, id, sha, audit.Actor{Origin: "auto-deploy"}, nil)
+			return s.deployLocked(ctx, id, deploySource{sha: sha}, audit.Actor{Origin: "auto-deploy"}, nil)
 		},
 	}
 }
@@ -67,7 +67,7 @@ func (s *Server) setAutoLocked(ctx context.Context, app store.App, enabled bool)
 		s.clearAutoAlarm(ctx, app.ID)
 		return nil
 	}
-	if app.GitHost != "github.com" {
+	if app.GitHost != "github.com" || app.Image != "" {
 		return status.Error(codes.FailedPrecondition, "auto-deploy requires a github.com app")
 	}
 	git, err := s.gitAdmin()

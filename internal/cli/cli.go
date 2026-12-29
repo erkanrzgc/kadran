@@ -25,6 +25,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/domaincheck"
 	"github.com/erkanrzgc/kadran/internal/localsecret"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/registry"
 	"github.com/erkanrzgc/kadran/internal/servers"
 	"github.com/erkanrzgc/kadran/internal/version"
 )
@@ -72,6 +73,7 @@ type cli struct {
 
 	// Testlerin değiştirdiği bağımlılıklar; nil ise gerçekleri kullanılır.
 	resolver    domaincheck.Resolver
+	registry    *registry.Client
 	sshHostname func(ctx context.Context, host string) (string, error)
 	dial        func(ctx context.Context, rawTarget string) (*client.Client, *kadranv1.PingResponse, error)
 	// `domain check`: alan adının portlarına bağlanma ve güvenilen kökler

@@ -11,7 +11,9 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/imageapp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/registry"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -53,7 +55,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		// ilk konumsal argümanda ayrıştırma durur. Kullanım metni bunu
 		// açıkça söylüyor, çünkü tersini deneyen biri "-repo zorunlu"
 		// hatası alır ve sebebini göremez.
-		return c.argCountError("usage: kadran app create -repo host/owner/repo " +
+		return c.argCountError("usage: kadran app create -repo host/owner/repo | -image name:tag " +
 			"[options] <name> [target] — options go BEFORE the name")
 	}
 
@@ -61,9 +63,15 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	if err != nil {
 		return c.usageError("%v", err)
 	}
-	host, owner, name, err := splitRepo(*o.repo)
-	if err != nil {
+	if err := checkImageFlags(fs, *o.image); err != nil {
 		return c.usageError("%v", err)
+	}
+	var host, owner, name, branch string
+	if *o.image == "" {
+		if host, owner, name, err = splitRepo(*o.repo); err != nil {
+			return c.usageError("%v", err)
+		}
+		branch = *o.branch
 	}
 	mem, err := parseSize(*o.memory)
 	if err != nil {
@@ -77,7 +85,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		GitHost:        host,
 		GitOwner:       owner,
 		GitRepo:        name,
-		GitBranch:      *o.branch,
+		GitBranch:      branch,
 		DockerfilePath: *o.dockerfile,
 		BuildArgs:      *o.buildArgs,
 		Env:            env,
@@ -116,6 +124,18 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
 
+	var img registry.Image
+	if *o.image != "" {
+		spec.Image, spec.ImageUser = *o.image, *o.user
+		portGiven := false
+		fs.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "port" })
+		if !portGiven {
+			spec.ContainerPort = 0
+		}
+		if img, err = imageapp.Complete(ctx, c.images(), spec); err != nil {
+			return c.fail(err)
+		}
+	}
 	if spec.Domain, err = c.readyDomain(ctx, spec.Domain, fs.Arg(0), fs.Arg(1)); err != nil {
 		return c.fail(err)
 	}
@@ -132,7 +152,13 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
+	var resp *kadranv1.CreateAppResponse
+	if *o.image != "" {
+		c.warnUnkept(img, spec.GetVolumes())
+		resp, err = imageapp.Create(ctx, conn.RPC(), spec, img)
+	} else {
+		resp, err = conn.RPC().CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
+	}
 	if err != nil {
 		return c.fail(fmt.Errorf("could not create the app: %w", err))
 	}
@@ -158,8 +184,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 
 	fmt.Fprintf(c.stdout, "App created: %s\n", s.GetAppId())
-	fmt.Fprintf(c.stdout, "  Source  : %s/%s/%s (%s)\n",
-		s.GetGitHost(), s.GetGitOwner(), s.GetGitRepo(), s.GetGitBranch())
+	fmt.Fprintf(c.stdout, "  Source  : %s\n", sourceLine(s))
 	fmt.Fprintf(c.stdout, "  Port    : %d · replicas: %d\n", s.GetContainerPort(), s.GetReplicas())
 	if known {
 		fmt.Fprint(c.stdout, redirectsLine(s))
@@ -176,6 +201,8 @@ type appCreateOpts struct {
 	parts      *string
 	start      *startFlags
 	repo       *string
+	image      *string
+	user       *string
 	branch     *string
 	dockerfile *string
 	domain     *string
@@ -200,6 +227,8 @@ type appCreateOpts struct {
 func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	fs := c.newFlagSet("app create")
 	repo := fs.String("repo", "", "source repository: host/owner/name (e.g. github.com/user/blog)")
+	image := fs.String("image", "", "run a ready-made public Docker image instead of a repository (e.g. ghcr.io/user/app:1.2)")
+	user := fs.String("user", "", "with -image: the user number to run as, e.g. 1000 (needed for images that start as root)")
 	branch := fs.String("branch", "main", "default branch")
 	dockerfile := fs.String("dockerfile", "", "Dockerfile path relative to the repository root")
 	domain := fs.String("domain", "", "domain to serve the app on, or \"auto\" for a free test address; if empty the app is reachable only from the internal network")
@@ -207,7 +236,7 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	noWWW := fs.Bool("no-www", false, "do not also serve and redirect the www partner of the domain")
 	protect := fs.Bool("protect", false, "ask visitors for a password that Kadran generates")
 	redirects := c.stringSliceFlag(fs, "redirect", "extra name that redirects (308) to the domain (repeatable)")
-	port := fs.Uint("port", 8080, "port the app listens on inside the container")
+	port := fs.Uint("port", 8080, "port the app listens on inside the container; with -image the image's own port is used if it names one")
 	replicas := fs.Uint("replicas", 1, "number of replicas")
 	health := fs.String("health-path", "/", "health check path")
 	memory := fs.String("memory", "512Mi", "memory limit (e.g. 512Mi, 2Gi)")
@@ -221,7 +250,7 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	timeout := fs.Duration("timeout", defaultTimeout, "overall time limit")
 	return fs, &appCreateOpts{
 		parts: fs.String("parts", "", "path to an AppParts JSON file with an items array"),
-		start: bindStart(fs), repo: repo, branch: branch, dockerfile: dockerfile,
+		start: bindStart(fs), repo: repo, image: image, user: user, branch: branch, dockerfile: dockerfile,
 		domain: domain, skipDNS: skipDNS, noWWW: noWWW, protect: protect, redirects: redirects,
 		port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio,
 		buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout,
@@ -272,9 +301,9 @@ func (c *cli) runAppList(ctx context.Context, args []string) int {
 	fmt.Fprintln(tw, "NAME\tSOURCE\tBRANCH\tPORT\tREPLICAS\tRELEASES")
 	for _, a := range resp.GetApps() {
 		s := a.GetSpec()
-		fmt.Fprintf(tw, "%s\t%s/%s/%s\t%s\t%d\t%d\t%d\n",
-			s.GetAppId(), s.GetGitHost(), s.GetGitOwner(), s.GetGitRepo(),
-			s.GetGitBranch(), s.GetContainerPort(), s.GetReplicas(), a.GetReleaseCount())
+		source, branch := sourceOf(s)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%d\n",
+			s.GetAppId(), source, branch, s.GetContainerPort(), s.GetReplicas(), a.GetReleaseCount())
 	}
 	_ = tw.Flush()
 	return ExitOK
@@ -353,9 +382,10 @@ func (c *cli) appShowFlags() (*flag.FlagSet, *appShowOpts) {
 func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	s := resp.GetApp().GetSpec()
 	fmt.Fprintf(c.stdout, "%s\n", s.GetAppId())
-	fmt.Fprintf(c.stdout, "  Source   : %s/%s/%s (%s)\n",
-		s.GetGitHost(), s.GetGitOwner(), s.GetGitRepo(), s.GetGitBranch())
-	fmt.Fprintf(c.stdout, "  Auto-deploy: %s\n", autoDeployText(resp.GetApp().GetAutoDeploy()))
+	fmt.Fprintf(c.stdout, "  Source   : %s\n", sourceLine(s))
+	if s.GetImage() == "" {
+		fmt.Fprintf(c.stdout, "  Auto-deploy: %s\n", autoDeployText(resp.GetApp().GetAutoDeploy()))
+	}
 	if d := s.GetDomain(); d != "" {
 		fmt.Fprintf(c.stdout, "  Domain   : %s\n", d)
 	}
@@ -454,7 +484,7 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 			traffic = "live"
 		}
 		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\n",
-			r.GetReleaseId(), shortSHA(r.GetCommitSha()),
+			r.GetReleaseId(), releaseSource(r),
 			releaseStatusLabel(r.GetStatus()), traffic, shortImage(r.GetImageId()), started)
 	}
 	_ = tw.Flush()

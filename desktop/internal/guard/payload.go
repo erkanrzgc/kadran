@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/erkanrzgc/kadran/desktop/internal/jsonv"
+	"github.com/erkanrzgc/kadran/internal/imageref"
 )
 
 // create / update yükünün iç içe alanları.
@@ -61,10 +62,10 @@ var (
 	forbiddenMountRoots = []string{"/proc", "/sys", "/dev"}
 	uint64Max           = new(big.Int).SetUint64(math.MaxUint64)
 
-	createFields   = []string{"app_id", "git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path", "build_args", "container_port", "replicas", "health_path", "domain", "limits", "env", "volumes"}
-	updateFields   = []string{"domain", "git_branch", "health_path", "replicas", "env", "env_remove", "volumes", "volume_remove"}
+	createFields   = []string{"app_id", "git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path", "build_args", "container_port", "replicas", "health_path", "domain", "limits", "env", "volumes", "image", "image_user"}
+	updateFields   = []string{"domain", "git_branch", "health_path", "replicas", "env", "env_remove", "volumes", "volume_remove", "image", "image_user"}
 	createOnlyKeys = []string{"app_id", "git_host", "git_owner", "git_repo", "dockerfile_path", "build_args", "container_port", "limits"}
-	updateScalars  = []string{"domain", "git_branch", "health_path", "replicas"}
+	updateScalars  = []string{"domain", "git_branch", "health_path", "replicas", "image", "image_user"}
 )
 
 // AppPayload, create ya da update yükünü doğrular ve sırası korunmuş
@@ -215,7 +216,47 @@ func checkBranch(v any) error {
 	return nil
 }
 
+// checkImage, hazır imajın adı ve kullanıcısı (K-200). user boş olabilir:
+// imajın kendi kullanıcısı.
+func checkImage(image, user any) error {
+	name, err := str(image, "image")
+	if err != nil {
+		return err
+	}
+	if _, err := imageref.Parse(name); err != nil {
+		return errors.New("invalid image")
+	}
+	return checkImageUser(user)
+}
+
+func checkImageUser(v any) error {
+	if v == nil {
+		return nil
+	}
+	user, err := str(v, "image_user")
+	if err != nil {
+		return err
+	}
+	if user != "" && !imageref.ValidUser(user) {
+		return errors.New("invalid image_user")
+	}
+	return nil
+}
+
+// checkSource, uygulamanın tek kaynağı olduğunu denetler: depo ya da imaj.
+// İkisi birden verilirse onay kutusu birini gösterir, sunucu ötekini kurabilirdi.
 func checkSource(spec *jsonv.Object) error {
+	if image := field(spec, "image"); image != nil && image != "" {
+		for _, name := range []string{"git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path"} {
+			if v := field(spec, name); v != nil && v != "" {
+				return bad("%s cannot be used with image", name)
+			}
+		}
+		return checkImage(image, field(spec, "image_user"))
+	}
+	if user := field(spec, "image_user"); user != nil && user != "" {
+		return errors.New("image_user needs image")
+	}
 	host, err := str(field(spec, "git_host"), "git_host")
 	if err != nil {
 		return err
@@ -400,6 +441,15 @@ func checkLimits(v any) error {
 	return uintIn(field(obj, "blkio_weight"), "limits.blkio_weight", 10, 1000)
 }
 
+// checkPort: imajda 0 "imajın kendi portu" demektir, depoda port şarttır.
+func checkPort(spec *jsonv.Object) error {
+	low := 1.0
+	if image := field(spec, "image"); image != nil && image != "" {
+		low = 0
+	}
+	return uintIn(field(spec, "container_port"), "container_port", low, 65535)
+}
+
 // validateCreateSpec: tam AppSpec.
 func validateCreateSpec(spec *jsonv.Object) error {
 	checks := []func() error{
@@ -408,7 +458,7 @@ func validateCreateSpec(spec *jsonv.Object) error {
 		func() error { return checkBuildArgs(field(spec, "build_args")) },
 		func() error { _, err := checkEnv(field(spec, "env")); return err },
 		func() error { _, err := checkVolumes(field(spec, "volumes")); return err },
-		func() error { return uintIn(field(spec, "container_port"), "container_port", 1, 65535) },
+		func() error { return checkPort(spec) },
 		func() error { return uintIn(field(spec, "replicas"), "replicas", 1, maxReplicas) },
 		func() error { return checkHealthPath(field(spec, "health_path")) },
 		func() error { return checkDomain(field(spec, "domain"), "domain") },
@@ -445,6 +495,14 @@ func validateAppUpdate(update *jsonv.Object) error {
 		if err := checkBranch(field(update, "git_branch")); err != nil {
 			return err
 		}
+	}
+	if update.Has("image") {
+		if err := checkImage(field(update, "image"), nil); err != nil {
+			return err
+		}
+	}
+	if err := checkImageUser(field(update, "image_user")); err != nil {
+		return err
 	}
 	if update.Has("health_path") {
 		if err := checkHealthPath(field(update, "health_path")); err != nil {

@@ -29,9 +29,10 @@ function app(v: unknown): boolean {
     && texts(s, ["git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path", "health_path", "domain"])
     && uint(s.container_port) && uint(s.replicas) && object(s.limits) && u64(s.limits.memory_bytes) && uint(s.limits.cpu_millis) && uint(s.limits.blkio_weight)
     && stringMap(s.env) && stringMap(s.build_args) && array(s.volumes, volume)
+    && [s.image, s.image_user].every((x) => x === undefined || text(x))
     && validAutoDeploy(v.auto_deploy);
 }
-const release = (v: unknown) => object(v) && texts(v, ["release_id", "app_id", "commit_sha", "status", "image_id", "detail"]) && time(v.started_at) && time(v.finished_at);
+const release = (v: unknown) => object(v) && texts(v, ["release_id", "app_id", "commit_sha", "status", "image_id", "detail"]) && (v.image === undefined || text(v.image)) && time(v.started_at) && time(v.finished_at);
 const alarm = (v: unknown) => object(v) && texts(v, ["id", "kind", "target", "severity", "detail"]) && unix(v.since_unix);
 const backup = (v: unknown) => object(v) && text(v.path) && u64(v.bytes) && unix(v.taken_unix);
 

@@ -23,7 +23,7 @@ const CODE_SHAPE = /^([0-9 ]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/;
 const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
 const COMMON_VALUE = /^--?(s|timeout)$/;
-const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|volume|volume-rm)$/;
+const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|redirect|redirect-rm|replicas|user|volume|volume-rm)$/;
 /** Go'daki maskedFlags. */
 const MASKED_FLAG = /^--?(env|build-arg)$/;
 

@@ -136,7 +136,7 @@ var commonValue = regexp.MustCompile(`^--?(s|timeout)$`)
 
 // updateValue: `app update`in değer alan bayrakları. Değerleri (dal adı, sayı)
 // koda benzeyebilir ama kod değildir; konum değeri de sayılmaz.
-var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|volume|volume-rm)$`)
+var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|redirect|redirect-rm|replicas|user|volume|volume-rm)$`)
 
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {

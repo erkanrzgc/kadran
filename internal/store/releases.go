@@ -40,6 +40,9 @@ type Release struct {
 	StartedAt  time.Time
 	FinishedAt time.Time
 	Detail     string
+
+	// Image, imajdan kurulan sürümde "ad:etiket@sha256:…" (K-200).
+	Image string
 }
 
 // StartRelease, yeni bir sürüm kaydı açar ve BUILDING durumunda döner.
@@ -56,6 +59,11 @@ type Release struct {
 // Derleme BAŞLAMADAN yazılır: istemci düşse bile sürüm veritabanında
 // adreslenebilir kalmalı.
 func (s *Store) StartRelease(ctx context.Context, appID, commitSHA string) (Release, error) {
+	return s.StartImageRelease(ctx, appID, commitSHA, "")
+}
+
+// StartImageRelease, StartRelease'in imaj adını da yazan hâli.
+func (s *Store) StartImageRelease(ctx context.Context, appID, commitSHA, image string) (Release, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Release{}, fmt.Errorf("could not begin the release transaction: %w", err)
@@ -82,13 +90,14 @@ func (s *Store) StartRelease(ctx context.Context, appID, commitSHA string) (Rele
 		CommitSHA: commitSHA,
 		Status:    ReleaseBuilding,
 		StartedAt: time.Now(),
+		Image:     image,
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO releases (app_id, id, seq, commit_sha, status, started_at)
-		 VALUES (?,?,?,?,?,?)`,
+		`INSERT INTO releases (app_id, id, seq, commit_sha, status, started_at, image)
+		 VALUES (?,?,?,?,?,?,?)`,
 		rel.AppID, rel.ID, rel.Seq, rel.CommitSHA, int(rel.Status),
-		rel.StartedAt.UnixNano(),
+		rel.StartedAt.UnixNano(), rel.Image,
 	); err != nil {
 		return Release{}, fmt.Errorf("could not write the release: %w", err)
 	}
@@ -222,7 +231,7 @@ const (
 // Sütun sırası TEK BİR YERDE — gerekçe için appSelect'e bakın.
 const releaseSelect = `
 	SELECT app_id, id, seq, commit_sha, status, image_id,
-	       started_at, finished_at, detail
+	       started_at, finished_at, detail, image
 	FROM releases`
 
 func scanRelease(sc scanner) (Release, error) {
@@ -233,7 +242,7 @@ func scanRelease(sc scanner) (Release, error) {
 	)
 	err := sc.Scan(
 		&rel.AppID, &rel.ID, &rel.Seq, &rel.CommitSHA, &status, &rel.ImageID,
-		&started, &ended, &rel.Detail,
+		&started, &ended, &rel.Detail, &rel.Image,
 	)
 	if err != nil {
 		return Release{}, err

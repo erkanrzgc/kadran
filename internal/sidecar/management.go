@@ -16,6 +16,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/catalog/address"
 	"github.com/erkanrzgc/kadran/internal/client"
+	"github.com/erkanrzgc/kadran/internal/imageapp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -150,6 +151,7 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 	}
 	return d.withConnTimeout(ctx, params, timeout, func(ctx context.Context, conn *client.Client) (any, error) {
 		rpc := conn.RPC()
+		var app *kadranv1.AppSpec
 		if method == "apps.deploy" || method == "apps.rollback" {
 			lookup, done := context.WithTimeout(ctx, d.deps.CallTimeout)
 			info, err := rpc.GetApp(lookup, &kadranv1.GetAppRequest{AppId: p.AppID, ReleaseLimit: 1})
@@ -157,12 +159,13 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			if err != nil {
 				return nil, err
 			}
+			app = info.GetApp().GetSpec()
 			build := method == "apps.deploy"
 			base := lifecycleTimeout
 			if build {
 				base = 10 * time.Minute
 			}
-			run, stop := context.WithTimeout(ctx, base+client.StartBudget(info.GetApp().GetSpec(), build))
+			run, stop := context.WithTimeout(ctx, base+client.StartBudget(app, build))
 			defer stop()
 			ctx = run
 		}
@@ -190,6 +193,9 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			if err := protojson.Unmarshal(p.Spec, &spec); err != nil {
 				return nil, errors.New("invalid app spec")
 			}
+			if spec.GetImage() != "" {
+				return d.createFromImage(ctx, rpc, &spec)
+			}
 			resp, err := rpc.CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: &spec})
 			if err != nil {
 				return nil, err
@@ -210,8 +216,14 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			if _, err := address.Move(ctx, rpc, &update); err != nil {
 				return nil, err
 			}
+			if err := imageapp.PrepareUpdate(ctx, d.registry(), &update); err != nil {
+				return nil, err
+			}
 			resp, err := rpc.UpdateApp(ctx, &update)
 			if err != nil {
+				return nil, err
+			}
+			if err := imageapp.Applied(&update, resp.GetApp().GetSpec()); err != nil {
 				return nil, err
 			}
 			return ProtoToJSON(resp)
@@ -228,6 +240,9 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			}
 			return ProtoToJSON(resp)
 		case "apps.deploy":
+			if app.GetImage() != "" {
+				return d.deployImage(ctx, rpc, app, p.Ref)
+			}
 			commit, branch := "", p.Ref
 			if fullSHA.MatchString(p.Ref) {
 				commit, branch = p.Ref, ""

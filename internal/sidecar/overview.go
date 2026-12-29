@@ -72,9 +72,20 @@ func appsOverview(ctx context.Context, rpc pb.KadranServiceClient) (overview, er
 	return overview{rows}, ctx.Err()
 }
 
+// shortSource, sürümün kısa kimliği: commit ya da imajın özeti (K-200).
+func shortSource(v *pb.Release) string {
+	if _, digest, ok := strings.Cut(v.GetImage(), "@sha256:"); ok && len(digest) == 64 {
+		return digest[:7]
+	}
+	return v.CommitSha[:7]
+}
+
 func projectOverview(id string, r *pb.GetAppResponse) overviewRow {
 	s := r.App.Spec
 	a := overviewRow{Name: id, Domain: s.Domain, Branch: s.GitBranch, Repository: s.GitRepo, Replicas: s.Replicas, ReleaseCount: r.App.ReleaseCount, State: "failed"}
+	if s.GetImage() != "" {
+		a.Repository = s.GetImage()
+	}
 	if len(r.Releases) == 0 {
 		if a.ReleaseCount == 0 && r.GetActiveReleaseId() == "" {
 			a.State = "never"
@@ -88,7 +99,7 @@ func projectOverview(id string, r *pb.GetAppResponse) overviewRow {
 		if v.GetAppId() != id || !fullSHA.MatchString(v.CommitSha) || v.StartedAt.CheckValid() != nil || v.Status < 1 || v.Status > 3 {
 			return nil
 		}
-		return &overviewRelease{v.StartedAt.AsTime(), strings.ToLower(strings.TrimPrefix(v.Status.String(), "RELEASE_STATUS_")), v.CommitSha[:7]}
+		return &overviewRelease{v.StartedAt.AsTime(), strings.ToLower(strings.TrimPrefix(v.Status.String(), "RELEASE_STATUS_")), shortSource(v)}
 	}
 	a.Last = project(r.Releases[0])
 	if a.Last == nil {

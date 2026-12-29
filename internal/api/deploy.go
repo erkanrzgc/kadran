@@ -67,6 +67,13 @@ func (s *Server) Deploy(
 	req *kadranv1.DeployRequest,
 	stream grpc.ServerStreamingServer[kadranv1.DeployResponse],
 ) error {
+	if digest := req.GetImageDigest(); digest != "" {
+		if req.GetCommitSha() != "" {
+			return s.denied(stream.Context(), "app.deploy", appTarget(req.GetAppId()), map[string]string{"commit_sha": req.GetCommitSha()},
+				errors.New("give either a commit or an image digest, not both"))
+		}
+		return s.deployImage(stream.Context(), req.GetAppId(), digest, stream.Send)
+	}
 	return s.deployCommit(stream.Context(), req.GetAppId(), req.GetCommitSha(), stream.Send)
 }
 
@@ -87,15 +94,23 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 	}
 	defer release()
 
-	_, err = s.deployLocked(ctx, appID, sha, actorFromContext(ctx), send)
+	_, err = s.deployLocked(ctx, appID, deploySource{sha: sha}, actorFromContext(ctx), send)
 	return err
 }
 
-// deployLocked doğrulanmış SHA ile uygulama sırasının içinde çalışır.
-func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audit.Actor, send func(*kadranv1.DeployResponse) error) (autodeploy.Outcome, error) {
+// deploySource, dağıtılacak sürüm: commit ya da kadran-git'in hazırladığı imaj
+// kaynağının kimliği. image yalnız imajda doludur ("ad:etiket@sha256:…").
+type deploySource struct{ sha, image string }
+
+// deployLocked doğrulanmış kaynakla uygulama sırasının içinde çalışır.
+func (s *Server) deployLocked(ctx context.Context, appID string, src deploySource, actor audit.Actor, send func(*kadranv1.DeployResponse) error) (autodeploy.Outcome, error) {
 	const action = "app.deploy"
 	tgt := appTarget(appID)
+	sha := src.sha
 	params := map[string]string{"commit_sha": sha}
+	if src.image != "" {
+		params["image"] = src.image
+	}
 	result := autodeploy.Failed
 	if send == nil {
 		send = func(*kadranv1.DeployResponse) error { return nil }
@@ -108,6 +123,9 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 		_ = s.recordAs(ctx, actor, action, tgt, params, auditFailure, "app not found")
 		return result, appError(err)
 	}
+	if src.image == "" && app.Image != "" {
+		return result, s.completedAs(ctx, actor, action, tgt, params, errImageApp)
+	}
 	params["source"] = app.GitHost + "/" + app.GitOwner + "/" + app.GitRepo
 	if err := s.refuseDatabaseCommit(ctx, appID, sha); err != nil {
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
@@ -116,7 +134,7 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 	// Sürüm kaydı derleme BAŞLAMADAN açılır: istemci düşse bile sürüm
 	// veritabanında adreslenebilir kalmalı ve hostta oluşabilecek bir
 	// imajın karşılığı bulunmalı.
-	rel, err := s.store.StartRelease(ctx, appID, sha)
+	rel, err := s.store.StartImageRelease(ctx, appID, sha, src.image)
 	if err != nil {
 		_ = s.recordAs(ctx, actor, action, tgt, params, auditFailure, "could not open a release")
 		return result, appError(err)

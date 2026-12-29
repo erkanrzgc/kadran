@@ -14406,7 +14406,8 @@ uygulamada yalnız tanımı kaydeder. Hazır imajla kurulan uygulama parça alam
 
 **Ölçülen** 37 tarif sunucu doğrulamasından ve Dockerfile üretim testinden geçti. Sahte yürütücüyle iki farklı uygulama commit'inde
 servis bir kez başladı. Başarısız dağıtımda ve geri almada çalışmayı sürdürdü, sonraki başarılı dağıtımda kaldırıldı. Ayrıcalıklı kod
-2997 satır kaldı. **Ölçülmeyen** gerçek sunucuda ekleme, kaldırma, eski veriyle yeniden açma ve gerçek depo izinleri.
+2997 satır kaldı. Deneme makinesinde (WSL) çalışan Miniflux'a MariaDB eklendi (29 sn), uygulama ona adıyla ulaştı; kaldırılınca konteyner
+silindi, disk kaldı; aynı parolayla geri eklenince yazılan veri yerindeydi. **Ölçülmeyen** öbür servislerin bu yoldan eklenmesi ve özel depolu uygulama.
 
 ## K-197 — Uygulama diski yedeği, geri yükleme ve mağaza güncellemesi (2026-12-29)
 
@@ -14418,7 +14419,8 @@ yedeği getirir. Tasarım `docs/specs/2026-12-29-uygulama-yedegi-design.md` dosy
   durdurulmaz. Arşiv en hızlı gzip düzeyiyle yazılır: küçük arşiv yerine kısa kesinti.
   İstemci kopsa da parçalar ve uygulama yeniden başlatılır.
 - **Yürütücüye dosya okuma yetkisi eklenmedi.** Her iş canlı uygulamanın veya parçanın yerel imajından türetilir, aynı kullanıcıyla
-  çalışır. Hazır imajda da canlı sürümün etiketi kullanılır. `part-kadran-backup` ayrı etiket alır, Postgres imajını ezmez.
+  çalışır. Hazır imajda da canlı sürümün etiketi kullanılır. Her sahibin işi kendi etiketini alır
+  (`part-kadran-backup`, `-1`, `-2`…), Postgres imajını ezmez; imajların hepsi yer ölçülürken, uygulama çalışırken hazırlanır.
   Yedek diski için 16 bağlama yerinden biri ayrılır. İşin başarı satırı o işe özel rastgele değeri taşır.
 - **Bağlar olduğu gibi saklanır, yuva ve borular atlanır.** MySQL diskinde mutlak, npm klasöründe `../` bağ durur. Bunları reddeden ilk sürüm o
   uygulamaları hiç yedekleyemiyordu. Açarken `os.Root` bağ üzerinden disk dışına yazdırmaz. Bozuk UTF-8 taşıyan dosya adı da saklanır.
@@ -14436,5 +14438,7 @@ yedeği getirir. Tasarım `docs/specs/2026-12-29-uygulama-yedegi-design.md` dosy
 
 **Ölçülen:** Windows testlerinde yarım yazma, bozuk özet, dizin dışına çıkma, aynı saniye, saklama sayıları, eksik yedek alarmı
 ve hata sonrası yeniden başlatma sınandı. Sağlıksız yükleme ve başarısız güncellemede geri dönüş sahte servislerle sınandı.
-Ayrıcalıklı kod 2997 satır. **Ölçülmeyen:** yeni iş imajının Docker'da çalışması, gerçek WordPress ve MariaDB verisinin geri dönüşü,
-canlı Postgres ve Redis ile birlikte geri yükleme, kesinti süresi ve çok sayıda uygulamanın gece penceresine sığması.
+Ayrıcalıklı kod 2997 satır. Deneme makinesinde (WSL, 32 çekirdek) gerçek WordPress + MySQL ile denendi: diskler 307 MB, arşivler 52 MB.
+Yedekten sonra değiştirilen dosya eski hâline döndü, eklenen dosya silindi. Uygulama iki yedekte 9,5 ve 7,9 sn, geri yüklemede 15,1 sn
+yanıt vermedi. İstemci geri yüklemenin ortasında kesildiğinde uygulama yeniden açıldı, yarım klasör kalmadı.
+**Ölçülmeyen:** canlı Postgres ve Redis ile birlikte geri yükleme, küçük sunucudaki süreler ve çok sayıda uygulamanın gece penceresine sığması.

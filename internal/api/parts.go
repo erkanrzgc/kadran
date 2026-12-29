@@ -7,6 +7,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strings"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
@@ -40,7 +41,7 @@ func validateParts(spec *v1.AppSpec) error {
 	}
 	for _, p := range items {
 		name := p.GetName()
-		if !partNamePattern.MatchString(name) || name == "kadran-backup" || name == appdb.ReleaseID || name == appdb.RedisReleaseID || names[name] {
+		if !partNamePattern.MatchString(name) || strings.HasPrefix(name, "kadran-backup") || name == appdb.ReleaseID || name == appdb.RedisReleaseID || names[name] {
 			return errors.New("invalid, reserved or duplicate part name")
 		}
 		names[name] = true

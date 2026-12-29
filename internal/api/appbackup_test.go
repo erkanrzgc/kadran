@@ -43,9 +43,11 @@ func TestBackupReservedNames(t *testing.T) {
 			t.Fatal(name)
 		}
 	}
-	spec := &v1.AppSpec{Parts: &v1.AppParts{Items: []*v1.AppPart{{Name: "kadran-backup", Port: 80, Limits: &v1.ResourceLimits{MemoryBytes: 128 << 20, CpuMillis: 500, BlkioWeight: 500}}}}}
-	if validateParts(spec) == nil {
-		t.Fatal("ayrılmış parça")
+	for _, name := range []string{"kadran-backup", "kadran-backup-1"} {
+		spec := &v1.AppSpec{Parts: &v1.AppParts{Items: []*v1.AppPart{{Name: name, Port: 80, Limits: &v1.ResourceLimits{MemoryBytes: 128 << 20, CpuMillis: 500, BlkioWeight: 500}}}}}
+		if validateParts(spec) == nil {
+			t.Fatal("ayrılmış parça", name)
+		}
 	}
 }
 

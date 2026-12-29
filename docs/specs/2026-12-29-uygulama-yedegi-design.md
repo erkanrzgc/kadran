@@ -27,7 +27,8 @@ Denendi (deneme makinesi, `POST /build`, PocketBase uid 1000 ve MariaDB uid 999)
 kullanıcısıyla, bütün yetkiler düşük ve ağsız çalışıp salt okunur diski arşivledi. Yürütücüde satır GEREKMEDİ. İki kural buradan çıktı:
 
 - **Sürüm adı `part-kadran-backup`.** `ImageTag` yalnız `part-<ad>` ve Redis için ön ek koyar; başka bir ad `kadran/<uygulama>:<Kadran commit'i>`
-  etiketini alır ve uygulamanın Postgres imajının YERİNE geçerdi. `kadran-backup` parça adı olarak kullanıcıya kapatılır.
+  etiketini alır ve uygulamanın Postgres imajının YERİNE geçerdi. `kadran-backup` ile başlayan parça adları kullanıcıya kapatılır. (Sonradan: her sahibe ayrı ad, `part-kadran-backup-1` gibi. Ortak ad, uygulama kapalıyken
+  her sahip değişiminde yeniden derletiyordu.)
 - Busybox `/kadran/busybox` yolunda durur: çağrıldığı dosya adından ne yapacağını anlar, `kadran-busybox` adıyla çalışmaz.
 - Uygulamanın 16 diski varsa yedek diski sığmaz (yürütücü sınırı 16): `daily_backup` ve `backup` bunu baştan söyler.
 

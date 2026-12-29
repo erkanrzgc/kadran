@@ -18,15 +18,18 @@ import (
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
-const release = "part-kadran-backup"
+// jobPart, yedek işlerinin parça adıdır; "kadran-backup" ile başlayan adlar kullanıcıya kapalıdır.
+const jobPart = "kadran-backup"
 
 var fullSHA = regexp.MustCompile("^[a-f0-9]{40}$")
 var baseTag = regexp.MustCompile("^kadran/[a-z][a-z0-9-]{0,31}:(part-[a-z][a-z0-9-]{0,15}-)?[a-f0-9]{40}$")
 var digest = regexp.MustCompile("^[a-f0-9]{64}$")
 
 type owner struct {
-	base, backup string
-	volumes      []string
+	// job, bu diskleri işleyen işin sürüm adıdır. Her sahibin kendi imaj etiketi
+	// olur, imajlar uygulama durmadan önce hazırlanıp sonra yeniden kullanılır.
+	base, backup, job string
+	volumes           []string
 }
 
 func owners(a store.App, commit string) ([]owner, error) {
@@ -38,7 +41,10 @@ func owners(a store.App, commit string) ([]owner, error) {
 		if len(vols) >= 16 {
 			return errors.New("backups need a free mount: at most 15 volumes per app or part")
 		}
-		o := owner{base: "kadran/" + a.ID + ":" + tag, backup: prefix + "appbackup"}
+		o := owner{base: "kadran/" + a.ID + ":" + tag, backup: prefix + "appbackup", job: appdb.PartPrefix + jobPart}
+		if len(all) > 0 {
+			o.job += "-" + strconv.Itoa(len(all))
+		}
 		if !baseTag.MatchString(o.base) {
 			return errors.New("missing or invalid live image")
 		}
@@ -55,7 +61,7 @@ func owners(a store.App, commit string) ([]owner, error) {
 		return nil, err
 	}
 	for _, p := range a.Parts {
-		if a.Image != "" || p.Name == "kadran-backup" {
+		if a.Image != "" || strings.HasPrefix(p.Name, jobPart) {
 			return nil, errors.New("invalid part for backup")
 		}
 		state, ok := a.PartStates[p.Name]
@@ -75,18 +81,16 @@ func randomID() string {
 	return hex.EncodeToString(b[:])
 }
 
-// Tüm sahipler aynı iş etiketini kullanır. Sahip her değiştiğinde
-// yerel temel imaj yeniden seçilir, böylece USER doğru kalır.
+// Her sahibin işi kendi yerel imajından türer, böylece USER doğru kalır.
 func (op *operation) build(ctx context.Context, o owner) error {
-	if op.built == o.base {
+	if op.built[o.job] {
 		return nil
 	}
 	if !fullSHA.MatchString(op.SourceCommit) || !baseTag.MatchString(o.base) {
 		return errors.New("backups require a release build and a local app image")
 	}
-	op.built = ""
 	image, err := op.Exec.ImageBuild(ctx, &v1.ImageBuildRequest{
-		Release:   &v1.ReleaseRef{AppId: op.app.ID, ReleaseId: release},
+		Release:   &v1.ReleaseRef{AppId: op.app.ID, ReleaseId: o.job},
 		Source:    &v1.GitSource{Host: "github.com", Owner: "erkanrzgc", Repo: "kadran", CommitSha: op.SourceCommit},
 		BuildArgs: map[string]string{"BASE": o.base}, DockerfilePath: "deploy/appbackup/Dockerfile",
 	}, func([]byte, bool) error { return nil })
@@ -96,7 +100,10 @@ func (op *operation) build(ctx context.Context, o owner) error {
 	if image == "" {
 		return errors.New("no proof of backup image build")
 	}
-	op.built = o.base
+	if op.built == nil {
+		op.built = map[string]bool{}
+	}
+	op.built[o.job] = true
 	return nil
 }
 
@@ -134,26 +141,26 @@ func (op *operation) job(ctx context.Context, o owner, mode string) (result, err
 	if err != nil {
 		return result{}, err
 	}
-	if err := op.remove(ctx); err != nil {
+	if err := op.remove(ctx, o.job); err != nil {
 		return result{}, err
 	}
 	defer func() {
 		clean, stop := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
 		defer stop()
-		if err := op.remove(clean); err != nil {
+		if err := op.remove(clean, o.job); err != nil {
 			op.warn("remove backup job", err)
 		}
 	}()
-	opts := execclient.CreateReplicaOptions{AppID: op.app.ID, ReleaseID: release, CommitSHA: op.SourceCommit,
+	opts := execclient.CreateReplicaOptions{AppID: op.app.ID, ReleaseID: o.job, CommitSHA: op.SourceCommit,
 		Env: env, ContainerPort: 8080, Volumes: mounts(o, mode),
 		Limits: execclient.Limits{MemoryBytes: 256 << 20, CPUMillis: 1000, BlkioWeight: 500}}
 	if err := op.Exec.CreateReplica(ctx, opts); err != nil {
 		return result{}, err
 	}
-	if err := op.Exec.StartReplica(ctx, op.app.ID, release, 0); err != nil {
+	if err := op.Exec.StartReplica(ctx, op.app.ID, o.job, 0); err != nil {
 		return result{}, err
 	}
-	return op.proof(ctx, token, mode)
+	return op.proof(ctx, o.job, token, mode)
 }
 
 func mounts(o owner, mode string) []execclient.VolumeMount {
@@ -166,7 +173,7 @@ func mounts(o owner, mode string) []execclient.VolumeMount {
 	return out
 }
 
-func (op *operation) remove(ctx context.Context) error {
+func (op *operation) remove(ctx context.Context, release string) error {
 	if _, err := op.Exec.StopRelease(ctx, op.app.ID, release, 5*time.Second); err != nil {
 		return err
 	}
@@ -174,7 +181,7 @@ func (op *operation) remove(ctx context.Context) error {
 	return err
 }
 
-func (op *operation) proof(ctx context.Context, token, mode string) (result, error) {
+func (op *operation) proof(ctx context.Context, release, token, mode string) (result, error) {
 	var out strings.Builder
 	// Ham stderr, imajın ortamındaki sırları veya dosya adlarını içerebilir.
 	// İş kendi hata nedenini de tek kullanımlık değerle stdout'a yazar.

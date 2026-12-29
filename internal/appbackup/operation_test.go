@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/execclient"
+	v1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/vault/vaulttest"
 )
@@ -86,7 +87,7 @@ func TestRestoreNeedsRoomForBothCopies(t *testing.T) {
 	h := &measureHost{free: "2147483648"}
 	h.open = func(s string) string { _, _, v := vaulttest.Open(t, id, s); return v }
 	op := operation{Manager: &Manager{Exec: h, Sealer: vaulttest.Sealer(t, id), SourceCommit: strings.Repeat("b", 40)},
-		app: store.App{ID: "blog"}, disks: []owner{{base: "kadran/blog:" + strings.Repeat("a", 40), backup: "appbackup", volumes: []string{"data"}}}}
+		app: store.App{ID: "blog"}, disks: []owner{{base: "kadran/blog:" + strings.Repeat("a", 40), backup: "appbackup", job: "part-kadran-backup", volumes: []string{"data"}}}}
 	if err := op.space(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func TestBackupProof(t *testing.T) {
 	d := strings.Repeat("a", 64)
 	for _, line := range []string{"other 9 " + d + "\n", "token 9 " + d, "token 0 " + d + "\n", "token 9 wrong\n", "token 9 " + d + "\n"} {
 		op := operation{Manager: &Manager{Exec: logHost{line: line}}}
-		r, err := op.proof(t.Context(), "token", "save")
+		r, err := op.proof(t.Context(), "part-kadran-backup", "token", "save")
 		if (err == nil) != (line == "token 9 "+d+"\n") || err == nil && (r.size != 9 || r.value != d) {
 			t.Fatal(line, err)
 		}
@@ -193,7 +194,7 @@ func TestBackupProof(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	op := operation{Manager: &Manager{Exec: logHost{}}}
-	if _, err := op.proof(ctx, "token", "save"); !errors.Is(err, context.Canceled) {
+	if _, err := op.proof(ctx, "part-kadran-backup", "token", "save"); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 }
@@ -215,5 +216,51 @@ func TestOwners(t *testing.T) {
 	app.Volumes = make([]store.VolumeMount, 16)
 	if _, err := owners(app, sha); err == nil {
 		t.Fatal("16 disk")
+	}
+}
+
+type buildHost struct {
+	measureHost
+	tags, runs []string
+}
+
+func (h *buildHost) ImageBuild(_ context.Context, r *v1.ImageBuildRequest, _ execclient.BuildSink) (string, error) {
+	h.tags = append(h.tags, r.Release.ReleaseId)
+	return "image", nil
+}
+
+func (h *buildHost) StartReplica(_ context.Context, _, release string, _ uint32) error {
+	h.runs = append(h.runs, release)
+	return nil
+}
+
+// Yer ölçümü uygulama çalışırken yapılır; imajların hepsi orada hazırlanmalı.
+// Ortak etikette her sahip değişimi, uygulama kapalıyken yeni bir derleme isterdi.
+func TestBackupBuildsEveryImageBeforeStopping(t *testing.T) {
+	id := vaulttest.NewIdentity(t)
+	h := &buildHost{measureHost: measureHost{free: "9999999999999"}}
+	h.open = func(s string) string { _, _, v := vaulttest.Open(t, id, s); return v }
+	sha := strings.Repeat("a", 40)
+	app := store.App{ID: "blog", Volumes: []store.VolumeMount{{Name: "data"}}, Parts: []store.AppPart{{Name: "sql", Volumes: []store.VolumeMount{{Name: "data"}}}},
+		PartStates: map[string]store.PartState{"sql": {CommitSHA: sha}}}
+	disks, err := owners(app, sha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	op := operation{Manager: &Manager{Exec: h, Sealer: vaulttest.Sealer(t, id), SourceCommit: strings.Repeat("b", 40)}, app: app, disks: disks}
+	if err := op.space(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"part-kadran-backup", "part-kadran-backup-1"}
+	if !slices.Equal(h.tags, want) {
+		t.Fatal(h.tags)
+	}
+	for _, mode := range []string{"load", "swap", "clean"} {
+		if err := op.each(t.Context(), mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !slices.Equal(h.tags, want) || !slices.Equal(h.runs, slices.Concat(want, want, want, want)) {
+		t.Fatal("uygulama kapalıyken derlendi ya da iş yanlış imajla koştu", h.tags, h.runs)
 	}
 }

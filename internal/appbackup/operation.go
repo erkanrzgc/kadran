@@ -46,7 +46,8 @@ type operation struct {
 	app           store.App
 	live          store.Release
 	disks         []owner
-	stage, built  string
+	stage         string
+	built         map[string]bool
 	saved, chosen store.AppBackup
 	removed       []string
 	progress      Progress
@@ -79,7 +80,8 @@ func (m *Manager) run(ctx context.Context, id, kind, name string, p Progress) (s
 		return empty, err
 	}
 	if m.Alarms != nil {
-		m.Alarms.Clear(ctx, alarm.KindAppBackup+":"+id)
+		// İş bitti: istemci tam bu anda ayrılsa da eski alarm açık kalmasın.
+		m.Alarms.Clear(context.WithoutCancel(ctx), alarm.KindAppBackup+":"+id)
 	}
 	if name != "" {
 		return op.chosen, nil

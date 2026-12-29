@@ -525,6 +525,28 @@ okuyucu_kur() {
         say "kadran-guard.timer could not start: kadran status will not show security information"
 }
 
+# Zamanlayıcı ilk kez kuruluyorsa hemen başlat. İki dosyadan biri
+# maskeliyse diğerini ve betiği de olduğu gibi bırak.
+ports_kur() {
+    local z f d="$KOK/etc/systemd/system" ilk=1
+    for z in kadran-ports.service kadran-ports.timer; do
+        for f in "$d/$z" "$KOK/run/systemd/system/$z"; do
+            if [ -L "$f" ] || { [ -f "$f" ] && [ ! -s "$f" ]; }; then
+                say "skipping linked or masked $z"
+                return 0
+            fi
+        done
+    done
+    [ ! -e "$d/kadran-ports.timer" ] || ilk=0
+    install -m 0755 -o root -g root "$STAGE/kadran-ports.sh" "$LIB_DIR/ports"
+    goc_birim_kur kadran-ports.service
+    goc_birim_kur kadran-ports.timer
+    systemctl daemon-reload
+    if [ "$ilk" -eq 1 ]; then
+        systemctl enable --now kadran-ports.timer || say "could not start kadran-ports.timer. Port blocks may not survive a reboot"
+    fi
+}
+
 # goc_kurulu_secimliler — eski adla KURULU seçimli birimler, zamanlayıcısı
 # etkin olsun olmasın. Kapalı bir zamanlayıcı da kullanıcının kurduğu bir
 # birim: göç onu yeni adla kurar ama açmaz (rc6 provası: kapalı bildirim

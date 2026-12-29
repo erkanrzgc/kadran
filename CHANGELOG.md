@@ -5,6 +5,17 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
+  sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
+  `@everyone` or `<!channel>` in an alarm text notifies nobody.
+- **Port controls over admin SSH (K-189).** `kadran security ports` lists listeners and Docker
+  publications. Use `close 3306/tcp` to block new external traffic and `open 3306/tcp` to remove
+  that block. Closing a port requires confirmation over a second SSH connection.
+  Kadran checks for SSH sockets and VPN listeners before closing a port and restores
+  saved blocks at boot and every 15 minutes.
+
 ### Changed
 
 - **A calmer look (K-191).** Page text is drawn as smoothly as the sidebar's, icons are thin lines, buttons are flat, and states are a dot and a
@@ -12,12 +23,6 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - **Every app shows its own icon (K-191).** Kadran reads it from the app's site over HTTPS; a site without one shows the first letter of the app.
 - The traffic charts are columns, with the numbers under the pointer.
 - The server page's side column shows security numbers instead of repeating the tabs.
-
-### Added
-
-- **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
-  sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
-  `@everyone` or `<!channel>` in an alarm text notifies nobody.
 
 ## v0.30.0 — 2026-12-29
 

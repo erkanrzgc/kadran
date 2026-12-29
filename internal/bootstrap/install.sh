@@ -1089,6 +1089,7 @@ else
     secimli_guncelle
 fi
 okuyucu_kur
+ports_kur
 
 # ── Kurulum sonrası doğrulama ────────────────────────────────────────
 #

@@ -118,6 +118,29 @@ func TestCancelWhileTypingName(t *testing.T) {
 	}
 }
 
+func TestPortsRootGate(t *testing.T) {
+	for _, line := range []string{"security ports", "security close 3306/tcp", "security open 5050/udp"} {
+		t.Run(line, func(t *testing.T) {
+			h := newHarness(t)
+			h.setAnswer(false)
+			if err := (AdminSetting{Dir: h.dir}).Save(true); err != nil {
+				t.Fatal(err)
+			}
+			id := h.start("hetzner", line)
+			if in := h.waitInput(id); in.Prompt != "type hetzner to confirm: " {
+				t.Fatal(in.Prompt)
+			}
+			if err := h.r.Input(id, "hetzner"); err != nil {
+				t.Fatal(err)
+			}
+			if h.done(id) == cli.ExitOK || h.callCount() != 0 || h.boxCount() != 1 ||
+				!strings.Contains(h.lastBox().Detail, "root@1.2.3.4") {
+				t.Fatal("yerel onay reddi komutu durdurmalı")
+			}
+		})
+	}
+}
+
 func TestRootGate(t *testing.T) {
 	h := newHarness(t)
 	h.setAnswer(true)

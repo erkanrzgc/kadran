@@ -14088,6 +14088,89 @@ bellek tepesi ilk koşuda 301 MB, ikincide 137 MB (sayfa önbelleği dahil). 15 
 masaüstünde `test/security.test.ts` ve pencere yolculuğu (`test/smoke/security-journey.ts`: her düğme, eksik ölçüm, komut sonrası yenileme).
 Mutantlar `mutate-guard.sh` ve `mutate-security.sh` içinde.
 
+## K-189 — Port kapatma ve yeni SSH bağlantısıyla onay (2026-12-29)
+
+[Tasarım](specs/2026-12-29-port-kapatma-design.md). Yönetici SSH üzerinden
+`security ports|close|open` çalıştırır. Kadrand ve executor yeni yetki almaz.
+`inet kadran_ports` yalnız seçili protokol ve portu engeller. Gelen TCP için SYN,
+UDP için yeni bağlantı, yönlendirmede DNAT öncesi hedef port kullanılır.
+`open` yalnız bu tablodaki engeli kaldırır.
+
+İlk bağlantı 90 saniyelik öğe ve tek kullanımlık kimlik bırakır. İkinci SSH süreci
+bağlantı paylaşımını kapatır ve korunan portları tekrar bulur. Önce liste aynı dizinde
+yeniden adlandırılarak yazılır, sonra tek nft işleminde ekle, sil, ekle yapılır.
+Çekirdek reddederse liste geri alınır. İki adım arasında ölürse engel süreyle kalkar,
+`ports` "out of sync" der ve kayıt sonraki başarılı `boot` işleminde uygulanır.
+
+**Sınır** — 90 saniyelik onay penceresinde dinleyici değişebilir veya yeni bir `hold`
+bekleyen kaydın yerini alabilir, uygulama sonrası keşif ve eşleşmeyen kayıt için ayrı işlem yapılmaz.
+
+Yalnız loopback dinleyen portlar listelenmez, sshd ise yine korunur. `sshd -T`
+anahtarları küçük harfe çevrilir. Standart SSH soketlerine ek olarak systemd'nin
+listelediği soketler taranır. Tetiklenen hizmetin (`Accept=yes` için şablonun)
+metninde `sshd` geçen TCP soketleri korunur. Liste okunamazsa kapatma reddedilir.
+
+`list`, `hold` ve `keep` bilinen VPN süreçlerinin portlarını ve sahibi görünmeyen
+UDP dinleyicilerini korur. `boot` birimine süreç adlarını görmek için CAP_SYS_PTRACE
+verilmez. Bu yüzden VPN kuralı orada uygulanmaz ve yalnız `sshd -p` ile açılmış
+bir port gözden kaçabilir.
+
+`kadran-ports.timer` açılışta hemen ve 15 dakikada bir `boot` çalıştırmak üzere
+kurulur. Eksik tablo ve kayıtlı engeller geri gelir. 22, 80, 443 ve bulunan SSH
+portları atlanır, canlı engelleri aynı işlemde ekle ve sil ile kaldırılır.
+Kayıtları kalıcı silmenin yolu `open` komutudur. İlk kurulum zamanlayıcıyı açar,
+yükseltme kapalı zamanlayıcıyı açmaz. İki birimden biri maskeliyse ikisi de korunur.
+
+`hold`, `keep`, `open` ve `boot` sonunda nft tekrar okunur. Hem kayıtlı hem canlı
+süresiz çiftlerden en çok 64'ü adres olmadan `/run/kadran-ports-status/kadran-ports.status`
+dosyasına atomik yazılır (root, 0644). Ayrı `RuntimeDirectory` sayesinde yeniden
+adlandırma için tüm `/run` dizinine yazma izni gerekmez.
+
+**ÖLÇÜLDÜ** — Yalnız tasarımdaki deneme makinesi sonuçları (nftables 1.0.9).
+Süre dolunca IPv4 ve IPv6 erişimi döndü. 40 geçişte 722 denemenin hiçbiri geçmedi.
+Süresi dolmuş öğeyi doğrudan silmek işlemi düşürdü, ekle/sil/ekle düşürmedi.
+Conntrack sonradan devreye girince TCP'de yeni durum eşleşmesi bağlantıyı kopardı,
+SYN eşleşmesi koparmadı. Yalnız giriş zincirinde Docker IPv4 yayını açık kaldı.
+Yönlendirme zinciriyle IPv4 ve IPv6 yayını kapandı, makine ve konteynerden uzaktaki
+aynı porta çıkış sürdü. `fib daddr type local` her çekirdekte bulunmadı.
+
+Komutlar aynı makinede gerçek SSH, nft ve Docker ile koştu: Docker'ın yayınladığı port
+IPv4 ve IPv6'da 530 ms'de kapandı ve `open` ile geri açıldı. 22, 80, 443 ve makinenin
+kendi SSH portu (2222) reddedildi. Yalnız ilk adımı yapılan kapatma "waiting for
+confirmation" göründü. Tablo elle silinince liste "out of sync" dedi, birim kısıtlarıyla
+yeniden yükledi.
+
+Claude aynı deneme makinesinde ikinci bağlantı hiç gelmediğinde UDP engelinin
+90. saniyede kalktığını, kalıcı listenin oluşmadığını ve geç onayın reddedildiğini ölçtü.
+
+Aynı makinede gerçek komutlarla (`kadran security ports|close|open`, dışarıyı ayrı bir ağ ad alanı oynuyor): kapatılan Docker portu
+IPv4 ve IPv6'dan yanıt vermeyi kesti, komut 0,8 saniye sürdü. nft tablosu silinince port açıldı ve zamanlayıcı (denemede 4 saniyeye
+indirildi) engeli geri kurdu. Elle 22 numaralı porta konan engeli sonraki `boot` kaldırdı ve atladığını yazdı. Durum dosyası kısıtlı
+birimden 0644 yazıldı, yetkisiz kullanıcı okudu, kilit dizini ona kapalı kaldı. Hiç port kapatılmamışken başlayan zamanlayıcı,
+kayıt sonradan oluşunca da tetiklendi.
+
+**Ölçülmedi** — Özel SSH soketleri ve VPN tespiti (yalnız sahte araçlarla), sudo ile giriş, gerçek yeniden başlatma, gerçek sunucu
+çekirdeğinde Docker yönlendirmesi ve yükseltmede Caddy'nin sürekliliği.
+
+## K-190 — Bildirim kanalı: Discord ve Slack (2026-12-29)
+
+K-185'in kalıbı: anahtarı yalnız root okur, komut yönetici SSH'ıyla gider, önce deneme mesajı, başarısızsa hiçbir şey kaydedilmez.
+
+- **Webhook adresi hem sır hem ağ hedefidir.** Yalnız `discord.com`/`discordapp.com` `/api/webhooks/<rakam>/<anahtar>` ve
+  `hooks.slack.com/services/T…/B…/…` kabul edilir; port, sorgu, kullanıcı bilgisi yok, yönlendirme izlenmez. Biçim iki yerde denetlenir:
+  CLI'da ve gönderen betikte (dosya elle de yazılabiliyor).
+- **Adres hiçbir çıktıya düşmez.** curl'e standart girdiden gider; curl'ün hata metni ve yanıt gövdesi atılır, yalnız HTTP kodu alınır. Komuta
+  yapıştırılan adres, konsol geçmişine yazılmadan ve bayraklar ayrıştırılmadan reddedilir.
+- **Mesajı `python3` kodlar.** Alarm metni dışarıdan gelir; JSON kaçışını kabukta yazmak yerine standart kütüphane kullanıldı. Python 3 yoksa
+  deneme mesajı düşer ve komut nedenini yazar. Discord'da `allowed_mentions` boş, Slack'te `&<>` kaçışlı ve `link_names` kapalı: metindeki
+  `@everyone` ya da `<!channel>` kimseyi uyarmaz. Sınır Discord'da 2000 UTF-16 birimi, Slack'te kaçıştan sonra 3000 karakter.
+- **Kanallar aynı anda koşar.** Dört kanalda sıralı gönderim, yavaş bir kanalın zaman aşımını (20 sn) öbürlerine ekliyordu. Her kanalın geçici
+  dizini, imleci ve sonucu ayrı.
+- 429 ve 5xx imleci ilerletmez: olay sonraki koşuda yeniden denenir, öbür kanala ikinci kez gitmez.
+
+**Ölçülen (deneme makinesi, Ubuntu 24.04; curl sahte, geri kalanı gerçek kod):** `scripts/check-notify-channels.sh` geçti,
+`mutate-notifychannels.sh` içindeki 36 mutantın hepsi yakalandı. **Ölçülmeyen:** gerçek Discord ya da Slack'e giden mesaj.
+
 ## K-191 — Sakin görünüm ve uygulamanın kendi ikonu (2026-12-29)
 
 Kullanıcı sayfa içi yazıyı "rezalet", düğme, ikon ve durum etiketlerini "balon gibi, şişmiş hamur gibi", trafik grafiğini "vasat" buldu;
@@ -14112,22 +14195,3 @@ Kullanıcı sayfa içi yazıyı "rezalet", düğme, ikon ve durum etiketlerini "
 
 **Ölçülen:** eski ve yeni biçim dosyaları 14 sayfa + sunucu sayfasında, koyu/açık/girişsiz ve iki genişlikte 23.775 öğede karşılaştırıldı.
 İkon okuma beş gerçek sitede (kullanıcının üç sitesi, github.com, n8n.io) ikonu getirdi.
-
-## K-190 — Bildirim kanalı: Discord ve Slack (2026-12-29)
-
-K-185'in kalıbı: anahtarı yalnız root okur, komut yönetici SSH'ıyla gider, önce deneme mesajı, başarısızsa hiçbir şey kaydedilmez.
-
-- **Webhook adresi hem sır hem ağ hedefidir.** Yalnız `discord.com`/`discordapp.com` `/api/webhooks/<rakam>/<anahtar>` ve
-  `hooks.slack.com/services/T…/B…/…` kabul edilir; port, sorgu, kullanıcı bilgisi yok, yönlendirme izlenmez. Biçim iki yerde denetlenir:
-  CLI'da ve gönderen betikte (dosya elle de yazılabiliyor).
-- **Adres hiçbir çıktıya düşmez.** curl'e standart girdiden gider; curl'ün hata metni ve yanıt gövdesi atılır, yalnız HTTP kodu alınır. Komuta
-  yapıştırılan adres, konsol geçmişine yazılmadan ve bayraklar ayrıştırılmadan reddedilir.
-- **Mesajı `python3` kodlar.** Alarm metni dışarıdan gelir; JSON kaçışını kabukta yazmak yerine standart kütüphane kullanıldı. Python 3 yoksa
-  deneme mesajı düşer ve komut nedenini yazar. Discord'da `allowed_mentions` boş, Slack'te `&<>` kaçışlı ve `link_names` kapalı: metindeki
-  `@everyone` ya da `<!channel>` kimseyi uyarmaz. Sınır Discord'da 2000 UTF-16 birimi, Slack'te kaçıştan sonra 3000 karakter.
-- **Kanallar aynı anda koşar.** Dört kanalda sıralı gönderim, yavaş bir kanalın zaman aşımını (20 sn) öbürlerine ekliyordu. Her kanalın geçici
-  dizini, imleci ve sonucu ayrı.
-- 429 ve 5xx imleci ilerletmez: olay sonraki koşuda yeniden denenir, öbür kanala ikinci kez gitmez.
-
-**Ölçülen (deneme makinesi, Ubuntu 24.04; curl sahte, geri kalanı gerçek kod):** `scripts/check-notify-channels.sh` geçti,
-`mutate-notifychannels.sh` içindeki 36 mutantın hepsi yakalandı. **Ölçülmeyen:** gerçek Discord ya da Slack'e giden mesaj.

@@ -48,6 +48,7 @@ var dispatchedLeaves = []string{
 	"key list", "key add", "key remove",
 	"notify telegram", "notify gmail", "notify discord", "notify slack", "notify test", "notify off",
 	"security bans", "security unban", "security fail2ban", "security updates",
+	"security ports", "security close", "security open",
 	"login", "logout",
 	"session policy", "totp status", "totp enable", "totp disable", "totp reset",
 	"version", "help",

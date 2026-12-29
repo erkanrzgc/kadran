@@ -1,0 +1,37 @@
+[Unit]
+Description=Restore Kadran port blocks
+ConditionPathExists=/etc/kadran/ports.conf
+After=nftables.service ssh.service sshd.service ssh.socket sshd.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/kadran/ports boot
+# nft ana makinenin ağ ad alanında NET_ADMIN ister. Root kendi 0600
+# listesini ve sshd anahtarlarını okur. Kilit ve durum ayrı dizinlerde.
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=
+RuntimeDirectory=kadran-ports kadran-ports-status
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+# nft ve ss için netlink, systemctl için yerel soket. sshd -T adres
+# ailelerini yoklayabilir. Dışarıya IP trafiği gerekmez.
+RestrictAddressFamilies=AF_NETLINK AF_UNIX AF_INET AF_INET6
+IPAddressDeny=any
+TimeoutStartSec=90s

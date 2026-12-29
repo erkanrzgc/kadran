@@ -269,11 +269,29 @@ func TestSecurityUpdatesEffect(t *testing.T) {
 	}
 }
 
+func TestPortEffects(t *testing.T) {
+	keys := consoleEffectKeys()
+	for _, tc := range []struct{ key, en, tr string }{
+		{"security ports", "Docker", "Docker"},
+		{"security close", "90", "90"},
+		{"security open", "Kadran", "Kadran"},
+	} {
+		if !slices.Contains(keys, tc.key) {
+			t.Errorf("onay eksik: %s", tc.key)
+		}
+		for lang, want := range map[Language]string{English: tc.en, Turkish: tc.tr} {
+			if got, ok := ConsoleEffect(lang, tc.key); !ok || !strings.Contains(got, want) {
+				t.Errorf("%s %s: %q", lang, tc.key, got)
+			}
+		}
+	}
+}
+
 func TestBuildConsoleEffectsComplete(t *testing.T) {
 	keys := consoleEffectKeys()
-	// Onay gerektiren yapraklar ve elle eklenen üç anahtar.
-	if len(keys) != 40 {
-		t.Fatalf("%d anahtar: %v", len(keys), keys)
+	// Boş ya da eksik okunan liste döngüyü sessizce geçirirdi.
+	if len(keys) < 40 {
+		t.Fatalf("yalnız %d anahtar: %v", len(keys), keys)
 	}
 	for _, key := range keys {
 		enText, enOK := ConsoleEffect(English, key)

@@ -181,8 +181,11 @@ func tree() []Command {
 				{Name: "test", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("test") })},
 				{Name: "off", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("off") })},
 			}},
-		{Name: "security", Args: "<bans|unban|fail2ban|updates> … root@server", Summary: "manages SSH bans and server updates",
+		{Name: "security", Args: "<ports|close|open|bans|unban|fail2ban|updates> … root@server", Summary: "manages ports, SSH bans and server updates",
 			run: (*cli).runSecurity, Subs: []Command{
+				{Name: "ports", Class: ClassRoot, flags: securityLeaf("ports")},
+				{Name: "close", Class: ClassRoot, flags: securityLeaf("close")},
+				{Name: "open", Class: ClassRoot, flags: securityLeaf("open")},
 				{Name: "bans", Class: ClassRoot, flags: securityLeaf("bans")},
 				{Name: "unban", Class: ClassRoot, flags: securityLeaf("unban")},
 				{Name: "fail2ban", Class: ClassRoot, flags: securityLeaf("fail2ban")},

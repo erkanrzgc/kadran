@@ -1,0 +1,10 @@
+[Unit]
+Description=Check Kadran port blocks at boot and every 15 minutes
+
+[Timer]
+OnBootSec=0
+OnUnitActiveSec=15min
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

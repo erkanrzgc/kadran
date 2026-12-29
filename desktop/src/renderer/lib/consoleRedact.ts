@@ -13,7 +13,7 @@ export const CONTROL = /[\p{Cc}\p{Cf}]/u;
 
 /** Taze kod istenebilen komutlar ve düz kalan konum değeri sayısı; Go'daki codeCommands ile aynı. */
 const CODE_COMMANDS: Record<string, number> = {
-  "app auto-deploy": 2, "app update": 1,
+  "app auto-deploy": 2, "app update": 1, "app backup": 1, "app restore": 2, "app upgrade": 1,
   "app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
   "db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
   "redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
@@ -23,7 +23,7 @@ const CODE_SHAPE = /^([0-9 ]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/;
 const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
 const COMMON_VALUE = /^--?(s|timeout)$/;
-const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|user|volume|volume-rm)$/;
+const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$/;
 /** Go'daki maskedFlags. */
 const MASKED_FLAG = /^--?(env|build-arg|pre-deploy|post-deploy)$/;
 /** Go'daki wholeFlags: değerin tümü gizlenir, boş değer görünür kalır. */

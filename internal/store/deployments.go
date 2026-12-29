@@ -15,6 +15,9 @@ import (
 // çekmek, iki sorgu arasında değişen bir alan adının yapılandırmayı
 // tutarsız bırakmasına kapı açardı.
 type Deployment struct {
+	SleepAfterMinutes uint32
+	AsleepSince       int64
+
 	AppID     string
 	ReleaseID string
 
@@ -98,6 +101,10 @@ func (s *Store) SetActiveRelease(ctx context.Context, appID, releaseID string) e
 		return tx.Commit()
 	}
 
+	// Dağıtım ve geri alma yeni sürümle aynı işlemde uyandırır.
+	if _, err := tx.ExecContext(ctx, `UPDATE apps SET asleep_since=0 WHERE id=? AND asleep_since<>0`, appID); err != nil {
+		return fmt.Errorf("could not clear sleep state of %s: %w", appID, err)
+	}
 	now := time.Now().UnixNano()
 
 	// MAX(...) neden: sistem saati NTP düzeltmesiyle GERİ gidebilir ve
@@ -223,7 +230,7 @@ func (s *Store) ActiveDeployments(ctx context.Context) ([]Deployment, error) {
 // bağlardı. Filtreyi unutmayı mümkün kılmamak, hatırlamaktan güvenli.
 const deploymentSelect = `
 	SELECT d.app_id, d.release_id, d.activated_at, a.domain, a.container_port, a.replicas,
-	       a.www, a.redirects_json, a.gate, a.start_seconds, a.stop_first, a.created_at
+	       a.www, a.redirects_json, a.gate, a.start_seconds, a.stop_first, a.created_at, a.sleep_after_minutes,a.asleep_since
 	FROM deployments d
 	JOIN apps a ON a.id = d.app_id
 	WHERE d.deactivated_at IS NULL`
@@ -237,7 +244,7 @@ func scanDeployment(sc scanner) (Deployment, error) {
 	)
 	if err := sc.Scan(&d.AppID, &d.ReleaseID, &activatedAt,
 		&d.Domain, &d.ContainerPort, &d.Replicas,
-		&d.WWW, &redirects, &d.Gate, &d.StartSeconds, &d.StopFirst, &createdAt); err != nil {
+		&d.WWW, &redirects, &d.Gate, &d.StartSeconds, &d.StopFirst, &createdAt, &d.SleepAfterMinutes, &d.AsleepSince); err != nil {
 		return Deployment{}, err
 	}
 	var err error

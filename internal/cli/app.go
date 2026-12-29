@@ -310,8 +310,12 @@ func (c *cli) runAppList(ctx context.Context, args []string) int {
 	for _, a := range resp.GetApps() {
 		s := a.GetSpec()
 		source, branch := sourceOf(s)
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%d\t%d\n",
-			s.GetAppId(), source, branch, s.GetContainerPort(), s.GetReplicas(), a.GetReleaseCount())
+		replicas := fmt.Sprint(s.GetReplicas())
+		if a.GetAsleepSinceUnix() != 0 {
+			replicas = "Sleeping"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\t%d\n",
+			s.GetAppId(), source, branch, s.GetContainerPort(), replicas, a.GetReleaseCount())
 	}
 	_ = tw.Flush()
 	return ExitOK
@@ -409,6 +413,12 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 		fmt.Fprintf(c.stdout, "  Daily backup: %t\n", s.GetDailyBackup())
 	}
 	c.printDeployCommands(s, s.GetPreDeploy() != "", s.GetPostDeploy() != "")
+	if resp.GetApp().GetAsleepSinceUnix() != 0 {
+		fmt.Fprintln(c.stdout, "  State    : Sleeping")
+	}
+	if n := s.GetSleepAfterMinutes(); n != 0 {
+		fmt.Fprintf(c.stdout, "  Sleep    : after %dm of inactivity\n", n)
+	}
 	if s.StartSeconds != nil && s.StopFirst != nil {
 		seconds := s.GetStartSeconds()
 		if seconds == 0 {

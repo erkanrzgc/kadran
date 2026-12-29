@@ -172,6 +172,15 @@ func (s *Server) UpdateApp(
 	if upd.DailyBackup != nil && !app.DailyBackup && s.alarms != nil {
 		s.alarms.Clear(ctx, alarm.KindAppBackup+":"+appID)
 	}
+	if app.AsleepSince != 0 && app.SleepAfterMinutes == 0 {
+		if s.wake == nil {
+			return nil, s.completed(ctx, action, tgt, params, errors.New("sleep disabled but the wake service is unavailable"))
+		}
+		if err := s.wake(ctx, appID); err != nil {
+			return nil, s.completed(ctx, action, tgt, params, fmt.Errorf("sleep disabled but wake failed: %w", err))
+		}
+		app.AsleepSince = 0
+	}
 	item, err := s.appWithAuto(ctx, app)
 	if err != nil {
 		return nil, appError(err)
@@ -432,6 +441,10 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 		upd.AddPart = &part
 	}
 	upd.DailyBackup = req.DailyBackup
+	if req.SleepAfterMinutes != nil {
+		v := req.GetSleepAfterMinutes()
+		upd.SleepAfterMinutes = &v
+	}
 	if req.StartSeconds != nil {
 		v := req.GetStartSeconds()
 		upd.StartSeconds = &v
@@ -531,6 +544,9 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	if req.DailyBackup != nil {
 		params["daily_backup"] = strconv.FormatBool(req.GetDailyBackup())
+	}
+	if req.SleepAfterMinutes != nil {
+		params["sleep_after_minutes"] = strconv.FormatUint(uint64(req.GetSleepAfterMinutes()), 10)
 	}
 	if req.StartSeconds != nil {
 		params["start_seconds"] = strconv.FormatUint(uint64(req.GetStartSeconds()), 10)

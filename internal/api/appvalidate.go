@@ -78,6 +78,14 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if spec == nil {
 		return errors.New("app spec is required")
 	}
+	if n := spec.GetSleepAfterMinutes(); n != 0 {
+		if n < 5 || n > 10080 {
+			return errors.New("sleep_after_minutes must be 0 or between 5 and 10080")
+		}
+		if spec.GetDomain() == "" {
+			return errors.New("sleep requires a domain so a request can wake the app")
+		}
+	}
 	if n := spec.GetStartSeconds(); n != 0 && (n < 30 || n > 900) {
 		return errors.New("start_seconds must be 0 or between 30 and 900")
 	}

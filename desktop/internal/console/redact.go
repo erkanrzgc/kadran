@@ -117,7 +117,7 @@ var sessionChoices = []string{"ssh", "7d", "8h"}
 // gösterilen konum değeri sayısı. Fazladan yazılan ve koda benzeyen sözcük
 // *** olur; hedef gibi ötekiler görünür kalır.
 var codeCommands = map[string]int{
-	"app auto-deploy": 2, "app update": 1,
+	"app auto-deploy": 2, "app update": 1, "app backup": 1, "app restore": 2, "app upgrade": 1,
 	"app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
 	"db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
 	"redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
@@ -140,7 +140,7 @@ var commonValue = regexp.MustCompile(`^--?(s|timeout)$`)
 
 // updateValue: `app update`in değer alan bayrakları. Değerleri (dal adı, sayı)
 // koda benzeyebilir ama kod değildir; konum değeri de sayılmaz.
-var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|user|volume|volume-rm)$`)
+var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$`)
 
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {

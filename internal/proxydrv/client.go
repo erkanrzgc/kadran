@@ -433,6 +433,9 @@ func routesByHost(cfg *Config) map[string][]string {
 				// hedef kaymasını da görsün. Adres olmadığından LiveUpstreams
 				// bunu eler.
 				if h.Handler == trafficHandler {
+					if h.Wake {
+						dials = append(dials, "asleep")
+					}
 					dials = append(dials, "traffic "+h.Key)
 				}
 				if h.Handler == gateHandler {

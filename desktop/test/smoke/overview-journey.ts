@@ -1,5 +1,5 @@
 import { installSites } from "./applications-journey.ts";
-import { click, evaluate, expect, fill, noHorizontalOverflow, q, screenshot, text, waitFor, type Page } from "./page.ts";
+import { click, evaluate, expect, fill, noHorizontalOverflow, prepared, q, screenshot, text, waitFor, type Page } from "./page.ts";
 
 const id = (name: string) => `[data-testid="${name}"]`;
 const page = (win: Page, name: string) => waitFor(win, q(id(`screen-${name}`)), `screen ${name}`);

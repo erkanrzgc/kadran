@@ -369,3 +369,49 @@ func TestBadKeyIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestActivityDuringRequest(t *testing.T) {
+	for _, wake := range []bool{false, true} {
+		h := &Handler{Key: keyA, Wake: wake, scope: new(Scope)}
+		for _, code := range []int{404, 101} {
+			err := h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("CONNECT", "/", nil), caddyhttp.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
+				w.WriteHeader(code)
+				if h.scope.active != 1 {
+					t.Error("açık bağlantı görünmüyor")
+				}
+				return nil
+			}))
+			if err != nil || h.scope.active != 0 || (h.scope.last > 0) != (wake || code == 101) {
+				t.Fatalf("%d: %v", code, err)
+			}
+		}
+	}
+}
+
+func TestActivityEndpoint(t *testing.T) {
+	h := &Handler{Key: keyA, Wake: true}
+	if err := h.Provision(caddy.Context{}); err != nil {
+		t.Fatal(err)
+	}
+	defer h.Cleanup()
+	err := h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/secret", nil), caddyhttp.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
+		w := httptest.NewRecorder()
+		if err := serveActivity(w, httptest.NewRequest("GET", "/kadran/activity", nil)); err != nil {
+			return err
+		}
+		var report struct {
+			At   int64
+			Apps map[string]activity
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil {
+			return err
+		}
+		if report.At <= 0 || report.Apps[keyA].Active != 1 || report.Apps[keyA].Last == 0 || strings.Contains(w.Body.String(), "secret") {
+			t.Fatal(w.Body)
+		}
+		return nil
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+}

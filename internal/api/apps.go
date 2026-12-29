@@ -141,8 +141,10 @@ func (s *Server) GetApp(
 func appFromProto(spec *kadranv1.AppSpec) store.App {
 	l := spec.GetLimits()
 	return store.App{
-		ID:             spec.GetAppId(),
-		Parts:          partsFromProto(spec.GetParts()),
+		ID:                spec.GetAppId(),
+		Parts:             partsFromProto(spec.GetParts()),
+		SleepAfterMinutes: spec.GetSleepAfterMinutes(),
+
 		StartSeconds:   spec.GetStartSeconds(),
 		StopFirst:      spec.GetStopFirst(),
 		DailyBackup:    spec.GetDailyBackup(),
@@ -173,10 +175,13 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 
 func appToProto(a store.App) *kadranv1.App {
 	return &kadranv1.App{
-		AutoDeploy: &kadranv1.AutoDeploy{},
+		AsleepSinceUnix: a.AsleepSince,
+		AutoDeploy:      &kadranv1.AutoDeploy{},
 		Spec: &kadranv1.AppSpec{
-			AppId:          a.ID,
-			Parts:          partsToProto(a.Parts),
+			AppId:             a.ID,
+			Parts:             partsToProto(a.Parts),
+			SleepAfterMinutes: a.SleepAfterMinutes,
+
 			StartSeconds:   proto.Uint32(a.StartSeconds),
 			StopFirst:      proto.Bool(a.StopFirst),
 			DailyBackup:    proto.Bool(a.DailyBackup),
@@ -271,6 +276,9 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	}
 	auditCommand(params, "pre_deploy", spec.GetPreDeploy())
 	auditCommand(params, "post_deploy", spec.GetPostDeploy())
+	if n := spec.GetSleepAfterMinutes(); n != 0 {
+		params["sleep_after_minutes"] = strconv.FormatUint(uint64(n), 10)
+	}
 	if len(spec.GetRedirects()) > 0 {
 		params["redirects"] = strings.Join(spec.GetRedirects(), ",")
 	}

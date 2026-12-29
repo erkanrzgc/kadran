@@ -53,12 +53,13 @@ var ErrDomainTaken = errors.New("domain belongs to another app")
 // Git kaynağı (host/owner/repo) da yok: deponun değişmesi güncelleme değil,
 // başka bir uygulamadır.
 type AppUpdate struct {
-	AddPart    *AppPart
-	RemovePart string
-	Domain     *string
-	GitBranch  *string
-	HealthPath *string
-	Replicas   *uint32
+	AddPart           *AppPart
+	RemovePart        string
+	SleepAfterMinutes *uint32
+	Domain            *string
+	GitBranch         *string
+	HealthPath        *string
+	Replicas          *uint32
 
 	// Env, EKLENECEK ya da GÜNCELLENECEK ortam değişkenleridir; adı
 	// geçmeyen anahtarlara dokunulmaz. EnvRemove ise silinecek
@@ -132,6 +133,7 @@ type AppUpdate struct {
 // IsEmpty, hiçbir alanın belirtilmediğini söyler.
 func (u AppUpdate) IsEmpty() bool {
 	return u.AddPart == nil && u.RemovePart == "" && u.Domain == nil && u.GitBranch == nil &&
+		u.SleepAfterMinutes == nil &&
 		u.HealthPath == nil && u.Replicas == nil &&
 		len(u.Env) == 0 && len(u.EnvRemove) == 0 &&
 		len(u.Volumes) == 0 && len(u.VolumeRemove) == 0 &&
@@ -194,6 +196,9 @@ func (u AppUpdate) Apply(app App) App {
 }
 
 func (u AppUpdate) applyTo(app *App) {
+	if u.SleepAfterMinutes != nil {
+		app.SleepAfterMinutes = *u.SleepAfterMinutes
+	}
 	if u.Domain != nil {
 		app.Domain = *u.Domain
 	}
@@ -418,14 +423,14 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 			git_branch = ?, health_path = ?, domain = ?, replicas = ?,
 			env_json = ?, volumes_json = ?, updated_at = ?,
 			www = ?, redirects_json = ?, gate = ?, start_seconds = ?, stop_first = ?,
-			image = ?, image_user = ?, daily_backup = ?, pre_deploy = ?, post_deploy = ?
+			image = ?, image_user = ?, daily_backup = ?, pre_deploy = ?, post_deploy = ?, sleep_after_minutes = ?
 		WHERE id = ?`
 
 	if _, err := tx.ExecContext(ctx, q, string(parts), string(states),
 		app.GitBranch, app.HealthPath, app.Domain, app.Replicas,
 		string(env), string(vols), app.UpdatedAt.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst,
-		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.ID,
+		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes, app.ID,
 	); err != nil {
 		if isUniqueViolation(err) {
 			// Kimlik değişmiyor, dolayısıyla ihlal edilebilecek TEK kısıt

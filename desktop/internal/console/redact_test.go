@@ -32,6 +32,30 @@ func TestCodeCommandsMatchRenderer(t *testing.T) {
 	}
 }
 
+// Taze kod isteyen her yöntemin komutu codeCommands'ta: yeni bir komut
+// unutulursa satırına yazılan kod geçmişte açık kalırdı.
+func TestCodeCommandsCoverFreshCodeMethods(t *testing.T) {
+	src, err := os.ReadFile("../../../internal/api/freshcode.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := map[string]string{
+		"DeleteDatabase": "db delete", "BackupDatabase": "db backup", "RestoreDatabase": "db restore", "UpgradeDatabase": "db upgrade",
+		"DeleteRedis": "redis delete", "BackupRedis": "redis backup", "RestoreRedis": "redis restore", "UpgradeRedis": "redis upgrade",
+		"BackupApp": "app backup", "RestoreApp": "app restore", "SetAutoDeploy": "app auto-deploy", "CreateBackup": "backup create",
+		"StartGitHubConnect": "github connect", "DisconnectGitHub": "github disconnect",
+	}
+	methods := regexp.MustCompile(`KadranService_(\w+)_FullMethodName:\s+true`).FindAllStringSubmatch(string(src), -1)
+	if len(methods) != len(commands) {
+		t.Errorf("%d yöntem taze kod istiyor, %d komut yazılı", len(methods), len(commands))
+	}
+	for _, m := range methods {
+		if _, ok := codeCommands[commands[m[1]]]; !ok {
+			t.Errorf("%s: komutu (%q) codeCommands'ta yok", m[1], commands[m[1]])
+		}
+	}
+}
+
 func TestUpdateValuesMatchRenderer(t *testing.T) {
 	src, err := os.ReadFile("../../src/renderer/lib/consoleRedact.ts")
 	if err != nil {

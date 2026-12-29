@@ -884,6 +884,8 @@ message AppSpec {
   // post_deploy, trafik yeni sürüme geçtikten sonra bir kez çalışır; düşerse
   // sürüm geri alınmaz, dağıtım bunu bildirir. Boş: yok (K-201).
   string post_deploy = 25;
+  // Bu kadar dakika istek gelmezse uygulama uyutulur (K-204); 0 hiç uyutmaz.
+  uint32 sleep_after_minutes = 26;
 }
 
 message AppParts {
@@ -970,6 +972,9 @@ message App {
   uint32 release_count = 4;
   // Eski sunucuda alan yoktur.
   AutoDeploy auto_deploy = 5;
+
+  // Uyuyorsa uyuduğu an (Unix saniyesi); 0 uyumuyor demektir (K-204).
+  int64 asleep_since_unix = 6;
 }
 
 message SetAutoDeployRequest {
@@ -1153,6 +1158,8 @@ message UpdateAppRequest {
   // Verilmediyse değişmez, boş metin siler (K-201).
   optional string pre_deploy = 22;
   optional string post_deploy = 23;
+  // Bkz. AppSpec; belirtilmezse dokunulmaz.
+  optional uint32 sleep_after_minutes = 24;
 }
 
 message UpdateAppResponse {

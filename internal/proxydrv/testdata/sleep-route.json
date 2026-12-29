@@ -1,0 +1,37 @@
+{
+  "match": [
+    {
+      "host": [
+        "a.example.com"
+      ]
+    }
+  ],
+  "handle": [
+    {
+      "handler": "kadran_gate",
+      "sha256": "a80b568a237f50391d2f1f97beaf99564e33d2e1c8a2e5cac21ceda701570312"
+    },
+    {
+      "handler": "kadran_traffic",
+      "key": "0123456789abcdef0123456789abcdef",
+      "wake": true
+    },
+    {
+      "handler": "static_response",
+      "status_code": 503,
+      "body": "\u003c!doctype html\u003e\u003cmeta charset=\"utf-8\"\u003e\u003cmeta http-equiv=\"refresh\" content=\"3\"\u003e\u003ctitle\u003eWaking up\u003c/title\u003e\u003cp\u003eThis app is waking up. Retrying in 3 seconds.\u003c/p\u003e",
+      "headers": {
+        "Cache-Control": [
+          "no-store"
+        ],
+        "Content-Type": [
+          "text/html; charset=utf-8"
+        ],
+        "Retry-After": [
+          "5"
+        ]
+      }
+    }
+  ],
+  "terminal": true
+}

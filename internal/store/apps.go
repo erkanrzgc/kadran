@@ -46,6 +46,9 @@ type VolumeMount struct {
 // dönüştürücüyü oraya koymak, ayrıcalıklı süreçle hiç ilgisi olmayan
 // kodu root bütçesinden harcamak olurdu.
 type App struct {
+	SleepAfterMinutes uint32
+	AsleepSince       int64
+
 	ID string
 
 	GitHost   string
@@ -130,6 +133,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 	app.CreatedAt = now
 	app.UpdatedAt = now
 	app.ReleaseSeq = 0
+	app.AsleepSince = 0
 
 	args, err := json.Marshal(sortedArgs(app.BuildArgs))
 	if err != nil {
@@ -193,8 +197,8 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
 			www, redirects_json, gate, start_seconds, stop_first, parts_json,
-			image, image_user, daily_backup, pre_deploy, post_deploy
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?)`
+			image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -203,7 +207,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
-		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy,
+		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -293,7 +297,7 @@ const appSelect = `
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
 	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json,
-	       image, image_user, daily_backup, pre_deploy, post_deploy
+	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -313,7 +317,7 @@ func scanApp(sc scanner) (App, error) {
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
 		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
-		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy,
+		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy, &app.SleepAfterMinutes, &app.AsleepSince,
 	)
 	if err != nil {
 		return App{}, err
@@ -399,4 +403,20 @@ func isUniqueViolation(err error) bool {
 		return true
 	}
 	return false
+}
+
+// SetAsleep uyku başlangıcını Unix saniyesi olarak yazar. Sıfır uyandığını gösterir.
+func (s *Store) SetAsleep(ctx context.Context, id string, since int64) error {
+	result, err := s.db.ExecContext(ctx, `UPDATE apps SET asleep_since=? WHERE id=?`, since, id)
+	if err != nil {
+		return fmt.Errorf("could not save sleep state of %s: %w", id, err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: %s", ErrAppNotFound, id)
+	}
+	return nil
 }

@@ -40,7 +40,7 @@ func (s *Supervisor) partsReady(ctx context.Context, d store.Deployment, st *app
 	}
 	defer release()
 	current, err := s.store.ActiveDeployment(ctx, d.AppID)
-	if err != nil || current.ReleaseID != d.ReleaseID {
+	if err != nil || current.AsleepSince != 0 || current.ReleaseID != d.ReleaseID {
 		return false
 	}
 	app, err := s.store.GetApp(ctx, d.AppID)

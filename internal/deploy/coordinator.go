@@ -71,3 +71,18 @@ func (c *Coordinator) remove(appID string, w *appWaiter) {
 		return
 	}
 }
+
+// TryAcquire, sırayı beklemeden boşsa alır.
+func (c *Coordinator) TryAcquire(id string) (func(), bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.apps[id]) != 0 {
+		return nil, false
+	}
+	if c.apps == nil {
+		c.apps = make(map[string][]*appWaiter)
+	}
+	w := &appWaiter{}
+	c.apps[id] = []*appWaiter{w}
+	return sync.OnceFunc(func() { c.remove(id, w) }), true
+}

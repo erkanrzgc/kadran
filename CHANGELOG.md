@@ -7,6 +7,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Added
 
+- **Sleep idle apps (K-204).** Run `kadran app update -sleep-after 30m blog` to stop the app and its side services after 30 quiet minutes.
+  The next visit wakes them up and the browser retries automatically. Postgres and Redis stay running. Use `-sleep-after 0` to turn sleep off.
 - **An app store (K-192).** Pick a ready-made app such as n8n, Grafana or Vaultwarden, give it an address, and Kadran installs it with its own
   Postgres or Redis when it needs one: `kadran app install -domain n8n.example.com n8n`, or the App store page in the desktop app. Every app in
   the list was really installed and opened first, runs as a non-root user, and shows its own logo. `kadran catalog` lists them.

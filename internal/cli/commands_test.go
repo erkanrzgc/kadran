@@ -261,6 +261,9 @@ func TestInspectUsesRunFlags(t *testing.T) {
 // kabul ettiğini ve kaydettiğini denetler.
 func acceptsFlag(path []string, f Flag) bool {
 	values := []string{"30", "1", "1s", "A=1", "vol:/data", "x"}
+	if f.Name == "sleep-after" {
+		values = []string{"30m"}
+	}
 	if f.Bool {
 		values = []string{""}
 	}

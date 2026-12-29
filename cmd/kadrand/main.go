@@ -37,6 +37,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/logutil"
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
 	"github.com/erkanrzgc/kadran/internal/sdnotify"
+	"github.com/erkanrzgc/kadran/internal/sleep"
 	"github.com/erkanrzgc/kadran/internal/sockets"
 	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/vault"
@@ -266,13 +267,15 @@ func run() error {
 	coordinator := deploy.NewCoordinator()
 	appBackups := &appbackup.Manager{Store: db, Exec: exec, Sealer: sealer, SourceCommit: sourceCommit,
 		Coordinator: coordinator, Rollout: rollout, Postgres: databases, Redis: redis, Alarms: alarms}
+	parts := deploy.Parts{Exec: exec, Store: db}
+	sleeper := sleep.New(db, proxy, reconciler, deploy.Power{Rollout: rollout, Parts: parts}, coordinator)
 	// Alarm yöneticisi API'ye de veriliyor: TOTP kilidi ve kurtarma kodu
 	// kullanımı alarm üretir (K-155).
 	service, err := api.NewServer(api.ServerOptions{
 		AppBackups: appBackups,
 		AppJobs:    apprun.Runner{Exec: exec, Sealer: sealer, SourceCommit: sourceCommit, Images: new(sync.Map)},
 		Store:      db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
-		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
+		Coordinator: coordinator, Wake: sleeper.Wake, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
 		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath, ClosedPortsPath: closedPortsPath,
 	})
 	if err != nil {
@@ -351,7 +354,7 @@ func run() error {
 	proxyWake, onHealed := newProxyWake()
 	supOpts := health.DefaultOptions
 	supOpts.OnHealed = onHealed
-	supOpts.Parts = deploy.Parts{Exec: exec, Store: db}
+	supOpts.Parts = parts
 	supOpts.Coordinator = coordinator
 	supOpts.Progress = registerLoop(beats, "supervisor", supOpts.Interval).Mark
 	supervisor, err := health.New(
@@ -359,6 +362,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	go sleeper.Run(shutdown, registerLoop(beats, "sleep", sleep.Interval).Mark)
 	go func() { _ = supervisor.Run(shutdown) }()
 
 	// Ters vekil açılışta uzlaştırılamadıysa TRAFİK AKMIYOR demektir.

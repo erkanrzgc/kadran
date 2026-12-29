@@ -334,6 +334,9 @@ func (s *Supervisor) cycle(ctx context.Context, threshold, limit int) {
 	slots := make(chan struct{}, limit)
 	var visits sync.WaitGroup
 	for _, d := range deps {
+		if d.AsleepSince != 0 {
+			continue
+		}
 		live[d.AppID] = struct{}{}
 		// Yer, goroutine başlamadan ÖNCE alınıyor: limit 1 iken ziyaretler
 		// dağıtım sırasıyla ve üst üste binmeden koşar.
@@ -384,6 +387,9 @@ func (s *Supervisor) visit(ctx context.Context, d store.Deployment, threshold in
 		return
 	}
 
+	if app.AsleepSince != 0 {
+		return
+	}
 	if len(app.Parts) > 0 && !s.partsReady(ctx, d, st) {
 		return
 	}
@@ -399,7 +405,7 @@ func (s *Supervisor) visit(ctx context.Context, d store.Deployment, threshold in
 		return
 	}
 	if ready >= app.Replicas {
-		s.markHealthy(ctx, d.AppID, st)
+		s.healthyAfterCheck(ctx, d, st)
 		return
 	}
 
@@ -417,6 +423,23 @@ func (s *Supervisor) visit(ctx context.Context, d store.Deployment, threshold in
 		return
 	}
 	s.heal(ctx, app, d, st)
+}
+
+func (s *Supervisor) healthyAfterCheck(ctx context.Context, d store.Deployment, st *appState) {
+	// Sağlıklı ölçüm de geçmiş çökmeler için alarm açabilir.
+	// Uyutma ölçüm sırasında başlamışsa o kararı artık verme.
+	if len(st.repairs) >= s.opts.CrashesBeforeAlarm {
+		release, ok := s.coordinator.TryAcquire(d.AppID)
+		if !ok {
+			return
+		}
+		defer release()
+		cur, err := s.store.ActiveDeployment(ctx, d.AppID)
+		if err != nil || cur.AsleepSince != 0 || cur.ReleaseID != d.ReleaseID {
+			return
+		}
+	}
+	s.markHealthy(ctx, d.AppID, st)
 }
 
 // stateFor, uygulamanın durumunu döndürür; sürüm değiştiyse SIFIRLAR.
@@ -524,7 +547,7 @@ func (s *Supervisor) heal(ctx context.Context, app store.App, d store.Deployment
 	// kontrol etmeseydik, TAM O SIRADA eskiyen bir sürümün konteynerlerini
 	// ayağa kaldırır ve boşaltmayla yarışırdık.
 	cur, err := s.store.ActiveDeployment(ctx, d.AppID)
-	if err != nil || cur.ReleaseID != d.ReleaseID {
+	if err != nil || cur.AsleepSince != 0 || cur.ReleaseID != d.ReleaseID {
 		slog.Info("supervision: active release changed, repair skipped",
 			"app", d.AppID, "expected", d.ReleaseID, "current", cur.ReleaseID)
 		s.dropState(d.AppID)

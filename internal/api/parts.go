@@ -136,7 +136,9 @@ func (s *Server) partStatus(ctx context.Context, app store.App) []*v1.AppPartSta
 	var out []*v1.AppPartStatus
 	for _, p := range app.Parts {
 		st := &v1.AppPartStatus{Name: p.Name, Detail: "not running"}
-		if err != nil {
+		if app.AsleepSince != 0 {
+			st.Detail = "Sleeping"
+		} else if err != nil {
 			st.Detail = "status unavailable"
 		} else {
 			for _, r := range reps {

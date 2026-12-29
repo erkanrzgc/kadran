@@ -40,6 +40,16 @@ func (c *cli) runStatus(ctx context.Context, args []string) int {
 		return c.printStatusJSON(conn.Target().String(), ping, info)
 	}
 	c.printStatus(conn.Target().String(), ping, info)
+	apps, err := conn.RPC().ListApps(ctx, &kadranv1.ListAppsRequest{})
+	if err != nil {
+		fmt.Fprintf(c.stderr, "warning: could not list sleeping apps: %v\n", err)
+		return ExitOK
+	}
+	for _, a := range apps.GetApps() {
+		if a.GetAsleepSinceUnix() != 0 {
+			fmt.Fprintf(c.stdout, "Sleeping   %s\n", a.GetSpec().GetAppId())
+		}
+	}
 	return ExitOK
 }
 

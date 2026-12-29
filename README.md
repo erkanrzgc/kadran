@@ -139,6 +139,7 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Security checks** | Rejected SSH sign-ins, whether fail2ban really blocks, waiting updates and listening ports, for every server. [Details](#security-checks) |
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
+| **Sleep idle apps** | `kadran app update -sleep-after 30m blog` stops the app and its side services when idle. The next visit wakes them up. Off by default. |
 | **Automatic deploys** | [Watch a GitHub branch](#automatic-deploys-from-github) for new commits without a workflow or webhook. Off by default. |
 | **CI deploys** | Deploy-only SSH keys scoped to named apps and a [GitHub Actions example](#continuous-deployment) |
 | **Glass desktop management** | Apps, definitions, release history, deploy/rollback, bounded log snapshots, alarms, control-database backups, every app's Postgres and Redis, and audit details, starting from a card for every saved server. English/Turkish; light and dark themes, both with a glass sidebar that shows your desktop blurred behind it and content on opaque panels. [Download for Windows](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) (from v0.19.0) or build it in `desktop/`. [Desktop guide](docs/guides/desktop.md) |

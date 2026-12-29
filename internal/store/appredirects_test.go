@@ -126,6 +126,9 @@ func TestMigrationLeavesExistingAppsWithoutWWW(t *testing.T) {
 	if err := s.applyMigration(ctx, "0022_app_image.sql"); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.applyMigration(ctx, "0025_app_sleep.sql"); err != nil {
+		t.Fatal(err)
+	}
 	app, err := s.GetApp(ctx, "portfolio")
 	if err != nil {
 		t.Fatalf("göçten sonra uygulama okunamadı: %v", err)

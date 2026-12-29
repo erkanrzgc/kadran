@@ -140,8 +140,7 @@ type Handler struct {
 	// static_response
 	StatusCode int    `json:"status_code,omitempty"`
 	Body       string `json:"body,omitempty"`
-	// Headers yalnız yönlendirme rotasında kullanılır (Location). SafeRoutes
-	// başka bir başlığı ya da şablonu KABUL ETMEZ.
+	// Başlıklar yönlendirme ve uyanma sayfası için sabittir.
 	Headers map[string][]string `json:"headers,omitempty"`
 
 	// encode
@@ -157,7 +156,8 @@ type Handler struct {
 	Prefer    []string            `json:"prefer,omitempty"`
 
 	// kadran_traffic
-	Key string `json:"key,omitempty"`
+	Key  string `json:"key,omitempty"`
+	Wake bool   `json:"wake,omitempty"`
 
 	// kadran_gate
 	SHA256 string `json:"sha256,omitempty"`
@@ -201,6 +201,7 @@ func NewUpstream(ip string, port uint32) (Upstream, error) {
 
 // AppRoute, tek bir uygulamanın trafik tanımıdır.
 type AppRoute struct {
+	Asleep    bool
 	AppID     string
 	Domain    string
 	Upstreams []Upstream
@@ -296,7 +297,10 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 		}
 		seen[r.Domain] = r.AppID
 
-		if len(r.Upstreams) == 0 {
+		if r.Asleep && (len(r.Upstreams) != 0 || r.Traffic == "") {
+			return nil, fmt.Errorf("invalid sleeping route for %q", r.Domain)
+		}
+		if !r.Asleep && len(r.Upstreams) == 0 {
 			return nil, fmt.Errorf(
 				"no upstream for %s — a route that sends traffic nowhere "+
 					"would silently turn the app into a 502", r.AppID)
@@ -310,8 +314,10 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 				return nil, fmt.Errorf("traffic key of %q is already used by %q", r.Domain, prev)
 			}
 			counted[r.Traffic] = r.Domain
-			// En önde: ziyaretçinin gördüğü son hâli sayar.
-			handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic})
+			// Uyuyanda kapıdan sonra sayılır. Parolasız istek uyandıramaz.
+			if !r.Asleep {
+				handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic})
+			}
 		}
 		if r.Gate != "" {
 			if !ValidGate(r.Gate) {
@@ -320,17 +326,13 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 			// Vekilden önce: parolasız istek uygulamaya ulaşmaz.
 			handle = append(handle, Handler{Handler: gateHandler, SHA256: r.Gate})
 		}
-		out = append(out, Route{
-			Match: []Match{{Host: []string{r.Domain}}},
-			Handle: append(handle,
-				// ⚠ SIRA TAŞIYICI: encode, reverse_proxy'den ÖNCE.
-				// Sonra gelseydi hiç çalışmazdı — vekil yanıtı çoktan
-				// yazmış olurdu.
-				encodeHandler(),
-				Handler{Handler: "reverse_proxy", Upstreams: r.Upstreams},
-			),
-			Terminal: true,
-		})
+		if r.Asleep {
+			handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic, Wake: true}, wakingPage())
+		} else {
+			// Sıkıştırma vekilden önce gelmeli, yoksa yanıt çoktan yazılmış olur.
+			handle = append(handle, encodeHandler(), Handler{Handler: "reverse_proxy", Upstreams: r.Upstreams})
+		}
+		out = append(out, Route{Match: []Match{{Host: []string{r.Domain}}}, Handle: handle, Terminal: true})
 	}
 
 	if len(out) == 0 {
@@ -421,4 +423,10 @@ func portOr(v, fallback uint32) uint32 {
 		return fallback
 	}
 	return v
+}
+
+func wakingPage() Handler {
+	return Handler{Handler: "static_response", StatusCode: 503,
+		Headers: map[string][]string{"Retry-After": {"5"}, "Cache-Control": {"no-store"}, "Content-Type": {"text/html; charset=utf-8"}},
+		Body:    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>Waking up</title><p>This app is waking up. Retrying in 3 seconds.</p>`}
 }

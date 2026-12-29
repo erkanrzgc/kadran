@@ -19,6 +19,7 @@ import (
 
 // appUpdateFlags, `app update`'in kabul ettiği seçeneklerin değerleridir.
 type appUpdateFlags struct {
+	sleep    *uint32
 	domain   string
 	branch   string
 	health   string
@@ -128,7 +129,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if isEmptyUpdate(req) {
 		return c.usageError("nothing to change — " +
-			"use -daily-backup, -pre-deploy, -post-deploy, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
+			"use -daily-backup, -pre-deploy, -post-deploy, -sleep-after, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
 			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
 			"-protect or -no-protect")
 	}
@@ -204,6 +205,12 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 
 	s := resp.GetApp().GetSpec()
+	if err := sleepApplied(req, s); err != nil {
+		return c.failUpdate(err)
+	}
+	if req.GetSleepAfterMinutes() > 0 {
+		fmt.Fprintln(c.stderr, "Warning: avoid sleep for apps with scheduled jobs or clients on the internal network.")
+	}
 	if err := imageapp.Applied(req, s); err != nil {
 		return c.failUpdate(err)
 	}
@@ -234,6 +241,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	c.printDeployCommands(s, req.PreDeploy != nil, req.PostDeploy != nil)
 	if (req.GetPreDeploy() != "" || req.GetPostDeploy() != "") && len(s.GetVolumes()) > 0 {
 		fmt.Fprintln(c.stdout, "  note: deploy commands cannot see the app's disks — an app with SQLite must migrate when it starts")
+	}
+	if n := req.GetSleepAfterMinutes(); n > 0 {
+		fmt.Fprintf(c.stdout, "  Sleep   : after %dm of inactivity\n", n)
 	}
 	if req.Domain != nil {
 		fmt.Fprintf(c.stdout, "  Domain  : %s\n", orNone(s.GetDomain()))
@@ -358,6 +368,13 @@ func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	o.post = fs.String("post-deploy", "", "command to run once the new release is live; an empty value removes it")
 	o.daily = fs.Bool("daily-backup", false, "stop the app for a daily backup between 03:00 and 05:00 UTC (-daily-backup=false to disable)")
 	v := &o.v
+	fs.Func("sleep-after", "sleep after inactivity (5m to 168h, 0 disables sleep and wakes the app)", func(raw string) error {
+		n, err := sleepMinutes(raw)
+		if err == nil {
+			v.sleep = &n
+		}
+		return err
+	})
 	fs.StringVar(&v.domain, "domain", "",
 		"domain to serve the app on; an empty value (-domain=\"\") REMOVES the app from the proxy")
 	fs.StringVar(&v.branch, "branch", "", "default branch")
@@ -442,7 +459,7 @@ func (c *cli) failUpdate(err error) int {
 // HİÇ VERİLMEMESİ durumlarını bir FlagSet kurmadan yan yana sınamayı
 // sağlıyor.
 func buildUpdateRequest(appID string, v appUpdateFlags, set map[string]bool) *kadranv1.UpdateAppRequest {
-	req := &kadranv1.UpdateAppRequest{AppId: appID}
+	req := &kadranv1.UpdateAppRequest{AppId: appID, SleepAfterMinutes: v.sleep}
 	if set["domain"] {
 		req.Domain = &v.domain
 	}
@@ -497,7 +514,7 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
 		req.DailyBackup == nil && req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil &&
 		req.Image == nil && req.ImageUser == nil &&
-		req.PreDeploy == nil && req.PostDeploy == nil
+		req.PreDeploy == nil && req.PostDeploy == nil && req.SleepAfterMinutes == nil
 }
 
 // orNone, boş değeri görünür kılar.

@@ -457,6 +457,7 @@ func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
 			AppID:     d.AppID,
 			Domain:    d.Domain,
 			Upstreams: ups,
+			Asleep:    d.AsleepSince != 0,
 			Traffic:   p.traffic[d.AppID],
 			Gate:      p.gates[d.AppID],
 			Redirects: redirects,
@@ -484,6 +485,9 @@ func (rc *Reconciler) build(routes []proxydrv.AppRoute) (*proxydrv.Config, error
 // İyileştirmesi süren uygulamada ikisi de dolu: adresler yeni rota değil,
 // taşınan canlı rotadan ölü replikaları elemek içindir (bkz. stillRunning).
 func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]proxydrv.Upstream, string) {
+	if d.AsleepSince != 0 {
+		return nil, ""
+	}
 	reps, err := rc.replicas.ListReplicas(ctx, d.AppID)
 	if err != nil {
 		return nil, fmt.Sprintf("could not list containers: %v", err)

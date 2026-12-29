@@ -25,9 +25,10 @@ var scopes = caddy.NewUsagePool()
 
 var validKey = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// Handler, uygulamanın yolundaki ilk işleyici. İsteği ve yanıtı değiştirmez;
+// Handler, istek ve yanıtı değiştirmeden açık bağlantıları izler,
 // yanıt bitince sayar.
 type Handler struct {
+	Wake bool `json:"wake,omitempty"`
 	// Key, sayaçların anahtarı. Yapılandırmadan gelir: istekteki Host yeni
 	// sayaç açamaz.
 	Key string `json:"key"`
@@ -65,6 +66,13 @@ func (h *Handler) Cleanup() error {
 // ServeHTTP, isteği sıradaki işleyiciye verir ve sonucunu sayar.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) (err error) {
 	start := time.Now()
+	h.scope.mu.Lock()
+	h.scope.active++
+	if h.Wake {
+		h.scope.last = max(h.scope.last, start.Unix())
+	}
+	h.scope.mu.Unlock()
+	defer func() { h.scope.mu.Lock(); h.scope.active--; h.scope.mu.Unlock() }()
 	// Sonraki işleyiciler yolu ve yöntemi değiştirebilir. CONNECT, HTTP/2 ve
 	// HTTP/3 üzerindeki WebSocket'tir.
 	path, tunnel := r.URL.Path, r.Method == http.MethodConnect

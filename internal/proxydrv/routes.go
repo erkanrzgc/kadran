@@ -25,8 +25,9 @@ type ProxyRedirect struct {
 	To   string `json:"to"`
 }
 type ProxyRoute struct {
+	Asleep    bool            `json:"asleep,omitempty"`
 	Domain    string          `json:"domain"`
-	Upstreams []ProxyUpstream `json:"upstreams"`
+	Upstreams []ProxyUpstream `json:"upstreams,omitempty"`
 	// Traffic, trafik sayaçlarının anahtarı. Redirects gibi omitempty: anahtarsız
 	// küme eski aracının okuduğu JSON'dur.
 	Traffic string `json:"traffic,omitempty"`
@@ -66,7 +67,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 		if !ValidDomain(r.Domain) {
 			return nil, fmt.Errorf("invalid proxy domain %q", r.Domain)
 		}
-		if len(r.Upstreams) == 0 || len(r.Upstreams) > MaxRouteUpstreams {
+		if (!r.Asleep && len(r.Upstreams) == 0) || len(r.Upstreams) > MaxRouteUpstreams {
 			return nil, fmt.Errorf("invalid upstream count for %q", r.Domain)
 		}
 		upstreams := make([]Upstream, 0, len(r.Upstreams))
@@ -89,7 +90,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 			seen[dial.Dial] = true
 			upstreams = append(upstreams, dial)
 		}
-		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate})
+		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate, Asleep: r.Asleep})
 		routeIndex[r.Domain] = i
 	}
 	// kadrand güvenilmez: hedef kümedeki bir domain olmalı, kaynak hiçbir
@@ -197,6 +198,10 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				set.Redirects = append(set.Redirects, ProxyRedirect{From: from, To: to})
 				continue
 			}
+			if asleep, ok := sleepRoute(r); ok {
+				set.Routes = append(set.Routes, asleep)
+				continue
+			}
 			handle, traffic := r.Handle, ""
 			if len(handle) > 0 && handle[0].Handler == trafficHandler {
 				// Boş anahtar "sayılmıyor" demek; öyle bir işleyici üretilmez.
@@ -234,4 +239,18 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 		return set, fmt.Errorf("proxy config contains unsupported admin, ports, logging or handler options")
 	}
 	return set, nil
+}
+
+// SafeRoutes kalan bütün alanları yeniden üretilmiş yapılandırmayla karşılaştırır.
+func sleepRoute(r Route) (ProxyRoute, bool) {
+	h := r.Handle
+	gate := ""
+	if len(h) == 3 && h[0].Handler == gateHandler {
+		gate = h[0].SHA256
+		h = h[1:]
+	}
+	if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(h) != 2 || !h[0].Wake || h[1].Handler != "static_response" {
+		return ProxyRoute{}, false
+	}
+	return ProxyRoute{Domain: r.Match[0].Host[0], Asleep: true, Traffic: h[0].Key, Gate: gate}, true
 }

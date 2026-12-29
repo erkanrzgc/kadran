@@ -105,7 +105,7 @@ const (
 
 func isTraffic(path string) bool {
 	path, _, _ = strings.Cut(path, "?")
-	return path == brokerTraffic || path == adminTraffic
+	return path == "/v1/activity" || path == "/kadran/activity" || path == brokerTraffic || path == adminTraffic
 }
 
 // TrafficQuestion, sorguyu okur. Tanınmayan ya da yinelenen alan reddedilir.
@@ -223,4 +223,46 @@ func validTrafficPath(path string) bool {
 	}
 	return strings.HasPrefix(path, "/") && len(path) <= maxTrafficPath && utf8.ValidString(path) &&
 		!strings.ContainsFunc(path, func(c rune) bool { return !unicode.IsPrint(c) })
+}
+
+// AppActivity, aynı uygulamanın son sayılan isteği (Unix saniyesi) ve açık istek sayısı.
+type AppActivity struct {
+	Last   int64 `json:"last"`
+	Active int64 `json:"active"`
+}
+
+// Activity, adres ve yol içermeyen anlık sayaçlar. At Unix milisaniyesidir.
+type Activity struct {
+	At   int64                  `json:"at"`
+	Apps map[string]AppActivity `json:"apps"`
+}
+
+func (c *Client) Activity(ctx context.Context) (*Activity, error) {
+	path := "/v1/activity"
+	if c.admin {
+		path = "/kadran/activity"
+	}
+	raw, err := c.do(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	var wire struct {
+		At   int64
+		Apps map[string]struct{ Last, Active *int64 }
+	}
+	// Bilinmeyen JSON alanının adı bile sır içerebilir. Çözücünün hatasını dışarı taşıma.
+	invalid := errors.New("proxy: invalid activity report")
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&wire) != nil || dec.Decode(new(any)) != io.EOF || wire.At <= 0 || wire.Apps == nil || len(wire.Apps) > MaxRoutes {
+		return nil, invalid
+	}
+	out := &Activity{At: wire.At, Apps: map[string]AppActivity{}}
+	for key, a := range wire.Apps {
+		if !validTrafficKey(key) || a.Last == nil || a.Active == nil || *a.Last < 0 || *a.Active < 0 {
+			return nil, invalid
+		}
+		out.Apps[key] = AppActivity{Last: *a.Last, Active: *a.Active}
+	}
+	return out, nil
 }

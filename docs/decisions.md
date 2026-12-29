@@ -14492,3 +14492,24 @@ değil kimliğiyle bağlıdır; Kadran aynı adla yeni ağ açsa da başlatma he
 
 **Ölçülen (Docker 29.1.3, WSL):** daha önce çalışmış konteynerin ağı silinince başlatma `failed to set up container networking: network <kimlik> not
 found` ile 404 verdi; aynı adla yeni ağ açıldıktan sonra da aynı cevap geldi.
+
+## K-204 — Kullanılmayan uygulamayı uyutma (2026-12-29)
+
+Küçük sunucuda seyrek kullanılan bir uygulama, istek yokken de bellek tutar. `kadran app update -sleep-after 30m blog` ile yarım saat
+istek gelmeyince uygulama ve yan servisleri durur. İlk istek onları uyandırır. Tasarım için `docs/specs/2026-12-29-uyuyan-uygulama-design.md`.
+
+- **Varsayılan kapalı.** Alan adı gerekir. Süre 5 dakika ile 7 gün arasındadır. `0` uyandırır ve uyutmayı kapatır. İç ağdan gelen istekleri
+  ve zamanlanmış işleri Caddy göremediği için komut bunlara bağımlı uygulamalarda uyku kullanılmamasını hatırlatır.
+- **Caddy sayar, kadrand karar verir.** Yeni soket ve yürütücü çağrısı gerekmedi. Sayaç yalnız son isteğin zamanını ve süren istek sayısını
+  bildirir. 4xx yanıtı süreyi uzatmaz. Açık bağlantı, eksik ya da 30 saniyeden eski ölçüm uyutmayı engeller. Sayaç sıfırsa süre baştan sayılır.
+- **Uyku kaydı kalıcıdır.** Göç 0025 süreyi ve uyku başlangıcını tutar. Uygulama kilidi altında etkinlik yeniden okunur. Uyku rotası
+  doğrulanmadan konteynerler durmaz. Postgres ve Redis çalışır. Gözetmen uyuyan uygulamayı ve yan servislerini atlar.
+- **Vazgeçilen seçenekler.** Caddy'nin doğrudan kadrand'a seslenmesi internetteki isteğe denetim düzlemine giden bir yol açardı.
+  İsteği bekletmek de yapılandırma değişince onu yeni hedefe aktaramazdı. Bunun yerine aracı, varsa parola kapısından sonra 503 ve üç
+  saniyede bir yenilenen sabit bir sayfa verir. Tarayıcı dışındaki istemci isteği kendisi yinelemelidir.
+- **Uyandırma.** Önce yan servisler, sonra uygulama başlar. Hazır kapısı düşse de uyku kaydı silinir ve olağan onarım ile alarm yolu açılır.
+  Dağıtım ve geri alma, yeni sürüm etkinleşirken aynı işlemde uyku kaydını siler.
+
+**Ölçülen:** Yerel gerçek Caddy testinde parolasız istek 401 aldı ve sayılmadı. Parolalı istek 503, `Retry-After: 5` ve `no-store` aldı.
+Sahte saatle 5 dakikalık eşikte 299. saniyede uygulama çalışıyordu, 300. saniyede uyudu. Ayrıcalıklı yüzey 2997 satır kaldı.
+**Ölçülmeyen:** Gerçek sunucuda bellek kazancı, ilk istekten uygulamanın yanıtına kadar geçen süre ve Docker ile yeniden başlatma.

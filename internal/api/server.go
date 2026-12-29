@@ -45,6 +45,7 @@ type Server struct {
 	jobs        AppJobs
 	store       *store.Store
 	exec        Executor
+	wake        func(context.Context, string) error
 	rollout     Rollout
 	reconciler  Reconciler
 	coordinator *deploy.Coordinator
@@ -144,6 +145,9 @@ type ServerOptions struct {
 	// "derledim ama trafiği taşımadım" davranışına düşerdi ve bu, akışın
 	// en kritik yarısının fark edilmeden kaybolması demekti.
 	Rollout Rollout
+
+	// Wake, uygulama kilidi tutulurken uyku kapatıldığında çağrılır.
+	Wake func(context.Context, string) error
 
 	// Databases, uygulama veritabanlarını yönetir (K-171). Zorunlu: nil
 	// kalsaydı eksik bağlama ancak ilk `db create`'te görünürdü.
@@ -252,6 +256,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		exec:        opts.Executor,
 		appBackups:  opts.AppBackups,
 		jobs:        opts.AppJobs,
+		wake:        opts.Wake,
 		rollout:     opts.Rollout,
 		reconciler:  opts.Reconciler,
 		coordinator: opts.Coordinator,

@@ -451,6 +451,11 @@ func TestConstructorRejectsIncompleteWiring(t *testing.T) {
 			o.HealsBeforeAlarm = 0
 			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
 		},
+		"çökme penceresi sıfır": func() (*Supervisor, error) {
+			o := DefaultOptions
+			o.CrashWindow = 0
+			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
+		},
 		"tavan tabandan küçük": func() (*Supervisor, error) {
 			o := DefaultOptions
 			o.BackoffMax = time.Second
@@ -772,5 +777,90 @@ func TestCanceledCycleCountsNothing(t *testing.T) {
 	}
 	if st := h.sup.state[testApp]; st != nil && st.failures != 0 {
 		t.Errorf("iptal edilmiş ölçüm başarısızlık sayıldı: %d", st.failures)
+	}
+}
+
+// crashOnce, uygulamayı bir kez düşürüp gözetmene ayağa kaldırtır.
+func (h *harness) crashOnce(t *testing.T, healer *fakeHealer) {
+	t.Helper()
+	before := healer.heals
+	healer.healthy = false
+	h.cycles(DefaultOptions.FailuresBeforeHeal)
+	if healer.heals != before+1 {
+		t.Fatalf("%d iyileştirme, %d bekleniyordu", healer.heals, before+1)
+	}
+	healer.healthy = true
+	h.cycles(1)
+}
+
+func (h *harness) alarmCount(kind string) (raised, cleared int) {
+	for _, a := range h.alarms.raised {
+		if a.Kind == kind {
+			raised++
+		}
+	}
+	for _, id := range h.alarms.cleared {
+		if id == kind+":"+testApp {
+			cleared++
+		}
+	}
+	return raised, cleared
+}
+
+// Her seferinde ayağa kalkan uygulama heal_exhausted'a hiç ulaşmaz; bu alarm
+// olmasa çöküp durduğunu kimse bilmezdi.
+func TestAppThatKeepsCrashingRaisesAnAlarm(t *testing.T) {
+	healer := &fakeHealer{healthy: true}
+	h := newHarness(t, healer)
+
+	for range DefaultOptions.CrashesBeforeAlarm - 1 {
+		h.crashOnce(t, healer)
+		h.clock.now = h.clock.now.Add(10 * time.Minute)
+	}
+	if raised, _ := h.alarmCount("app_crashing"); raised != 0 {
+		t.Fatal("eşikten önce alarm açıldı")
+	}
+	h.crashOnce(t, healer)
+	if raised, _ := h.alarmCount("app_crashing"); raised != 1 {
+		t.Fatalf("%d alarm, 1 bekleniyordu", raised)
+	}
+	got := h.alarms.raised[0]
+	if got.Target != testApp || got.Severity != store.SeverityWarning || !strings.Contains(got.Detail, "3 times within 60 minutes") {
+		t.Errorf("alarm: %+v", got)
+	}
+
+	// Sağlıklı görünmek yetmez; pencere boyunca çökmeyince kapanır.
+	h.alarms.cleared = nil
+	h.clock.now = h.clock.now.Add(DefaultOptions.CrashWindow / 2)
+	h.cycles(3)
+	if _, cleared := h.alarmCount("app_crashing"); cleared != 0 {
+		t.Fatal("pencere dolmadan kapandı")
+	}
+	h.clock.now = h.clock.now.Add(DefaultOptions.CrashWindow)
+	h.cycles(3)
+	if _, cleared := h.alarmCount("app_crashing"); cleared != 1 {
+		t.Fatalf("%d kapatma, 1 bekleniyordu", cleared)
+	}
+}
+
+func TestRareCrashesRaiseNoAlarm(t *testing.T) {
+	healer := &fakeHealer{healthy: true}
+	h := newHarness(t, healer)
+	for range 6 {
+		h.crashOnce(t, healer)
+		h.clock.now = h.clock.now.Add(DefaultOptions.CrashWindow/2 + time.Minute)
+	}
+	if raised, _ := h.alarmCount("app_crashing"); raised != 0 {
+		t.Errorf("saatte ikiden az çöken uygulama alarm açtı: %d", raised)
+	}
+}
+
+// Kaldırılamayan uygulamanın kendi alarmı var; ikisi birden çalmasın.
+func TestFailedRepairsAreNotCountedAsCrashes(t *testing.T) {
+	healer := &fakeHealer{healErr: errors.New("imaj yok")}
+	h := newHarness(t, healer)
+	h.healUntil(DefaultOptions.CrashesBeforeAlarm + 1)
+	if raised, _ := h.alarmCount("app_crashing"); raised != 0 {
+		t.Errorf("%d çökme alarmı", raised)
 	}
 }

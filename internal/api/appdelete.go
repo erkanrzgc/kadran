@@ -109,6 +109,7 @@ func (s *Server) DeleteApp(
 	// kapatmazdı. Alarm uygulamanın sırası tutulurken açılır: buradan sonra açılmaz.
 	if s.alarms != nil {
 		s.alarms.Clear(ctx, alarm.KindHealExhausted+":"+appID)
+		s.alarms.Clear(ctx, alarm.KindAppCrashing+":"+appID)
 		for _, p := range app.Parts {
 			s.alarms.Clear(ctx, alarm.KindPartDown+":"+appID+":"+p.Name)
 		}

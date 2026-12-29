@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -128,6 +129,11 @@ type Options struct {
 	// HealsBeforeAlarm, alarm açılmadan önce kaç iyileştirmenin ARDIŞIK
 	// başarısız olması gerektiği.
 	HealsBeforeAlarm int
+	// CrashesBeforeAlarm, CrashWindow içinde kaç BAŞARILI iyileştirmenin
+	// "sürekli çöküyor" sayıldığı. Her seferinde ayağa kalkan uygulama
+	// HealsBeforeAlarm'a hiç ulaşmaz.
+	CrashesBeforeAlarm int
+	CrashWindow        time.Duration
 	// Progress, gözetmen ilerledikçe çağrılır: her turun başında ve her
 	// uygulama ziyaretinden sonra (nil olabilir). kadrand'nin watchdog'u
 	// buna bakıyor (K-115).
@@ -169,7 +175,9 @@ var DefaultOptions = Options{
 	// host anlık yük altındayken de olur ve alarm hemen çalarsa
 	// kendiliğinden düzelen durumlar için gürültü üretir — yani alarmın
 	// güvenilirliğini ilk günden yakar.
-	HealsBeforeAlarm: 3,
+	HealsBeforeAlarm:   3,
+	CrashesBeforeAlarm: 3,
+	CrashWindow:        time.Hour,
 }
 
 // appState, tek bir uygulamanın gözetim durumudur.
@@ -185,6 +193,12 @@ type appState struct {
 	unhealthy  bool
 	heals      int
 	nextHealAt time.Time
+
+	// repairs, son CrashWindow içindeki başarılı iyileştirmeler.
+	repairs []time.Time
+	// crashCleared: çökme alarmı bu sürüm için kapatıldı; her turda yeniden
+	// sorulmasın.
+	crashCleared bool
 }
 
 // startupParallel, açılış turunda aynı anda ziyaret edilen uygulama sayısı.
@@ -230,6 +244,9 @@ func New(
 	}
 	if o.HealsBeforeAlarm <= 0 {
 		return nil, errors.New("health: alarm threshold must not be zero")
+	}
+	if o.CrashesBeforeAlarm <= 0 || o.CrashWindow <= 0 {
+		return nil, errors.New("health: crash threshold and window must not be zero")
 	}
 	if o.Coordinator == nil {
 		o.Coordinator = deploy.NewCoordinator()
@@ -453,6 +470,36 @@ func (s *Supervisor) markHealthy(ctx context.Context, appID string, st *appState
 	//
 	// Kapatma da kenar tetiklemeli: etkin alarm yoksa sessiz.
 	s.alarms.Clear(ctx, alarm.KindHealExhausted+":"+appID)
+
+	// Çökme alarmı uygulama sağlıklı görünürken de açık kalır; pencere boyunca
+	// hiç çökmeyince kapanır. Sayaç bellekte: kadrand yeniden başlarsa ya da
+	// yeni sürüm yayına çıkarsa ilk sağlıklı ölçüm kapatır.
+	st.repairs = s.recentRepairs(st)
+	if len(st.repairs) == 0 && !st.crashCleared {
+		s.alarms.Clear(ctx, alarm.KindAppCrashing+":"+appID)
+		st.crashCleared = true
+	}
+}
+
+// recentRepairs, pencerenin dışında kalan iyileştirmeleri atar.
+func (s *Supervisor) recentRepairs(st *appState) []time.Time {
+	oldest := s.clock.Now().Add(-s.opts.CrashWindow)
+	return slices.DeleteFunc(slices.Clone(st.repairs), func(t time.Time) bool { return !t.After(oldest) })
+}
+
+// noteCrash, başarılı bir iyileştirmeyi sayar ve eşikte alarmı açar.
+func (s *Supervisor) noteCrash(ctx context.Context, appID string, st *appState) {
+	st.repairs = append(s.recentRepairs(st), s.clock.Now())
+	if len(st.repairs) < s.opts.CrashesBeforeAlarm {
+		return
+	}
+	st.crashCleared = false
+	s.alarms.Raise(ctx, store.Alarm{
+		ID: alarm.KindAppCrashing + ":" + appID, Kind: alarm.KindAppCrashing, Target: appID,
+		Severity: store.SeverityWarning, Since: st.repairs[0],
+		Detail: fmt.Sprintf("it stopped working %d times within %d minutes and was started again each time; see kadran logs %s",
+			len(st.repairs), int(s.opts.CrashWindow.Minutes()), appID),
+	})
 }
 
 // heal, iyileştirmeyi dener ve geri çekilmeyi ilerletir.
@@ -549,6 +596,7 @@ func (s *Supervisor) heal(ctx context.Context, app store.App, d store.Deployment
 		"attempt", st.heals, "recreated", recreated)
 	s.record(ctx, "app.heal", d, audit.OutcomeSuccess,
 		fmt.Sprintf(`{"attempt":%d,"recreated":%t}`, st.heals, recreated))
+	s.noteCrash(ctx, d.AppID, st)
 }
 
 // backoff, n'inci denemeden sonraki beklemeyi verir.

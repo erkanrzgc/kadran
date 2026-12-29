@@ -153,7 +153,7 @@ mutate "iptal edilmis olcum basarisizlik sayiliyor" "TestCanceledCycleCountsNoth
     "s=s.replace('''	if ctx.Err() != nil {
 		return
 	}
-	if ready >= app.Replicas {''','''	if ready >= app.Replicas {''',1)"
+	if why == deploy.Starting {''','''	if why == deploy.Starting {''',1)"
 
 mutate "basarili iyilestirme bildirilmiyor" "TestOnHealedOnlyAfterSuccessfulHeal" \
     "s=s.replace('''	if s.opts.OnHealed != nil {
@@ -180,6 +180,16 @@ mutate "iptalde siradaki uygulamalara baslaniyor" "TestCanceledStartupStopsAdmit
 			break
 		}
 ''','',1)"
+
+# ── Sürekli çöken uygulama ───────────────────────────────────────────
+mutate "cokme sayilmiyor" "TestAppThatKeepsCrashingRaisesAnAlarm" \
+    "s=s.replace('	s.noteCrash(ctx, d.AppID, st)\n','',1)"
+
+mutate "eski cokmeler unutulmuyor" "TestRareCrashesRaiseNoAlarm" \
+    "s=s.replace('!t.After(oldest)','t.IsZero() && oldest.IsZero()',1)"
+
+mutate "cokme alarmi hemen kapaniyor" "TestAppThatKeepsCrashingRaisesAnAlarm" \
+    "s=s.replace('if len(st.repairs) == 0 && !st.crashCleared {','if !st.crashCleared {',1)"
 
 restore
 echo

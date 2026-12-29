@@ -331,7 +331,7 @@ message AlarmInfo {
   // Alarmın kimliği: "tür:hedef" (ör. "heal_exhausted:pfprobe").
   string id = 1;
 
-  // Alarm türü: heal_exhausted, auto_deploy_failed, backup_failed, proxy_unreconciled,
+  // Alarm türü: heal_exhausted, app_crashing, auto_deploy_failed, backup_failed, proxy_unreconciled,
   // disk_low, database_down, database_backup, redis_down, redis_backup, part_down, login_lockout,
   // login_recovery.
   string kind = 2;

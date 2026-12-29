@@ -35,6 +35,7 @@ import (
 // uygulama iki kez üretemiyor.
 const (
 	KindHealExhausted     = "heal_exhausted"
+	KindAppCrashing       = "app_crashing"
 	KindAutoDeployFailed  = "auto_deploy_failed"
 	KindBackupFailed      = "backup_failed"
 	KindProxyUnreconciled = "proxy_unreconciled"

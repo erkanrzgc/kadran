@@ -252,11 +252,9 @@ func (l *Loop) apply(ctx context.Context, a store.App, i int, t Target) error {
 		if last.Status == store.ReleaseFailed || last.Detail != "" {
 			return nil
 		}
-		if last.Status == store.ReleaseBuilt {
-			activated, err := l.DB.PreviewWasActivated(ctx, id, last.ID)
-			if err != nil || activated {
-				return err
-			}
+		handled, err := l.DB.PreviewAlreadyHandled(ctx, last)
+		if err != nil || handled {
+			return err
 		}
 	}
 	run, stop := context.WithTimeout(ctx, 45*time.Minute)

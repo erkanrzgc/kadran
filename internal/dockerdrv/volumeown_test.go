@@ -65,15 +65,17 @@ func TestReadOnlyVolumeOwnership(t *testing.T) {
 	spec := validSpec()
 	spec.Mounts = []Mount{{VolumeName: "data", MountPath: "/data", ReadOnly: true}}
 	dir := filepath.Join(root, "blog", "data")
-	if err := c.ContainerCreate(t.Context(), spec); err == nil || !strings.Contains(err.Error(), "data") {
-		t.Errorf("eksik dizin bildirilmedi: %v", err)
-	}
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		t.Error("salt okunur dizin oluşturuldu")
-	}
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	f.imageUser = "102"
+	if err := c.ContainerCreate(t.Context(), spec); err != nil {
 		t.Fatal(err)
 	}
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("salt okunur dizin oluşturulmadı: %v", err)
+	}
+	if len(*calls) != 1 || (*calls)[0] != (chownCall{filepath.ToSlash(dir), 102}) {
+		t.Fatalf("ilk sahip: %v", *calls)
+	}
+	*calls = nil
 	f.imageUser = "nginx"
 	if err := c.ContainerCreate(t.Context(), spec); err != nil {
 		t.Errorf("salt okunur disk kullanıcı kimliği gerektirmemeli: %v", err)
@@ -85,6 +87,14 @@ func TestReadOnlyVolumeOwnership(t *testing.T) {
 	}
 	if len(*calls) != 1 || !strings.HasSuffix((*calls)[0].path, "/other") {
 		t.Errorf("chown: %v", *calls)
+	}
+	spec.Mounts[0].ReadOnly = false
+	spec.Mounts = spec.Mounts[:1]
+	if err := c.ContainerCreate(t.Context(), spec); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 2 || (*calls)[1] != (chownCall{filepath.ToSlash(dir), 101}) {
+		t.Errorf("yazılabilir dizinin sahibi değişmedi: %v", *calls)
 	}
 }
 

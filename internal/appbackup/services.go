@@ -37,15 +37,16 @@ func (op *operation) stop(ctx context.Context) error {
 	return nil
 }
 
-func (op *operation) start(ctx context.Context) error {
-	// Uyuyan uygulamada yedekten sonra yarım kalmış durdurmayı tamamla.
-	// Geri yüklemede ise yeni verinin sağlık denetimi için açılış gerekir.
-	if op.app.AsleepSince != 0 && op.chosen.Name == "" {
+func (op *operation) start(ctx context.Context, verify bool) error {
+	// Uyuyan uygulama yalnız yeni verinin sağlık denetimi için açılır.
+	// Yedekleme veya geri alma sonrasında yarım kalan durdurmayı tamamla.
+	if op.app.AsleepSince != 0 && !verify {
 		if !op.stopped {
 			return op.stop(ctx)
 		}
 		return nil
 	}
+	op.stopped = false
 	parts := deploy.Parts{Exec: op.Exec, Store: op.Store}
 	var errs []error
 	for _, p := range op.app.Parts {
@@ -55,6 +56,10 @@ func (op *operation) start(ctx context.Context) error {
 	}
 	if err := op.Rollout.Resume(ctx, op.app, op.live); err != nil {
 		errs = append(errs, fmt.Errorf("restart app: %w", err))
+	}
+	// Hata varsa offline geri almadan önce zaten durdurur.
+	if op.app.AsleepSince != 0 && len(errs) == 0 {
+		return op.stop(ctx)
 	}
 	return errors.Join(errs...)
 }

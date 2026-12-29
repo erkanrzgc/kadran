@@ -30,6 +30,7 @@ type fakeJobs struct {
 	fail        map[string]error
 	ran         []string
 	postBounded bool
+	onPost      func(context.Context) error
 	files       []apprun.File
 	data        []byte
 	err         error
@@ -40,6 +41,9 @@ func (f *fakeJobs) Command(ctx context.Context, app store.App, commit, command s
 	if command == "sonra" {
 		deadline, ok := ctx.Deadline()
 		f.postBounded = ctx.Err() == nil && ok && time.Until(deadline) <= apprun.CommandTimeout
+		if f.onPost != nil {
+			return f.onPost(ctx)
+		}
 	}
 	if err := output([]byte("çıktı "+command+"\n"), false); err != nil {
 		return err
@@ -142,7 +146,11 @@ func TestPostDeploySurvivesLiveFailures(t *testing.T) {
 				case "drain":
 					return deploy.DrainError{AppID: "blog", Err: failure}
 				case "retired":
-					s.exec.(*fakeExec).listErr = failure
+					fe, ok := s.exec.(*fakeExec)
+					if !ok {
+						t.Fatal("sahte yürütücü bekleniyordu")
+					}
+					fe.listErr = failure
 				case "disconnect":
 					cancel()
 					stream.failFrom, stream.sendErr = len(stream.sent), failure
@@ -162,6 +170,36 @@ func TestPostDeploySurvivesLiveFailures(t *testing.T) {
 				t.Errorf("komut hatası olmamalı: %q %v", rel.Detail, err)
 			}
 		})
+	}
+}
+
+func TestPostDeployStopsOnDaemonShutdown(t *testing.T) {
+	s, db, jobs := newJobServer(t)
+	daemon, shutdown := context.WithCancel(t.Context())
+	defer shutdown()
+	s.CancelPostDeployOn(daemon)
+	client, disconnect := context.WithCancel(t.Context())
+	defer disconnect()
+	jobs.onPost = func(ctx context.Context) error {
+		disconnect()
+		if ctx.Err() != nil || !jobs.postBounded {
+			t.Fatal("komut istemciden bağımsız ve süreli olmalı")
+		}
+		shutdown()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+			t.Fatal("kadrand kapanırken komut iptal edilmedi")
+			return nil
+		}
+	}
+	if err := s.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: apiSHA}, newDeployStream(client)); err == nil {
+		t.Fatal("yarım kalan komut başarılı sayıldı")
+	}
+	rel, err := db.GetRelease(t.Context(), "blog", "r1")
+	if err != nil || rel.Status != store.ReleaseBuilt || !strings.Contains(rel.Detail, "post-deploy command did not finish") {
+		t.Fatalf("kapanışta kesilen komut kaydedilmedi: %q %v", rel.Detail, err)
 	}
 }
 
@@ -319,37 +357,97 @@ func TestAppFilesRefuseMovedTag(t *testing.T) {
 			t.Errorf("aday imaj kullanıldı: %v, %v", jobs.ran, err)
 		}
 	}
-	_, err = srv.ListAppFiles(ctx, &kadranv1.ListAppFilesRequest{AppId: "blog"})
-	check(err)
+	req := &kadranv1.ListAppFilesRequest{AppId: "blog"}
+	if _, err := srv.ListAppFiles(ctx, req); err != nil {
+		t.Errorf("imaj kimliği boş deneme: %v", err)
+	}
 	if err := db.FinishRelease(ctx, "blog", candidate.ID, "sha256:candidate"); err != nil {
 		t.Fatal(err)
 	}
+	if err := db.NoteRelease(ctx, "blog", candidate.ID, "health check failed"); err != nil {
+		t.Fatal(err)
+	}
+	jobs.ran = nil
+	_, err = srv.ListAppFiles(ctx, req)
+	check(err)
 	check(srv.ReadAppFile(&kadranv1.ReadAppFileRequest{AppId: "blog", Path: "/data"}, &fileStream{}))
+	live, err := db.GetRelease(ctx, "blog", "r1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := db.StartRelease(ctx, "blog", apiSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.FinishRelease(ctx, "blog", retry.ID, live.ImageID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.ListAppFiles(ctx, req); err != nil {
+		t.Errorf("son imaj yayındakiyle aynı: %v", err)
+	}
 }
 
-func TestAppFilesRefuseAmbiguousPartTag(t *testing.T) {
-	srv, db, jobs := newJobServer(t)
+func TestAppFilesLongHistory(t *testing.T) {
+	srv, db, _ := newJobServer(t)
 	if _, err := deployBlog(srv); err != nil {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	p := partFromProto(partSpec().Parts.Items[0])
-	if _, err := db.UpdateApp(ctx, "blog", store.AppUpdate{AddPart: &p}); err != nil {
-		t.Fatal(err)
+	for range 501 {
+		if _, err := db.StartRelease(ctx, "blog", apiSHA); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := db.SetPartStates(ctx, "blog", map[string]store.PartState{p.Name: {CommitSHA: apiSHA}}); err != nil {
-		t.Fatal(err)
-	}
-	req := &kadranv1.ListAppFilesRequest{AppId: "blog", Part: p.Name}
+	req := &kadranv1.ListAppFilesRequest{AppId: "blog"}
 	if _, err := srv.ListAppFiles(ctx, req); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.StartRelease(ctx, "blog", apiSHA); err != nil {
+	if err := db.FinishRelease(ctx, "blog", "r2", "sha256:candidate"); err != nil {
 		t.Fatal(err)
 	}
-	jobs.ran = nil
-	if _, err := srv.ListAppFiles(ctx, req); status.Code(err) != codes.FailedPrecondition || len(jobs.ran) != 0 {
-		t.Errorf("servis etiketi belirsiz: %v, %v", jobs.ran, err)
+	if _, err := srv.ListAppFiles(ctx, req); status.Code(err) != codes.FailedPrecondition {
+		t.Errorf("son 500 denemenin gerisindeki imaj atlandı: %v", err)
+	}
+}
+
+func TestAppFilesAfterPartRedeploy(t *testing.T) {
+	for _, part := range []*kadranv1.AppPart{partSpec().Parts.Items[0], servicePart()} {
+		srv, db, jobs := newJobServer(t)
+		ctx := t.Context()
+		p := partFromProto(part)
+		sha := apiSHA
+		if p.Source != nil {
+			sha = part.Source.CommitSha
+		}
+		if _, err := db.UpdateApp(ctx, "blog", store.AppUpdate{AddPart: &p}); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.SetPartStates(ctx, "blog", map[string]store.PartState{p.Name: {CommitSHA: sha}}); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{"/", "/ready"} {
+			if _, err := db.UpdateApp(ctx, "blog", store.AppUpdate{HealthPath: &path}); err != nil {
+				t.Fatal(err)
+			}
+			r, err := db.StartRelease(ctx, "blog", apiSHA)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.FinishRelease(ctx, "blog", r.ID, "image-"+r.ID); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.SetActiveRelease(ctx, "blog", r.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, name := range []string{"", p.Name} {
+			if _, err := srv.ListAppFiles(ctx, &kadranv1.ListAppFilesRequest{AppId: "blog", Part: name}); err != nil {
+				t.Errorf("servis commit %s, parça %q: %v", sha, name, err)
+			}
+		}
+		if len(jobs.ran) != 2 {
+			t.Errorf("dosya işleri: %v", jobs.ran)
+		}
 	}
 }
 

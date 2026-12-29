@@ -109,7 +109,8 @@ func TestPreviewResumesInterruptedRelease(t *testing.T) {
 	for _, built := range []bool{false, true} {
 		s, g := previewServer(t, okBuild(), "a")
 		ctx := t.Context()
-		s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+		l := s.PreviewLoop(s.AutoDeployLoop())
+		l.Pass(ctx)
 		id := children(t, s, 1)["a"].ID
 		sha := strings.Repeat("b", 40)
 		g.page.Branches[0].CommitSha = sha
@@ -122,7 +123,6 @@ func TestPreviewResumesInterruptedRelease(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		l := s.PreviewLoop(s.AutoDeployLoop())
 		l.Pass(ctx)
 		l.Pass(ctx)
 		live, err := s.store.ActiveDeployment(ctx, id)
@@ -133,16 +133,29 @@ func TestPreviewResumesInterruptedRelease(t *testing.T) {
 }
 
 func TestPreviewDoesNotRetryFailedRollout(t *testing.T) {
-	s, _ := previewServer(t, okBuild(), "a")
-	s.rollout.(*fakeRollout).err = errors.New("gate failed")
+	s, g := previewServer(t, okBuild(), "a")
+	ro, ok := s.rollout.(*fakeRollout)
+	if !ok {
+		t.Fatal("sahte yayıncı bekleniyordu")
+	}
+	ro.err = errors.New("gate failed")
 	ctx := t.Context()
-	s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+	l := s.PreviewLoop(s.AutoDeployLoop())
+	l.Pass(ctx)
 	id := children(t, s, 1)["a"].ID
 	rel, err := s.store.GetRelease(ctx, id, "r1")
 	if err != nil || rel.Status != store.ReleaseBuilt || rel.Detail == "" {
 		t.Errorf("yayına alma hatası kaydedilmedi: %+v %v", rel, err)
 	}
-	s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+	// Asıl uygulamanın ortamı önizlemeyi değiştirmeden bekleme süresini sıfırlar.
+	if _, err := s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", Env: map[string]string{"LIVE": "new"}}); err != nil {
+		t.Fatal(err)
+	}
+	calls := g.idCalls
+	l.Pass(ctx)
+	if g.idCalls == calls {
+		t.Fatal("ikinci yoklama yapılmadı")
+	}
 	if children(t, s, 1)["a"].ReleaseSeq != 1 {
 		t.Fatal("başarısız dağıtım yeniden denendi")
 	}
@@ -157,29 +170,55 @@ func TestPreviewRetriesBuildInterruptedByShutdown(t *testing.T) {
 		shutdown()
 		return "", run.Err()
 	}
-	s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+	l := s.PreviewLoop(s.AutoDeployLoop())
+	l.Pass(ctx)
 	fe.build = okBuild().build
-	s.PreviewLoop(s.AutoDeployLoop()).Pass(t.Context())
+	l.Pass(t.Context())
 	id := children(t, s, 1)["a"].ID
 	if live, err := s.store.ActiveDeployment(t.Context(), id); err != nil || live.ReleaseID != "r2" {
 		t.Fatalf("kapanışta kesilen derleme yeniden denenmedi: %q %v", live.ReleaseID, err)
 	}
 }
 
-func TestPreviewDoesNotRetryRolledBackRelease(t *testing.T) {
-	s, g := previewServer(t, okBuild(), "a")
-	ctx := t.Context()
-	l := s.PreviewLoop(s.AutoDeployLoop())
-	l.Pass(ctx)
-	id := children(t, s, 1)["a"].ID
-	g.page.Branches[0].CommitSha = strings.Repeat("b", 40)
-	l.Pass(ctx)
-	if _, err := s.Rollback(ctx, &pb.RollbackRequest{AppId: id}); err != nil {
-		t.Fatal(err)
-	}
-	l.Pass(ctx)
-	if live, err := s.store.ActiveDeployment(ctx, id); err != nil || live.ReleaseID != "r1" {
-		t.Fatalf("geri alınmış sürüm yeniden dağıtıldı: %q %v", live.ReleaseID, err)
+func TestPreviewRollbackSupersedesInterruptedRelease(t *testing.T) {
+	for _, built := range []bool{false, true} {
+		s, g := previewServer(t, okBuild(), "a")
+		ctx := t.Context()
+		l := s.PreviewLoop(s.AutoDeployLoop())
+		l.Pass(ctx)
+		id := children(t, s, 1)["a"].ID
+		g.page.Branches[0].CommitSha = strings.Repeat("b", 40)
+		l.Pass(ctx)
+		if live, err := s.store.ActiveDeployment(ctx, id); err != nil || live.ReleaseID != "r2" {
+			t.Fatalf("r2 yayında değil: %q %v", live.ReleaseID, err)
+		}
+		sha := strings.Repeat("c", 40)
+		g.page.Branches[0].CommitSha = sha
+		rel, err := s.store.StartRelease(ctx, id, sha)
+		if err != nil || rel.ID != "r3" {
+			t.Fatalf("r3 açılamadı: %q %v", rel.ID, err)
+		}
+		if built {
+			if err := s.store.FinishRelease(ctx, id, rel.ID, "sha256:built"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Windows'ta iki işlem aynı zaman damgasını alabilir.
+		for time.Now().UnixNano() == rel.StartedAt.UnixNano() {
+			time.Sleep(time.Millisecond)
+		}
+		if _, err := s.Rollback(ctx, &pb.RollbackRequest{AppId: id}); err != nil {
+			t.Fatal(err)
+		}
+		if live, err := s.store.ActiveDeployment(ctx, id); err != nil || live.ReleaseID != "r1" || !live.ActivatedAt.After(rel.StartedAt) {
+			t.Fatalf("r1, r3 açıldıktan sonra etkinleşmeliydi: %q %v %v %v", live.ReleaseID, rel.StartedAt, live.ActivatedAt, err)
+		}
+		calls := g.idCalls
+		l.Pass(ctx)
+		live, err := s.store.ActiveDeployment(ctx, id)
+		if err != nil || g.idCalls == calls || live.ReleaseID != "r1" || children(t, s, 1)["a"].ReleaseSeq != 3 {
+			t.Errorf("derlendi=%t, geri alma sonrası r1 bekleniyordu: %q %v", built, live.ReleaseID, err)
+		}
 	}
 }
 
@@ -507,6 +546,26 @@ func TestPreviewBusySlotIsReported(t *testing.T) {
 	unlock()
 	if err == nil || !strings.Contains(err.Error(), "being deployed") {
 		t.Fatal(err)
+	}
+	l.Pass(ctx)
+	children(t, s, 0)
+}
+
+// Yeni parola yalnız cevapla yazdırılır: temizlenemeyen önizleme onu yutmaz.
+func TestPreviewBusySlotDoesNotHidePassword(t *testing.T) {
+	s, _ := previewServer(t, okBuild(), "a")
+	ctx := t.Context()
+	l := s.PreviewLoop(s.AutoDeployLoop())
+	l.Pass(ctx)
+	unlock, err := s.acquireApp(ctx, store.PreviewID("blog", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate, domain := strings.Repeat("a", 64), "blog.example.com"
+	resp, err := s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", Domain: &domain, Gate: &gate, Previews: &pb.AppPreviews{}})
+	unlock()
+	if err != nil || resp.GetApp().GetSpec().GetGate() != gate {
+		t.Fatalf("parola cevapta yok: %v", err)
 	}
 	l.Pass(ctx)
 	children(t, s, 0)

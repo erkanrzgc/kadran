@@ -186,7 +186,7 @@ func offline(ctx context.Context, restore bool, step func(context.Context, strin
 	defer func() {
 		repair := context.WithoutCancel(ctx)
 		if swapped && err == nil {
-			err = step(repair, "start")
+			err = step(repair, "verify")
 			if err == nil {
 				returnCleanup(repair, step)
 				return
@@ -239,8 +239,8 @@ func (op *operation) step(ctx context.Context, mode string) error {
 	switch mode {
 	case "stop":
 		return op.stop(ctx)
-	case "start":
-		return op.start(ctx)
+	case "start", "verify":
+		return op.start(ctx, mode == "verify")
 	case "save":
 		return op.save(ctx)
 	case "swap":

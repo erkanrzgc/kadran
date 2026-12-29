@@ -14417,7 +14417,9 @@ yedeği getirir. Tasarım `docs/specs/2026-12-29-uygulama-yedegi-design.md` dosy
 - **Tutarlılık için kısa da olsa kesinti var.** Çalışan SQLite veya MariaDB dosyalarını sırayla kopyalamak tutarlı bir görüntü vermez.
   Dağıtım ve gözetmenle aynı kilit alınır. Disklerde kullanılan alanın toplamı (geri yüklemede iki katı) ve 512 MiB pay sığmadan uygulama
   durdurulmaz. Arşiv en hızlı gzip düzeyiyle yazılır: küçük arşiv yerine kısa kesinti.
-  İstemci kopsa da parçalar ve uygulama yeniden başlatılır.
+  İstemci kopsa da parçalar ve uygulama yeniden başlatılır. Uyuyan uygulama ise yedekten ve geri yüklemeden sonra yine durur; geri yüklemede
+  yalnız yeni verinin sağlık denetimi için açılır.
+- **Bir kez hazırlanan diskin sahibine salt okunur iş dokunmaz.** Eksik dizin oluşturulur ve sahiplenir, var olan dizin olduğu gibi kalır.
 - **Yürütücüye dosya okuma yetkisi eklenmedi.** Her iş canlı uygulamanın veya parçanın yerel imajından türetilir, aynı kullanıcıyla
   çalışır. Hazır imajda da canlı sürümün etiketi kullanılır. Her sahibin işi kendi etiketini alır
   (`part-kadran-backup`, `-1`, `-2`…), Postgres imajını ezmez; imajların hepsi yer ölçülürken, uygulama çalışırken hazırlanır.
@@ -14448,7 +14450,8 @@ yanıt vermedi. İstemci geri yüklemenin ortasında kesildiğinde uygulama yeni
 `kadran app update -pre-deploy 'npm run migrate' -post-deploy 'npm run warm' <uygulama>` iki kabuk komutu kaydeder; boş metin siler.
 Tasarım `docs/specs/2026-12-29-uygulama-isleri-design.md` dosyasında.
 
-- **Komut uygulamanın kendi imajıyla, ayrı bir konteynerde çalışır.** Aynı kullanıcı, ortam, sınırlar ve ağ. Yürütücü değişmedi: iş, uygulamanın
+- **Komut uygulamanın kendi imajıyla, ayrı bir konteynerde çalışır.** Aynı ortam, sınırlar ve ağ; kullanıcı da aynıdır, imaj `ONBUILD USER` ile
+  değiştirmediyse. Komut, uygulama yazarının uygulamaya zaten verebildiği yetkiyi aşmaz. Yürütücü değişmedi: iş, uygulamanın
   yerel imajından türeyen `deploy/apprun` imajıdır (busybox + `run.sh`). K-197'nin yedek imajıyla birleştirilmedi: o, Go derleyicisiyle
   derlenen bir arşivci taşıyor ve her dağıtımda onu hazırlamak küçük sunucuda boşuna yük olurdu.
 - **Öncesi düşerse yeni sürüm hiç başlamaz.** Yan servislerin yeni hâli ise başlamış olur: göç komutu ilk dağıtımda da veritabanına ulaşmalı.
@@ -14474,6 +14477,9 @@ Ayrıcalıklı kod 2997 satır kaldı.
   yer için ayrı ayrı mühürlenir; `app show` eksik adları yazar.
 - **Parola asıl uygulamadan okunur, kopyası tutulmaz.** Korunan uygulamanın denenmemiş sürümü herkese açılmaz; değişen parola süren derlemeyi
   ve GitHub'ı beklemez. Port, sağlık yolu ya da sınır değişince önizleme silinip yeni ayarla kurulur.
+  Sağlık yolunun sorgusu (`?token=…`) önizlemeye verilmez: denenmemiş kod asıl uygulamanın sırrını görmesin.
+- **Yarım kalan deneme yinelenir, biten yinelenmez.** Kadran dağıtım ortasında yeniden başlarsa aynı commit bir daha denenir. Derlenmeyen, açılmayan
+  ya da kullanıcının geri aldığı sürüm denenmez.
 - **Asıl uygulama beklemez.** Döngü yalnız önizlemenin kilidini tutar. Asıl uygulamanın ayarı değişirken derlenen önizleme en çok 5 sn
   beklenir; kalanı döngü bitirir ve komut bunu söyler.
 - **Bozuk dal alarm üretmez**; sürümünde ve asıl uygulamanın `app show` çıktısında görünür. Masaüstünde Overview'un sayılarına girmez,
@@ -14495,8 +14501,11 @@ Dal silinince önizlemenin kaydı ve konteynerleri 10 sn'de kalktı. **İmajlar�
 
 `kadran app files <uygulama> [/klasör]` listeler, `-get /yol [-o dosya]` indirir. Yalnız okur; `-part` yan servisin içine bakar.
 
-- **Aynı iş imajı, diskler salt okunur.** Diskler uygulamadaki yerlerine bağlanır, uygulamanın kendi kullanıcısının okuyabildiği görülür.
-  Uygulamanın ortam değişkenleri işe verilmez; `/proc`, `/sys` ve `/dev` okunmaz. Aygıt, boru ve yuva da okunmaz.
+- **Aynı iş imajı, diskler salt okunur.** Diskler uygulamadaki yerlerine bağlanır, işin kullanıcısının (imaj değiştirmediyse uygulamanın
+  kullanıcısı) okuyabildiği görülür. Aynı commit'in daha yeni ve başarısız bir derlemesi imaj etiketini taşıdıysa uygulamanın dosyaları gösterilmez;
+  yan servislerin imaj kimliği kaydedilmediği için onlarda bu ayrım yapılamaz.
+  Uygulamanın ortam değişkenleri işe verilmez; `/proc`, `/sys` ve `/dev` okunmaz. Aygıt, boru ve yuva da okunmaz. Denetimle okuma arasında uygulama bağı
+  değiştirebilir; okunan yine işin kendi konteyneridir.
 - **Uygulamanın sırasında çalışır**: dağıtım sürerken bekler.
 - **İşin imajı aynı sürüm için yeniden kullanılır.** Docker önbellekteki imaj için de depoyu GitHub'dan okuyordu: her bakış 5 sn sürüyordu. Kadran
   hangi imajdan türediğini bellekte tutar; sürüm değişince ya da imaj budanınca yeniden derler.
@@ -14529,9 +14538,9 @@ istek gelmeyince uygulama ve yan servisleri durur. İlk istek onları uyandırı
 - **Varsayılan kapalı.** Alan adı gerekir. Süre 5 dakika ile 7 gün arasındadır. `0` uyandırır ve uyutmayı kapatır. İç ağdan gelen istekleri
   ve zamanlanmış işleri Caddy göremediği için komut bunlara bağımlı uygulamalarda uyku kullanılmamasını hatırlatır.
 - **Caddy sayar, kadrand karar verir.** Yeni soket ve yürütücü çağrısı gerekmedi. Sayaç yalnız son isteğin zamanını ve süren istek sayısını
-  bildirir. 4xx yanıtı süreyi uzatmaz. Açık bağlantı, eksik ya da 30 saniyeden eski ölçüm uyutmayı engeller. Sayaç sıfırsa süre baştan sayılır.
+  bildirir. 4xx yanıtı süreyi uzatmaz; parola kapısından dönen istek sürerken de sayılmaz. Açık bağlantı, eksik ya da 30 saniyeden eski ölçüm uyutmayı engeller. Sayaç sıfırsa süre baştan sayılır.
 - **Uyku kaydı kalıcıdır.** Göç 0025 süreyi ve uyku başlangıcını tutar. Uygulama kilidi altında etkinlik yeniden okunur. Uyku rotası
-  doğrulanmadan konteynerler durmaz. Postgres ve Redis çalışır. Gözetmen uyuyan uygulamayı ve yan servislerini atlar.
+  doğrulanmadan konteynerler durmaz; rota değiştikten sonra etkinliğe bir kez daha bakılır, istek varsa uykudan vazgeçilir. Postgres ve Redis çalışır. Gözetmen uyuyan uygulamayı ve yan servislerini atlar.
 - **Vazgeçilen seçenekler.** Caddy'nin doğrudan kadrand'a seslenmesi internetteki isteğe denetim düzlemine giden bir yol açardı.
   İsteği bekletmek de yapılandırma değişince onu yeni hedefe aktaramazdı. Bunun yerine aracı, varsa parola kapısından sonra 503 ve üç
   saniyede bir yenilenen sabit bir sayfa verir. Tarayıcı dışındaki istemci isteği kendisi yinelemelidir.
@@ -14544,4 +14553,4 @@ Sahte saatle 5 dakikalık eşikte 299. saniyede uygulama çalışıyordu, 300. s
 **Ölçülen (WSL, Docker 29.1.3, 5 dakikalık eşik):** Uygulama son istekten 5 dk 28 sn sonra durdu; Postgres ve Redis çalışmaya devam etti, alarm
 açılmadı. İlk istek 503 ve bekleme sayfası aldı, uygulama 4,7 sn sonra yanıt verdi. Yanına MySQL eklenince makinenin kullandığı bellek uyurken
 1464 MB'tan 1021 MB'a indi, uyanma 7,8 sn sürdü. Parolalı uygulamada yarım dakikada bir gelen parolasız istekler (401) uyumayı geciktirmedi,
-uyuyanı da uyandırmadı. **Ölçülmeyen:** uyurken sunucunun yeniden başlaması ve daha küçük gerçek sunucudaki uyanma süresi.
+uyuyanı da uyandırmadı. Uyurken makine yeniden başlayınca uygulama uyur kaldı, ilk istek onu uyandırdı. **Ölçülmeyen:** daha küçük gerçek sunucudaki uyanma süresi.

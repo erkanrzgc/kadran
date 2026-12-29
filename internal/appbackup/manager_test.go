@@ -21,6 +21,8 @@ type backupHost struct {
 	open             func(string) string
 	stopped, started int
 	partStops        int
+	partStarts       int
+	running          bool
 	firstStopErr     error
 	alarm            store.Alarm
 }
@@ -35,6 +37,7 @@ func (h *backupHost) Clear(_ context.Context, id string) {
 
 func (h *backupHost) Resume(ctx context.Context, _ store.App, _ store.Release) error {
 	h.started++
+	h.running = true
 	return ctx.Err()
 }
 
@@ -43,9 +46,11 @@ func (h *backupHost) ListReplicas(context.Context, string) ([]execclient.Replica
 }
 
 func (h *backupHost) StopRelease(_ context.Context, _, id string, _ time.Duration) (uint32, error) {
-	if id == "r1" {
+	switch id {
+	case "r1":
 		h.stopped++
-	} else if id == "part-mysql" {
+		h.running = false
+	case "part-mysql":
 		h.partStops++
 		if h.partStops == 1 && h.firstStopErr != nil {
 			return 0, h.firstStopErr
@@ -56,7 +61,19 @@ func (h *backupHost) StopRelease(_ context.Context, _, id string, _ time.Duratio
 
 func (h *backupHost) RemoveRelease(context.Context, string, string) (uint32, error) { return 1, nil }
 
-func (h *backupHost) StartReplica(context.Context, string, string, uint32) error { return nil }
+func (h *backupHost) StartReplica(_ context.Context, _, id string, _ uint32) error {
+	if id == "part-mysql" {
+		h.partStarts++
+	}
+	return nil
+}
+
+func (h *backupHost) EnsureNetwork(context.Context, string) (string, error) { return "blog", nil }
+
+func (h *backupHost) ListParts(context.Context, string) ([]execclient.Replica, error) {
+	// Başlatılsa da hazır olmadan duran servis.
+	return []execclient.Replica{{ReleaseID: "part-mysql"}}, nil
+}
 
 func (h *backupHost) ImageBuild(_ context.Context, r *v1.ImageBuildRequest, _ execclient.BuildSink) (string, error) {
 	if r.Release.ReleaseId != "part-kadran-backup" || r.BuildArgs["BASE"] != "kadran/blog:"+strings.Repeat("a", 40) || r.Source.CommitSha != strings.Repeat("b", 40) {
@@ -111,6 +128,51 @@ func TestSleepingBackupLeavesAppAndPartsStopped(t *testing.T) {
 		if !errors.Is(err, want) || h.started != 0 || h.stopped != tc.stops || h.partStops != tc.stops {
 			t.Errorf("hata %v, başlatma %d, durdurma %d/%d", err, h.started, h.stopped, h.partStops)
 		}
+	}
+}
+
+func TestSleepingRestoreReturnsToSleep(t *testing.T) {
+	for _, scenario := range []string{"success", "save", "part"} {
+		t.Run(scenario, func(t *testing.T) {
+			h := &backupHost{}
+			op := operation{Manager: &Manager{Exec: h, Rollout: h},
+				app: store.App{ID: "blog", AsleepSince: 99}, chosen: store.AppBackup{Name: "backup"}}
+			if scenario == "part" {
+				op.app.Parts = []store.AppPart{{Name: "mysql"}}
+				op.app.PartStates = map[string]store.PartState{"mysql": {}}
+			}
+			undone := false
+			full := errors.New("disk full")
+			err := offline(t.Context(), true, func(ctx context.Context, mode string) error {
+				switch mode {
+				case "save":
+					if scenario == "save" {
+						return full
+					}
+					return nil
+				case "undo":
+					undone = true
+				}
+				return op.step(ctx, mode)
+			})
+			if h.running || op.app.AsleepSince != 99 {
+				t.Errorf("çalışıyor %t, uyku %d", h.running, op.app.AsleepSince)
+			}
+			switch scenario {
+			case "success":
+				if err != nil || undone || h.started != 1 || h.stopped != 2 {
+					t.Fatal(err, undone, h.started, h.stopped)
+				}
+			case "save":
+				if !errors.Is(err, full) || undone || h.started != 0 {
+					t.Fatal(err, undone, h.started)
+				}
+			case "part":
+				if err == nil || !strings.Contains(err.Error(), "before becoming ready") || !undone || h.partStarts != 1 || h.partStops != 2 {
+					t.Fatal(err, undone, h.partStarts, h.partStops)
+				}
+			}
+		})
 	}
 }
 

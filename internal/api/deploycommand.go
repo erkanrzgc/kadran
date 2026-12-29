@@ -50,6 +50,11 @@ var (
 	}
 )
 
+// CancelPostDeployOn, ctx bitince süren post-deploy komutunu keser; ilk dağıtımdan
+// önce çağrılır. Komut istemcinin kopmasından etkilenmez, ama kadrand kapanırken
+// onun süresini beklemek kapanışı dakikalarca uzatırdı.
+func (s *Server) CancelPostDeployOn(ctx context.Context) { s.stopping = ctx }
+
 // deployCommand, aşamanın komutunu rel'in imajıyla çalıştırır; komut yoksa bir
 // şey yapmaz. Hata sürüm satırına da yazılır.
 func (s *Server) deployCommand(ctx context.Context, app store.App, rel store.Release, stage deployStage, output execclient.LogSink) error {
@@ -61,6 +66,10 @@ func (s *Server) deployCommand(ctx context.Context, app store.App, rel store.Rel
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), apprun.CommandTimeout)
 		defer cancel()
+		if s.stopping != nil {
+			stop := context.AfterFunc(s.stopping, cancel)
+			defer stop()
+		}
 	}
 	if s.jobs == nil {
 		s.noteRelease(ctx, rel, "The "+stage.name+" command was skipped because app jobs are unavailable.")
@@ -73,7 +82,11 @@ func (s *Server) deployCommand(ctx context.Context, app store.App, rel store.Rel
 	if err == nil {
 		return nil
 	}
-	err = fmt.Errorf("%s its %s command failed: %w", stage.failed, stage.name, err)
+	problem := "failed"
+	if stage.name == postDeploy.name && s.stopping != nil && s.stopping.Err() != nil {
+		problem = "did not finish because Kadran was stopping"
+	}
+	err = fmt.Errorf("%s its %s command %s: %w", stage.failed, stage.name, problem, err)
 	s.noteRelease(ctx, rel, err.Error())
 	return status.Error(codes.FailedPrecondition, err.Error())
 }

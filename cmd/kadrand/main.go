@@ -328,6 +328,7 @@ func run() error {
 	// kaldıran yok (K-169).
 	shutdown, stopSignals := signal.NotifyContext(
 		context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	service.CancelPostDeployOn(shutdown)
 
 	// Her döngü BAŞLAMADAN kaydediliyor: damga kayıt anında taze başlıyor
 	// ve watchdog ilk turundan itibaren hepsini görüyor (K-115).

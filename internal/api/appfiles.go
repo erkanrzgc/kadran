@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 
 	"google.golang.org/grpc"
@@ -91,50 +92,25 @@ func (s *Server) lookInside(ctx context.Context, action, appID, part, path strin
 // Derleme etiketi trafik değişmeden önce taşınır. Başarısız veya yarım
 // deneme de etiketi değiştirmiş olabilir. Kontrol ve iş aynı kilit altındadır.
 func (s *Server) checkFileImage(ctx context.Context, app store.App, live store.Release, part string) error {
-	uncertain := status.Error(codes.FailedPrecondition, "cannot verify the live image for this tag — files are unavailable")
-	if live.ImageID == "" || live.Seq > app.ReleaseSeq {
-		return uncertain
+	// Servislerin imaj kimliği kaydedilmediği için -part ile karşılaştırma yapılamaz.
+	if part != "" || live.ImageID == "" || live.Seq >= app.ReleaseSeq {
+		return nil
 	}
-	sha, attempts := live.CommitSHA, app.ReleaseSeq-live.Seq
-	if part == "" {
-		if attempts == 0 {
-			return nil
-		}
-	} else {
-		state, ok := app.PartStates[part]
-		if !ok {
-			return nil // Dosya işi eksik servis ile dağıtılmamış servisi ayırır.
-		}
-		// Parça durumunda imaj kimliği yok. Ayrı kaynak her dağıtımda
-		// aynı etiketle derlenir, diğerlerinde yalnız aynı commit çakışır.
-		for _, p := range app.Parts {
-			if p.Name == part && p.Source != nil {
-				if app.ReleaseSeq != 1 {
-					return uncertain
-				}
-				return nil
-			}
-		}
-		sha, attempts = state.CommitSHA, app.ReleaseSeq
+	// ListReleases en çok 500 deneme döndürür. Etiketi en son taşıyan
+	// kayıt, imaj üretmeyen çok sayıda denemenin gerisinde kalabilir.
+	var id string
+	err := s.store.DB().QueryRowContext(ctx, `
+		SELECT image_id FROM releases
+		WHERE app_id = ? AND commit_sha = ? AND seq > ? AND image_id <> ''
+		ORDER BY seq DESC LIMIT 1`, app.ID, live.CommitSHA, live.Seq).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
 	}
-	releases, err := s.store.ListReleases(ctx, app.ID, int(attempts))
 	if err != nil {
 		return appError(err)
 	}
-	if len(releases) != int(attempts) {
-		return uncertain
-	}
-	matches := 0
-	for _, r := range releases {
-		if r.CommitSHA == sha {
-			matches++
-			if part == "" && r.ImageID != live.ImageID {
-				return uncertain
-			}
-		}
-	}
-	if part != "" && matches != 1 {
-		return uncertain
+	if id != live.ImageID {
+		return status.Error(codes.FailedPrecondition, "the tag no longer points to the live image — files are unavailable")
 	}
 	return nil
 }

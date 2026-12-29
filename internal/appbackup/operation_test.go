@@ -98,14 +98,14 @@ func TestRestoreNeedsRoomForBothCopies(t *testing.T) {
 }
 
 func TestAlwaysRestart(t *testing.T) {
-	for _, fail := range []string{"stop", "save", "load", "swap", "start"} {
+	for _, fail := range []string{"stop", "save", "load", "swap", "verify"} {
 		t.Run(fail, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			var events []string
 			err := offline(ctx, true, func(c context.Context, step string) error {
 				events = append(events, step)
-				if step == "start" && c.Err() != nil {
+				if (step == "start" || step == "verify") && c.Err() != nil {
 					t.Fatal("iptal edilen bağlam")
 				}
 				if step == fail {
@@ -147,7 +147,7 @@ func TestUnhealthyRestorePutsOldDataBack(t *testing.T) {
 		switch step {
 		case "swap":
 			data = "new"
-		case "start":
+		case "verify", "start":
 			starts++
 			if data == "new" {
 				return errors.New("unhealthy")

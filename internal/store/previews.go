@@ -18,14 +18,15 @@ func PreviewID(parent string, i int) string {
 	return parent + "-pre" + strconv.Itoa(i+1)
 }
 
-// Geri alınmış bir sürüm de yayına çıkmıştır. Yalnız etkin satıra bakmak
-// sonraki yoklamada geri almayı bozar.
-func (s *Store) PreviewWasActivated(ctx context.Context, appID, releaseID string) (bool, error) {
-	var activated bool
-	err := s.db.QueryRowContext(ctx,
-		"SELECT EXISTS(SELECT 1 FROM deployments WHERE app_id = ? AND release_id = ?)",
-		appID, releaseID).Scan(&activated)
-	return activated, err
+// Yayına çıkan sürüm yeniden denenmez. Yarım kalan denemeden sonra
+// etkinleşen sürüm de korunur: kullanıcı eski bir sürüme dönmüş olabilir.
+func (s *Store) PreviewAlreadyHandled(ctx context.Context, rel Release) (bool, error) {
+	var handled bool
+	err := s.db.QueryRowContext(ctx, `SELECT EXISTS(
+		SELECT 1 FROM deployments WHERE app_id = ? AND
+		(release_id = ? OR (deactivated_at IS NULL AND activated_at > ?)))`,
+		rel.AppID, rel.ID, rel.StartedAt.UnixNano()).Scan(&handled)
+	return handled, err
 }
 
 // Yalnız yeni gelen değerleri mühürle. Eski değerler yer değiştiremez.

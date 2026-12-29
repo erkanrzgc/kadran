@@ -233,13 +233,17 @@ func (l *Loop) route(ctx context.Context, id string) error {
 }
 
 // Wake, uygulama kilidini tutan çağıranın isteğini yerine getirir.
-// Kapı düşerse uyku rotası ve uyku başlangıcı korunur. İstek hâlâ
-// görünüyorsa sonraki tur yeniden dener. İstemci ayrılsa da durdurur.
+// Kapı düşse de gözetmen devralır; istemcinin ayrılması temizliği kesmez.
 func (l *Loop) Wake(ctx context.Context, id string) error {
 	d, err := l.db.ActiveDeployment(ctx, id)
 	if err != nil || d.AsleepSince == 0 {
 		return err
 	}
+	startErr := l.start(ctx, d)
+	return errors.Join(startErr, l.clear(ctx, id))
+}
+
+func (l *Loop) start(ctx context.Context, d store.Deployment) error {
 	app, err := l.db.GetApp(ctx, d.AppID)
 	if err != nil {
 		return err
@@ -248,11 +252,7 @@ func (l *Loop) Wake(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	startErr := l.runtime.Start(ctx, app, rel)
-	if startErr != nil {
-		return errors.Join(startErr, l.runtime.Stop(context.WithoutCancel(ctx), app, d.ReleaseID))
-	}
-	return errors.Join(startErr, l.clear(ctx, id))
+	return l.runtime.Start(ctx, app, rel)
 }
 
 func (l *Loop) clear(parent context.Context, id string) error {

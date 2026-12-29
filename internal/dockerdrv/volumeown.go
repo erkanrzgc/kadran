@@ -80,7 +80,7 @@ func (c *Client) imageUID(ctx context.Context, tag string) (int, error) {
 	return n, nil
 }
 
-// prepareVolumes, yazılabilir hacim dizinlerini oluşturur ve sahibini ayarlar.
+// prepareVolumes, eksik hacim dizinlerini oluşturur ve sahibini ayarlar.
 //
 // ⚠ VAR OLAN DİZİN KORUNUR. Bu yol her dağıtımda, her geri almada ve her
 // iyileştirmede yeniden koşuyor; dizini yeniden oluşturan bir uygulama
@@ -88,7 +88,7 @@ func (c *Client) imageUID(ctx context.Context, tag string) (int, error) {
 // `MkdirAll` var olanı olduğu gibi bırakır, `Chown` yalnızca sahibi
 // yazar; ikisi de idempotenttir.
 //
-// Sahip her seferinde YENİDEN yazılıyor ve bu kasıtlı: imajın `USER`'ı
+// Yazılabilir dizinin sahibi her seferinde ayarlanır: imajın `USER`'ı
 // sürümler arasında değişebilir ve o durumda hacim yeni kullanıcıya
 // geçmelidir. Bir kez ayarlayıp bırakmak, kullanıcı değişince sessizce
 // yazılamaz hâle gelen bir hacim bırakırdı.
@@ -96,12 +96,13 @@ func (c *Client) prepareVolumes(ctx context.Context, spec CreateSpec) error {
 	uid := -1
 	for _, m := range spec.Mounts {
 		dir := c.volumePath(spec.AppID, m.VolumeName)
-		// Eksik bind kaynağını Docker'ın oluşturmasına da izin verme.
+		// Salt okunur bağlamada mevcut dizinin sahibine dokunma.
 		if m.ReadOnly {
-			if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			if info, err := os.Stat(dir); err == nil && info.IsDir() {
+				continue
+			} else if !os.IsNotExist(err) {
 				return fmt.Errorf("read-only volume %q has no accessible directory", m.VolumeName)
 			}
-			continue
 		}
 		if uid < 0 {
 			var err error

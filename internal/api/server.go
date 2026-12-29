@@ -41,8 +41,10 @@ import (
 // UnimplementedKadranServiceServer kasıtlı olarak GÖMÜLMEZ; gerekçe için
 // docs/decisions.md K-011'e bakın.
 type Server struct {
-	appBackups  *appbackup.Manager
-	jobs        AppJobs
+	appBackups *appbackup.Manager
+	jobs       AppJobs
+	// stopping, kadrand'ın kapanışı; nil olabilir.
+	stopping    context.Context
 	store       *store.Store
 	exec        Executor
 	wake        func(context.Context, string) error

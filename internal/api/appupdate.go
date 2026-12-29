@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -209,7 +210,12 @@ func (s *Server) UpdateApp(
 	// parolası uygulanmış olur.
 	if upd.Previews != nil || app.Previews.Branches != "" {
 		if err := s.cleanPreviews(ctx, app); err != nil {
-			return nil, s.completed(ctx, action, tgt, params, err)
+			// Yeni parola yalnız cevapla birlikte yazdırılıyor. Önizleme parolayı
+			// asıl uygulamanın satırından okur, eski ayarlısını döngü kaldırır.
+			if !gateGiven {
+				return nil, s.completed(ctx, action, tgt, params, err)
+			}
+			slog.Warn("previews could not be cleaned after the update", "app", appID, "error", err)
 		}
 	}
 	if envChanged {

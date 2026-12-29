@@ -172,6 +172,13 @@ func tree() []Command {
 				{Name: "add", Class: ClassRoot, flags: fsOnly((*cli).keyAddFlags)},
 				{Name: "remove", Class: ClassRoot, flags: fsOnly((*cli).keyRemoveFlags)},
 			}},
+		{Name: "notify", Args: "<telegram|gmail|test|off> … root@server", Summary: "sends alarms to Telegram or Gmail",
+			run: (*cli).runNotify, Subs: []Command{
+				{Name: "telegram", Class: ClassRoot, flags: fsOnly((*cli).notifyTelegramFlags)},
+				{Name: "gmail", Class: ClassRoot, flags: fsOnly((*cli).notifyGmailFlags)},
+				{Name: "test", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("test") })},
+				{Name: "off", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("off") })},
+			}},
 		{Name: "login", Args: "[-recovery] [target]", Summary: "signs in with a TOTP code (when TOTP is on)",
 			Class: ClassSession, run: (*cli).runLogin, flags: fsOnly((*cli).loginFlags)},
 		{Name: "logout", Args: "[target]", Summary: "deletes the saved sign-in for a server",

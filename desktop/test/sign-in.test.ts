@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { isFreshCodeError } from "../src/renderer/lib/errors.ts";
-import { bump, isSessionLine, isSignInLine } from "../src/renderer/lib/consoleTarget.ts";
+import { bump, isGitHubLine, isSessionLine, isSignInLine } from "../src/renderer/lib/consoleTarget.ts";
 import { parseSignIn } from "../src/renderer/lib/sign-in.ts";
 
 test("sign-in answer is checked before it is shown", () => {
@@ -17,7 +17,7 @@ test("only the server's fresh code request goes to the console", () => {
 });
 
 test("a typed sign-in change refreshes the card, other lines do not", () => {
-  for (const line of ["session policy 7d", "kadran session policy ssh", "totp enable", "totp disable"]) assert.equal(isSignInLine(line), true, line);
+  for (const line of ["session policy 7d", "session -s gcp policy 7d", "kadran session policy ssh", "totp enable", "totp disable"]) assert.equal(isSignInLine(line), true, line);
   for (const line of ["session", "totp status", "status", "app delete session"]) assert.equal(isSignInLine(line), false, line);
 });
 
@@ -31,4 +31,9 @@ test("a finished command only touches its own server", () => {
 test("signing in or out by hand restarts the live traffic", () => {
   for (const line of ["login", "kadran login", "logout", " kadran  logout ", '"logout"', "'log'out", 'kadran "login"', "session policy 7d", '"session" policy 7d', "totp disable"]) assert.equal(isSessionLine(line), true, line);
   for (const line of ["logs login", "app show login", "status", ""]) assert.equal(isSessionLine(line), false, line);
+});
+
+test("GitHub bağlantısını değiştiren satır Integrations sayfasını yeniler; okuyan satır yenilemez", () => {
+  for (const line of ["github disconnect", "kadran github connect", '"github" disconnect', "github -s gcp disconnect", "github --s=gcp disconnect"]) assert.equal(isGitHubLine(line), true, line);
+  for (const line of ["github status", "github -s gcp status", "github -s=gcp status", "app show github", "notify gmail", ""]) assert.equal(isGitHubLine(line), false, line);
 });

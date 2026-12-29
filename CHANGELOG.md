@@ -5,6 +5,23 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+Alerts by Gmail as well as Telegram, a page to connect them, and a Help page. Upgrade the servers to use the alert channels.
+
+### Added
+
+- **An Integrations page (K-185).** One card each for GitHub, Telegram and Gmail, with one line per server: connected, not connected, or what
+  went wrong and when the last alert went out. The buttons write the command into the console, so your keys go straight to the server.
+- **Alerts by Gmail as well as Telegram (K-185).** `kadran notify telegram|gmail root@server` asks for the keys at a hidden prompt, sends a
+  test message and only then saves them. `kadran notify test` and `off` do what they say. Gmail needs a Google app password, not your
+  account password. If one channel fails, the other still gets every alert.
+- `kadran status` shows the state of each alert channel (K-185).
+- The console hides what you type when a command asks for a secret.
+- **A Help page** at the bottom of the sidebar: guides, keyboard shortcuts, and where to report a problem.
+
+### Changed
+
+- The version now sits under the KADRAN logo, and the selected tab is a soft pill without an underline.
+
 ## v0.28.0 — 2026-12-29
 
 A new layout for the desktop app (K-186) with a new console (K-184), and packages for the command-line client (K-187). The servers do

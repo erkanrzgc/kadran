@@ -82,7 +82,7 @@
   --line: rgb(255 255 255 / 8%);
   --line-soft: rgb(255 255 255 / 7%);
   --flat: rgb(255 255 255 / 5%);
-  --flat-on: rgb(255 255 255 / 10%);
+  --flat-on: rgb(255 255 255 / 8%);
   --menu: oklch(25.2% 0 0);
 
   --card-bg: #202124;
@@ -134,7 +134,7 @@
   --line: rgb(0 0 0 / 9%);
   --line-soft: rgb(0 0 0 / 6%);
   --flat: rgb(0 0 0 / 4%);
-  --flat-on: rgb(0 0 0 / 8%);
+  --flat-on: rgb(0 0 0 / 6%);
   --menu: oklch(96% 0 0);
 
   --card-bg: #F1F3F6;

@@ -665,7 +665,7 @@ gerçekten kullanıldı; testler `dialSSH`'ı iptal edilmeyen bağlamla
 ama istemci hâlâ bağlanamıyordu (4. hata). "Servis active" ile "istemci
 konuşabiliyor" farklı iddialar; doğrulama ikincisini ölçmeli.
 
-**Sonuç (46.225.95.35, Ubuntu 24.04, cx23/nbg1):**
+**Sonuç (<hetzner>, Ubuntu 24.04, cx23/nbg1):**
 
 ```
 panely status panely-client@<ip>        → tam çıktı, çıkış 0
@@ -5348,7 +5348,7 @@ aracın ürettiği metin) ve sunucunun sshd journal'ı.
 ```
 20:07:02Z  6f0f82d   alarm tespiti commit'lendi
 20:07:30Z            bin/panely.exe derlendi (yerel, Windows)
-20:12:46Z            ./bin/panely.exe alarms panely-client@46.225.95.35
+20:12:46Z            ./bin/panely.exe alarms panely-client@<hetzner>
                      → "etkin alarm yok", çıkış kodu 0
 20:12:49Z  sshd      Accepted publickey for panely-client
 20:15:05Z            aynı komut, etkin alarm varken
@@ -13872,6 +13872,94 @@ yeni düğme.
   doğrulandı). Artık yalnız odak gerçekten çıkınca kapanır.
 - Bugün seçilen 240 px kayıtta "hiç seçilmemiş" sayılıyordu; Save 241 yazar.
 
+## K-185 — Integrations: bildirim kanalları, Gmail ve durum dosyası (2026-12-28)
+
+**İstek (kullanıcı):** dış hizmetler tek sayfada olsun; e-posta yerine Gmail; Vercel ve Railway bu sayfada durmasın. Tasarım
+`docs/specs/2026-12-28-integrations-design.md`, kullanıcı aynı gün onayladı. Bu kayıt göndericiyi, CLI komutlarını, durum
+alanını ve masaüstü sayfasını anlatıyor.
+
+**Kararlar:**
+- **Anahtarlar yönetici SSH'ıyla yazılacak**, kadrand onları görmeyecek (K-108'in kararı sürüyor) **(kullanıcı)**.
+- **Her kanalın kendi imleci, servis imleci ve servis durumu var.** Kanal kendi alt kabuğunda koşar: Gmail'in parolası iptal edilince
+  Telegram alarmı bir kez alır, Gmail düzelince kaçırdığını alır. Telegram'ın dosyaları eski yerinde; yükseltme bekleyen alarmı yutmaz.
+- **Nabız (K-109) en az bir kanal çalışıyorsa atılır.** Bütün kanallar şart olsaydı bozuk bir Gmail parolası "sunucu öldü" derdi.
+- **Bozuk yapılandırma yalnız kendi kanalını durdurur.** Eskiden bozuk Telegram anahtarı bütün koşuyu durduruyordu. Koşu yine başarısız
+  biter ve sebebi journal'a yazar.
+- **Gönderici her sunucuya kurulur**, zamanlayıcısı kapalı. Eskiden yalnız elle kurulmuş sunucuda vardı (GCP'de yoktu); kanalı bağlayan
+  komut onu orada bulamazdı. K-138'in kuralı sürüyor: kurulum zamanlayıcıyı ne açar ne kapatır.
+- **Önce deneme mesajı, sonra dosya.** `kadran notify` yeni değerleri geçici dosyaya yazar, göndericiyi birimin kısıtlarıyla koşturur;
+  mesaj gitmezse eski dosya yerinde kalır. Dosyada yalnız o kanalın satırları değişir, `HEARTBEAT_*` ve öbür kanal korunur.
+- **Eski gönderici reddedilir** (`kanallar` sorusuna yanıt vermiyor): v0.27'ninki Gmail'i tanımadan Telegram'a deneme atıp "oldu" derdi.
+- **Gmail'in değerleri dar biçimle denetlenir** (16 küçük harf, düz e-posta adresi): curl'ün yapılandırmasına tırnak içinde giriyorlar,
+  tırnak ya da satır sonu yeni bir curl seçeneği eklerdi. Hiçbiri argümana yazılmaz.
+
+**Ölçülenler (28 Aralık):**
+
+| Soru | Sonuç |
+|---|---|
+| Gmail'e hangi kapıdan çıkılıyor | Hetzner'de 25 ve 465 zaman aşımı, 587 açık; GCP'de 465 ve 587 açık. İkisinde 587'de TLS 1.3 |
+| `RuntimeDirectory` ile durum dosyası (systemd 255) | Olmadı: `DynamicUser` ile `/run/private` (0700) altında, başka kullanıcı "Permission denied" aldı |
+| `StandardOutput=file:/run/…` | Dosyayı systemd açıyor (root, 0644); başka kullanıcı okuyor, betik adıyla açıp yazamıyor. Koşular arasında kesilmiyor, bu yüzden satır hep 512 bayt |
+| Gerçek birim, bütün kısıtlarıyla, sahte anahtarlar | Telegram 401, Gmail "Login denied" (curl 67); durum `telegram:auth gmail:auth`; journal'da parola ve anahtar 0 kez |
+| `kadran notify`, gerçek CLI + ssh + systemd 255 (WSL) | Gerçek Google ve Telegram uydurma anahtarı reddetti, dosya oluşmadı. Sahte `curl` ile iki kanal bağlandı, denendi, tek tek kapandı: dosya 0600 root, zamanlayıcı ilk kanalla açıldı, sonuncuyla kapandı, journal'da gizli değer 0 |
+| `systemd-run -p "IPAddressDeny=localhost link-local multicast"` | Reddetti ("Failed to parse IP address prefix"): birim dosyasında geçerli olan satır komutta geçmiyor. Her ad ayrı `-p` ile veriliyor; bunu ancak bu koşu gösterdi |
+
+**İnceleme (Codex, 28 Aralık), düzeltilenler:**
+- Anahtarlar yollanmadan önce hedefte root olunduğu ayrı bir bağlantıyla sınanır. `ssh://kadran-client@…` ya da ssh yapılandırmasındaki
+  bir takma ad yetkisiz hesaba girip anahtarı kadrand'ın soketine taşıyabilirdi. `ssh://` biçimindeki hesap adı da artık denetleniyor.
+- Aynı anda iki değişiklik birbirini bekler (`flock`, dizinin kendisi üzerinde). Önceden kapatılan kanalın anahtarı geri gelebiliyordu.
+- Bozuk `HEARTBEAT_*` bütün kanalları susturuyordu; artık yalnız nabzı durdurur, koşu yine başarısız biter.
+- Teslim zamanı yazılamayınca gitmiş alarm yineleniyordu.
+- Yarım kalmış Gmail satırları `notify off gmail` ile silinemiyordu.
+- README "yerel ağ kapalı" diyordu; kapalı olan localhost, link-local ve multicast. Özel ağlar açık.
+
+Bırakılanlar: kaybolan imleç "ilk koşu" sayılır (K-108'den beri; geçmişi topluca yollamamak için). Eski Panely göçü göndericiyi yalnız
+önceden kuruluysa taşır; sonraki `kadran bootstrap` her sunucuya kurar.
+
+**Bildirim durumu (29 Aralık, parça 3a).** CLI ve masaüstü sunucu durumunu zaten `GetSystemInfo` ile alıyor.
+`notify` aynı yanıtta gelir. kadrand, executor'a sormadan önce yalnız `/run/kadran-notify.status` dosyasını okur.
+Böylece executor'a ulaşılamasa da durum gelir. Ek RPC, yeni yetki ve anahtar okuma gerekmez.
+
+- Alan yoksa sunucu eskidir. `kadran status -json` çıktısında yol `system.notify`, masaüstünün `status` yanıtında `notify` olur.
+- `MISSING` dosya yok demektir. Bağlı kanal olmayabilir ya da gönderici çalışmıyor olabilir.
+- `FRESH` son beş dakika içindeki geçerli koşudur. Yalnız bu durumda kanallar verilir. `ok` koşu başarılı demektir,
+  o turda mesaj gitmiş olması gerekmez. `last_sent_unix` son başarılı teslimdir, sıfırsa kayıt yoktur.
+- `STALE` beş dakikadan eski koşudur. `checked_unix` hem güncel hem eski kayıtta koşu başlangıcıdır.
+  Gönderici bu zamanı teslimden önce alır. İki zaman da sunucu saatinden en fazla 30 saniye ileride olabilir.
+- `UNREADABLE` okunamayan veya biçimi bozuk kayıttır. `v1` için yalnız boşlukla doldurulmuş, LF dahil 512 baytlık
+  tek satır kabul edilir. Bozuk ya da eski satırdan çalışan kanal çıkarılmaz.
+
+**Gerçek birimlerle ölçüldü (29 Aralık, WSL, systemd 255).** `kadran-notify.service` satırı yazdı (root, 0644, 512 bayt); `kadrand.service` kendi
+kısıtlarıyla, `kadran` kullanıcısıyla okudu; `kadran status` ssh üzerinden gösterdi. Dosya yokken "no channel is connected…", biri bozuk
+ayarlı iki kanalda "configuration error" ve "working", 400 saniyelik, bozuk, yalnız root'un okuduğu ve simgesel bağ olan dosyada
+"status unknown" çıktı.
+
+**Integrations sayfası (parça 3b).** Kart hizmetin, satır sunucunun: GitHub, Telegram, Gmail. Çalışmayan hizmetin kartı yok; Vercel ve
+Railway Servers sayfasında kalıyor.
+
+- **Bildirim düğmeleri komutu konsola yazar**, Enter'a kullanıcı basar (K-175'in deseni). Komutlar yönetici sınıfında: ayar kapalıysa
+  konsol reddeder ve nedenini söyler. Anahtar arayüzün yazı kutusundan `kadran notify`ın istemine gider; bu bilgisayarda
+  geçmişe, çıktıya ve diske yazılmaz.
+- **Gizli istemde yazılan nokta görünür.** CLI istemi " (hidden): " ile bitirir, konsol bunu `secret` alanıyla arayüze söyler.
+  Öncesinde konsoldaki bot anahtarı ve uygulama parolası yazılırken açık görünüyordu.
+- **Bilinmeyen durum bağlı ya da kapalı sayılmaz.** Eski, okunamayan ya da tanınmayan kayıtta satır "bilinmiyor" der ve bütün düğmeler durur.
+- **Alan yoksa** sunucu yükseltilmeli yazar; tanımadığı komutun düğmesi çıkmaz.
+- Yenile düğmesi GitHub'ı ve sunucuların `status` yanıtını birlikte okur. Gönderici dakikada bir koştuğu için bağlanan kanal
+  yaklaşık bir dakikada görünür; sayfa bunu yazar.
+
+**İnceleme (Codex, 29 Aralık), düzeltilenler:** `kadran notify … -s <ad>` kaydın yönetici hedefi yerine `kadran-client`a gidiyordu, yani sayfanın
+düğmeleri çalışmazdı (root denetimi anahtarı göndermeden durduruyordu). Yönetici hedefi artık komut ağacındaki sınıftan seçiliyor, tek tek
+yazılmıyor. Kanalsız "güncel" kayıt "bağlı değil" yerine "bilinmiyor" oldu; saçma bir teslim zamanı sayfayı düşüremiyor; elle yazılan
+`github disconnect` kartı yeniler.
+
+**Ölçülmeyenler** arasında gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor) ve GCP ile Hetzner'de
+yeni göndericinin çalışması var.
+
+**Testler:** `scripts/check-notify-channels.sh` (sahte curl ve journal, gerçek kod), `scripts/mutate-notifychannels.sh`,
+`internal/notifystatus`, `GetSystemInfo` ve CLI durum testleri; masaüstünde `test/integrations.test.ts` ve pencere yolculuğu
+(`test/smoke/integrations-journey.ts`: her düğme, gizli yanıt alanı). Mutantlar `mutate-notifystatus.sh`, `mutate-console.sh` ve
+`mutate-desktop.sh` içinde.
+
 ## K-186 — Nötr renkler, yeni sayfa düzeni ve Reicon simgeleri (2026-12-28)
 
 Kullanıcı K-183'ün mor-lacivert tonunu beğenmedi ("eski rengine geri çevirelim"), ServerOS'un yerleşimini, düğmelerini ve seçim ışığını
@@ -13904,6 +13992,12 @@ bileşenlerinden, yazılan kod Kadran'ındır.
 - **Uygulama sayfasında sunucunun kötü sağlığı söylenir.** Kimlik satırı orada yok; ilk hâlinde kurcalama şüphesi de görünmüyordu (Codex).
   Dar pencerede Servers ve Databases'in özeti de gizlenmez, ikinci satıra iner.
 - **Düğme basınca küçülmez.** ServerOS'ta küçülüyor; kullanıcının 6 Kasım kararı geçerli.
+
+**Ek (29 Aralık, kullanıcı):**
+- **Seçili sekme yalnız yumuşak dolgu.** Kenarlığı ve alt çizgisi kalktı, kenar çubuğuyla aynı ışığı taşır (`--flat-on`). Dolgu iki temada da
+  hafifledi (koyu %10 → %8, açık %8 → %6).
+- **Sürüm logonun altında**, kenar çubuğunun dibinde onun yerine **Help** var: rehberler, klavye kısayolları, sorun bildirme. Arayüz adres değil
+  konu adı yollar, adresler masaüstünün sabit listesinden gelir (`internal/bridge/help.go`). Rehberlerin dili satırında yazar.
 
 ## K-187 — CLI için paketler: Homebrew, ghcr.io, winget (2026-12-29)
 

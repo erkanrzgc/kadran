@@ -39,9 +39,9 @@ export function setRunning(t: ConsoleTarget, running: boolean): ConsoleTarget {
   return running ? (t.running ? t : { ...t, running: true }) : nextTarget(t, { kind: "done" });
 }
 
-/** Satırın sözcükleri, `kadran` ön eki olmadan. Konsol tırnaklı yazılanı da aynı komut sayar (line.go). */
+/** Satırın sözcükleri, `kadran` ön eki ve `-s <ad>` olmadan. Konsol tırnaklı yazılanı da aynı komut sayar (line.go). */
 function commandWords(line: string): string[] {
-  const words = line.replace(/["']/g, "").trim().split(/\s+/);
+  const words = line.replace(/["']/g, "").replace(/\s--?s(=|\s+)\S+/g, "").trim().split(/\s+/);
   return words[0] === "kadran" ? words.slice(1) : words;
 }
 
@@ -61,6 +61,12 @@ export function isSignInLine(line: string): boolean {
 export function isSessionLine(line: string): boolean {
   const words = commandWords(line);
   return words[0] === "login" || words[0] === "logout" || isSignInLine(line);
+}
+
+/** Satır GitHub bağlantısını değiştirebilir mi: Integrations ve sunucunun GitHub sayfası yeniden okunur. */
+export function isGitHubLine(line: string): boolean {
+  const words = commandWords(line);
+  return words[0] === "github" && words[1] !== "status";
 }
 
 /** Sunucu başına sayaç: bir sunucuda biten komut öbürünün yarım formunu silmesin. */

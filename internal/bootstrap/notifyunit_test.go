@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// gondericiBirimleri, Telegram'a çıkan iki birimdir. İkisi de aynı
+// gondericiBirimleri, Telegram'a ve Gmail'e çıkan iki birimdir. İkisi de aynı
 // kısıtları taşımak ZORUNDA: biri gevşerse kısıtın anlamı kalmaz.
 var gondericiBirimleri = []string{
 	"kadran-notify.service",
@@ -83,6 +83,22 @@ func TestNotifyTokenIsHiddenFromDaemon(t *testing.T) {
 					"yazması gereken bir yer yok", rw)
 			}
 		})
+	}
+}
+
+// TestNotifyStatusFileCarriesOnlyTheStatusLine, durum dosyasını systemd'nin
+// açtığını ve günlük satırlarının oraya DÜŞMEDİĞİNİ doğrular (K-185).
+//
+// StandardError'un varsayılanı stdout'u izliyor: satır silinirse hata
+// iletileri herkesin okuyabildiği durum dosyasına yazılır ve journal'da
+// başarısızlığın sebebi kalmaz.
+func TestNotifyStatusFileCarriesOnlyTheStatusLine(t *testing.T) {
+	const birim = "kadran-notify.service"
+	if v := yonergeDegerleri(t, birim, "StandardOutput"); !slices.Equal(v, []string{"file:/run/kadran-notify.status"}) {
+		t.Errorf("StandardOutput=%q — kadrand durumu /run/kadran-notify.status'tan okuyor", v)
+	}
+	if v := yonergeDegerleri(t, birim, "StandardError"); !slices.Equal(v, []string{"journal"}) {
+		t.Errorf("StandardError=%q — journal olmalı, yoksa günlük durum dosyasına düşer", v)
 	}
 }
 

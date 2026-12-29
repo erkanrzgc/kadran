@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+
+	"github.com/erkanrzgc/kadran/internal/cli"
 )
 
 // fakeClock, birleştiricinin zamanlayıcısını testten tetikletir.
@@ -327,5 +329,22 @@ func waitFor(t *testing.T, cond func() bool) {
 			t.Fatal("koşul gerçekleşmedi")
 		}
 		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestInputEventMarksHiddenPrompts(t *testing.T) {
+	for prompt, secret := range map[string]bool{
+		"app password" + cli.HiddenPrompt: true,
+		"Gmail address: ":                 false,
+		"":                                false,
+	} {
+		col := &collector{}
+		b := newBatcher("r1", col.emit, (&fakeClock{}).after)
+		_, _ = b.writer(StreamErr).Write([]byte(prompt))
+		b.inputEvent()
+		got, _ := col.events[len(col.events)-1].Data.(InputData)
+		if got.Prompt != prompt || got.Secret != secret {
+			t.Errorf("%q: %+v", prompt, got)
+		}
 	}
 }

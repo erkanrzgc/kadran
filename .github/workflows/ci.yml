@@ -76,6 +76,10 @@ jobs:
       - name: Alarm mesajı biçimlendiricisi
         run: bash scripts/check-notify-format.sh
 
+      # Aynı göndericinin kanalları (K-185): biri düşünce öbürü susmamalı.
+      - name: Alarm göndericisinin kanalları
+        run: bash scripts/check-notify-channels.sh
+
       # PR'da hangi mutasyon betiklerinin koşacağını seçen betik (K-160).
       - name: Mutasyon seçicisi
         run: bash scripts/check-mutation-select.sh

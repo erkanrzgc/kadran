@@ -68,6 +68,7 @@ func (c *cli) printStatus(target string, ping *kadranv1.PingResponse, info *kadr
 	}
 	row("Running as", daemonUserCell(info.GetRunningAsUser()))
 	row("Executor", executorCell(info))
+	notifyRows(info.GetNotify(), row)
 
 	if host := info.GetHost(); host != nil {
 		fmt.Fprintf(tw, "\t\n")
@@ -98,6 +99,53 @@ func (c *cli) printStatus(target string, ping *kadranv1.PingResponse, info *kadr
 
 	if w := ping.GetCompatibilityWarning(); w != "" {
 		fmt.Fprintf(c.stderr, "\nwarning: %s\n", w)
+	}
+}
+
+// notifyRows, eski sunucuda satır eklemez. Kanal adı dahil bütün etiketler
+// yereldir, sunucudan gelen serbest metin terminale gitmez.
+func notifyRows(n *kadranv1.NotifyStatus, row func(string, string)) {
+	if n == nil {
+		return
+	}
+	if n.GetReport() == kadranv1.NotifyReport_NOTIFY_REPORT_MISSING {
+		row("Alerts", "no channel is connected or the sender is not running")
+		return
+	}
+	if n.GetReport() != kadranv1.NotifyReport_NOTIFY_REPORT_FRESH || len(n.GetChannels()) == 0 {
+		row("Alerts", "status unknown")
+		return
+	}
+	for _, ch := range n.GetChannels() {
+		var name string
+		switch ch.GetName() {
+		case "telegram":
+			name = "Telegram"
+		case "gmail":
+			name = "Gmail"
+		default:
+			row("Alerts", "status unknown")
+			continue
+		}
+		var text string
+		switch ch.GetState() {
+		case kadranv1.NotifyState_NOTIFY_STATE_OK:
+			text = "working"
+		case kadranv1.NotifyState_NOTIFY_STATE_CONFIG:
+			text = "configuration error"
+		case kadranv1.NotifyState_NOTIFY_STATE_AUTH:
+			text = "sign-in refused"
+		case kadranv1.NotifyState_NOTIFY_STATE_NETWORK:
+			text = "network error"
+		case kadranv1.NotifyState_NOTIFY_STATE_OTHER:
+			text = "sender error"
+		default:
+			text = "status unknown"
+		}
+		if last := ch.GetLastSentUnix(); last > 0 {
+			text += ", last message " + humanDuration(time.Since(time.Unix(last, 0))) + " ago"
+		}
+		row(name, text)
 	}
 }
 

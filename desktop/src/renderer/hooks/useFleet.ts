@@ -16,7 +16,7 @@ import { createSingleFlight } from "../lib/single-flight.ts";
 const FAST_MS = 15_000;
 const SLOW_MS = 60_000;
 
-export function useFleet(profiles: readonly Profile[], foreground: boolean): FleetCard[] {
+export function useFleet(profiles: readonly Profile[], foreground: boolean): { cards: FleetCard[]; refresh: () => void } {
   const [data, setData] = useState<ReadonlyMap<string, CardData>>(new Map());
   const [flight] = useState(() => createSingleFlight<void>());
   const latest = useRef(profiles);
@@ -32,12 +32,13 @@ export function useFleet(profiles: readonly Profile[], foreground: boolean): Fle
     [flight],
   );
 
+  const refresh = useCallback(() => {
+    if (document.hidden) return;
+    for (const p of latest.current) void load(p.target);
+  }, [load]);
+
   const targets = profiles.map((p) => p.target).join("\n");
   useEffect(() => {
-    const refresh = () => {
-      if (document.hidden) return;
-      for (const p of latest.current) void load(p.target);
-    };
     refresh();
     const timer = window.setInterval(refresh, foreground ? FAST_MS : SLOW_MS);
     document.addEventListener("visibilitychange", refresh);
@@ -45,7 +46,8 @@ export function useFleet(profiles: readonly Profile[], foreground: boolean): Fle
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [foreground, targets, load]);
+  }, [foreground, targets, refresh]);
 
-  return useMemo(() => profiles.map((p) => cardOf(p, data.get(p.target) ?? {})), [profiles, data]);
+  const cards = useMemo(() => profiles.map((p) => cardOf(p, data.get(p.target) ?? {})), [profiles, data]);
+  return { cards, refresh };
 }

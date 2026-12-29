@@ -16,6 +16,8 @@ interface Props {
   held: boolean;
   /** Komut bir istem bekliyor: satır yalnız o zaman açılır. */
   awaitingInput: boolean;
+  /** Beklenen yanıt gizli (bot anahtarı, uygulama parolası): nokta olarak görünür. */
+  hiddenInput: boolean;
   line: string;
   onEdit: (text: string) => void;
   onRun: () => void;
@@ -79,9 +81,9 @@ export const ConsolePrompt = forwardRef<HTMLInputElement, Props>(function Consol
         key={answering ? "answer" : "line"}
         className="console-input"
         data-testid="console-input"
-        type="text"
+        type={answering && p.hiddenInput ? "password" : "text"}
         spellCheck={false}
-        autoComplete="off"
+        autoComplete={answering && p.hiddenInput ? "new-password" : "off"}
         autoCorrect="off"
         autoCapitalize="off"
         aria-label={t("console.input_label")}

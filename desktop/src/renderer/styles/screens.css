@@ -169,6 +169,15 @@
 .kart:has(> .kart-ic) > .kart-main::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-card); }
 .kart:has(> .kart-ic) > .kart-alt { padding: 9px 10px 7px; margin: 0; border: 0; }
 .kart:has(> .kart-ic) .btn { position: relative; z-index: 1; }
+.integrations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); align-items: start; gap: 16px; }
+.integration-card > .kart-bas { padding-right: 10px; }
+.integration-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 36px; }
+.integration-row + .integration-row { padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.integration-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.integration-server { font-size: 13px; font-weight: 500; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.integration-state { display: flex; align-items: baseline; gap: 6px; color: var(--fg-dim); overflow-wrap: anywhere; }
+.integration-state .dot { flex: none; }
+.integration-actions { flex: none; display: flex; align-items: center; gap: 4px; }
 .kart-main { display: block; width: calc(100% + 8px); min-width: 0; margin: -4px; padding: 4px; font: inherit; color: inherit; text-align: left; background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; }
 .ikon { width: 30px; height: 30px; flex: none; display: grid; place-items: center; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line); border-radius: var(--radius); }
 .kart-text { display: block; min-width: 0; flex: 1; }
@@ -241,3 +250,21 @@
   .chains { grid-template-columns: minmax(0, 1fr); }
   .seg { flex-wrap: wrap; }
 }
+
+/* Help: solda rehberler, sağda kısayollar ve iletişim. */
+.help { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.help-side { display: grid; gap: 14px; min-width: 0; }
+.help-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; font: inherit; text-align: left; color: var(--fg); background: none; border: 0; cursor: pointer; transition: background-color var(--fade); }
+.help-row + .help-row, .help-keys > div + div { border-top: 1px solid var(--line-soft); }
+.help-row:hover { background: var(--flat); }
+.help-row > svg { flex: none; color: var(--icon); transition: color var(--fade); }
+.help-row:hover > svg { color: var(--fg); }
+.help-row .set-label { flex: 1; min-width: 0; }
+.help-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--fg-dim); background: var(--flat); border-radius: var(--radius-sm); }
+.help-keys { margin: 0; }
+.help-keys > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 6px 14px; }
+.help-keys dt { min-width: 0; font-weight: 500; }
+.help-keys dt span { margin-left: 8px; font-size: 12px; color: var(--fg-faint); }
+.help-keys dd { flex: none; display: flex; gap: 4px; margin: 0; }
+.help-keys kbd { min-width: 24px; height: 22px; padding: 0 6px; font: 500 12px/20px var(--font-ui); text-align: center; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line); border-radius: 5px; }
+@media (max-width: 1050px) { .help { grid-template-columns: minmax(0, 1fr); } }

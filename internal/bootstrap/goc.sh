@@ -482,11 +482,15 @@ secimli_dosyalari_kur() {
 # birim yazmak maskeyi kaldırırdı. Operatörün değişiklikleri drop-in'de
 # durduğu için korunur; birim dosyasının kendisini düzenleyen, değişikliğini
 # kaybeder (göçle aynı).
+#
+# Bildirim (notify) taze sunucuya da kurulur (K-185): Telegram ya da Gmail'i
+# bağlayan komut göndericiyi orada bulmalı. Zamanlayıcıyı
+# kanalı bağlayan komut açar, kurulum açmaz.
 secimli_guncelle() {
     local s z guncel=0
     for s in notify offsite volume-backup; do
         z="$KOK/etc/systemd/system/kadran-$s.timer"
-        [ -e "$z" ] || continue
+        [ -e "$z" ] || [ "$s" = notify ] || continue
         if [ "$(readlink "$z")" = /dev/null ]; then
             say "optional unit is masked, not updated: kadran-$s"
             continue

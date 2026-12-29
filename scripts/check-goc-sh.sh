@@ -236,8 +236,11 @@ dene "kurulu olmayan seçimli birim (hacim yedeği) kurulmuyor" \
 dene "systemd yeniden yükleniyor; zamanlayıcı açılmıyor, kapatılmıyor" \
     "grep -qx daemon-reload '$k/systemctl.log' && ! grep -qvx daemon-reload '$k/systemctl.log'"
 sg y2
-dene "hiç seçimli birim yoksa hiçbir şey kurulmuyor, systemctl çağrılmıyor" \
-    "$(sgon y2) secimli_guncelle; [ -z \"\$(ls -A \$KOK/lib)\" ] && [ -z \"\$(ls -A \$KOK/etc/systemd/system)\" ] && [ ! -e \$KOK/systemctl.log ]"
+# K-185: Telegram ya da Gmail'i bağlayan komut göndericiyi sunucuda bulmalı.
+dene "taze kurulum: bildirim dosyaları kuruluyor, öbür seçimliler kurulmuyor" \
+    "$(sgon y2) secimli_guncelle; cmp -s \$KOK/lib/notify/kadran-notify.sh \$KOK/stage/kadran-notify.sh && cmp -s \$KOK/etc/systemd/system/kadran-notify.timer \$KOK/stage/kadran-notify.timer && [ \"\$(ls -A \$KOK/lib)\" = notify ] && ! ls \$KOK/etc/systemd/system | grep -qv '^kadran-notify'"
+dene "taze kurulum: bildirim zamanlayıcısı AÇILMIYOR" \
+    "[ \"\$(cat '$KOK/y2/systemctl.log')\" = daemon-reload ]"
 sg y3; ln -s /dev/null "$KOK/y3/etc/systemd/system/kadran-notify.timer"
 dene "maskelenmiş birim (/dev/null'a bağ) olduğu gibi kalıyor, kurulmuyor" \
     "$(sgon y3) secimli_guncelle; [ \"\$(readlink \$KOK/etc/systemd/system/kadran-notify.timer)\" = /dev/null ] && [ ! -e \$KOK/lib/notify ]"

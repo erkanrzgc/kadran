@@ -46,6 +46,8 @@ export interface ConsoleApi {
   held: boolean;
   /** Girdi satırı komutun istemi için açık. */
   awaitingInput: boolean;
+  /** İstem gizli bir değer istiyor. */
+  hiddenInput: boolean;
   line: string;
   /** Geçmişte gezinirken görünmeyen taslak. */
   draft: string;
@@ -209,6 +211,7 @@ export function useConsole({ server, target, onUse, secretNote, answerNote, onFi
     busy,
     held: !busy && !canRun(session),
     awaitingInput: session.input,
+    hiddenInput: session.inputSecret,
     line,
     draft: history.draft,
     prepared: history.prepared?.line,

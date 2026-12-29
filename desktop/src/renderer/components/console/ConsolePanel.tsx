@@ -119,6 +119,7 @@ export function ConsolePanel({ promptFocus, api, profiles, open, height, onToggl
         busy={api.busy}
         held={api.held}
         awaitingInput={api.awaitingInput}
+        hiddenInput={api.hiddenInput}
         line={api.line}
         onEdit={api.edit}
         onRun={api.run}

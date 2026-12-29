@@ -42,6 +42,8 @@ export interface StatusPayload {
   executor_reachable: boolean;
   executor_version: string;
   host: HostInfo | null;
+  /** Bildirim göndericisinin durumu (K-185); eski sunucuda yok. Biçimi integrations.ts denetler. */
+  notify?: unknown;
 }
 
 export interface Actor {

@@ -155,6 +155,8 @@ mutate desk desktop/internal/console/stream.go "birleştirici sınırı 32 KiB't
     "s=s.replace('maxEventBytes = 32 << 10','maxEventBytes = 1 << 30',1)"
 mutate desk desktop/internal/console/stream.go "büyük yazma olay başına kesilmiyor" \
     "s=s.replace('if n > maxEventBytes {','if false {',1)"
+mutate desk desktop/internal/console/stream.go "gizli istem düz istem gibi bildiriliyor" \
+    "s=s.replace('strings.HasSuffix(prompt, cli.HiddenPrompt)','strings.HasSuffix(prompt, cli.HiddenPrompt) && false',1)"
 
 echo "== Onay kutusu (R10) =="
 mutate desk desktop/internal/confirm/box.go "kutu komut satırını yine kesiyor (safe)" \

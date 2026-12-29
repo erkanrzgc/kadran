@@ -437,6 +437,49 @@ message GetSystemInfoResponse {
   bool executor_reachable = 5;
   string executor_version = 6;
   HostInfo host = 7;
+  // Bildirim göndericisinin son durumu (K-185). Alan yoksa sunucu eski:
+  // "kanal bağlı değil" demek değildir.
+  NotifyStatus notify = 8;
+}
+
+// NotifyReport, göndericinin durum satırının okunup okunamadığıdır. Kanallar
+// yalnız FRESH iken doludur; ötekilerde "çalışıyor" ya da "kapalı" denemez.
+enum NotifyReport {
+  NOTIFY_REPORT_UNSPECIFIED = 0;
+  // Satır yok: bağlı kanal yok ya da gönderici hiç koşmadı.
+  NOTIFY_REPORT_MISSING = 1;
+  // Satır eski: gönderici durmuş olabilir.
+  NOTIFY_REPORT_STALE = 2;
+  // Satır tanınmadı ya da okunamadı.
+  NOTIFY_REPORT_UNREADABLE = 3;
+  NOTIFY_REPORT_FRESH = 4;
+}
+
+// NotifyState, bir kanalın son koşusunun sonucudur.
+enum NotifyState {
+  NOTIFY_STATE_UNSPECIFIED = 0;
+  NOTIFY_STATE_OK = 1;
+  // Yapılandırma dosyasındaki değer eksik ya da bozuk.
+  NOTIFY_STATE_CONFIG = 2;
+  // Hizmet anahtarı ya da parolayı reddetti.
+  NOTIFY_STATE_AUTH = 3;
+  NOTIFY_STATE_NETWORK = 4;
+  NOTIFY_STATE_OTHER = 5;
+}
+
+message NotifyChannel {
+  // "telegram" ya da "gmail".
+  string name = 1;
+  NotifyState state = 2;
+  // Son başarılı gönderim, Unix saniyesi. 0 = kayıt yok.
+  int64 last_sent_unix = 3;
+}
+
+message NotifyStatus {
+  NotifyReport report = 1;
+  // Satırın yazıldığı an, Unix saniyesi; yalnız FRESH ve STALE'de dolu.
+  int64 checked_unix = 2;
+  repeated NotifyChannel channels = 3;
 }
 
 message ListAuditRecordsRequest {

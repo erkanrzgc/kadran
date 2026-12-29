@@ -98,9 +98,13 @@ var en = map[string]string{
 	"effect.notify gmail":      "Saves a Gmail address and app password on the server and turns alerts on. A test e-mail is sent first.",
 	"effect.notify test":       "Sends a test message through the connected channel.",
 	"effect.notify off":        "Deletes this channel's keys from the server. Its alerts stop.",
+	"effect.security bans":     "Shows the addresses currently blocked by the SSH jail.",
+	"effect.security unban":    "Removes the SSH ban for this address and checks the firewall.",
+	"effect.security fail2ban": "Installs and starts fail2ban, tests SSH blocking and unblocks your current connection.",
+	"effect.security updates":  "Refreshes package lists and shows pending updates. With -install, applies updates without rebooting, even if SSH disconnects.",
 	"effect.key remove":        "Removes a key from the server's authorized keys as the admin user.",
 	"effect.totp reset":        "Turns off two-step sign-in as the admin user, without a code. For a lost authenticator.",
-	"effect.console admin":     "Admin commands (key, notify, totp reset) can then run from the console as the admin user over your SSH key, each after typing the server name and confirming here.",
+	"effect.console admin":     "Admin commands (key, notify, security, totp reset) can then run from the console as the admin user over your SSH key, each after typing the server name and confirming here.",
 }
 
 var tr = map[string]string{
@@ -186,9 +190,13 @@ var tr = map[string]string{
 	"effect.notify gmail":           "Gmail adresini ve uygulama parolasını sunucuya kaydeder, bildirimleri açar. Önce deneme e-postası gider.",
 	"effect.notify test":            "Bağlı kanaldan bir deneme mesajı gönderir.",
 	"effect.notify off":             "Bu kanalın anahtarlarını sunucudan siler. Bildirimleri durur.",
+	"effect.security bans":          "SSH için şu anda engellenen adresleri gösterir.",
+	"effect.security unban":         "Bu adresin SSH yasağını kaldırır ve güvenlik duvarını denetler.",
+	"effect.security fail2ban":      "Fail2ban'ı kurup başlatır, SSH engelini sınar ve mevcut bağlantınızın yasağını kaldırır.",
+	"effect.security updates":       "Paket listesini yeniler ve bekleyen güncellemeleri gösterir. -install ile SSH kopsa bile kurulumu sürdürür. Sunucuyu yeniden başlatmaz.",
 	"effect.key remove":             "Sunucunun yetkili anahtarlarından, yönetici kullanıcı olarak, bir anahtarı kaldırır.",
 	"effect.totp reset":             "İki adımlı girişi kod sormadan, yönetici kullanıcı olarak kapatır. Doğrulayıcı kaybolduğunda kullanılır.",
-	"effect.console admin":          "Yönetici komutları (key, notify, totp reset) konsolda SSH anahtarınızla yönetici kullanıcı olarak çalışabilir; her biri sunucu adını yazıp burada onaylamayı ister.",
+	"effect.console admin":          "Yönetici komutları (key, notify, security, totp reset) konsolda SSH anahtarınızla yönetici kullanıcı olarak çalışabilir. Her biri sunucu adını yazıp burada onaylamayı ister.",
 }
 
 var catalog = map[Language]map[string]string{English: en, Turkish: tr}

@@ -179,6 +179,13 @@ func tree() []Command {
 				{Name: "test", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("test") })},
 				{Name: "off", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("off") })},
 			}},
+		{Name: "security", Args: "<bans|unban|fail2ban|updates> … root@server", Summary: "manages SSH bans and server updates",
+			run: (*cli).runSecurity, Subs: []Command{
+				{Name: "bans", Class: ClassRoot, flags: securityLeaf("bans")},
+				{Name: "unban", Class: ClassRoot, flags: securityLeaf("unban")},
+				{Name: "fail2ban", Class: ClassRoot, flags: securityLeaf("fail2ban")},
+				{Name: "updates", Class: ClassRoot, flags: securityLeaf("updates")},
+			}},
 		{Name: "login", Args: "[-recovery] [target]", Summary: "signs in with a TOTP code (when TOTP is on)",
 			Class: ClassSession, run: (*cli).runLogin, flags: fsOnly((*cli).loginFlags)},
 		{Name: "logout", Args: "[target]", Summary: "deletes the saved sign-in for a server",

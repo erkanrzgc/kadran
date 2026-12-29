@@ -172,10 +172,12 @@ func tree() []Command {
 				{Name: "add", Class: ClassRoot, flags: fsOnly((*cli).keyAddFlags)},
 				{Name: "remove", Class: ClassRoot, flags: fsOnly((*cli).keyRemoveFlags)},
 			}},
-		{Name: "notify", Args: "<telegram|gmail|test|off> … root@server", Summary: "sends alarms to Telegram or Gmail",
+		{Name: "notify", Args: "<telegram|gmail|discord|slack|test|off> … root@server", Summary: "sends alarms to Telegram, Gmail, Discord or Slack",
 			run: (*cli).runNotify, Subs: []Command{
 				{Name: "telegram", Class: ClassRoot, flags: fsOnly((*cli).notifyTelegramFlags)},
 				{Name: "gmail", Class: ClassRoot, flags: fsOnly((*cli).notifyGmailFlags)},
+				{Name: "discord", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("discord") })},
+				{Name: "slack", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("slack") })},
 				{Name: "test", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("test") })},
 				{Name: "off", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("off") })},
 			}},

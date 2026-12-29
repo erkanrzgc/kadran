@@ -494,3 +494,17 @@ func TestPositionalSecretsNotRemembered(t *testing.T) {
 		}
 	}
 }
+
+func TestNotifyURLNeverEntersHistory(t *testing.T) {
+	h := newHarness(t)
+	for _, line := range []string{
+		"notify discord https://discord.com/api/webhooks/1/GIZLI",
+		"kadran notify slack -sudo=https://hooks.slack.com/services/T1/B1/GIZLI",
+		"kadran kadran notify test -s https://discordapp.com/api/webhooks/1/GIZLI",
+	} {
+		id, exit := h.exec("hetzner", line)
+		if exit != cli.ExitUsage || len(h.history("hetzner")) != 0 || strings.Contains(h.output(id, ""), "GIZLI") || h.boxCount() != 0 || h.callCount() != 0 {
+			t.Fatal("webhook adresi komut olarak işlendi veya kaydedildi")
+		}
+	}
+}

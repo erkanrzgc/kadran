@@ -28,6 +28,11 @@ func TestRead(t *testing.T) {
 		want       *pb.NotifyStatus
 	}{
 		{"dolgu", line(valid), fresh(now.Unix(), ok)},
+		{"dört kanal", line(valid + " gmail:auth:0 discord:ok:23 slack:other:0"), fresh(now.Unix(), ok,
+			&pb.NotifyChannel{Name: "gmail", State: pb.NotifyState_NOTIFY_STATE_AUTH},
+			&pb.NotifyChannel{Name: "discord", State: pb.NotifyState_NOTIFY_STATE_OK, LastSentUnix: 23},
+			&pb.NotifyChannel{Name: "slack", State: pb.NotifyState_NOTIFY_STATE_OTHER})},
+		{"tekrarlı webhook", line(valid + " slack:ok:0 slack:ok:1"), bad},
 		{"iki kanal", line("v1 1699999990 telegram:ok:1699999999 gmail:auth:0"), fresh(1699999990,
 			&pb.NotifyChannel{Name: "telegram", State: pb.NotifyState_NOTIFY_STATE_OK, LastSentUnix: 1699999999},
 			&pb.NotifyChannel{Name: "gmail", State: pb.NotifyState_NOTIFY_STATE_AUTH})},

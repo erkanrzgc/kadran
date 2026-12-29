@@ -1,6 +1,6 @@
 [Unit]
-# Kadran alarm göndericisi — kadrand'nin ALARM satırlarını Telegram'a
-# ve Gmail'e iletir (K-108, K-185).
+# Kadran alarm göndericisi — kadrand'nin ALARM satırlarını Telegram,
+# Gmail, Discord ve Slack'e iletir (K-108, K-185, K-190).
 #
 # ── Neden kadrand'nin İÇİNDE değil ───────────────────────────────────
 #

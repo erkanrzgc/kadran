@@ -524,7 +524,7 @@ enum NotifyState {
 }
 
 message NotifyChannel {
-  // "telegram" ya da "gmail".
+  // "telegram", "gmail", "discord" ya da "slack".
   string name = 1;
   NotifyState state = 2;
   // Son başarılı gönderim, Unix saniyesi. 0 = kayıt yok.

@@ -271,9 +271,9 @@ func TestSecurityUpdatesEffect(t *testing.T) {
 
 func TestBuildConsoleEffectsComplete(t *testing.T) {
 	keys := consoleEffectKeys()
-	// 5 değiştirme yaprağı + prune -dry-run, 6 tehlikeli, 4 root, 1 ayar.
-	if len(keys) < 17 {
-		t.Fatalf("yalnız %d anahtar: %v", len(keys), keys)
+	// Onay gerektiren yapraklar ve elle eklenen üç anahtar.
+	if len(keys) != 40 {
+		t.Fatalf("%d anahtar: %v", len(keys), keys)
 	}
 	for _, key := range keys {
 		enText, enOK := ConsoleEffect(English, key)

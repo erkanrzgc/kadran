@@ -8,6 +8,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/bootstrap"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -118,13 +119,8 @@ func notifyRows(n *kadranv1.NotifyStatus, row func(string, string)) {
 		return
 	}
 	for _, ch := range n.GetChannels() {
-		var name string
-		switch ch.GetName() {
-		case "telegram":
-			name = "Telegram"
-		case "gmail":
-			name = "Gmail"
-		default:
+		name, ok := channelNames[bootstrap.NotifyChannel(ch.GetName())]
+		if !ok {
 			row("Alerts", "status unknown")
 			continue
 		}

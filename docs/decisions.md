@@ -14080,3 +14080,22 @@ reddedilen giriş sayısı yüksekken engel sayısı düşük kalabilir.
 **Testler:** `scripts/check-guard-status.sh` (sahte journal ve araçlar, gerçek kod), `internal/guardstatus`, `internal/bootstrap` (`TestSecurity…`),
 masaüstünde `test/security.test.ts` ve pencere yolculuğu (`test/smoke/security-journey.ts`: her düğme, eksik ölçüm, komut sonrası yenileme).
 Mutantlar `mutate-guard.sh` ve `mutate-security.sh` içinde.
+
+## K-190 — Bildirim kanalı: Discord ve Slack (2026-12-29)
+
+K-185'in kalıbı: anahtarı yalnız root okur, komut yönetici SSH'ıyla gider, önce deneme mesajı, başarısızsa hiçbir şey kaydedilmez.
+
+- **Webhook adresi hem sır hem ağ hedefidir.** Yalnız `discord.com`/`discordapp.com` `/api/webhooks/<rakam>/<anahtar>` ve
+  `hooks.slack.com/services/T…/B…/…` kabul edilir; port, sorgu, kullanıcı bilgisi yok, yönlendirme izlenmez. Biçim iki yerde denetlenir:
+  CLI'da ve gönderen betikte (dosya elle de yazılabiliyor).
+- **Adres hiçbir çıktıya düşmez.** curl'e standart girdiden gider; curl'ün hata metni ve yanıt gövdesi atılır, yalnız HTTP kodu alınır. Komuta
+  yapıştırılan adres, konsol geçmişine yazılmadan ve bayraklar ayrıştırılmadan reddedilir.
+- **Mesajı `python3` kodlar.** Alarm metni dışarıdan gelir; JSON kaçışını kabukta yazmak yerine standart kütüphane kullanıldı. Python 3 yoksa
+  deneme mesajı düşer ve komut nedenini yazar. Discord'da `allowed_mentions` boş, Slack'te `&<>` kaçışlı ve `link_names` kapalı: metindeki
+  `@everyone` ya da `<!channel>` kimseyi uyarmaz. Sınır Discord'da 2000 UTF-16 birimi, Slack'te kaçıştan sonra 3000 karakter.
+- **Kanallar aynı anda koşar.** Dört kanalda sıralı gönderim, yavaş bir kanalın zaman aşımını (20 sn) öbürlerine ekliyordu. Her kanalın geçici
+  dizini, imleci ve sonucu ayrı.
+- 429 ve 5xx imleci ilerletmez: olay sonraki koşuda yeniden denenir, öbür kanala ikinci kez gitmez.
+
+**Ölçülen (deneme makinesi, Ubuntu 24.04; curl sahte, geri kalanı gerçek kod):** `scripts/check-notify-channels.sh` geçti,
+`mutate-notifychannels.sh` içindeki 36 mutantın hepsi yakalandı. **Ölçülmeyen:** gerçek Discord ya da Slack'e giden mesaj.

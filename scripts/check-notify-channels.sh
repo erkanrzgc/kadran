@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Alarm göndericisinin KANALLARINI sınar (K-185): Telegram ve Gmail.
+# Alarm göndericisinin KANALLARINI sınar (K-185, K-190).
 #
 # curl, journalctl ve cgroup sahte; geri kalanı gerçek kod. Asıl soru: bir
 # kanal bozulunca öbürü olayını alıyor mu, bozulan da düzelince kaçırdığını
@@ -50,6 +50,8 @@ curl() {
     case "$girdi" in
         *api.telegram.org*) kanal=telegram ;;
         *smtp.gmail.com*) kanal=gmail ;;
+        *discord*) kanal=discord ;;
+        *hooks.slack.com*) kanal=slack ;;
         *) kanal=nabiz ;;
     esac
     printf '%s\n' "$girdi" > "$K/$kanal.girdi"
@@ -58,6 +60,7 @@ curl() {
         case "$a" in
             -o) cikti="$1" ;;
             -T) dosya="$1" ;;
+            --data-binary) dosya="${1#@}" ;;
             text@*) dosya="${a#text@}" ;;
         esac
     done
@@ -66,6 +69,19 @@ curl() {
     case "$kanal" in
         telegram) printf '%s' "${sonuc:-200}"; [[ "${sonuc:-200}" == 200 ]] && cat "$dosya" >> "$K/telegram.giden" ;;
         gmail)    [[ "${sonuc:-0}" == 0 ]] || return "$sonuc"; cat "$dosya" >> "$K/gmail.giden" ;;
+        discord|slack)
+            # Discord, Slack gelene kadar bekler. Sıralı çalışırsa süre dolar.
+            if [[ "$kanal" == discord && -f "$K/bekle" ]]; then
+                local i
+                for ((i=0; i<50; i++)); do
+                    [[ -s "$K/slack.girdi" ]] && break
+                    sleep 0.05
+                done
+                [[ -s "$K/slack.girdi" ]] || : > "$K/gecikti"
+            fi
+            printf '%s\n' "$girdi" >&2
+            printf '%s' "${sonuc:-204}"
+            cat "$dosya" >> "$K/$kanal.giden" ;;
         nabiz)    printf 204; echo 1 >> "$K/nabiz.giden" ;;
     esac
     return 0
@@ -188,10 +204,67 @@ dene_kosul "sonraki koşu aynı alarmı yinelemez" '[[ -z $(giden telegram) ]]'
 sifirla "$NB"; kos
 dene_kosul "hiç kanal yoksa koşu düşer ve söyler" '[[ $CIKIS != 0 ]] && grep -q "no channel is set up" "$K/hata"'
 
+echo "== Discord ve Slack =="
+DC='DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/123/GIZLI_-9'
+SL='SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T01/B2Z/GIZLI123'
+sifirla "$TG" "$GM" "$DC" "$SL"
+kos
+: > "$K/bekle"
+ALARM bir
+echo 429 > "$K/discord.sonuc"
+kos
+dene_kosul "Slack, Discord'u beklemez" '[[ ! -e $K/gecikti ]] && giden slack | bul bir'
+dene_kosul "dört kanal, 429 hata, 204 başarılı" '[[ $CIKIS != 0 && $(wc -c < "$K/satir") == 512 ]] && grep -qE "telegram:ok:[0-9]+ gmail:ok:[0-9]+ discord:other:0 slack:ok:[1-9]" "$K/satir"'
+dene_kosul "adres sadece curl girdisinde" 'grep -Fxq "url = \"${DC#*=}\"" "$K/discord.girdi" && grep -Fxq "url = \"${SL#*=}\"" "$K/slack.girdi" && ! grep -q GIZLI "$K/argv" "$K/hata" "$K/satir"'
+dene_kosul "curl kullanıcı ayarı ve yönlendirme kapalı" '[[ $(grep -c "^-q .*--no-location .*application/json" "$K/argv") == 2 ]] && ! grep -Eq "(-L|--location)" "$K/argv"'
+rm "$K/discord.sonuc"
+ALARM iki
+echo 503 > "$K/slack.sonuc"
+kos
+dene_kosul "Discord kaçırdığını alır, Slack yinelemez" 'giden discord | bul bir && giden discord | bul iki && ! giden slack | bul bir && [[ $(durumu slack) == other ]]'
+rm "$K/slack.sonuc"
+kos
+dene_kosul "503 sonrası yalnız Slack yeniden dener" '[[ $CIKIS == 0 && -z $(giden discord) ]] && giden slack | bul iki'
+
+sifirla "${DC/discord.com/discordapp.com}" "$SL"
+echo 302 > "$K/discord.sonuc"
+( main dene discord ) > "$K/satir" 2> "$K/hata"; CIKIS=$?
+dene_kosul "discordapp kabul, 302 ret, deneme tek kanala" '[[ $CIKIS != 0 && -z $(giden slack) ]] && giden discord | bul "test message" && grep -q http=302 "$K/hata"'
+echo 201 > "$K/slack.sonuc"
+( main dene slack ) > /dev/null 2>&1; CIKIS=$?
+dene_kosul "Slack 201 kabul" '[[ $CIKIS == 0 ]] && giden slack | bul "test message"'
+
+for kotu in "${DC/https:/http:}" "${DC/.com/.com:443}" "${DC/123/x}" "$DC?x" "$DC=" "${SL/.com/@localhost}" "${SL/B2Z/X1}" "$SL/.." "$SL#x" "${SL/.com/.com.example}"; do
+    sifirla "$kotu"
+    ( main dene ) > "$K/satir" 2> "$K/hata"; CIKIS=$?
+    dene_kosul "bozuk ${kotu%%=*} curl'e ulaşmaz" '[[ $CIKIS != 0 && ! -e $K/argv ]] && ! grep -q GIZLI "$K/hata" "$K/satir"'
+done
+
+sifirla "$DC" "$SL"
+kos
+printf 'msg=ALARM state=opened alarm=@everyone target=@here detail="<!channel> & <@U1> \\"x\\" \\\\ \t\001 %s"\n' "$(printf 'ş%.0s' {1..3500})" >> "$K/alarm"
+kos
+if ! python3 - "$K/discord.giden" "$K/slack.giden" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf8") as f:
+    d = json.load(f)
+with open(sys.argv[2], encoding="utf8") as f:
+    s = json.load(f)
+assert d["allowed_mentions"] == {"parse":[]}
+assert s["link_names"] is False and s["mrkdwn"] is False
+assert "@everyone" in d["content"] and "@here" in d["content"]
+assert "&lt;!channel&gt; &amp; &lt;@U1&gt;" in s["text"]
+for text, limit in [(d["content"],2000),(s["text"],3000)]:
+    assert '"x"' in text and "\\" in text and "\t\x01" in text
+    assert limit-5 <= len(text) <= limit and text.endswith("ş")
+PY
+then echo "  ✗ JSON, anmalar veya uzunluk"; fail=1
+else echo "  ✓ JSON, anmalar ve uzunluk"; fi
+
 echo "== Kipler =="
 sifirla "$TG" "$GM"
 ( main kanallar ) > "$K/satir" 2>/dev/null
-dene_kosul "bu gönderici Gmail'i tanıdığını söyler" 'grep -qx "telegram gmail" "$K/satir"'
+dene_kosul "bu gönderici Gmail'i tanıdığını söyler" 'grep -qx "telegram gmail discord slack" "$K/satir"'
 rm -f "$K"/*.giden; ( main dene gmail ) > /dev/null 2>&1
 dene_kosul "deneme yalnız istenen kanala gider" '[[ -n $(giden gmail) && -z $(giden telegram) ]]'
 rm -f "$K"/*.giden; ( main dene olmayan ) > /dev/null 2>&1; CIKIS=$?

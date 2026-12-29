@@ -78,11 +78,11 @@ mutate "bütün kanallar aynı imleci kullanıyor" \
 mutate "Telegram'ın durumu taşındı: yükseltme imleci sıfırlıyor" \
     "s=s.replace('if [[ \"\$KANAL\" == telegram ]]; then','if false; then',1)"
 
-mutate "bir kanal düşünce koşu duruyor" \
-    "s=s.replace('elif ( KANAL=\"\$kanal\"; tur ); then','elif { KANAL=\"\$kanal\"; tur; }; then',1)"
+mutate "yavaş kanal öbürünü bekletiyor" \
+    "s=s.replace('pid[\$kanal]=\$!','pid[\$kanal]=\$!; wait \"\$!\"',1)"
 
-mutate "birim arızası ilk düşen kanalda duruyor" \
-    "s=s.replace('&& ( KANAL=\"\$kanal\"; \"\$@\" ) || dustu=1','&& ( KANAL=\"\$kanal\"; \"\$@\" ) || return 1',1)"
+mutate "birim arızası yalnız ilk kanala gidiyor" \
+    "s=s.replace('her_kanala hata','KANALLAR=(\"\${KANALLAR[0]}\"); her_kanala hata',1)"
 
 mutate "bozuk kanal koşuyu durduruyor" \
     "s=s.replace('    BOZUK[\$1]=1\n','    BOZUK[\$1]=1; exit 1\n',1)"
@@ -140,6 +140,47 @@ mutate "parola argümanda" \
 
 mutate "gövde kodlanmadan gidiyor" \
     "s=s.replace('        base64 < \"\$1\"\n','        cat \"\$1\"\n',1)"
+
+echo "== Discord ve Slack =="
+
+mutate "Discord adresinin kaynağı serbest" \
+    "s=s.replace('^https://discord(app)?\\\\.com/api/webhooks/','^https?://[^/]+/api/webhooks/',1)"
+
+mutate "Slack adresinde çalışma alanı denetlenmiyor" \
+    "s=s.replace('/B[A-Z0-9]+/','/[A-Z0-9]+/',1)"
+
+mutate "webhook yönlendirmesi izleniyor" \
+    "s=s.replace('--no-location','--location',1)"
+
+mutate "webhook adresi süreç listesinde" \
+    "s=s.replace('--no-location','--no-location \"\$adres\"',1)"
+
+mutate "curl hatası adresi yazıyor" \
+    "s=s.replace('2>/dev/null)\" || kod=000','2>&2)\" || kod=000',1)"
+
+mutate "yönlendirme başarılı sayılıyor" \
+    "s=s.replace('2[0-9][0-9]) return 0','[23][0-9][0-9]) return 0',1)"
+
+mutate "429 imleci ilerletiyor" \
+    "s=s.replace('2[0-9][0-9]) return 0','429 | 2[0-9][0-9]) return 0',1)"
+
+mutate "5xx imleci ilerletiyor" \
+    "s=s.replace('2[0-9][0-9]) return 0','[25][0-9][0-9]) return 0',1)"
+
+mutate "Discord anmaları açık" \
+    "s=s.replace('\"parse\": []','\"parse\": [\"everyone\"]',1)"
+
+mutate "Slack otomatik anmaları açık" \
+    "s=s.replace('\"link_names\": False','\"link_names\": True',1)"
+
+mutate "Slack anma kodu korunuyor" \
+    "s=s.replace('.replace(\"<\", \"&lt;\")','',1)"
+
+mutate "Discord sınırı yok" \
+    "s=s.replace('[:4000]','[:]',1)"
+
+mutate "Slack sınırı yok" \
+    "s=s.replace('[:3000]','[:]',1)"
 
 echo "== Kipler =="
 

@@ -131,6 +131,11 @@ func (c *cli) run(ctx context.Context, args []string) int {
 		return ExitOK
 	}
 
+	// Bayrak hataları ve kayıtlı sunucu araması argümanı aynen gösterebilir.
+	if err := CheckNotifyArgs(args); err != nil {
+		return c.usageError("%s", err)
+	}
+
 	// `-s ad` burada kayıtlı hedefe çevrilir (K-162, serverflag.go).
 	args, server, err := expandServerFlag(args, c.serverStore().Load)
 	if err != nil {

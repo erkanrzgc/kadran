@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Kadran alarm GÖNDERİCİSİ — alarmları Telegram'a ve Gmail'e iletir.
+# Kadran alarm GÖNDERİCİSİ — alarmları Telegram, Gmail, Discord ve Slack'e iletir.
 #
 # ── Neden AYRI bir süreç (K-108) ─────────────────────────────────────
 #
@@ -63,8 +63,9 @@ fi
 log() { echo "${ONEK_NOTICE}kadran-notify: $*" >&2; }
 die() { echo "${ONEK_HATA}kadran-notify: ERROR: $*" >&2; exit 1; }
 
-TANINAN_KANALLAR=(telegram gmail)
+TANINAN_KANALLAR=(telegram gmail discord slack)
 KANALLAR=()         # yapılandırılmış olanlar
+declare -A SONUC=() # her_kanala bittiğinde kanal başına sonuç
 declare -A BOZUK=() # yapılandırması bozuk olanlar
 KANAL=telegram      # şu an koşan
 
@@ -73,6 +74,8 @@ CHAT_ID=""
 GMAIL_KIM=""
 GMAIL_PAROLA=""
 GMAIL_ALICI=""
+DISCORD_ADRES=""
+SLACK_ADRES=""
 NABIZ_URL=""
 NABIZ_ANAHTAR=""
 
@@ -101,8 +104,12 @@ yapilandirma_oku() {
     fi
     [[ -r "$conf" ]] || die "cannot read configuration: $conf (setup: deploy/notify/README.md)"
 
-    local anahtar deger
-    while IFS='=' read -r anahtar deger; do
+    local anahtar deger satir LC_ALL=C
+    # IFS='=' sondaki tek '=' işaretini yutabilir. Adresin tamamını denetle.
+    while IFS= read -r satir || [[ -n "$satir" ]]; do
+        [[ "$satir" == *=* ]] || continue
+        anahtar="${satir%%=*}"
+        deger="${satir#*=}"
         # Baştaki/sondaki boşluk ve CR atılıyor. Yapıştırılan anahtarın
         # sonunda boşluk kalması canlıda İKİ kez oldu (rclone.conf ve bu
         # dosya); biçim denetimi haklı olarak reddediyordu ama kullanıcı
@@ -116,6 +123,8 @@ yapilandirma_oku() {
             # Google parolayı dörtlü gruplar hâlinde gösteriyor.
             GMAIL_APP_PASSWORD) GMAIL_PAROLA="${deger// /}" ;;
             GMAIL_TO) GMAIL_ALICI="$deger" ;;
+            DISCORD_WEBHOOK_URL) DISCORD_ADRES="$deger" ;;
+            SLACK_WEBHOOK_URL) SLACK_ADRES="$deger" ;;
             HEARTBEAT_URL) NABIZ_URL="$deger" ;;
             HEARTBEAT_TOKEN) NABIZ_ANAHTAR="$deger" ;;
         esac
@@ -139,8 +148,17 @@ yapilandirma_oku() {
             bozuk gmail "GMAIL_APP_PASSWORD must be the 16-letter app password from Google, not the account password"
         fi
     fi
-    (( ${#KANALLAR[@]} )) ||
-        die "no channel is set up: TELEGRAM_TOKEN or GMAIL_USER is missing"
+    if [[ -n "$DISCORD_ADRES" ]]; then
+        KANALLAR+=(discord)
+        [[ "$DISCORD_ADRES" =~ ^https://discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$ ]] ||
+            bozuk discord "invalid DISCORD_WEBHOOK_URL"
+    fi
+    if [[ -n "$SLACK_ADRES" ]]; then
+        KANALLAR+=(slack)
+        [[ "$SLACK_ADRES" =~ ^https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9_-]+$ ]] ||
+            bozuk slack "invalid SLACK_WEBHOOK_URL"
+    fi
+    (( ${#KANALLAR[@]} )) || die "no channel is set up"
 
     # Nabız isteğe bağlı, ama YARIM kurulmuşsa sessiz kalınmıyor: yalnızca
     # biri tanımlıysa dış kontrol hiç nabız almaz ve kullanıcı bunun
@@ -234,6 +252,39 @@ gonder_gmail() {
         *) tur=other ;;
     esac
     gonderilemedi "$tur" "curl=$kod"
+}
+
+gonder_discord() { webhook "$DISCORD_ADRES" "$1"; }
+gonder_slack()   { webhook "$SLACK_ADRES" "$1"; }
+
+# Adres yalnız curl'ün standart girdisine gider. Yanıt ve hata çıktısı
+# adresi içerebilir; yalnız sayısal HTTP kodunu alıyoruz (K-190).
+webhook() {
+    local adres="$1" kod tur
+    # Günlükten gelen metni veri olarak oku. Discord'da emoji iki UTF-16
+    # birimi tutabilir. Slack'te kaçıştan sonraki uzunluğu sınırla.
+    python3 -I -S -c '
+import json, sys
+text = sys.stdin.buffer.read().decode("utf-8", "replace")
+if sys.argv[1] == "discord":
+    text = text.encode("utf-16-le")[:4000].decode("utf-16-le", "ignore")
+    payload = {"content": text, "allowed_mentions": {"parse": []}}
+else:
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    payload = {"text": text[:3000], "link_names": False, "mrkdwn": False}
+print(json.dumps(payload))
+' "$KANAL" < "$2" > "$TMP/mesaj.json" || die "cannot encode $KANAL message (requires Python 3)"
+
+    kod="$(printf 'url = "%s"\n' "$adres" |
+        curl -q -s --no-location --max-time 20 -K - -H 'Content-Type: application/json' \
+            --data-binary "@$TMP/mesaj.json" -o /dev/null -w '%{http_code}' 2>/dev/null)" || kod=000
+    case "$kod" in
+        2[0-9][0-9]) return 0 ;;
+        401 | 403 | 404) tur=auth ;;
+        000) tur=network ;;
+        *) tur=other; [[ "$kod" =~ ^[0-9]{3}$ ]] || kod=unknown ;;
+    esac
+    gonderilemedi "$tur" "http=$kod"
 }
 
 # alan <satır> <anahtar> — slog metin biçiminden bir alanı çıkarır.
@@ -583,9 +634,29 @@ sohbet_bul() {
 
 # her_kanala <komut…> — sağlam kanalların her birinde koşar; biri düşerse 1.
 her_kanala() {
-    local kanal dustu=0
+    local kanal hal dustu=0
+    local -A pid=()
+    # Önce hepsini başlat. Yavaş kanalın zaman aşımı öbürlerini bekletmez.
     for kanal in "${KANALLAR[@]}"; do
-        [[ -z "${BOZUK[$kanal]:-}" ]] && ( KANAL="$kanal"; "$@" ) || dustu=1
+        [[ -z "${BOZUK[$kanal]:-}" ]] || continue
+        (
+            KANAL="$kanal"
+            TMP="$TMP/$kanal"
+            mkdir "$TMP" || die "cannot create temporary directory for $KANAL"
+            "$@"
+        ) &
+        pid[$kanal]=$!
+    done
+    for kanal in "${KANALLAR[@]}"; do
+        if [[ -n "${BOZUK[$kanal]:-}" ]]; then
+            hal=config
+        elif wait "${pid[$kanal]}"; then
+            hal=ok
+        else
+            hal="$(cat "$TMP/$kanal/tur" 2>/dev/null)"; hal="${hal:-other}"
+        fi
+        SONUC[$kanal]="$hal"
+        [[ "$hal" == ok ]] || dustu=1
     done
     return "$dustu"
 }
@@ -606,16 +677,10 @@ tur() {
 kosu() {
     local kanal hal son dustu=0 calisti=0 satir
     satir="v1 $(date +%s)"
+    her_kanala tur || dustu=1
     for kanal in "${KANALLAR[@]}"; do
-        rm -f "$TMP/tur"
-        if [[ -n "${BOZUK[$kanal]:-}" ]]; then
-            hal=config
-        elif ( KANAL="$kanal"; tur ); then
-            hal=ok; calisti=1
-        else
-            hal="$(cat "$TMP/tur" 2>/dev/null)"; hal="${hal:-other}"
-        fi
-        [[ "$hal" == ok ]] || dustu=1
+        hal="${SONUC[$kanal]}"
+        [[ "$hal" != ok ]] || calisti=1
         son="$(KANAL="$kanal"; cat "$(kanal_dizini)/son-gonderim" 2>/dev/null)"
         satir+=" $kanal:$hal:${son:-0}"
     done

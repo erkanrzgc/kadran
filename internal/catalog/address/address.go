@@ -13,8 +13,9 @@ import (
 
 // Move, isteğe uygulamanın adresini taşıyan değişkenleri yeni alan adıyla
 // ekler; eklediyse true döner. Yoksa trafik yeni ada gider, uygulama ise
-// bağlantılarını ve girişini eski ada göre kurar. İstekte verilen ya da silinen
-// değişkene dokunulmaz.
+// bağlantılarını ve girişini eski ada göre kurar. İstekte verilen, silinen ya da
+// uygulamada bulunmayan değişkene dokunulmaz. Sunucu değerleri değil yalnız
+// adları döndürür: kurulumda elle verilmiş bir adres de yenisiyle değişir.
 func Move(ctx context.Context, rpc kadranv1.KadranServiceClient, req *kadranv1.UpdateAppRequest) (bool, error) {
 	if req.GetDomain() == "" {
 		return false, nil
@@ -30,7 +31,8 @@ func Move(ctx context.Context, rpc kadranv1.KadranServiceClient, req *kadranv1.U
 	}
 	moved := false
 	for key, value := range recipe.AddressEnv(req.GetDomain()) {
-		if _, given := req.GetEnv()[key]; given || slices.Contains(req.GetEnvRemove(), key) {
+		_, present := spec.GetEnv()[key]
+		if _, given := req.GetEnv()[key]; given || !present || slices.Contains(req.GetEnvRemove(), key) {
 			continue
 		}
 		if req.Env == nil {

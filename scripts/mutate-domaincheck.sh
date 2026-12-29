@@ -32,9 +32,10 @@ CFCLI=internal/cli/cloudflare.go
 CFAPI=internal/cloudflare/cloudflare.go
 AUTO=internal/cli/autodomain.go
 MOVE=internal/catalog/address/address.go
-PKGS=(./internal/domaincheck/ ./internal/cli/ ./internal/cloudflare/ ./internal/catalog/address/)
-TESTS='Cloudflare|AutoDomain|TestMove|StoreAppsOwnAddress|TestRedirectIsRefused|TestRecordsKeeps|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
-FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE" "$CFCLI" "$CFAPI" "$AUTO" "$MOVE")
+REF=internal/gitref/commit.go
+PKGS=(./internal/domaincheck/ ./internal/cli/ ./internal/cloudflare/ ./internal/catalog/address/ ./internal/gitref/)
+TESTS='Cloudflare|TestStoreAppRedeploys|AutoDomain|TestMove|StoreAppsOwnAddress|TestRedirectIsRefused|TestRecordsKeeps|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
+FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE" "$CFCLI" "$CFAPI" "$AUTO" "$MOVE" "$REF")
 
 # ⚠ Yedek adı TAM YOLDAN türetiliyor: internal/domaincheck/domaincheck.go
 # ile internal/cli/domaincheck.go'nun dosya adı aynı. Betiğin ilk sürümü
@@ -263,7 +264,7 @@ mutate_in "$APP" "app create denetlemiyor" \
     "s=s.replace('\tif err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {\n\t\treturn c.fail(err)\n\t}\n','\t_ = o.skipDNS\n',1)"
 
 mutate_in "$UPD" "app update denetlemiyor" \
-    "s=s.replace('\tif req.Domain != nil {\n\t\tif err := c.checkDomain','\tif req.Domain != nil && false {\n\t\tif err := c.checkDomain',1)"
+    "s=s.replace('\tif req.Domain != nil {\n\t\tdomain, err := c.readyDomain','\tif req.Domain != nil && false {\n\t\tdomain, err := c.readyDomain',1)"
 
 echo "== kadran domain check =="
 
@@ -315,8 +316,12 @@ mutate_in "$AUTO" "sunucuyu göstermeyen hazır ad seçiliyor" \
 mutate_in "$MOVE" "uygulamanın kendi adresi eski adda kalıyor" \
     "s=s.replace('req.Env[key], moved = value, true','moved = value != \"\"',1)"
 
+# Dalın ucu yeni sürüm olabilir: yedeksiz ve habersiz yükseltme.
+mutate_in "$REF" "ayar için yapılan dağıtım başka sürümü kuruyor" \
+    "s=s.replace('if r.GetReleaseId() == resp.GetActiveReleaseId() &&','if r.GetReleaseId() != \"\" &&',1)"
+
 mutate_in "$MOVE" "kullanıcının verdiği değer eziliyor" \
-    "s=s.replace('; given || slices','; given && slices',1)"
+    "s=s.replace('; given || !present','; given && false || !present',1)"
 
 restore
 # Geri yükleme kanıtlanıyor: her dosya kendi yedeğiyle bayt bayt aynı ve

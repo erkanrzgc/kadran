@@ -14321,9 +14321,13 @@ herkese açık DNS hizmetleridir; kayıt açmak gerekmez, sertifikayı Caddy her
 - **Yalnız genel IPv4.** Özel adreste, Tailscale'de ve yerel sokette durur: Let's Encrypt oraya ulaşamaz.
 - **Kendi alan adına geçiş uygulamanın ayarını da taşır.** 106 tarif kendi adresini ortam değişkeninde tutuyor (`{{url}}`, `{{host}}`).
   `app update -domain` ve masaüstü formu yalnız trafiği taşıyordu; uygulama bağlantılarını ve girişini eski ada göre kuruyordu. Artık o değişkenler
-  de yeni adı alır (`internal/catalog/address`), kullanıcının aynı komutta verdiği değer korunur, sonraki dağıtım gerektiği söylenir.
+  de yeni adı alır (`internal/catalog/address`), kullanıcının aynı komutta verdiği değer korunur, sonraki dağıtım gerektiği söylenir. Sunucu
+  yalnız değişken adlarını döndürdüğü için kurulumda elle verilmiş bir adres de yenisiyle değişir.
+- **Mağaza uygulamasında `kadran deploy` çalışan sürümü yeniden kurar**, dalın ucunu değil. Yoksa ayar değişikliği için yapılan dağıtım uygulamayı
+  habersiz ve yedeksiz yükseltirdi. `-branch` ya da `-commit` verilirse eski yol geçerli.
 - **Vazgeçilen:** Kadran'ın kendi alan adından ad dağıtması. Bir hizmet işletmek, kötüye kullanımla uğraşmak ve bütün kullanıcıları tek alan adına
   bağlamak demek.
 
-**Ölçülen:** sslip.io gerçek DNS'te çözüldü ve seçildi; ad seçimi, durma halleri ve adres taşıma testlerde. **Ölçülmeyen:** bu adla gerçek
+**Ölçülen:** sslip.io gerçek DNS'te çözüldü ve seçildi; ad seçimi ve durma halleri testlerde. Deneme makinesindeki gerçek Kadran'da Miniflux'un
+adresi bir sslip.io adına taşındı: `BASE_URL` yeni ada geçti, `kadran deploy` aynı commit'i 20 saniyede yeniden kurdu. **Ölçülmeyen:** bu adla gerçek
 sertifika (deneme makinesinin genel IP'si yok; sunucu adımı onay ister).

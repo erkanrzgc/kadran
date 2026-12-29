@@ -33,6 +33,12 @@ func TestMove(t *testing.T) {
 	}
 	store := &kadranv1.AppSpec{AppId: "n8n", Domain: "old.example.com", GitHost: catalog.GitHost, GitOwner: catalog.GitOwner,
 		GitRepo: catalog.GitRepo, GitBranch: catalog.GitBranch, DockerfilePath: recipe.DockerfilePath()}
+	store.Env = map[string]string{"OTHER": ""}
+	for k := range want {
+		store.Env[k] = ""
+	}
+	removed := proto.CloneOf(store)
+	removed.Env = nil
 	other := proto.CloneOf(store)
 	other.GitBranch = "main"
 	var key string
@@ -50,6 +56,7 @@ func TestMove(t *testing.T) {
 		"alan adı kalkıyor":   {store, &kadranv1.UpdateAppRequest{Domain: proto.String("")}, 0},
 		"alan adı değişmiyor": {store, &kadranv1.UpdateAppRequest{}, 0},
 		"mağazadan değil":     {other, &kadranv1.UpdateAppRequest{Domain: proto.String("new.example.com")}, 0},
+		"önceden silinmiş":    {removed, &kadranv1.UpdateAppRequest{Domain: proto.String("new.example.com")}, 0},
 		"kullanıcı siliyor":   {store, &kadranv1.UpdateAppRequest{Domain: proto.String("new.example.com"), EnvRemove: []string{key}}, len(want) - 1},
 	} {
 		moved, err := Move(t.Context(), fakeRPC{spec: tc.spec}, tc.req)

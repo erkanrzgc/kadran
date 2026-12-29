@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/catalog"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -69,6 +70,9 @@ func ResolveCommit(
 	spec := resp.GetApp().GetSpec()
 
 	if branch == "" {
+		if recipe, ok := catalog.FromSource(spec.GetGitHost(), spec.GetGitOwner(), spec.GetGitRepo(), spec.GetGitBranch(), spec.GetDockerfilePath()); ok {
+			return storeCommit(resp, recipe, progress), nil
+		}
 		branch = spec.GetGitBranch()
 	}
 	if branch == "" {
@@ -89,6 +93,22 @@ func ResolveCommit(
 		return resolveViaServer(ctx, rpc, appID, branch, err, progress)
 	}
 	return sha, nil
+}
+
+// storeCommit, mağaza uygulamasının yeniden dağıtımı (K-199): çalışan sürümün
+// commit'i. Dalın ucu yeni sürüm olabilir; ayar değişikliği için yapılan
+// dağıtım uygulamayı habersiz ve yedeksiz yükseltirdi. Hiç yayına çıkmamışsa bu
+// Kadran sürümünün denediği tarif.
+func storeCommit(resp *kadranv1.GetAppResponse, recipe catalog.App, progress io.Writer) string {
+	for _, r := range resp.GetReleases() {
+		if r.GetReleaseId() == resp.GetActiveReleaseId() && FullSHA.MatchString(r.GetCommitSha()) {
+			if progress != nil {
+				fmt.Fprintf(progress, "deploying the version of %s that is already running\n", recipe.Name)
+			}
+			return r.GetCommitSha()
+		}
+	}
+	return recipe.Commit
 }
 
 // resolveViaServer, anonim çözüm başarısız olunca (özel depo) dalı

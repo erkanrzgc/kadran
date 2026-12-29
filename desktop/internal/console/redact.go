@@ -186,7 +186,7 @@ func maskTypedCodes(args []string, start int) []string {
 	return out
 }
 
-// maskSecretPositionals: login, session ve totp alt komutlarına yazılan değerler (kod,
+// maskSecretPositionals: login, session, totp ve cloudflare alt komutlarına yazılan değerler (kod,
 // kurtarma kodu) -env değeri gibi sırdır ve CLI reddetse bile satır geçmişe
 // düşerdi. Komuttan sonraki tireli olmayan her sözcük *** olur, tireli
 // "ad=değer" değeri *** olur. Çalışan komut değişmez; yalnız gösterim.
@@ -205,6 +205,8 @@ func maskSecretPositionals(args []string) []string {
 		if rest < len(args) && slices.Contains(sessionChoices, args[rest]) {
 			rest++
 		}
+	case "cloudflare":
+		return maskAfterSubcommand(args, start+1, "connect", "status", "disconnect")
 	default:
 		return maskTypedCodes(args, start)
 	}
@@ -217,6 +219,20 @@ func maskSecretPositionals(args []string) []string {
 		case !strings.HasPrefix(out[i], "-"):
 			out[i] = redacted
 		}
+	}
+	return out
+}
+
+// maskAfterSubcommand: hiç argüman almayan komutta alt komuttan başka her sözcük
+// *** olur. Cloudflare anahtarı istemde sorulur ama yanlışlıkla satıra
+// yapıştırılabilir; "-" ile de başlayabildiği için bayrak ayrımı yapılmaz.
+func maskAfterSubcommand(args []string, at int, subcommands ...string) []string {
+	if at < len(args) && slices.Contains(subcommands, args[at]) {
+		at++
+	}
+	out := slices.Clone(args)
+	for i := at; i < len(out); i++ {
+		out[i] = redacted
 	}
 	return out
 }

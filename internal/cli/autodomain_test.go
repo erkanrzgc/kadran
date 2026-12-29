@@ -60,13 +60,14 @@ func TestUpdateMovesTheStoreAppsOwnAddress(t *testing.T) {
 	for _, a := range catalog.All() {
 		for k := range a.AddressEnv("x.example.com") {
 			recipe, key = a, k
+			break
 		}
 	}
 	if key == "" {
 		t.Fatal("adres taşıyan tarif yok")
 	}
 	spec := &kadranv1.AppSpec{AppId: "web", Www: proto.Bool(false), Domain: freeSslip,
-		GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo, GitBranch: catalog.GitBranch, DockerfilePath: recipe.DockerfilePath()}
+		GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo, GitBranch: catalog.GitBranch, DockerfilePath: recipe.DockerfilePath(), Env: map[string]string{key: ""}}
 	update := func(show *kadranv1.AppSpec, extra ...string) (*fakeRedirectRPC, string) {
 		t.Helper()
 		rpc := &fakeRedirectRPC{show: show}

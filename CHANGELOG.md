@@ -42,7 +42,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 ### Changed
 
 - **Changing a store app's domain also changes the address in the app's own settings (K-199).** Before, only the traffic moved, and apps such as
-  n8n kept building links with the old name. Deploy once after the change.
+  n8n kept building links with the old name. Deploy once after the change: `kadran deploy` on a store app now builds the version that is already
+  running, so a settings change never upgrades the app by surprise.
 - **A calmer look (K-191).** Page text is drawn as smoothly as the sidebar's, icons are thin lines, buttons are flat, and states are a dot and a
   word instead of a coloured box. Cards are one surface.
 - **Every app shows its own icon (K-191).** Kadran reads it from the app's site over HTTPS; a site without one shows the first letter of the app.

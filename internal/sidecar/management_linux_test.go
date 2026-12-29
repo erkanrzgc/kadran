@@ -161,6 +161,8 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*20)
 	defer cancel()
 	sha := "1111111111111111111111111111111111111111"
+	recipe, _ := catalog.Find("n8n")
+	n8nEnv := recipe.AddressEnv("old.example.com")
 	calls := []struct {
 		method string
 		params map[string]any
@@ -168,7 +170,7 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 		want   any
 	}{
 		// Mağaza uygulaması: alan adı değişince kendi adresini taşıyan ayarı da gider (K-199).
-		{"apps.create", map[string]any{"spec": map[string]any{"app_id": "n8n", "git_host": catalog.GitHost, "git_owner": catalog.GitOwner, "git_repo": catalog.GitRepo, "git_branch": catalog.GitBranch, "dockerfile_path": "n8n/Dockerfile"}}, "app", nil},
+		{"apps.create", map[string]any{"spec": map[string]any{"app_id": "n8n", "git_host": catalog.GitHost, "git_owner": catalog.GitOwner, "git_repo": catalog.GitRepo, "git_branch": catalog.GitBranch, "dockerfile_path": "n8n/Dockerfile", "env": n8nEnv}}, "app", nil},
 		{"apps.update", map[string]any{"app_id": "n8n", "update": map[string]any{"domain": "n8n.example.com"}}, "app", nil},
 		{"apps.create", map[string]any{"spec": map[string]any{"app_id": "blog", "git_host": "github.com", "git_owner": "o", "git_repo": "r"}}, "app", nil},
 		{"apps.update", map[string]any{"app_id": "blog", "update": map[string]any{"domain": "new.example.com"}}, "app", nil},

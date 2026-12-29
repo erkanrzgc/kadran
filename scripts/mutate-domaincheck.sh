@@ -34,7 +34,7 @@ AUTO=internal/cli/autodomain.go
 MOVE=internal/catalog/address/address.go
 REF=internal/gitref/commit.go
 PKGS=(./internal/domaincheck/ ./internal/cli/ ./internal/cloudflare/ ./internal/catalog/address/ ./internal/gitref/)
-TESTS='Cloudflare|TestStoreAppRedeploys|AutoDomain|TestMove|StoreAppsOwnAddress|TestRedirectIsRefused|TestRecordsKeeps|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
+TESTS='Cloudflare|TestStoreAppRedeploys|AutoDomain|TestMove|StoreAppsOwnAddress|TestRedirectIsRefused|TestRecordsKeeps|PartialRecordList|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
 FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE" "$CFCLI" "$CFAPI" "$AUTO" "$MOVE" "$REF")
 
 # ⚠ Yedek adı TAM YOLDAN türetiliyor: internal/domaincheck/domaincheck.go

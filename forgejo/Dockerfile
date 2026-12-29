@@ -1,0 +1,2 @@
+FROM codeberg.org/forgejo/forgejo@sha256:4472ab05ed70326bae67ff78c896e089f984a50d71cfd9bc525e6d589b1a5003
+USER 1000

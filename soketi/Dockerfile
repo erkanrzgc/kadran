@@ -1,0 +1,2 @@
+FROM quay.io/soketi/soketi@sha256:fe7e68cdec157343b40cdbe604dd3ca2788d3fbf5624d3ab8f085b623d700ece
+USER 1000

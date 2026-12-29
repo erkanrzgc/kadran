@@ -1,0 +1,2 @@
+FROM ghcr.io/silverbulletmd/silverbullet@sha256:c6604f0daef79a842bbee366abb843f88723c4b0504549078da56778a9d854b4
+USER 1000

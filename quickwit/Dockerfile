@@ -1,0 +1,3 @@
+FROM quickwit/quickwit@sha256:7c3f5061ea7c00921205c295833f152871d057ec1a9e4c9b1d36131dacc420bd
+USER 1000
+CMD ["run"]

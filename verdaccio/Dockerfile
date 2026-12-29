@@ -1,0 +1,2 @@
+FROM verdaccio/verdaccio@sha256:c6b0554b572ab2a4a31c15858912cbe84dab5969f7613b96bd65ec038468fa93
+USER 10001

@@ -1,0 +1,2 @@
+FROM leantime/leantime@sha256:c68d2bbaf41a0dd53eca9cb66019b89b72ad91b26c5a71706bcc24bb0f69633d
+USER 1000

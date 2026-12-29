@@ -1,0 +1,2 @@
+FROM public.ecr.aws/zinclabs/zincsearch@sha256:fd865f7d0393428479726117c9f3b827e26eaee7f2fb21a22d8bc894e8f8f40e
+USER 1000

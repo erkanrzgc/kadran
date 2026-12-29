@@ -1,0 +1,2 @@
+FROM rqlite/rqlite@sha256:53ab8928b39d0c9e01e97458bbbed27a78ff0718908a14664ccd58dec90faa01
+USER 1000

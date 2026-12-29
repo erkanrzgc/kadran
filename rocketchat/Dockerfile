@@ -1,0 +1,2 @@
+FROM rocketchat/rocket.chat@sha256:1c6164e0587097b6942d4f4aae32150775cfa18d1b2508e24b195fca08a9cc4b
+USER 65533

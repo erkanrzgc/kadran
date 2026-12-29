@@ -1,0 +1,4 @@
+FROM lscr.io/linuxserver/davos@sha256:3d623a05753ad37db517180a2b397add40984112751aa5aa54e14ba432a1f314
+USER 0
+RUN chown 1000:1000 /run
+USER 1000

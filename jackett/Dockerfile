@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/jackett@sha256:7c222a51c2fae26bf27372571158886924ab77ac50ba9d423ad65ba83bb24d20
+USER 65534

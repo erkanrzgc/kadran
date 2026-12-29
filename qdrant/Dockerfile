@@ -1,0 +1,2 @@
+FROM qdrant/qdrant@sha256:fb311b3c104360680119824dd722ba596c89a9bea94abb05bbad6f00aaa261da
+USER 1000

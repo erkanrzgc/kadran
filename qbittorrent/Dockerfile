@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/qbittorrent@sha256:521b3d7d413eef94113ae9fde15c7589fc83480754a279d2da87d45b4d8b53f3
+USER 65534

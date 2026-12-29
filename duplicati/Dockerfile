@@ -1,0 +1,2 @@
+FROM duplicati/duplicati@sha256:c0bd06e8175b40ace43c3bfe1a4ba3e2f4e37127a27bd91a1b92846a35946937
+USER 1000

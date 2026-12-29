@@ -1,0 +1,2 @@
+FROM drakkan/sftpgo@sha256:0696fa76dce518256ab2defbe64be3a2cc8ec3c64e419069ba35a877cc3f236a
+USER 1000

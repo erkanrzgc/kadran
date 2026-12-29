@@ -1,0 +1,2 @@
+FROM kimai/kimai2@sha256:c4d8358f14a17d3388bbbcc6e5e19ab3a884076557dce1004eae04b48473cc81
+USER 33

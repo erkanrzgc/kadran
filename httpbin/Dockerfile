@@ -1,0 +1,2 @@
+FROM ghcr.io/mccutchen/go-httpbin@sha256:873b4fdb27fe7cc66fa12cb9362574e1b0bf31df7ca8a71b2502988327a0b8a4
+USER 65532

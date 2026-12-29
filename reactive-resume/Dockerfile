@@ -1,0 +1,2 @@
+FROM amruthpillai/reactive-resume@sha256:dba9a5670a1c4583beb70054fa8424d5a743b5a2b93d5664651825e3027216b3
+USER 1000

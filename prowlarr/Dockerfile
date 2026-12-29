@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/prowlarr@sha256:7c632a95c5a5d131c7df5a448eb022b7d4c0634836bea2196efae24fbdce16dc
+USER 65534

@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/sonarr@sha256:fe7ae20ae8230a13bf1cc6998cc322fbbc7c58b1fb898bf73e8beda7c98f8843
+USER 65534

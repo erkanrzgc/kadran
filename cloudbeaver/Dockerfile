@@ -1,0 +1,2 @@
+FROM dbeaver/cloudbeaver@sha256:d4d5e3c34fe7760625ee8f6915ba74eb0503011bcc915a828b7e6f4a41505e57
+USER 8978

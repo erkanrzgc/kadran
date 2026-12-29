@@ -1,0 +1,2 @@
+FROM privatebin/nginx-fpm-alpine@sha256:f0d26157d148d17669e7af0e4856078929e6b5637dfec9a5c17e8eebeef15abe
+USER 65534

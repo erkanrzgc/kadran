@@ -1,0 +1,2 @@
+FROM apache/tika@sha256:12c38d08541b5cfc5b2da7c1da8f561444fefed96a34ced42d3241c98f073864
+USER 35002

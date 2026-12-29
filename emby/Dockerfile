@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/emby@sha256:495b218cd125a5503af8754069b55d56df6474ba7749dc5980f2beeb512ffde5
+USER 65534

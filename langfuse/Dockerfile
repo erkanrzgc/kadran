@@ -1,0 +1,2 @@
+FROM langfuse/langfuse@sha256:85c278dcab96c15db94191a5c1664f85aba2d7fb6771a00e99681c902c4b7015
+USER 1001

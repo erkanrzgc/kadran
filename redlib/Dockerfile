@@ -1,0 +1,2 @@
+FROM quay.io/redlib/redlib@sha256:37f624d87ce6cdd90d945af3688fdf0c195a0251d3b5ba62047792e8be2390df
+USER 1000

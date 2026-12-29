@@ -1,0 +1,2 @@
+FROM kurrentplatform/kurrentdb@sha256:3be282a8ecab408c73a656acb634e85edfb72e5b0355781aaee94192f168666d
+USER 1000

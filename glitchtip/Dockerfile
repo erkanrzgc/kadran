@@ -1,0 +1,2 @@
+FROM glitchtip/glitchtip@sha256:c25e1eb4cfdab78e58a9a32e6a91e2ba883151c3424ae82673b275318436150a
+USER 5000

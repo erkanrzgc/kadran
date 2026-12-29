@@ -1,0 +1,2 @@
+FROM traggo/server@sha256:8bf510774ce1729b5bd9a8930e174de03ebec8c25ca4aaa087c0e56e2bcbb67a
+USER 1000

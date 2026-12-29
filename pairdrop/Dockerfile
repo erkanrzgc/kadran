@@ -1,0 +1,2 @@
+FROM ghcr.io/schlagmichdoch/pairdrop@sha256:c4b30977264a76e335740089e693a52a0d0d616330dec7f93c7b96beef7b4a02
+USER 1000

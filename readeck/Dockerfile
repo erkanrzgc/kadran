@@ -1,0 +1,2 @@
+FROM codeberg.org/readeck/readeck@sha256:1bc8b0ad2c43fff8bababce4b586e5eaa1a0ad835abdbfadeeaef3330956d90d
+USER 1000

@@ -1,0 +1,2 @@
+FROM ghcr.io/muety/wakapi@sha256:2a49cf97538aa9b3ad1046e85eb98155f9c067addf91d8690622d2516b8f22be
+USER 1000

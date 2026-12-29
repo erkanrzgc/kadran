@@ -1,0 +1,2 @@
+FROM apache/activemq-artemis@sha256:1bce124d2324faeb1253e2db4bb68d64decf46412ecfd8d9ef46c08b1b4af5b4
+USER 1001

@@ -1,0 +1,2 @@
+FROM quxfoo/wastebin@sha256:d441b009827b896b67d7df5d7bf849cc5cff970c505cb50d72c946c3d3fd0a5e
+USER 10001

@@ -1,0 +1,2 @@
+FROM redis/redisinsight@sha256:5a3015f1e220c8e3ffe9c4cab0677e118880a885ca584244fcc8c90a74b0e13f
+USER 1000

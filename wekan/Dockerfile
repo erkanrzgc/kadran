@@ -1,0 +1,2 @@
+FROM ghcr.io/wekan/wekan@sha256:6eb666b1751f8d7dda120654fdd3ff13ef8553b2e5e9ee25b7405c1fc307ee7a
+USER 999

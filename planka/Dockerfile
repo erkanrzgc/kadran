@@ -1,0 +1,2 @@
+FROM ghcr.io/plankanban/planka@sha256:f767ab97b878265ea1fff826867718d6ffa95dac04cd979fb5db82489806fb51
+USER 1000

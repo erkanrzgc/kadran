@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/nzbget@sha256:825b2f7a508f017c0cef3426a57ff5ef17819eedbd2e390456b473b657e1c26d
+USER 65534

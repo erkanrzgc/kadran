@@ -1,0 +1,2 @@
+FROM unleashorg/unleash-server@sha256:f618b247ef7d85ba7fc3ea93ae0dd34ef44bf6cb574c7e3e7e58c6c975781b5e
+USER 1000

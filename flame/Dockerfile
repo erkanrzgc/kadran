@@ -1,0 +1,4 @@
+FROM pawelmalak/flame@sha256:7a5edc859235486a82871eb624f03048e44f603cba42ea3f60dc7cfe60ca6b3f
+USER 0
+RUN chown -R 1000:1000 /app
+USER 1000

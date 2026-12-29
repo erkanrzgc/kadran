@@ -1,0 +1,2 @@
+FROM jenkins/jenkins@sha256:161ec15b027ea80911256552191034bf2aaede1aa39dd06ca1fef60d9b585be5
+USER 1000

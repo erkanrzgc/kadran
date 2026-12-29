@@ -1,0 +1,2 @@
+FROM manticoresearch/manticore@sha256:759aa5e08594ffd52bc5a5b1f77254794ffe93f893237ed0cad133addca110bf
+USER 999

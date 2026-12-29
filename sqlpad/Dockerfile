@@ -1,0 +1,4 @@
+FROM sqlpad/sqlpad@sha256:6011bd93d61711686ec7cdc91e5f7306a8185c27392bfbd457285ef19ff745a9
+USER 0
+RUN chown -R 1000:1000 /usr/app/public
+USER 1000

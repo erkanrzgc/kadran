@@ -1,0 +1,2 @@
+FROM public.ecr.aws/zinclabs/openobserve@sha256:8a7a4e2ea1b7e5ca8b38291e16921ac6c141c2f7370ce45b00e0eb8225c048b9
+USER 10001

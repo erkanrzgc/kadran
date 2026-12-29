@@ -1,0 +1,2 @@
+FROM questdb/questdb@sha256:0f76204aadafb6ce23a82807a272f219ad56a5685e78d6dbca71ef7478e85d00
+USER 10001

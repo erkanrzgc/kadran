@@ -1,0 +1,2 @@
+FROM codenotary/immudb@sha256:28919def3c063e6c6bb43f25131f7b361e88e80dbf7f6cce6e029c01ca662380
+USER 3322

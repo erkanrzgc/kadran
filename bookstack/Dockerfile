@@ -1,0 +1,2 @@
+FROM solidnerd/bookstack@sha256:2b6469f1f969369edea26f8f161e6cfaf28dbb1c559ab7b41e2fd538d6ec4e5d
+USER 33

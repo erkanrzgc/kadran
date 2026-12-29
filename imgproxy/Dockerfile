@@ -1,0 +1,2 @@
+FROM ghcr.io/imgproxy/imgproxy@sha256:57d6c3140b9c86637b65384cc756e72cd06b52b054b567038826ed6ef9f738e3
+USER 999

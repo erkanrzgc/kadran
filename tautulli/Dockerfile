@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/tautulli@sha256:6056e5719cf8b1d07b85cacecbe4334c7849b79636721e35b2e42745672886e2
+USER 65534

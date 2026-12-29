@@ -1,0 +1,2 @@
+FROM ghcr.io/go-shiori/shiori@sha256:d3bdfc1b68b8f267a04cf74d73b8a0e1d99ac71c3a9047375e97202f079eb1f6
+USER 1000

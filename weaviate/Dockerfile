@@ -1,0 +1,2 @@
+FROM semitechnologies/weaviate@sha256:e300d41faf1cff599b567b3120c658a5bb7edc7eef8334951316cafb2ae814c2
+USER 1000

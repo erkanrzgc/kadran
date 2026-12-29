@@ -1,0 +1,2 @@
+FROM quay.io/jupyter/base-notebook@sha256:2bd1df600dabe6a33eef6484c39f0ced6583fe088bbe67a7dfd31c3ca91309c2
+USER 1000

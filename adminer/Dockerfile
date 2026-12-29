@@ -1,0 +1,2 @@
+FROM adminer@sha256:352b9b23fd11edf088515c625a9f3b4fcf8fc5c168d6d021556cfd9ef228dd36
+USER 100

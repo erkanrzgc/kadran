@@ -1,0 +1,2 @@
+FROM netdata/netdata@sha256:96e3d6db1ccef717ce4e9e3c1a48b842e548c00ec2d108c05237a429e3eafa64
+USER 201

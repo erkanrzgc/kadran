@@ -1,0 +1,2 @@
+FROM ghcr.io/open-webui/open-webui@sha256:f910de1a833329094ae470cf4dafadebd11dbc597e18a40023e6dc1ae551edd6
+USER 1000

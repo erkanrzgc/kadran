@@ -1,0 +1,2 @@
+FROM clickhouse/clickhouse-server@sha256:5d350b356ba0830b80b094c719d6c46daa0ce1954b9c127b29dc261c8e39e383
+USER 101

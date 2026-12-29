@@ -1,0 +1,2 @@
+FROM nodered/node-red@sha256:00fffe22270e5d7428240f1ba249dcb5ef7559e2744ffe0878d6d5eb94d032c8
+USER 1000

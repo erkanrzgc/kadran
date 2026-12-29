@@ -1,0 +1,2 @@
+FROM flagsmith/flagsmith@sha256:9dbfbf42f03dffa03d1a6248dccfb7d67d2c71fb6a3ef30af00714525f2ac660
+USER 65534

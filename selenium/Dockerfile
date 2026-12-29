@@ -1,0 +1,2 @@
+FROM selenium/standalone-chromium@sha256:d0e779c70b1a656007100111274aebef9e40075a24bb6c138de2025de092e1b3
+USER 1200

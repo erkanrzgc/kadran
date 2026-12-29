@@ -1,0 +1,4 @@
+FROM photoprism/photoprism@sha256:36c7e41be3a4acb6270e69c47613520cb3a6fd3938c118291d3c3203404bfb46
+USER 0
+RUN chown 1000:1000 /run
+USER 1000

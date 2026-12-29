@@ -1,0 +1,2 @@
+FROM ghcr.io/sysadminsmedia/homebox@sha256:6bb4472e91d3084d292ce654772e26df765d01aa0d38aa7077a7bb07b7d44ac7
+USER 65532

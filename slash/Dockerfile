@@ -1,0 +1,2 @@
+FROM yourselfhosted/slash@sha256:ce3cc51f39f0a55fc7d493e0968949bf3b2d78fe7f5b0f8376f38f4390aaca5d
+USER 1000

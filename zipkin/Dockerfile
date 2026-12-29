@@ -1,0 +1,2 @@
+FROM openzipkin/zipkin@sha256:d17e856dcbba7ffeefbbfc252f89ab78a4ab6faed47e646d46daad78f91b5ee2
+USER 1000

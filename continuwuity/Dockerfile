@@ -1,0 +1,2 @@
+FROM forgejo.ellis.link/continuwuation/continuwuity@sha256:85e6ebbd27532cc71c7be3cd41357fb13c03ddf8cffce348eda396caf45e2fc2
+USER 1000

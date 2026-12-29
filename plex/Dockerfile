@@ -1,0 +1,2 @@
+FROM ghcr.io/home-operations/plex@sha256:afd4533e19711e14c95f2f39d2fefe73076e4959a130f8bde8bbb048e2ad2821
+USER 65534

@@ -1,0 +1,2 @@
+FROM elasticsearch@sha256:f1eee5cad02476a967aa040406c38e6e176b9eea4e0b99e997dcf8079e8ca0c2
+USER 1000

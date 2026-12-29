@@ -1,0 +1,2 @@
+FROM dgraph/standalone@sha256:ef8b9f63749d33e532e77ae9965cd388fca2814d476c4058e786aed6863defc3
+USER 1000

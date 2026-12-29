@@ -30,9 +30,9 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   deploying the bundled recipe and attempts to recover the previous version and data if deployment fails.
 - **Commands before and after a deploy (K-201).** `kadran app update -pre-deploy 'npm run migrate' <app>` runs a command with the new image before
   it takes over; if it fails, the old release keeps serving. `-post-deploy` runs one once the new release is live. They use the app's own
-  environment, user and network, but not its disks.
+  environment, user and network, but not its disks. The app's page in the desktop app shows and changes them.
 - **Look inside an app's files (K-203).** `kadran app files <app> /data` lists a folder of the live release, and `-get /data/config.yml`
-  downloads a file of up to 5 MB. It is read-only and recorded in the audit log.
+  downloads a file of up to 5 MB. It is read-only and recorded in the audit log. The app's page lists its disks and opens each one in the console.
 - **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
   sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
   `@everyone` or `<!channel>` in an alarm text notifies nobody.

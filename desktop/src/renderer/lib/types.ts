@@ -97,6 +97,8 @@ export interface AppSpec {
   env: Record<string, string>; volumes: AppVolume[];
   /** Hazır imaj (K-200); boşsa uygulama depodan derlenir. */
   image?: string; image_user?: string;
+  /** Dağıtım komutları (K-201); eski sunucuda da boştur. */
+  pre_deploy?: string; post_deploy?: string;
 }
 export interface AppUpdate {
   domain?: string; git_branch?: string; health_path?: string; replicas?: number;

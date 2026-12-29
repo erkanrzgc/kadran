@@ -87,7 +87,7 @@ const flakyConnected = new Set();
 let verificationCalls = 0;
 let backupCalls = 0;
 const resourceCalls = new Map();
-const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
+const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, pre_deploy: id === "hello" ? "npm run migrate" : "", post_deploy: "", volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
 const off = { enabled: false, branch: "", paused: false, seen_sha: "", checked_at: null, attempt_sha: "", release_id: "", outcome: "", detail: "", attempted_at: null, check_error: "" };
 const on = { ...off, enabled: true, branch: "main", seen_sha: "b".repeat(40), checked_at: "2026-10-10T13:00:00Z" };
 const buildError = "Build failed. Check the release and deploy manually.";

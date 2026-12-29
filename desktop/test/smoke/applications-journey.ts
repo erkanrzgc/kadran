@@ -122,6 +122,25 @@ async function icons(win: Page) {
   await waitFor(win, `${detail}.textContent.includes("hello.example.org") && ${shown(id("sites-detail"))}.dataset.icon === "letter" && ${shown(id("sites-detail"))}.textContent === "H"`, "a letter for a site without an icon");
 }
 
+/** Dağıtım komutları (K-201) ve klasörler (K-203): düğmeler komutu konsola yazar, kendileri çalıştırmaz. */
+async function jobsAndFolders(win: Page) {
+  const commands = q(id("deploy-commands"));
+  await waitFor(win, `${commands}?.textContent.includes("npm run migrate") && ${commands}.textContent.includes("No command")`, "saved deploy command");
+  await click(win, id("jobs-remove-pre"));
+  await prepared(win, "app update -pre-deploy= hello", "fake");
+  await click(win, id("jobs-edit-pre"));
+  await waitFor(win, `${q(id("jobs-input"))}?.value === "npm run migrate"`, "the saved command in the dialog");
+  await click(win, id("jobs-cancel"));
+  await waitFor(win, `!${q(id("jobs-input"))}`, "the dialog closes");
+  await click(win, id("jobs-edit-post"));
+  await waitFor(win, `${q(id("jobs-prepare"))}?.disabled`, "an empty command cannot be saved");
+  await fill(win, id("jobs-input"), "curl -s localhost && echo 'ok'");
+  await click(win, id("jobs-prepare"));
+  await prepared(win, `app update -post-deploy "curl -s localhost && echo 'ok'" hello`, "fake");
+  await click(win, id("folders-list"));
+  await prepared(win, "app files hello /app/data", "fake");
+}
+
 async function serverActions(win: Page, theme: string) {
   await choose(win, test);
   await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "site answer time");
@@ -140,6 +159,7 @@ async function serverActions(win: Page, theme: string) {
   await waitFor(win, `${q(id("auto-deploy"))}?.textContent.includes("On · main")`, "back to running application");
   await click(win, id("app-auto-deploy"));
   await prepared(win, "app auto-deploy off hello", "fake");
+  await jobsAndFolders(win);
   await click(win, id("sites-open"));
   await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await click(win, id("sites-logs"));

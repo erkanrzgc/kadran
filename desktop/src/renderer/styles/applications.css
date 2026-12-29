@@ -69,3 +69,11 @@
   .sites-list { max-height: none; }
   .sites-detail.kart { padding: 14px; }
 }
+
+/* Dağıtım komutları ve klasörler: solda ne olduğu, sağda düğmesi. */
+.app-lines { display: grid; gap: 12px; }
+.app-line { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.app-line > div { flex: 1 1 200px; min-width: 0; display: grid; gap: 3px; justify-items: start; }
+.app-line strong { font-weight: 500; font-size: 13px; }
+.app-line code { max-width: 100%; font-size: 12px; overflow-wrap: anywhere; }
+.app-line .btn { font-size: 12px; padding: 0 9px; }

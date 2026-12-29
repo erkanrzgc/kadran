@@ -1,0 +1,40 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { deployCommandLine, filesLine, MAX_COMMAND, quoteWord, validCommand } from "../src/renderer/lib/app-jobs.ts";
+
+/** internal/console/line.go'daki sözcük ayırma: tırnak içi olduğu gibi, yan yana parçalar tek sözcük. */
+function words(line: string): string[] {
+  const out: string[] = [];
+  let word = "", inside = false, quote = "";
+  for (const c of line) {
+    if (quote) { if (c === quote) quote = ""; else word += c; }
+    else if (c === "'" || c === '"') { quote = c; inside = true; }
+    else if (c === " ") { if (inside) out.push(word); word = ""; inside = false; }
+    else { assert.ok(!"|<>;&`".includes(c), `tırnaksız kabuk işareti: ${line}`); word += c; inside = true; }
+  }
+  assert.equal(quote, "", `kapanmayan tırnak: ${line}`);
+  return inside ? [...out, word] : out;
+}
+
+test("komut konsolda yazıldığı gibi okunur", () => {
+  for (const command of ["migrate", "npm run migrate", "a && b | c; d > e", "echo 'bir'", `echo "iki"`, `sh -c 'echo "üç"' && x`, "'", `"'"`, "$(date)"]) {
+    assert.deepEqual(words(deployCommandLine("blog", "pre", command)), ["app", "update", "-pre-deploy", command, "blog"]);
+  }
+  assert.equal(deployCommandLine("blog", "post", ""), "app update -post-deploy= blog");
+});
+
+test("yazılamayacak komut hazırlanmaz", () => {
+  for (const command of [" ", "a\nb", "a\u202eb", "a\u2028b", "x".repeat(MAX_COMMAND + 1), "'\"".repeat(MAX_COMMAND / 4)]) {
+    assert.equal(validCommand(command), false);
+    assert.throws(() => deployCommandLine("blog", "pre", command), /invalid/);
+  }
+  assert.throws(() => deployCommandLine("-live", "pre", "x"), /invalid/);
+  assert.throws(() => deployCommandLine("a b", "pre", ""), /invalid/);
+});
+
+test("dosya satırı klasörü tek sözcük taşır", () => {
+  assert.equal(filesLine("blog", "/app/data"), "app files blog /app/data");
+  assert.deepEqual(words(filesLine("blog", "/app/my data")), ["app", "files", "blog", "/app/my data"]);
+  assert.throws(() => filesLine("blog", "data"), /invalid/);
+  assert.equal(quoteWord("/a'b"), `"/a'b"`);
+});

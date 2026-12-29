@@ -82,6 +82,9 @@ export function sizeText(mb: number): string {
 export const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const DOMAIN = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
 
+/** `-domain auto`: sunucunun IP'sinden hazır deneme adresi (K-199). */
+export const AUTO_DOMAIN = "auto";
+
 /** Yapıştırılan adresten alan adını çıkarır; alan adı değilse null. */
 export function domainOf(text: string): string | null {
   const host = text.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/\.$/, "");

@@ -14,6 +14,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/erkanrzgc/kadran/internal/catalog/address"
 	"github.com/erkanrzgc/kadran/internal/client"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
@@ -206,6 +207,9 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 				return nil, errors.New("invalid app update")
 			}
 			update.AppId = p.AppID
+			if _, err := address.Move(ctx, rpc, &update); err != nil {
+				return nil, err
+			}
 			resp, err := rpc.UpdateApp(ctx, &update)
 			if err != nil {
 				return nil, err

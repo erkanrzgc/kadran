@@ -288,6 +288,10 @@ the redirect and the certificate from your machine. Right after changing a recor
 `-wait 10m` (`kadran domain check -wait 10m site.example.com kadran-client@your-server`) to
 wait until the DNS points at the server.
 
+No domain yet? `-domain auto` gives the app a free test address made from the server's IP, such as
+`blog.192-0-2-10.sslip.io`, with HTTPS (K-199). These names share one certificate limit with everyone
+who uses the service, so move to your own domain for anything that matters.
+
 A root domain also gets its `www` partner by default: `www.example.com` redirects (308, path and query kept) to `example.com`; `-no-www` turns that off and `-redirect <name>` adds more names ([guide](docs/guides/domains.md#www-and-other-names), K-152).
 
 > [!TIP]

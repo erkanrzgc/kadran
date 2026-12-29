@@ -35,7 +35,7 @@ func (c *cli) appInstallFlags() (*flag.FlagSet, *appInstallOpts) {
 	fs := c.newFlagSet("app install")
 	return fs, &appInstallOpts{
 		name:    fs.String("name", "", "name of the new app (default: the catalog name)"),
-		domain:  fs.String("domain", "", "domain to serve the app on (required)"),
+		domain:  fs.String("domain", "", "domain to serve the app on (required); \"auto\" gives it a free test address"),
 		memory:  fs.String("memory", "", "memory limit, e.g. 512Mi (default: what the app was tested with)"),
 		env:     envFlag(fs, " Overrides a value of the recipe."),
 		skipDNS: fs.Bool(skipDNSCheckFlag, false, "continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)"),
@@ -59,16 +59,23 @@ func (c *cli) runAppInstall(ctx context.Context, args []string) int {
 		return c.usageError("%q is not in the catalog — search it with: kadran catalog <word>", fs.Arg(0))
 	}
 	if *o.domain == "" {
-		return c.usageError("-domain is required: the address %s will open at, e.g. -domain %s.example.com", recipe.Name, recipe.ID)
-	}
-	spec, err := c.recipeSpec(recipe, o)
-	if err != nil {
-		return c.usageError("%v", err)
+		return c.usageError("-domain is required: the address %s will open at, e.g. -domain %s.example.com; without a domain use -domain auto", recipe.Name, recipe.ID)
 	}
 	if *o.timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, *o.timeout)
 		defer cancel()
+	}
+	if *o.name == "" {
+		*o.name = recipe.ID
+	}
+	var err error
+	if *o.domain, err = c.readyDomain(ctx, *o.domain, *o.name, fs.Arg(1)); err != nil {
+		return c.fail(err)
+	}
+	spec, err := c.recipeSpec(recipe, o)
+	if err != nil {
+		return c.usageError("%v", err)
 	}
 	if err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {
 		return c.fail(err)

@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -45,5 +46,33 @@ func TestTotalsCountTheParts(t *testing.T) {
 	}
 	if !wordpress.StopFirst() || (App{}).StopFirst() {
 		t.Error("diski olan uygulama önce durmalı, olmayan durmamalı")
+	}
+}
+
+// Adres, parolayla aynı değişkende ya da bir parçada durursa alan adı
+// değişince yenilenemez (AddressEnv).
+func TestAddressStandsAlone(t *testing.T) {
+	for _, a := range All() {
+		for key, value := range a.Env {
+			rest := strings.NewReplacer("{{url}}", "", "{{host}}", "").Replace(value)
+			if rest != value && strings.Contains(rest, "{{") {
+				t.Errorf("%s: %s hem adres hem parola taşıyor", a.ID, key)
+			}
+		}
+		for _, p := range a.Parts {
+			for key, value := range p.Env {
+				if strings.Contains(value, "{{url}}") || strings.Contains(value, "{{host}}") {
+					t.Errorf("%s/%s: %s adres taşıyor", a.ID, p.Name, key)
+				}
+			}
+		}
+	}
+}
+
+func TestAddressEnvOnlyHoldsTheAddress(t *testing.T) {
+	a := App{Env: map[string]string{"URL": "{{url}}/app", "HOST": "{{host}}", "KEY": "{{KEY}}", "MODE": "prod"}}
+	got := a.AddressEnv("n.example.com")
+	if len(got) != 2 || got["URL"] != "https://n.example.com/app" || got["HOST"] != "n.example.com" {
+		t.Errorf("%v", got)
 	}
 }

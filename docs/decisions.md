@@ -14308,3 +14308,22 @@ ekler; `www` gibi yönlendirme adları da içindedir. Tasarım: `docs/specs/2026
 **Ölçülen:** sahte Cloudflare ve sahte DNS'le ekleme, var olan kayıt, joker, yetkisiz anahtar, eski önbellek; masaüstü kartı pencere testinde.
 Gerçek Cloudflare'e karşı yalnız ret yolu: bozuk biçimli anahtar 400 (kod 6003), bilinmeyen anahtar 403 (kod 9109) aldı ve kaydedilmedi.
 **Ölçülmeyen:** gerçek bir hesapla kayıt ekleme. "Edit zone DNS" şablonunun alan adlarını listelemeye yettiği certbot'un belgesinden alındı.
+
+## K-199 — Alan adı olmayana hazır HTTPS adresi (2026-12-29)
+
+`-domain auto` uygulamaya sunucunun IP'sinden bir ad verir: `blog.192-0-2-10.sslip.io`. sslip.io ve nip.io içindeki IP'yi cevap olarak veren
+herkese açık DNS hizmetleridir; kayıt açmak gerekmez, sertifikayı Caddy her zamanki gibi alır.
+
+- **Deneme adresidir, kalıcı değildir; Kadran bunu söyler.** İki hizmet Public Suffix List'te yok (29 Aralık 2026'da bakıldı), bu yüzden Let's
+  Encrypt sınırı bütün kullanıcılarına ortaktır. sslip.io'nun sınırı haftada 250.000'e çıkarılmış, daha fazlası reddedilmiş; 7 Mayıs 2026'da
+  dolmuş (nip.io sayfası ve cunnie/sslip.io 110 numaralı konu). Dolunca sertifika alınamaz.
+- **İki hizmet sırayla denenir:** bu bilgisayarın çözebildiği ve sunucuyu gösteren ilki seçilir.
+- **Yalnız genel IPv4.** Özel adreste, Tailscale'de ve yerel sokette durur: Let's Encrypt oraya ulaşamaz.
+- **Kendi alan adına geçiş uygulamanın ayarını da taşır.** 106 tarif kendi adresini ortam değişkeninde tutuyor (`{{url}}`, `{{host}}`).
+  `app update -domain` ve masaüstü formu yalnız trafiği taşıyordu; uygulama bağlantılarını ve girişini eski ada göre kuruyordu. Artık o değişkenler
+  de yeni adı alır (`internal/catalog/address`), kullanıcının aynı komutta verdiği değer korunur, sonraki dağıtım gerektiği söylenir.
+- **Vazgeçilen:** Kadran'ın kendi alan adından ad dağıtması. Bir hizmet işletmek, kötüye kullanımla uğraşmak ve bütün kullanıcıları tek alan adına
+  bağlamak demek.
+
+**Ölçülen:** sslip.io gerçek DNS'te çözüldü ve seçildi; ad seçimi, durma halleri ve adres taşıma testlerde. **Ölçülmeyen:** bu adla gerçek
+sertifika (deneme makinesinin genel IP'si yok; sunucu adımı onay ister).

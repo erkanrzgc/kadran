@@ -10,7 +10,7 @@ Usage of app create:
   -dockerfile string
     	Dockerfile path relative to the repository root
   -domain string
-    	domain to serve the app on; if empty the app is reachable only from the internal network
+    	domain to serve the app on, or "auto" for a free test address; if empty the app is reachable only from the internal network
   -env value
     	Set KEY=VALUE (repeatable). In the CLI, KEY alone reads the process environment. Unset is an error, empty is allowed. Sealed at rest, but the running container gets a plain variable visible in docker inspect.
   -health-path string

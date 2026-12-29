@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/erkanrzgc/kadran/internal/catalog"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/connproto"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -42,6 +43,8 @@ type desktopAPIFixture struct {
 	// includeApps, GetResourceUsage'a gelen istek (K-166).
 	includeApps bool
 	traffic     *kadranv1.GetTrafficRequest
+	// moved, son boş olmayan ortam değişikliği.
+	moved map[string]string
 }
 
 func (f *desktopAPIFixture) GetTraffic(_ context.Context, r *kadranv1.GetTrafficRequest) (*kadranv1.GetTrafficResponse, error) {
@@ -93,6 +96,9 @@ func (f *desktopAPIFixture) CreateApp(_ context.Context, r *kadranv1.CreateAppRe
 }
 func (f *desktopAPIFixture) UpdateApp(_ context.Context, r *kadranv1.UpdateAppRequest) (*kadranv1.UpdateAppResponse, error) {
 	f.app.Spec.Domain = r.GetDomain()
+	if len(r.GetEnv()) > 0 {
+		f.moved = r.GetEnv()
+	}
 	return &kadranv1.UpdateAppResponse{App: f.app}, nil
 }
 func (f *desktopAPIFixture) GetApp(context.Context, *kadranv1.GetAppRequest) (*kadranv1.GetAppResponse, error) {
@@ -161,6 +167,9 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 		field  string
 		want   any
 	}{
+		// Mağaza uygulaması: alan adı değişince kendi adresini taşıyan ayarı da gider (K-199).
+		{"apps.create", map[string]any{"spec": map[string]any{"app_id": "n8n", "git_host": catalog.GitHost, "git_owner": catalog.GitOwner, "git_repo": catalog.GitRepo, "git_branch": catalog.GitBranch, "dockerfile_path": "n8n/Dockerfile"}}, "app", nil},
+		{"apps.update", map[string]any{"app_id": "n8n", "update": map[string]any{"domain": "n8n.example.com"}}, "app", nil},
 		{"apps.create", map[string]any{"spec": map[string]any{"app_id": "blog", "git_host": "github.com", "git_owner": "o", "git_repo": "r"}}, "app", nil},
 		{"apps.update", map[string]any{"app_id": "blog", "update": map[string]any{"domain": "new.example.com"}}, "app", nil},
 		{"apps.list", nil, "apps", nil},
@@ -200,6 +209,9 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 	if fixture.commit != sha || fixture.tail != 100 || fixture.app.Spec.Domain != "new.example.com" || !fixture.includeApps ||
 		fixture.traffic.GetAppId() != "blog" || !fixture.traffic.GetIncludeVisitors() {
 		t.Fatal("management fields did not reach actual gRPC")
+	}
+	if len(fixture.moved) == 0 {
+		t.Error("mağaza uygulamasının kendi adresi eski alan adında kaldı")
 	}
 }
 

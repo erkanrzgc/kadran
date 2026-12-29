@@ -26,6 +26,9 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   `@everyone` or `<!channel>` in an alarm text notifies nobody.
 - **An alert when an app keeps crashing.** Kadran already starts a stopped app again, so nobody noticed one that kept falling over. Three
   crashes within an hour now open an alarm, which also reaches Telegram, Gmail, Discord and Slack. It closes after an hour without a crash.
+- **An HTTPS address without owning a domain (K-199).** `-domain auto` gives an app a free test address made from the server's IP, such as
+  `blog.192-0-2-10.sslip.io`; the App store page has a checkbox for it. The certificate limit of these names is shared by everyone who uses the
+  service, so use your own domain for anything that matters.
 - **Kadran adds missing DNS records at Cloudflare (K-198).** After `kadran cloudflare connect`, give an app a name in one of your Cloudflare
   domains and Kadran adds the record itself, `www` included. It never changes or deletes a record that is already there. The token stays on your
   computer (encrypted for your Windows account on Windows) and no server gets it. The Integrations page has a Cloudflare card.
@@ -38,6 +41,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Changed
 
+- **Changing a store app's domain also changes the address in the app's own settings (K-199).** Before, only the traffic moved, and apps such as
+  n8n kept building links with the old name. Deploy once after the change.
 - **A calmer look (K-191).** Page text is drawn as smoothly as the sidebar's, icons are thin lines, buttons are flat, and states are a dot and a
   word instead of a coloured box. Cards are one surface.
 - **Every app shows its own icon (K-191).** Kadran reads it from the app's site over HTTPS; a site without one shows the first letter of the app.

@@ -9,8 +9,10 @@ import (
 	"sort"
 	"time"
 
-	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"google.golang.org/protobuf/proto"
+
+	"github.com/erkanrzgc/kadran/internal/catalog/address"
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
 // appUpdateFlags, `app update`'in kabul ettiği seçeneklerin değerleridir.
@@ -118,6 +120,11 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	// Yalnızca yeni bir alan adı verildiğinde; `-domain=""` vekilden
 	// çıkarır, denetlenecek ad yok (K-128).
 	if req.Domain != nil {
+		domain, err := c.readyDomain(ctx, req.GetDomain(), req.GetAppId(), fs.Arg(1))
+		if err != nil {
+			return c.fail(err)
+		}
+		req.Domain = &domain
 		if err := c.checkDomain(ctx, req.GetDomain(), fs.Arg(1), *o.skipDNS); err != nil {
 			return c.fail(err)
 		}
@@ -141,6 +148,11 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		if req.Domain == nil && spec.GetDomain() == "" {
 			return c.failUpdate(errors.New(gateNeedsDomain))
 		}
+	}
+
+	moved, err := address.Move(ctx, conn.RPC(), req)
+	if err != nil {
+		return c.failUpdate(err)
 	}
 
 	resp, err := conn.RPC().UpdateApp(ctx, req)
@@ -252,6 +264,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	// çalışmayınca hatayı veritabanı tarafında araması.
 	if d := resp.GetEnvDetail(); d != "" {
 		fmt.Fprintf(c.stdout, "\n%s\n", d)
+	}
+	if moved {
+		fmt.Fprintf(c.stdout, "\nThe variables that hold the app's own address were set to the new one. Finish the move with: kadran deploy %s\n", s.GetAppId())
 	}
 	// Hacim uyarisi da SUSULAMAZ ve AYRI: env ile hacim ayni anda
 	// degismis olabilir ve ikisi farkli sey soylemek zorunda.

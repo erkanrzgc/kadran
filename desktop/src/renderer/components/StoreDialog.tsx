@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { bridge, type Profile } from "../bridge.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { APP_NAME, domainOf, fitOf, installLine, sizeText, type CatalogApp } from "../lib/catalog.ts";
+import { APP_NAME, AUTO_DOMAIN, domainOf, fitOf, installLine, sizeText, type CatalogApp } from "../lib/catalog.ts";
 import { errorText } from "../lib/errors.ts";
 import type { FleetCard } from "../lib/fleet.ts";
 import { humanBytes } from "../lib/format.ts";
@@ -28,6 +28,7 @@ export function StoreDialog({ app, profiles, cards, prepare, onServers, onClose 
   const first = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState(() => (cards.find((card) => fitOf(app, card) === "fits") ?? cards[0])?.profile.target ?? profiles[0]?.target ?? "");
   const [address, setAddress] = useState("");
+  const [free, setFree] = useState(false);
   const [name, setName] = useState(app.id);
   const [tried, setTried] = useState(false);
   useEffect(() => {
@@ -44,7 +45,7 @@ export function StoreDialog({ app, profiles, cards, prepare, onServers, onClose 
   const card = cards.find((c) => c.profile.target === target);
   const host = card?.status?.host;
   const fit = fitOf(app, card);
-  const domain = domainOf(address);
+  const domain = free ? AUTO_DOMAIN : domainOf(address);
   const taken = card?.apps?.apps.some((row) => row.spec.app_id === name) ?? false;
   const nameError = !APP_NAME.test(name) ? "store.name_invalid" : taken ? "store.name_taken" : null;
   const submit = () => {
@@ -82,9 +83,10 @@ export function StoreDialog({ app, profiles, cards, prepare, onServers, onClose 
             {t(`store.fit.${fit}`, { memory: humanBytes(host?.memory_available_bytes ?? 0), disk: humanBytes(host?.disk_available_bytes ?? 0), need: sizeText(fit === "disk" ? app.disk_mb : app.memory_mb) })}
           </p>
           <label className="form-field">{t("store.address")}
-            <input ref={first} className="field mono" value={address} placeholder={`${app.id}.example.com`} autoComplete="off" spellCheck={false} aria-invalid={tried && !domain} onChange={(e) => setAddress(e.target.value)} data-testid="store-address" />
-            <span className="meta">{t(tried && !domain ? "store.address_invalid" : "store.address_hint")}</span>
+            <input ref={first} className="field mono" value={free ? "" : address} disabled={free} placeholder={free ? t("store.free_name") : `${app.id}.example.com`} autoComplete="off" spellCheck={false} aria-invalid={tried && !domain} onChange={(e) => setAddress(e.target.value)} data-testid="store-address" />
+            <span className="meta">{t(free ? "store.free_hint" : tried && !domain ? "store.address_invalid" : "store.address_hint")}</span>
           </label>
+          <label className="store-free"><input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} data-testid="store-free" />{t("store.free")}</label>
           <label className="form-field">{t("store.name")}
             <input className="field mono" value={name} autoComplete="off" spellCheck={false} aria-invalid={nameError !== null} onChange={(e) => setName(e.target.value)} data-testid="store-name" />
             {nameError ? <span className="meta">{t(nameError)}</span> : null}

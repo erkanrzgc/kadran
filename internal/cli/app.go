@@ -116,6 +116,10 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
 
+	if spec.Domain, err = c.readyDomain(ctx, spec.Domain, fs.Arg(0), fs.Arg(1)); err != nil {
+		return c.fail(err)
+	}
+	*o.domain = spec.Domain
 	// Bağlanmadan ÖNCE: yanlış DNS'le kaydedilen alan adı sertifika
 	// alamıyordu ve bunu söyleyen bir şey yoktu (K-128).
 	if err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {
@@ -198,7 +202,7 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	repo := fs.String("repo", "", "source repository: host/owner/name (e.g. github.com/user/blog)")
 	branch := fs.String("branch", "main", "default branch")
 	dockerfile := fs.String("dockerfile", "", "Dockerfile path relative to the repository root")
-	domain := fs.String("domain", "", "domain to serve the app on; if empty the app is reachable only from the internal network")
+	domain := fs.String("domain", "", "domain to serve the app on, or \"auto\" for a free test address; if empty the app is reachable only from the internal network")
 	skipDNS := fs.Bool(skipDNSCheckFlag, false, "continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)")
 	noWWW := fs.Bool("no-www", false, "do not also serve and redirect the www partner of the domain")
 	protect := fs.Bool("protect", false, "ask visitors for a password that Kadran generates")

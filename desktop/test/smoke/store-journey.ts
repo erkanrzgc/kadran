@@ -40,6 +40,13 @@ export async function storeJourney(win: Page, theme: string, serverName: string)
   await fill(win, id("store-name"), "status");
   await click(win, id("store-install"));
   await prepared(win, "app install -domain status.example.com -name status uptime-kuma", serverName);
+  await click(win, `[data-app="uptime-kuma"]`);
+  await click(win, id("store-free"));
+  expect(await evaluate<boolean>(win, `${q(id("store-address"))}.disabled`), "the address can be typed next to a free one");
+  await noHorizontalOverflow(win, `store free address ${theme}`);
+  await screenshot(win, `store-free-${theme}`);
+  await click(win, id("store-install"));
+  await prepared(win, "app install -domain auto uptime-kuma", serverName);
   await click(win, id("store-back"));
   await waitFor(win, q(id("screen-fleet-apps")), "Applications page");
 }

@@ -97,3 +97,17 @@ func (a App) Settings(domain string, overrides map[string]string) Settings {
 	}
 	return s
 }
+
+// AddressEnv, uygulamanın kendi adresini taşıyan değişkenleri verilen alan
+// adıyla döner. Hiçbir tarif adresi parolayla aynı değişkende ya da bir
+// parçada taşımaz (TestAddressStandsAlone).
+func (a App) AddressEnv(domain string) map[string]string {
+	fill := strings.NewReplacer("{{url}}", "https://"+domain, "{{host}}", domain)
+	out := map[string]string{}
+	for key, value := range a.Env {
+		if filled := fill.Replace(value); filled != value {
+			out[key] = filled
+		}
+	}
+	return out
+}

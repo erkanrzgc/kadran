@@ -30,9 +30,11 @@ RDAP=internal/domaincheck/rdap.go
 GUIDE=internal/cli/domainguide.go
 CFCLI=internal/cli/cloudflare.go
 CFAPI=internal/cloudflare/cloudflare.go
-PKGS=(./internal/domaincheck/ ./internal/cli/ ./internal/cloudflare/)
-TESTS='Cloudflare|TestRedirectIsRefused|TestRecordsKeeps|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
-FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE" "$CFCLI" "$CFAPI")
+AUTO=internal/cli/autodomain.go
+MOVE=internal/catalog/address/address.go
+PKGS=(./internal/domaincheck/ ./internal/cli/ ./internal/cloudflare/ ./internal/catalog/address/)
+TESTS='Cloudflare|AutoDomain|TestMove|StoreAppsOwnAddress|TestRedirectIsRefused|TestRecordsKeeps|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
+FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE" "$CFCLI" "$CFAPI" "$AUTO" "$MOVE")
 
 # ⚠ Yedek adı TAM YOLDAN türetiliyor: internal/domaincheck/domaincheck.go
 # ile internal/cli/domaincheck.go'nun dosya adı aynı. Betiğin ilk sürümü
@@ -304,6 +306,17 @@ mutate_in "$CFAPI" "yönlendirme izleniyor" \
 
 mutate_in "$CFAPI" "başka adın kaydı bu adınki sayılıyor" \
     "s=s.replace('if strings.EqualFold(r.Name, name) {','if r.Name != \"\" {',1)"
+
+echo "== Hazır adres (K-199) =="
+
+mutate_in "$AUTO" "sunucuyu göstermeyen hazır ad seçiliyor" \
+    "s=s.replace('v == domaincheck.OK || v == domaincheck.Warn','v == domaincheck.OK || v != domaincheck.OK',1)"
+
+mutate_in "$MOVE" "uygulamanın kendi adresi eski adda kalıyor" \
+    "s=s.replace('req.Env[key], moved = value, true','moved = value != \"\"',1)"
+
+mutate_in "$MOVE" "kullanıcının verdiği değer eziliyor" \
+    "s=s.replace('; given || slices','; given && slices',1)"
 
 restore
 # Geri yükleme kanıtlanıyor: her dosya kendi yedeğiyle bayt bayt aynı ve

@@ -13952,8 +13952,13 @@ düğmeleri çalışmazdı (root denetimi anahtarı göndermeden durduruyordu). 
 yazılmıyor. Kanalsız "güncel" kayıt "bağlı değil" yerine "bilinmiyor" oldu; saçma bir teslim zamanı sayfayı düşüremiyor; elle yazılan
 `github disconnect` kartı yeniler.
 
-**Ölçülmeyenler** arasında gerçek bir uygulama parolasıyla teslim (kullanıcının hesabı gerekiyor) ve GCP ile Hetzner'de
-yeni göndericinin çalışması var.
+**Canlı (2026-12-29, v0.29.0):** Hetzner 37 sn, GCP 65 sn, ikisi de 28 ✓. Caddy yeniden başlamadı; her yükseltmede iki yerden
+yoklanan sitelerde toplam 599 istekte 0 hata. Hetzner'de `notify.conf`un özeti ve etkin zamanlayıcı değişmedi, yeni gönderici ilk
+koşusunda durum dosyasını yazdı ve `kadran status` "Telegram working" dedi. GCP'de zamanlayıcı kapalı kaldı; `kadran notify test telegram
+-s gcp` "not connected" dedi.
+
+**Ölçülmedi:** gerçek bir uygulama parolasıyla Gmail teslimi (kullanıcının hesabı gerekiyor) ve yükseltmeden sonra telefona düşen bir
+Telegram mesajı: kaydedilen koşularda gönderilecek alarm yoktu.
 
 **Testler:** `scripts/check-notify-channels.sh` (sahte curl ve journal, gerçek kod), `scripts/mutate-notifychannels.sh`,
 `internal/notifystatus`, `GetSystemInfo` ve CLI durum testleri; masaüstünde `test/integrations.test.ts` ve pencere yolculuğu

@@ -215,6 +215,10 @@ func TestRedactUnbanMisspelled(t *testing.T) {
 		"security unban -sudo -foo 192.0.2.7 root@server",
 		"security unban nonsense 192.0.2.7",
 		"security unban -sudo=192.0.2.7",
+		"security unban -sudo=192.0.2.7@host",
+		"security unban 192.0.2.7@host",
+		"kadran kadran security unban 192.0.2.7",
+		`security unban "root@host 192.0.2.7"`,
 		"kadran security unban -- 192.0.2.7 192.0.2.7",
 	} {
 		words, err := ParseLine(line)
@@ -222,6 +226,19 @@ func TestRedactUnbanMisspelled(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got := Redact(words); strings.Contains(got, "192.0.2.7") {
+			t.Errorf("Redact(%q) = %q", line, got)
+		}
+	}
+}
+
+// Çalıştırma yolu iki öneki atar; arıtma da ikisini tanır.
+func TestRedactDoublePrefix(t *testing.T) {
+	for _, line := range []string{"kadran kadran login 123456", "kadran kadran app delete web -code 123456"} {
+		words, err := ParseLine(line)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := Redact(words); strings.Contains(got, "123456") {
 			t.Errorf("Redact(%q) = %q", line, got)
 		}
 	}

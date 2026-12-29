@@ -14062,7 +14062,12 @@ sayımdan düşürebiliyordu; kısa günlük "0 giriş", eski paket listesi "gü
 
 **Ölçülen (deneme makinesi, Ubuntu 24.04, systemd 255):** okuyucu tam kum havuzunda 0,8–2,5 sn, `systemd-analyze security` puanı 1.1;
 fail2ban'ın çalışan, bozuk ve durmuş hâlini doğru ayırdı. Dört komut gerçek fail2ban ve nftables ile koştu. `updates -install` bekleyen 21 paketi
-11 saniyede kurdu, sonra listede 0 kaldı ve çalışan konteyner ayakta kaldı. SSH istemcisi öldürülünce `systemd-run --pipe` ile başlayan iş sürdü. 24 saatlik SSH günlüğünü okumak
+11 saniyede kurdu, sonra listede 0 kaldı ve çalışan konteyner ayakta kaldı. SSH istemcisi öldürülünce `systemd-run --pipe` ile başlayan iş sürdü.
+
+**Okuyucunun sınırları.** Bir sshd süreç numarası on dakika susup yeniden görünürse yeni bağlantı sayılır; daha kısa sürede yeniden dağıtılan numara iki
+bağlantıyı birleştirebilir. Günlüğün en eski kaydı 24 saati kapsıyorsa sayı verilir; aradan silinmiş kayıt fark edilmez. nft yoksa ve bu fail2ban süreci henüz
+yasak denemediyse durum "bilinmiyor"dur. Kısıtlı birimdeki okuma, aynı makinedeki root koşusuyla karşılaştırıldı: SSH sayısı, süren yasak ve sıkıştırılmış eski
+günlükteki yasak aynı çıktı (pencere 1 saate indirilerek; makinenin günlüğü 24 saatten gençti). 24 saatlik SSH günlüğünü okumak
 Hetzner'de 0,4, GCP'de (e2-micro) 5,8 saniye sürdü; zamanlayıcı bu yüzden 5 değil 15 dakika.
 
 **Debian 13 süzgeci (konteyner, fail2ban 1.1.0-8):** `sshd-session` satırları tanınıyor. Varsayılan kip "Invalid user" ve "Failed password"

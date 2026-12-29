@@ -160,6 +160,15 @@ bekle 'fail2ban=unknown banned=-'
 echo "2023-11-15 21:00:00,100 fail2ban.filter [2]: INFO [sshd] Found 192.0.2.4 - 2023-11-15 21:00:00" > "$FAIL2BAN_LOG"
 kos
 bekle 'fail2ban=unknown banned=- bans=-' # hiç yasak denenmedi ve nft yok: engellediği kanıtsız
+cp "$FAIL2BAN_LOG" "$K/onceki"
+cat > "$FAIL2BAN_LOG" <<'EOF'
+2023-11-15 20:00:00,100 fail2ban.actions [2]: NOTICE [sshd] Ban 192.0.2.4
+2023-11-15 20:10:00,100 fail2ban.server [3]: INFO Starting Fail2ban v1.0
+2023-11-15 20:10:01,100 fail2ban.jail [3]: INFO Jail 'sshd' started
+EOF
+kos
+bekle 'fail2ban=unknown banned=- bans=-' # önceki sürecin yasağı yenisini kanıtlamaz
+cp "$K/onceki" "$FAIL2BAN_LOG"
 touch "$NFT_BIN"; chmod +x "$NFT_BIN"
 kos
 bekle 'fail2ban=running banned=0 bans=-'

@@ -16,6 +16,10 @@ A Security page: who is trying to get in, whether they are blocked, and which up
   test address really showed up in the firewall.
 - `kadran status` shows the same security numbers.
 
+### Fixed
+
+- A code typed after a doubled `kadran kadran` prefix is hidden in the console history too.
+
 ## v0.29.0 — 2026-12-29
 
 Alerts by Gmail as well as Telegram, a page to connect them, and a Help page. Upgrade the servers to use the alert channels.

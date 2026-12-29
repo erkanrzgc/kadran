@@ -66,7 +66,7 @@ yasaklar() {
     # eski olup hâlâ süren bir yasak o zaman sayılamaz.
     gunlukler | sinirli awk -v bas="$1" -v son="$2" '
         /^[0-9][0-9][0-9][0-9]-/ && substr($0,1,19)<=bas { tam=1 }
-        /Starting Fail2ban/ { etkin=0; bozuk=0; delete adres }
+        /Starting Fail2ban/ { etkin=0; bozuk=0; denendi=0; delete adres }
         /Jail \047sshd\047 started/ { etkin=1; delete adres }
         /Jail \047sshd\047 stopped/ { etkin=0; delete adres }
         # Son deneme belirler: hata satırı kendi "Ban" satırından sonra gelir.

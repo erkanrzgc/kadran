@@ -32,5 +32,6 @@
   {"line": "db delete web \"123 456\"", "want": "db delete web ***"},
   {"line": "db 'delete' web 123456", "want": "db delete web ***"},
   {"line": "app auto-deploy on web abcdefghij", "want": "app auto-deploy on web ***"},
-  {"line": "github connect -code=123456", "want": "github connect -code=***"}
+  {"line": "github connect -code=123456", "want": "github connect -code=***"},
+  { "line": "kadran kadran login 123456", "want": "kadran kadran login ***" }
 ]

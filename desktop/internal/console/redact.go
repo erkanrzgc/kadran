@@ -39,10 +39,7 @@ func Redact(args []string) string {
 // doğrulanmadan önce düşer. `security unban`dan sonra yalnız -sudo ile
 // kullanıcı@sunucu görünür kalır; yanlış yazılmış satırda da öyle.
 func maskUnbanAddress(args []string, at []int, out []string) {
-	i := 0
-	if len(args) > 0 && args[0] == "kadran" {
-		i++
-	}
+	i := commandStart(args)
 	if i+1 >= len(args) || args[i] != "security" || args[i+1] != "unban" {
 		return
 	}
@@ -53,11 +50,25 @@ func maskUnbanAddress(args []string, at []int, out []string) {
 		switch {
 		case flags && args[i] == "--":
 			flags = false
-		case flags && isSudo, strings.Contains(args[i], "@"):
+		case flags && isSudo, sshTarget.MatchString(args[i]):
 		default:
 			out[at[i]] = redacted
 		}
 	}
+}
+
+// sshTarget: adı harfle başlayan kullanıcı@sunucu. Adres ya da bayrakla
+// başlayan bir sözcük, içinde @ geçse de hedef sayılmaz.
+var sshTarget = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9._-]*@[^@=\s]+$`)
+
+// commandStart, baştaki "kadran" sözcüklerini atlar. Çalıştırma yolu ikisine
+// kadar atar (gate.go ve Normalize); arıtma daha azını tanırsa sır açık kalır.
+func commandStart(args []string) int {
+	i := 0
+	for i < len(args) && args[i] == "kadran" {
+		i++
+	}
+	return i
 }
 
 // maskWords, sır taşıyan sözcükleri gizlenmiş yeni bir dilim döner.
@@ -180,10 +191,7 @@ func maskTypedCodes(args []string, start int) []string {
 // düşerdi. Komuttan sonraki tireli olmayan her sözcük *** olur, tireli
 // "ad=değer" değeri *** olur. Çalışan komut değişmez; yalnız gösterim.
 func maskSecretPositionals(args []string) []string {
-	start := 0
-	if len(args) > 0 && args[0] == "kadran" {
-		start = 1
-	}
+	start := commandStart(args)
 	if start >= len(args) {
 		return args
 	}

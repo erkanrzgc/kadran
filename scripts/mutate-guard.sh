@@ -94,5 +94,6 @@ mutate "$betik" 'for i in 9 8 7 6 5 4 3 2 1' 'for i in 1' 'eski günlükler okun
 mutate "$betik" 'now - lists <= 3*86400' '1' 'eski listeyle "bekleyen yok" deniyor'
 mutate "$betik" ' && ! -x $NFT_BIN' ' && -z $NFT_BIN' 'nft yokken denenmemiş fail2ban engelliyor görünüyor'
 mutate "$betik" 'if ($1-gorulen[$3] > 600) nesil[$3]++' '' 'yeniden dağıtılan süreç numarası eski denemeyi siliyor'
+mutate "$betik" 'bozuk=0; denendi=0;' 'bozuk=0;' 'önceki sürecin yasağı yenisini kanıtlıyor'
 mutate "$kur" 'for z in kadran-guard.service kadran-guard.timer' 'for z in kadran-guard.timer' 'maskeli servis yeniden kuruluyor'
 mutate "$kur" '[ "$ilk" -eq 1 ] || return 0' ':' 'kapatılmış okuyucu yükseltmede açılıyor'

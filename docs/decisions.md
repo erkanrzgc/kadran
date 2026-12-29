@@ -14075,7 +14075,14 @@ satırlarını sayıyor, "Connection closed by authenticating/invalid user" sat�
 değiştirilmedi: aggressive, girişten önce kapanan her bağlantıyı da sayar ve kullanıcının kendi adresini engelleyebilir. Bu yüzden
 reddedilen giriş sayısı yüksekken engel sayısı düşük kalabilir.
 
-**Ölçülmeyen:** `kadran security fail2ban`ın systemd'li gerçek bir Debian 13'te koşması ve okuyucunun e2-micro'daki bellek yükü.
+**Canlı (2026-12-29, v0.30.0):** Hetzner 43 sn, GCP 45 sn, ikisi de 28 ✓; her yükseltmede iki yerden yoklanan sitelerde toplam 597 istekte
+0 hata. Okuyucu ilk koşusunda iki sunucuda da kaydı yazdı. Hetzner: 24 saatte 1729 reddedilen giriş, fail2ban çalışıyor, 1 adres engelli
+(`fail2ban-client status sshd` de 1 dedi), 19 yasak, 76 güncelleme (4'ü güvenlik), yeniden başlatma bekliyor. GCP: 1133 reddedilen giriş,
+fail2ban kurulu değil, 5 güncelleme.
+Bir koşunun işlemci süresi Hetzner'de 10,6–13,5, GCP'de 5,4–6,2 saniye; Hetzner'de `apt-get -s upgrade` tek başına 3,7 saniye. GCP'de
+bellek tepesi ilk koşuda 301 MB, ikincide 137 MB (sayfa önbelleği dahil). 15 dakikada bir için pahalı; hafifletilecek.
+
+**Ölçülmeyen:** `kadran security fail2ban`ın systemd'li gerçek bir Debian 13'te koşması.
 
 **Testler:** `scripts/check-guard-status.sh` (sahte journal ve araçlar, gerçek kod), `internal/guardstatus`, `internal/bootstrap` (`TestSecurity…`),
 masaüstünde `test/security.test.ts` ve pencere yolculuğu (`test/smoke/security-journey.ts`: her düğme, eksik ölçüm, komut sonrası yenileme).

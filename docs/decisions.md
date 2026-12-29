@@ -14481,8 +14481,15 @@ Ayrıcalıklı kod 2997 satır kaldı.
 
 **Ölçülen (WSL, Docker 29.1.3):** GitHub bağlı değilken `-previews` hiçbir şey açmadan `kadran github status`'a yönlendirdi; imajdan kurulan
 uygulamada, joker DNS kaydı ya da genel IPv4 yokken reddedildi; `-previews off` kapalıyken de hatasız geçti. Dal sorgusu gerçek GitHub'da altı dalı
-kimlikleri ve tarihleriyle döndürdü. **Ölçülmeyen:** GitHub'a bağlı gerçek sunucuda bir dalın önizlemeye dönüşüp dal silinince kalkması; bu yol
-yalnız sahte GitHub ve sahte yürütücüyle sınandı.
+kimlikleri ve tarihleriyle döndürdü.
+
+**Ölçülen (aynı makine, GitHub'a bağlı, özel depo, parolalı uygulama):** açılan dalın konteyneri 12 sn sonra çalışıyordu; ikinci commit 29 sn'de yayına
+çıktı (yoklama yaklaşık dakikada bir, süre ona göre değişir). Önizlemenin ortamında yalnız `-preview-env` ile verilen değer vardı, asıl uygulamanın değeri
+yoktu. Parolasız istek 401 aldı; asıl uygulamanın parolası yenilenince eski parola önizlemede de hemen geçersiz oldu.
+Dal silinince önizlemenin kaydı ve konteynerleri 10 sn'de kalktı. **İmajları ve ağı sunucuda kaldı**: silinen her uygulamada olduğu gibi (K-089),
+çünkü imaj silmek yeni ayrıcalıklı çağrı ister. Ağ aynı yere gelen sonraki önizlemede yeniden kullanılır; imajlar disk doldukça elle temizlenir.
+
+**Ölçülmeyen:** joker alan adına gerçek Let's Encrypt sertifikası (denemede sertifika elle kondu).
 
 ## K-203 — Uygulama dosyalarına bakma (2026-12-29)
 

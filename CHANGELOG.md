@@ -40,7 +40,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   their own address and keeps them up to date; deleting a branch deletes its preview, and `-previews off` removes them all. Set a wildcard
   domain with `-preview-domain`, or get a free test address. Previews start empty: they never receive the app's environment, disks, databases or
   build arguments. Give them test values with `-preview-env`. A password-protected app has protected previews. Branches of forks are not built.
-  The app's page in the desktop app turns previews on, lists them and opens each one.
+  The app's page in the desktop app turns previews on, lists them and opens each one. As with deleted apps, the images a removed preview was
+  built into stay on the server's disk.
 - **Look inside an app's files (K-203).** `kadran app files <app> /data` lists a folder of the live release, and `-get /data/config.yml`
   downloads a file of up to 5 MB. It is read-only and recorded in the audit log. The app's page lists its disks and opens each one in the console.
 - **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,

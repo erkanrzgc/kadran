@@ -111,7 +111,7 @@ echo "== Arıtma =="
 mutate desk desktop/internal/console/redact.go "-env=KEY=değer biçimi arıtılmıyor" \
     "s=s.replace('case joined && isMaskedFlag(name):','case joined && isMaskedFlag(name) && false:',1)"
 mutate desk desktop/internal/console/redact.go "Redact -build-arg değerini arıtmıyor" \
-    "s=s.replace('\"env\", \"build-arg\", \"pre-deploy\"','\"env\", \"pre-deploy\"',1)"
+    "s=s.replace('\"build-arg\", ','',1)"
 
 mutate desk desktop/internal/console/redact.go "geçmişteki *** dağıtım komutu olarak kaydediliyor" \
     "s=s.replace(', \"pre-deploy\", \"post-deploy\"}\n\n// wholeFlags',', \"pre-deploy\"}\n\n// wholeFlags',1)"

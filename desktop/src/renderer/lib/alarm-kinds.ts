@@ -10,7 +10,7 @@ interface Kind {
 /** Sunucunun izlediği koşullar (internal/alarm). `login_recovery` bir arıza değil, tek seferlik kayıttır. */
 export const WATCHED = {
   apps: [{ id: "heal_exhausted" }, { id: "app_crashing", since: 31 }, { id: "part_down", since: 31 }, { id: "auto_deploy_failed" }],
-  data: [{ id: "database_down" }, { id: "redis_down" }, { id: "backup_failed" }, { id: "database_backup" }, { id: "redis_backup" }],
+  data: [{ id: "database_down" }, { id: "redis_down" }, { id: "backup_failed" }, { id: "database_backup" }, { id: "redis_backup" }, { id: "app_backup", since: 31 }],
   server: [{ id: "proxy_unreconciled" }, { id: "disk_low" }, { id: "login_lockout" }],
 } as const satisfies Record<string, readonly Kind[]>;
 

@@ -6,10 +6,8 @@ cd "$(dirname "$0")/.."
 
 testler='Service|SavedPart|Move|Migration0020'
 
-# deneme <paket> — kapı ayrı bir Go modülünde durur.
-deneme() {
-    if [[ "$1" == ./build/caddy/* ]]; then (cd build/caddy && go test -count=1 "${@:2}" "./${1#./build/caddy/}"); else go test -count=1 "${@:2}" "$1"; fi
-}
+# deneme <paket> [go test seçeneği]…
+deneme() { go test -count=1 "${@:2}" "$1"; }
 
 for p in ./internal/catalog/ ./internal/catalog/address/ ./internal/deploy/ ./internal/health/ ./internal/api/ ./internal/cli/ ./internal/store/; do
     if ! deneme "$p" -run "$testler"; then

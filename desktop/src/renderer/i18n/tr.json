@@ -663,6 +663,7 @@
   "alarm.kind.backup_failed": "Kadran'ın kendi yedeği alınamadı",
   "alarm.kind.database_backup": "Postgres yedeği gecikti ya da alınamadı",
   "alarm.kind.redis_backup": "Redis yedeği gecikti ya da alınamadı",
+  "alarm.kind.app_backup": "Uygulama yedeği gecikti ya da alınamadı",
   "alarm.kind.proxy_unreconciled": "Siteler doğru yönlendirilmiyor",
   "alarm.kind.disk_low": "Disk dolmak üzere",
   "alarm.kind.login_lockout": "Giriş yanlış kodlardan sonra kilitlendi",

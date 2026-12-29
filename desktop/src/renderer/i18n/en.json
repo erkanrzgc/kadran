@@ -663,6 +663,7 @@
   "alarm.kind.backup_failed": "Kadran's own backup failed",
   "alarm.kind.database_backup": "Postgres backup is late or failed",
   "alarm.kind.redis_backup": "Redis backup is late or failed",
+  "alarm.kind.app_backup": "App backup is late or failed",
   "alarm.kind.proxy_unreconciled": "Sites are not routed correctly",
   "alarm.kind.disk_low": "Disk is almost full",
   "alarm.kind.login_lockout": "Sign-in locked after wrong codes",

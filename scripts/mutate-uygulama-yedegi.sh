@@ -6,10 +6,8 @@ cd "$(dirname "$0")/.."
 
 testler='Backup|AlwaysRestart|UnhealthyRestore|Capacity|DailyState|Owners|RoundTripAndUndo|RejectEscapes|OnlyPublishComplete|UpgradeRecovers|DailyAlarm|RestoreNeeds|UpgradeUses'
 
-# deneme <paket> — kapı ayrı bir Go modülünde durur.
-deneme() {
-    if [[ "$1" == ./build/caddy/* ]]; then (cd build/caddy && go test -count=1 "${@:2}" "./${1#./build/caddy/}"); else go test -count=1 "${@:2}" "$1"; fi
-}
+# deneme <paket> [go test seçeneği]…
+deneme() { go test -count=1 "${@:2}" "$1"; }
 
 for p in ./internal/appbackup/ ./internal/appbackup/job/ ./internal/store/ ./internal/api/ ./internal/cli/; do
     if ! deneme "$p" -run "$testler"; then

@@ -20,7 +20,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   cannot share their disk.
 - **Ready-made services (K-196).** Run `kadran service list` to browse 37 services. `kadran service add blog mysql` adds a private MySQL
   server and sets the connection variables for your app. Deploying a new app version keeps the service running.
-  `kadran service remove blog mysql` keeps the data on disk. Use `-reuse-data` with the original credentials to reconnect it.
+  The desktop app adds them from the Databases page. `kadran service remove blog mysql` keeps the data on disk. Use `-reuse-data` with the original credentials to reconnect it.
 - **Ask an AI assistant about your server (K-195).** `kadran mcp` lets Claude Code, Codex and other MCP clients read status, apps, logs, alarms
   and traffic. It is read-only and leaves out environment values and the visitor list. **Logs can contain secrets and addresses.**
   Kadran passes log text to the assistant without masking them.
@@ -28,6 +28,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   and any managed Postgres or Redis data. Use `app backups` to list copies and `app restore <app> <backup>` to recover one.
   `app update -daily-backup <app>` schedules the downtime between 03:00 and 05:00 UTC. `app upgrade <app>` backs up a store app before
   deploying the bundled recipe and attempts to recover the previous version and data if deployment fails.
+  In the desktop app, the Backups page shows every app's backups with buttons to back up, restore and turn the nightly backup on, and the
+  page of a store app says when an update is available.
 - **Commands before and after a deploy (K-201).** `kadran app update -pre-deploy 'npm run migrate' <app>` runs a command with the new image before
   it takes over; if it fails, the old release keeps serving. `-post-deploy` runs one once the new release is live. They use the app's own
   environment, user and network, but not its disks. The app's page in the desktop app shows and changes them.

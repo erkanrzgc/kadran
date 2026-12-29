@@ -1,4 +1,6 @@
 import type { FleetCard } from "./fleet.ts";
+import { fromStore } from "./applications.ts";
+import type { AppSpec } from "./types.ts";
 
 /** İlk girişin türü (internal/catalog). */
 export type CatalogLogin = "signup" | "secret" | "default" | "logs" | "none" | "public";
@@ -9,6 +11,8 @@ export interface CatalogApp {
   about: { en: string; tr: string };
   category: string;
   version: string;
+  /** Bu sürümdeki tarifin commit'i. */
+  commit: string;
   memory_mb: number;
   download_mb: number;
   /** Kurulum için aranan boş disk. */
@@ -28,6 +32,12 @@ export const CATEGORIES = ["ai", "analytics", "automation", "business", "cms", "
 
 const fold = (text: string) => text.toLocaleLowerCase("en").normalize("NFKD").replace(/[̀-ͯ]/g, "").replaceAll("ı", "i");
 
+/** Aramadaki her sözcük metinlerden birinde geçiyor mu? Büyük/küçük harf ve aksan ayrılmaz. */
+export function searchText(texts: readonly string[], search: string): boolean {
+  const all = fold(texts.join(" "));
+  return fold(search).split(/\s+/).every((word) => all.includes(word));
+}
+
 /** Adı aramayla başlayan önce, adı içeren sonra, yalnız açıklaması uyan en son. */
 export function searchCatalog(apps: readonly CatalogApp[], text: string, category: string): CatalogApp[] {
   const words = fold(text).split(/\s+/).filter(Boolean);
@@ -41,10 +51,7 @@ export function searchCatalog(apps: readonly CatalogApp[], text: string, categor
   };
   return apps
     .filter((app) => !category || app.category === category)
-    .filter((app) => {
-      const all = fold([app.id, app.name, app.about.en, app.about.tr, app.category].join(" "));
-      return words.every((word) => all.includes(word));
-    })
+    .filter((app) => searchText([app.id, app.name, app.about.en, app.about.tr, app.category], text))
     .map((app) => ({ app, rank: rank(app) }))
     .sort((a, b) => a.rank - b.rank || a.app.name.localeCompare(b.app.name, "en"))
     .map(({ app }) => app);
@@ -89,6 +96,13 @@ export const AUTO_DOMAIN = "auto";
 export function domainOf(text: string): string | null {
   const host = text.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/\.$/, "");
   return DOMAIN.test(host) ? host : null;
+}
+
+/** Mağazadan kurulan uygulamanın yayındaki tarifi bu sürümünkinden farklı mı? Yayındaki bilinmiyorsa hayır. */
+export function storeUpdate(apps: readonly CatalogApp[], spec: AppSpec, live: string | undefined): boolean {
+  if (spec.image || spec.git_owner.toLowerCase() !== "erkanrzgc" || !fromStore(spec.git_repo, spec.git_branch) || !live) return false;
+  const recipe = apps.find((app) => `${app.id}/Dockerfile` === spec.dockerfile_path);
+  return !!recipe && recipe.commit !== live;
 }
 
 /** Konsola yazılan komut. Alan adı ve ad yukarıdaki kalıplardan geçmiş olmalı. */

@@ -9,16 +9,18 @@ import (
 // CatalogApp, uygulama mağazasında görünen tarif. Kurulum buradan yapılmaz:
 // arayüz `app install` komutunu konsola yazar.
 type CatalogApp struct {
-	ID         string       `json:"id"`
-	Name       string       `json:"name"`
-	About      catalog.Text `json:"about"`
-	Category   string       `json:"category"`
-	Version    string       `json:"version"`
-	MemoryMB   uint64       `json:"memory_mb"`
-	DownloadMB uint64       `json:"download_mb"`
-	DiskMB     uint64       `json:"disk_mb"`
-	Arch       []string     `json:"arch"`
-	Needs      []string     `json:"needs"`
+	ID       string       `json:"id"`
+	Name     string       `json:"name"`
+	About    catalog.Text `json:"about"`
+	Category string       `json:"category"`
+	Version  string       `json:"version"`
+	// Commit, bu sürümdeki tarif; canlı uygulamanınkiyle karşılaştırılır.
+	Commit     string   `json:"commit"`
+	MemoryMB   uint64   `json:"memory_mb"`
+	DownloadMB uint64   `json:"download_mb"`
+	DiskMB     uint64   `json:"disk_mb"`
+	Arch       []string `json:"arch"`
+	Needs      []string `json:"needs"`
 	// Parts, birlikte kurulan servislerin görünen adları.
 	Parts     []string `json:"parts"`
 	KeepsData bool     `json:"keeps_data"`
@@ -38,11 +40,32 @@ func (b *Bridge) Catalog() []CatalogApp {
 		}
 		out = append(out, CatalogApp{
 			Parts: parts,
-			ID:    a.ID, Name: a.Name, About: a.About, Category: a.Category, Version: a.Pin.Version,
+			ID:    a.ID, Name: a.Name, About: a.About, Category: a.Category, Version: a.Pin.Version, Commit: a.Commit,
 			MemoryMB: a.TotalMemory(), DownloadMB: a.TotalDownload(), DiskMB: a.UnpackedMB(),
 			Arch: append([]string{}, a.Architectures()...), Needs: append([]string{}, a.Needs...),
 			KeepsData: len(a.Volumes) > 0 || len(a.Needs) > 0 || len(a.Parts) > 0, Login: a.Login.Kind, Protected: a.Protected(),
 		})
+	}
+	return out
+}
+
+// ServiceInfo, bir uygulamaya eklenebilen hazır servis (K-196).
+type ServiceInfo struct {
+	Name     string       `json:"name"`
+	Title    string       `json:"title"`
+	About    catalog.Text `json:"about"`
+	MemoryMB uint64       `json:"memory_mb"`
+	// KeepsData: diski vardır, kaldırılınca verisi sunucuda kalır.
+	KeepsData bool `json:"keeps_data"`
+}
+
+// Services, bu sürümün ekleyebildiği servisler; sunucuya sormaz. Ekleme
+// komutunu arayüz konsola yazar.
+func (b *Bridge) Services() []ServiceInfo {
+	services := catalog.Services()
+	out := make([]ServiceInfo, 0, len(services))
+	for _, s := range services {
+		out = append(out, ServiceInfo{Name: s.Name, Title: s.Title, About: s.About, MemoryMB: s.Memory, KeepsData: len(s.Volumes) > 0})
 	}
 	return out
 }

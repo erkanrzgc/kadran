@@ -21,8 +21,8 @@ export async function readApp(target: string, appId: string) {
   return data;
 }
 
-// Geçmiş ve otomatik dağıtım tek AppGet yanıtından gelir.
-export async function readDetail(row: Row): Promise<{ app?: ManagedApp; releases: Release[] }> {
+// Geçmiş ve otomatik dağıtım tek AppGet yanıtından gelir. `live`, yayındaki sürümün tam commit'i.
+export async function readDetail(row: Row): Promise<{ app?: ManagedApp; releases: Release[]; live?: string }> {
   if (row.platform) {
     const deployments = row.platform === "railway" ? await bridge.railwayDeployments(row.service!) : await bridge.vercelDeployments(row.name);
     return { releases: deployments.map((d) => ({ time: new Date(d.createdAt).toISOString(), state: d.state, commit: d.commitMessage })) };
@@ -35,5 +35,6 @@ export async function readDetail(row: Row): Promise<{ app?: ManagedApp; releases
       ...(seconds === undefined ? {} : { took: seconds }),
     };
   });
-  return { app: data.app, releases };
+  const live = data.releases.find((r) => r.release_id === data.active_release_id)?.commit_sha;
+  return { app: data.app, releases, ...(live ? { live } : {}) };
 }

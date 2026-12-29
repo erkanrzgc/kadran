@@ -22,6 +22,9 @@ function database(v: unknown) {
   return object(v) && text(v.state) && ["absent","unsupported","failed","running","stopped","creating","deleting"].includes(v.state)
     && u64(v.memory) && (v.last === undefined || dbBackup(v.last));
 }
+const part = (v: unknown) => object(v) && text(v.name) && validID(v.name) && (v.source == null || object(v.source) && texts(v.source, ["git_owner", "git_repo"]));
+const appBackup = (v: unknown) => dbBackup(v) && object(v) && text(v.kind) && typeof v.postgres === "boolean" && typeof v.redis === "boolean";
+const appBackups = (v: unknown) => object(v) && text(v.id) && validID(v.id) && typeof v.daily === "boolean" && (v.state === "read" || v.state === "failed") && array(v.backups, appBackup);
 function app(v: unknown): boolean {
   if (!object(v) || !object(v.spec) || !uint(v.release_count) || !time(v.created_at) || !time(v.updated_at)) return false;
   const s = v.spec;
@@ -30,6 +33,7 @@ function app(v: unknown): boolean {
     && uint(s.container_port) && uint(s.replicas) && object(s.limits) && u64(s.limits.memory_bytes) && uint(s.limits.cpu_millis) && uint(s.limits.blkio_weight)
     && stringMap(s.env) && stringMap(s.build_args) && array(s.volumes, volume)
     && [s.image, s.image_user].every((x) => x === undefined || text(x))
+    && (s.parts == null || object(s.parts) && array(s.parts.items, part))
     && validAutoDeploy(v.auto_deploy);
 }
 const release = (v: unknown) => object(v) && texts(v, ["release_id", "app_id", "commit_sha", "status", "image_id", "detail"]) && (v.image === undefined || text(v.image)) && time(v.started_at) && time(v.finished_at);
@@ -48,6 +52,7 @@ export function validateManagementResult(method: string, value: unknown): unknow
     switch (method) {
       case "databases.list": valid = array(value.apps, (v) => object(v) && text(v.id) && validID(v.id) && database(v.db) && database(v.redis)); break;
       case "databases.backups": valid = array(value.backups, dbBackup); break;
+      case "apps.backups": valid = typeof value.supported === "boolean" && array(value.apps, appBackups); break;
       case "apps.list": valid = array(value.apps, app); break;
       case "apps.get": valid = app(value.app) && array(value.releases, release) && (value.active_release_id === undefined || text(value.active_release_id)); break;
       case "apps.create": case "apps.update": valid = app(value.app) && ["proxy_detail", "env_detail", "volume_detail"].every((k) => value[k] === undefined || text(value[k])); break;

@@ -35,7 +35,7 @@ const effectAdminKey = "console admin"
 // Ret nedenleri (stderr'e yazılır).
 var (
 	ErrNoServer     = errors.New("select a server with use <name> first (only help, use and server list work without one)")
-	ErrHiddenValues = errors.New("this line has hidden -env or -build-arg values from history; type them again")
+	ErrHiddenValues = errors.New("this line has hidden values from history; type them again")
 	ErrMismatch     = errors.New("confirmation did not match: nothing was run")
 	ErrDeclined     = errors.New("cancelled: nothing was run")
 	ErrCancelled    = errors.New("stopped before running: nothing was run")

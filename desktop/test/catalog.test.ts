@@ -11,7 +11,7 @@ import type { FleetCard } from "../src/renderer/lib/fleet.ts";
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const app = (id: string, name: string, over: Partial<CatalogApp> = {}): CatalogApp => ({
-  id, name, about: { en: `${name} in English`, tr: `${name} Türkçe` }, category: "tools", version: "1", memory_mb: 512, download_mb: 100, disk_mb: 400,
+  id, name, about: { en: `${name} in English`, tr: `${name} Türkçe` }, category: "tools", version: "1", commit: "c".repeat(40), memory_mb: 512, download_mb: 100, disk_mb: 400,
   arch: ["amd64", "x86_64"], needs: [], parts: [], keeps_data: false, login: "signup", ...over,
 });
 const ids = (list: readonly CatalogApp[]) => list.map((a) => a.id);
@@ -66,15 +66,20 @@ test("boyutlar yuvarlak yazılır", () => {
   assert.deepEqual([64, 512, 1024, 1536, 2048].map(sizeText), ["64 MB", "512 MB", "1 GB", "1.5 GB", "2 GB"]);
 });
 
-test("her hazır uygulamanın gerçek logosu, bilinen kategorisi ve kayıtlı kaynağı var", async () => {
-  const recipes = join(desktop, "..", "internal", "catalog", "apps");
-  const names = (await readdir(recipes)).map((f) => f.replace(/\.json$/, "")).filter((name) => !LETTER_ONLY.includes(name)).sort();
+test("her hazır uygulamanın ve servisin gerçek logosu, bilinen kategorisi ve kayıtlı kaynağı var", async () => {
+  const catalog = join(desktop, "..", "internal", "catalog");
+  const recipes = join(catalog, "apps");
+  const namesIn = async (dir: string) => (await readdir(join(catalog, dir))).map((f) => f.replace(/\.json$/, "")).filter((name) => !LETTER_ONLY.includes(name));
+  const listed = await namesIn("apps");
+  const names = [...new Set([...listed, ...await namesIn("services")])].sort();
+  for (const name of listed) {
+    const recipe = JSON.parse(await readFile(join(recipes, `${name}.json`), "utf8")) as { category: string };
+    assert.ok((CATEGORIES as readonly string[]).includes(recipe.category), `${name}: ${recipe.category}`);
+  }
   const logos = join(desktop, "public", "logos", "apps");
   assert.deepEqual((await readdir(logos)).map((f) => f.replace(/\.webp$/, "")).sort(), names);
   const record = JSON.parse(await readFile(join(desktop, "scripts", "app-logos.json"), "utf8")) as Record<string, { source: string; sha256: string }>;
   for (const name of names) {
-    const recipe = JSON.parse(await readFile(join(recipes, `${name}.json`), "utf8")) as { category: string };
-    assert.ok((CATEGORIES as readonly string[]).includes(recipe.category), `${name}: ${recipe.category}`);
     assert.ok(record[name]?.source.startsWith("https://"), `${name}: kaynağı yok`);
     assert.equal(createHash("sha256").update(await readFile(join(logos, `${name}.webp`))).digest("hex"), record[name]!.sha256, name);
   }

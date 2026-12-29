@@ -131,6 +131,7 @@ async function backups(win: Page, theme: string) {
   await waitFor(win, `${q(card)}?.textContent.includes("keeps 7")`, "backups of a server");
   await noHorizontalOverflow(win, `backups ${theme}`);
   await screenshot(win, `backups-${theme}`);
+  await appBackups(win, theme);
   await click(win, id("backups-login-fake@totp"));
   await waitFor(win, `${q(id("console-input"))}?.value === "login"`, "sign in from the backups page");
   await fill(win, id("console-input"), "");
@@ -143,6 +144,28 @@ async function backups(win: Page, theme: string) {
   await waitFor(win, `${q(id("backups-open-fake@test"))}?.disabled === false`, "open the server's backups");
   await click(win, id("backups-open-fake@test"));
   await page(win, "backups");
+}
+
+/** Uygulama yedekleri: düğmeler komutu konsola yazar; eski sunucu ve okunamayan liste ayrı söylenir. */
+async function appBackups(win: Page, theme: string) {
+  const section = q(id("app-backups"));
+  const card = id("appbackup-fake@test-hello");
+  await waitFor(win, `${q(card)}?.textContent.includes("nightly") && ${section}.textContent.includes("Update these servers")`, "application backups");
+  expect(await evaluate<boolean>(win, `${q(id("appbackup-fake@test-draft"))}.textContent.includes("Never backed up") && ${q(id("appbackup-fake@test-paused"))}.textContent.includes("Could not read")`), "an unread list looks like no backup");
+  await evaluate(win, `void ${section}.scrollIntoView()`);
+  await noHorizontalOverflow(win, `application backups ${theme}`);
+  await screenshot(win, `app-backups-${theme}`);
+  await click(win, `${card} ${id("appbackup-now")}`);
+  await prepared(win, "app backup hello", "fake");
+  await click(win, `${card} ${id("appbackup-nightly")}`);
+  await prepared(win, "app update -daily-backup=false hello", "fake");
+  await click(win, `${id("appbackup-fake@test-draft")} ${id("appbackup-nightly")}`);
+  await prepared(win, "app update -daily-backup draft", "fake");
+  await click(win, `${card} ${id("appbackup-list")}`);
+  await click(win, `${card} ${id("appbackup-restore")}`);
+  await prepared(win, "app restore hello 20261226T031500Z", "fake");
+  await fill(win, id("console-input"), "");
+  await click(win, id("console-close"));
 }
 
 /** Overview, Deployments, Domains, Backups: her düğme beklenen işi yapıyor mu? Geniş pencerede başlar ve biter. */

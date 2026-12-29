@@ -384,7 +384,7 @@ export function App() {
               ) : view === "domains" ? (
                 <DomainsScreen onApp={openApp} />
               ) : view === "backups" ? (
-                <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} />
+                <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} prepare={prepare} />
               ) : view === "help" ? (
                 <HelpScreen />
               ) : view === "integrations" ? (

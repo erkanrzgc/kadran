@@ -9,6 +9,7 @@ import { BrandTile, SourceTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { OperationDialog } from "../components/OperationDialog.tsx";
 import { ReleaseState } from "../components/ReleaseState.tsx";
+import { StoreUpdate } from "../components/StoreUpdate.tsx";
 import { readDetail } from "../hooks/appHistory.ts";
 import { operations } from "../hooks/useApplications.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
@@ -179,6 +180,7 @@ export function ApplicationDetail(props: Props) {
     <div className="mono sites-address">{row.domain || t(row.state === "failed" ? "sites.failed" : "sites.noDomain")}</div>
     <Actions {...props} />
     <Versions row={row} now={now} />
+    {fresh && data?.app && <StoreUpdate spec={data.app.spec} live={data.live} prepare={line => props.prepare(row.label, line)} />}
     {fresh && row.profile && data?.app && !data.app.spec.image && <AutoDeployPanel app={data.app} pending={props.busy}
       prepare={line => props.prepare(row.label, line)} />}
     {/* Mağaza uygulamasının tarifi sabittir, sunucu komutu reddeder. */}

@@ -13,6 +13,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BACKUP_KINDS } from "../src/renderer/lib/app-backups.ts";
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
 import { CONTACT, GUIDES, SHORTCUTS } from "../src/renderer/lib/help.ts";
@@ -64,6 +65,8 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "domains.${}": ["server", "elsewhere", "missing"],
     "store.category.${}": ["all", ...CATEGORIES],
     "store.need.${}": ["postgres", "redis"],
+    "services.blocked.${}": ["image", "added", "taken"],
+    "appbackups.kind.${}": BACKUP_KINDS,
     "store.fit.${}": ["fits", "memory", "disk", "arch", "unknown"],
     "store.login.${}": ["signup", "secret", "default", "logs", "none", "public"],
     "help.topic.${}": [...GUIDES, ...CONTACT].map((h) => h.topic),

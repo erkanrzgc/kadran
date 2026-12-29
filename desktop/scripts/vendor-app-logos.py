@@ -1,4 +1,4 @@
-"""Hazır uygulamaların gerçek logolarını 96 piksellik WebP olarak alır.
+"""Hazır uygulamaların ve servislerin gerçek logolarını 96 piksellik WebP olarak alır.
 
     python scripts/vendor-app-logos.py          (Pillow ister)
 
@@ -33,6 +33,9 @@ SOURCES = {
     "soketi": "gh:soketi", "sqlpad": "gh:sqlpad", "teable": "gh:teableio", "twenty": "gh:twentyhq", "unleash": "gh:Unleash",
     "zincsearch": "gh:zincsearch", "zipkin": "gh:openzipkin",
     "goatcounter": "https://raw.githubusercontent.com/arp242/goatcounter/c031008a8d28c85b36708824f23b28957e7ed262/public/favicon/apple-touch-icon.png",
+    "cassandra": "apache-cassandra", "cockroachdb": "gh:cockroachdb", "dragonfly": "gh:dragonflydb", "memcached": "gh:memcached",
+    "nats": "gh:nats-io", "nsq": "gh:nsqio", "pgvector": "postgresql", "postgis": "gh:postgis", "redpanda": "gh:redpanda-data",
+    "timescaledb": "gh:timescale", "pulsar": "https://raw.githubusercontent.com/apache/pulsar-site/ad526db71470befbdab64b363e805e44519aa0f9/static/img/favicon.ico",
     "airflow": "apache-airflow",
     "airsonic-advanced": "airsonic",
     "answer": "apache-answer",
@@ -124,7 +127,8 @@ def square(raw: bytes) -> bytes:
 
 def main() -> None:
     # Logosu olmayanlar harfle gösterilir; kişisel hesabın fotoğrafı logo yerine konmaz.
-    ids = sorted(path.stem for path in (here.parent.parent / "internal" / "catalog" / "apps").glob("*.json") if path.stem not in LETTER_ONLY)
+    recipes = here.parent.parent / "internal" / "catalog"
+    ids = sorted({path.stem for kind in ("apps", "services") for path in (recipes / kind).glob("*.json")} - LETTER_ONLY)
     known = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
     out.mkdir(parents=True, exist_ok=True)
     kept, missing = {}, []

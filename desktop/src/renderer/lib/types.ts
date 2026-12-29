@@ -99,7 +99,11 @@ export interface AppSpec {
   image?: string; image_user?: string;
   /** Dağıtım komutları (K-201); eski sunucuda da boştur. */
   pre_deploy?: string; post_deploy?: string;
+  /** Uygulamanın yanındaki konteynerler (K-194); eski sunucuda yoktur. */
+  parts?: { items: AppPart[] } | null;
 }
+/** Kaynağı boş parça uygulamanın kendi deposundan derlenir. */
+export interface AppPart { name: string; source?: { git_owner: string; git_repo: string } | null }
 export interface AppUpdate {
   domain?: string; git_branch?: string; health_path?: string; replicas?: number;
   env?: Record<string, string>; env_remove?: string[]; volumes?: AppVolume[]; volume_remove?: string[];

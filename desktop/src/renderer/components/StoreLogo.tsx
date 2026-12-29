@@ -4,8 +4,8 @@ import { measurePlate } from "../hooks/useSiteIcon.ts";
 import { LETTER_ONLY, type CatalogApp } from "../lib/catalog.ts";
 import { initial, type Plate } from "../lib/site-icon.ts";
 
-/** Uygulamanın resmî logosu (scripts/vendor-app-logos.py); yoksa adının ilk harfi. */
-export function StoreLogo({ app }: { app: CatalogApp }) {
+/** Uygulamanın ya da servisin resmî logosu (scripts/vendor-app-logos.py); yoksa adının ilk harfi. */
+export function StoreLogo({ app }: { app: Pick<CatalogApp, "id" | "name"> }) {
   const [plate, setPlate] = useState<Plate>();
   const [broken, setBroken] = useState(LETTER_ONLY.includes(app.id));
   return (

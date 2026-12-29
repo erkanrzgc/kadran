@@ -8,7 +8,9 @@
  * yönetim yanıtlarının biçimini denetlemek (management-results).
  */
 
+import type { AppBackups } from "./lib/app-backups.ts";
 import type { CatalogApp } from "./lib/catalog.ts";
+import type { ServiceInfo } from "./lib/services.ts";
 import type { CloudflareState } from "./lib/integrations.ts";
 import type { Appearance, Material } from "../shared/appearance.ts";
 import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
@@ -92,6 +94,8 @@ export interface KadranBridge {
   /** Hazır uygulamalar; sunucuya sormaz. */
   catalog(): Promise<CatalogApp[]>;
   cloudflare(): Promise<CloudflareState>;
+  /** Bir uygulamaya eklenebilen hazır servisler; sunucuya sormaz. */
+  services(): Promise<ServiceInfo[]>;
   openCatalogSite(id: string): Promise<void>;
   /** Yardım konusunu tarayıcıda açar; adres masaüstünün listesinden gelir. */
   openHelp(topic: string): Promise<void>;
@@ -105,6 +109,7 @@ export interface KadranBridge {
   signIn(target: string): Promise<SignIn>;
   databasesList(target: string): Promise<{ apps: DatabaseApp[] }>;
   databaseBackups(target: string, id: string, engine: Engine): Promise<{ backups: Backup[] }>;
+  appBackups(target: string): Promise<AppBackups>;
   appsList(target: string): Promise<AppsListPayload>;
   appGet(target: string, appId: string): Promise<AppGetPayload>;
   appCreate(target: string, spec: AppSpec): Promise<Cancellable<AppWritePayload>>;
@@ -178,6 +183,7 @@ interface GoBridge {
   TestNotification(): Promise<void>;
   OpenRelease(): Promise<void>;
   Catalog(): Promise<CatalogApp[]>;
+  Services(): Promise<ServiceInfo[]>;
   Cloudflare(): Promise<CloudflareState>;
   OpenCatalogSite(id: string): Promise<void>;
   OpenHelp(topic: string): Promise<void>;
@@ -189,6 +195,7 @@ interface GoBridge {
   SessionStatus(target: string): Promise<unknown>;
   DatabasesList(target: string): Promise<unknown>;
   DatabaseBackups(target: string, id: string, engine: Engine): Promise<unknown>;
+  AppBackups(target: string): Promise<unknown>;
   AppsList(target: string): Promise<unknown>;
   AppGet(target: string, appId: string): Promise<unknown>;
   AppCreate(target: string, spec: AppSpec): Promise<unknown>;
@@ -300,6 +307,7 @@ export const bridge: KadranBridge = {
   testNotification: () => call((go) => go.TestNotification()),
   openRelease: () => call((go) => go.OpenRelease()),
   catalog: () => call((go) => go.Catalog()),
+  services: () => call((go) => go.Services()),
   cloudflare: () => call((go) => go.Cloudflare()),
   openCatalogSite: (id) => call((go) => go.OpenCatalogSite(id)),
   openHelp: (topic) => call((go) => go.OpenHelp(topic)),
@@ -311,6 +319,7 @@ export const bridge: KadranBridge = {
   signIn: (target) => call((go) => go.SessionStatus(target)).then(parseSignIn),
   databasesList: (target) => managed("databases.list", (go) => go.DatabasesList(target)),
   databaseBackups: (target, id, engine) => managed("databases.backups", (go) => go.DatabaseBackups(target, id, engine)),
+  appBackups: (target) => managed("apps.backups", (go) => go.AppBackups(target)),
   appsList: (target) => managed("apps.list", (go) => go.AppsList(target)),
   appGet: (target, appId) => managed("apps.get", (go) => go.AppGet(target, appId)),
   appCreate: (target, spec) => managed("apps.create", (go) => go.AppCreate(target, spec)),

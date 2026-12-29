@@ -402,8 +402,8 @@ func TestRootAddsStrictHostKey(t *testing.T) {
 	}
 }
 
-// hiddenValuesMsg, R9 reddinin metni: iki bayrağı da adlandırır.
-const hiddenValuesMsg = "this line has hidden -env or -build-arg values from history; type them again"
+// hiddenValuesMsg, R9 reddinin metni.
+const hiddenValuesMsg = "this line has hidden values from history; type them again"
 
 func TestConsoleEnvLookupRefused(t *testing.T) {
 	t.Setenv("APP_TOKEN", "private-token")
@@ -425,6 +425,7 @@ func TestMaskedEnvRefused(t *testing.T) {
 		"app create -env K=*** web", "app update -env=K=*** web", "app create --env K=*** web", "app update -env A=1 -env B=*** web",
 		"app create -build-arg K=*** web", "app create -build-arg=K=*** web", "app create --build-arg K=*** web",
 		"app create --build-arg=K=*** web", "app create -build-arg A=1 -build-arg B=*** web",
+		"app update -pre-deploy *** web", "app update --post-deploy=*** web",
 	} {
 		id, exit := h.exec("hetzner", line)
 		if exit == cli.ExitOK || !strings.Contains(h.output(id, StreamErr), hiddenValuesMsg) {

@@ -115,6 +115,10 @@
     "source": "https://github.com/casdoor.png?size=200",
     "sha256": "06350061fe36d9477fcaef1e4e99702715a3aa0aa9818d88e5444b8c04b263fe"
   },
+  "cassandra": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/apache-cassandra.webp",
+    "sha256": "4a5522bf49af84dca503a94adce638c0d77153307e4e986887f93ccdc9db3404"
+  },
   "centrifugo": {
     "source": "https://github.com/centrifugal.png?size=200",
     "sha256": "68e0bd4b6c25b312bcbe58ad222df05b4bb56f464e603e971be3d74508200808"
@@ -146,6 +150,10 @@
   "cloudbeaver": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/cloudbeaver.webp",
     "sha256": "64d05bc26bb150111d3c342a7ead32a55d4dce983db1a1c4c7f9d8afa18e3915"
+  },
+  "cockroachdb": {
+    "source": "https://github.com/cockroachdb.png?size=200",
+    "sha256": "c8726c90a9704f55e9b3fc3ebd7fd57764756f08e34a6d03c051d132be18fc06"
   },
   "code-server": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/code-server.webp",
@@ -247,6 +255,10 @@
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/domoticz.webp",
     "sha256": "cb7e2549cf750d6662026e542b0291a0bc2ccb9fd48bbf990b4797b556afaf0b"
   },
+  "dragonfly": {
+    "source": "https://github.com/dragonflydb.png?size=200",
+    "sha256": "9b755c65ce091909c7a8994c99101b9a3b7bae19cd0a82b01c3004dd832a95ff"
+  },
   "drawdb": {
     "source": "https://github.com/drawdb-io.png?size=200",
     "sha256": "ad8f03d37eb73eac837cd54d3071e17dfb545fd93ef432d77be31abb8b1473a7"
@@ -290,6 +302,10 @@
   "espocrm": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/espocrm.webp",
     "sha256": "9de9e15624131ac238a68fdc888aab314360fb234a0e3246f716872df162c6f7"
+  },
+  "etcd": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/etcd.webp",
+    "sha256": "45bcfd069be440c131f78949029cacef4b03ec5a78397a6b639c4b549316bb1b"
   },
   "etherpad": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/etherpad.webp",
@@ -519,6 +535,10 @@
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/jupyter.webp",
     "sha256": "b51fa555c6ed7021fea4500bf1b1c2163fd102cbca460dff4a0123d49506e03f"
   },
+  "kafka": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/kafka.webp",
+    "sha256": "19900f883c7baddd46bf9c3bf264ddf6d6d20553d7883bc161b23ff0147054c3"
+  },
   "kafka-ui": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/kafka.webp",
     "sha256": "19900f883c7baddd46bf9c3bf264ddf6d6d20553d7883bc161b23ff0147054c3"
@@ -651,6 +671,10 @@
     "source": "https://github.com/manticoresoftware.png?size=200",
     "sha256": "d9c044d1c207c300405c00681294b3c19c2f39ab552795ff5e856077099a7402"
   },
+  "mariadb": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mariadb.webp",
+    "sha256": "72b4ab37dff0f46d47a2c44acd34839a72327d4c113c05989a13aed69c997a91"
+  },
   "matomo": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/matomo.webp",
     "sha256": "02326ca8e4e2b1621d89a0c58cba8a05b7e327658fb71a4966082c9a2e258224"
@@ -678,6 +702,10 @@
   "meilisearch": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/meilisearch.webp",
     "sha256": "9ebe34eef8e2a6631588a08c32b220614f80fb7b45830884364415d67427edbd"
+  },
+  "memcached": {
+    "source": "https://github.com/memcached.png?size=200",
+    "sha256": "5c42a1e156a578ec71e573c68b86737f6778c4f0f41064805498626e5b6eba85"
   },
   "memgraph-lab": {
     "source": "https://github.com/memgraph.png?size=200",
@@ -711,9 +739,17 @@
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mongo-express.webp",
     "sha256": "2d58f439f8f907897a8458632a23626da79928ef9522d365a8ebf544d2c86c14"
   },
+  "mongodb": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mongodb.webp",
+    "sha256": "19dbad5f0cae19ee60b32d981a75e370e968b054c486933979ceb03d2ae8a468"
+  },
   "monica": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/monica.webp",
     "sha256": "63f17174656831b65859563f9f36ec3e3159cf5ec3f637edd9d4fa3733ce4f4a"
+  },
+  "mosquitto": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mosquitto.webp",
+    "sha256": "9e2a31d958d2f5c41609b5f6ea380fb6cad5dae8685ad9e4f653918bc6a04458"
   },
   "mstream": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mstream.webp",
@@ -723,9 +759,17 @@
     "source": "https://raw.githubusercontent.com/mylar3/mylar3/cdc94a44425b6f3f9cdb9b6e5f9d88ae2fee3316/data/images/mylar_logo_128x128.png",
     "sha256": "2fef74b7c5c29245765a7f5e1b60efa041bec25f2ab478b418deb4ce998412fa"
   },
+  "mysql": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mysql.webp",
+    "sha256": "7270321a1c973e9397c0df6d04a9108eab771688414cbc43fdbadfd28011b928"
+  },
   "n8n": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/n8n.webp",
     "sha256": "733cbcfa704f81e714f6919c742cc11c7578a64cbc85a9ca609324ecfd3eae61"
+  },
+  "nats": {
+    "source": "https://github.com/nats-io.png?size=200",
+    "sha256": "dbd0bb86313c44172c7935970acac131b6959534b6e6f4ed57058d9112e85d75"
   },
   "navidrome": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/navidrome.webp",
@@ -754,6 +798,10 @@
   "node-red": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/node-red.webp",
     "sha256": "884b0760a9c87137e8c9535e01ae8e70817593b7059b90887e7f3f2fdac619b6"
+  },
+  "nsq": {
+    "source": "https://github.com/nsqio.png?size=200",
+    "sha256": "36bd79d2b94abbb84a988ce7e7e0c5eec25f05948fb77282da1d0a2beb3be64e"
   },
   "ntfy": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/ntfy.webp",
@@ -855,6 +903,10 @@
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/pgadmin.webp",
     "sha256": "e43c9d956d6ab22e322f3d08ea527a34630e67a17b6caaf99770183d1650dd7c"
   },
+  "pgvector": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/postgresql.webp",
+    "sha256": "f9b1a277be344861af6336798b66b9b53d3e97ca05e12db7e26d0c9a3fdbfdb9"
+  },
   "pgweb": {
     "source": "https://raw.githubusercontent.com/sosedoff/pgweb/e4858a16d8e032730055289596ea9059a91bca64/static/img/icon.png",
     "sha256": "0d8ecfd244712dfd3cbe7a7597bfe9ba7a2841796e27fac6273a153e56386de2"
@@ -907,6 +959,10 @@
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/pocketbase.webp",
     "sha256": "4d4bc55314ea749a36298f64f4e93be8cc047d6558c489ec5832ec4e8bdc2a75"
   },
+  "postgis": {
+    "source": "https://github.com/postgis.png?size=200",
+    "sha256": "e576d9e30fd2afef0e58631ccab4a1f7c5e0f17fba7aa192840c703cfe6ff877"
+  },
   "postgrest": {
     "source": "https://github.com/PostgREST.png?size=200",
     "sha256": "1de720acdaeb04e3504c9a95d967ebd3cb8fa8cda5e0aedc1c9851ea4434a7d2"
@@ -930,6 +986,10 @@
   "prowlarr": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/prowlarr.webp",
     "sha256": "009b38fe8caa55c48dd134feeeaef1a1a425c09105c9f173422c788dd73cc75f"
+  },
+  "pulsar": {
+    "source": "https://raw.githubusercontent.com/apache/pulsar-site/ad526db71470befbdab64b363e805e44519aa0f9/static/img/favicon.ico",
+    "sha256": "0c0fd28f1e119f5491ce702c6d7dea9524e7b1a8ee19395c94c3d06abb4db2c4"
   },
   "pushgateway": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/prometheus.webp",
@@ -994,6 +1054,10 @@
   "redmine": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/redmine.webp",
     "sha256": "0a53ba4b0c90fede9b7bf0754cb5200338d83e7931f287a4216df2a1f1d36e8f"
+  },
+  "redpanda": {
+    "source": "https://github.com/redpanda-data.png?size=200",
+    "sha256": "84dd27263cd8b09d33f87ff4f0b737040e90114c2dd566607616294cb826550c"
   },
   "remmina": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/remmina.webp",
@@ -1179,6 +1243,10 @@
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/termix.webp",
     "sha256": "a5c1ffa7fccf09c10d0e883b071415b31d39b98fb9e5cc06e5ffb3cab67e9601"
   },
+  "timescaledb": {
+    "source": "https://github.com/timescale.png?size=200",
+    "sha256": "8e7c8cecc91902b69798d88e5830618006419e2b0d9ce8dcf92aa89de652b77a"
+  },
   "traggo": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/traggo.webp",
     "sha256": "fccf00a35570fe1c5a79f44f77199f8c244b685cf4171ad63df1b2c002226da2"
@@ -1222,6 +1290,10 @@
   "uptime-kuma": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/uptime-kuma.webp",
     "sha256": "19b051f3d3b274e9ef74ffec8928924c3e9651bd3b4455a95f524b100346f1ee"
+  },
+  "valkey": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/valkey.webp",
+    "sha256": "74732f055db302bbd3e240c1ce089a52e4f250cf7cd88da3d0fc173e2d5ee494"
   },
   "vault": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/vault.webp",

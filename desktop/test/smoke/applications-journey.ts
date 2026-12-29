@@ -141,6 +141,26 @@ async function jobsAndFolders(win: Page) {
   await prepared(win, "app files hello /app/data", "fake");
 }
 
+/** Canlı tarifi eski olan mağaza uygulaması güncellemeyi önerir; kendi deposundan kurulan önermez. */
+async function storeUpdate(win: Page) {
+  expect(await evaluate<boolean>(win, `!${q(id("store-update"))}`), "an app from its own repository offers a store update");
+  await evaluate(win, `void (() => { const go = window.go.bridge.Bridge; const real = go.AppGet; go.AppGet = async (...args) => {
+    const value = await real(...args);
+    if (args[1] === "hello") Object.assign(value.app.spec, { git_owner: "erkanrzgc", git_repo: "kadran", git_branch: "catalog", dockerfile_path: "n8n/Dockerfile" });
+    return value; }; window.realAppGet = real; })()`);
+  try {
+    await click(win, id("sites-refresh"));
+    await waitFor(win, q(id("store-update")), "store update");
+    await screenshot(win, "store-update");
+    await click(win, id("store-upgrade"));
+    await prepared(win, "app upgrade hello", "fake");
+  } finally {
+    await evaluate(win, "void (window.go.bridge.Bridge.AppGet = window.realAppGet, delete window.realAppGet)");
+  }
+  await click(win, id("sites-refresh"));
+  await waitFor(win, `${q(id("deploy-commands"))} && !${q(id("store-update"))}`, "the app from its own repository again");
+}
+
 async function serverActions(win: Page, theme: string) {
   await choose(win, test);
   await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "site answer time");
@@ -160,6 +180,7 @@ async function serverActions(win: Page, theme: string) {
   await click(win, id("app-auto-deploy"));
   await prepared(win, "app auto-deploy off hello", "fake");
   await jobsAndFolders(win);
+  await storeUpdate(win);
   await click(win, id("sites-open"));
   await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await click(win, id("sites-logs"));

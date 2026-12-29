@@ -28,7 +28,7 @@ func TestCatalogListsEveryRecipe(t *testing.T) {
 				break
 			}
 		}
-		if app.ID == "" || app.Name == "" || app.MemoryMB == 0 || app.DiskMB < app.DownloadMB || len(app.Arch) == 0 || app.Login == "" {
+		if app.ID == "" || app.Name == "" || app.MemoryMB == 0 || app.DiskMB < app.DownloadMB || len(app.Arch) == 0 || app.Login == "" || app.Commit != recipe.Commit {
 			t.Errorf("eksik: %+v", app)
 		}
 	}
@@ -54,6 +54,26 @@ func TestCatalogListsEveryRecipe(t *testing.T) {
 		if strings.Contains(string(raw), `"`+bad) || bad == "null" && strings.Contains(string(raw), ":null") {
 			t.Errorf("%q arayüze gidiyor", bad)
 		}
+	}
+}
+
+func TestServicesListEveryRecipe(t *testing.T) {
+	list := newHarness(t, true).b.Services()
+	if len(list) != len(catalog.Services()) || len(list) == 0 {
+		t.Fatalf("%d servis", len(list))
+	}
+	disks := 0
+	for _, s := range list {
+		recipe, ok := catalog.FindService(s.Name)
+		if !ok || s.Title == "" || s.About.EN == "" || s.About.TR == "" || s.MemoryMB != recipe.Memory || s.KeepsData != (len(recipe.Volumes) > 0) {
+			t.Errorf("%+v", s)
+		}
+		if s.KeepsData {
+			disks++
+		}
+	}
+	if disks == 0 || disks == len(list) {
+		t.Fatalf("%d servisin diski var", disks)
 	}
 }
 

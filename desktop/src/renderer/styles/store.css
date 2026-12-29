@@ -42,6 +42,13 @@
   .store-groups button { flex: none; }
   .store-table { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.services { display: grid; gap: 12px; margin-top: 12px; }
+.services > .meta { margin: 0; }
+.services > .store-search { max-width: 420px; }
+.service-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+.service-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; background: var(--inner); border: 1px solid var(--line-soft); border-radius: var(--radius-card); }
+.store-update { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 14px; background: var(--flat); border-radius: var(--radius); }
+.store-update > div { flex: 1 1 220px; display: grid; gap: 2px; font-size: 13px; }
 .store-free { display: flex; align-items: center; gap: 8px; margin-top: -4px; font-size: 13px; color: var(--fg-dim); cursor: pointer; }
 .store-free input { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); cursor: pointer; }
 .store-free:hover, .store-free:has(input:checked) { color: var(--fg); }

@@ -1,5 +1,5 @@
 import { installSites } from "./applications-journey.ts";
-import { click, clickCalls, evaluate, expect, id, noHorizontalOverflow, prepared, q, screenshot, waitFor, withStubs, type Page } from "./page.ts";
+import { click, clickCalls, evaluate, expect, fill, id, noHorizontalOverflow, prepared, q, screenshot, waitFor, withStubs, type Page } from "./page.ts";
 
 const card = id("db-fake@test-hello-db");
 const inCard = (name: string) => `${card} ${id(name)}`;
@@ -64,6 +64,31 @@ async function states(win: Page) {
   });
 }
 
+/** Hazır servisler: gerçek logolar, arama, eklenemeyen uygulama ve konsola yazılan komutlar. */
+async function services(win: Page, theme: string) {
+  const cards = `[...document.querySelectorAll('${id("service-card")}')]`;
+  await waitFor(win, `${cards}.length > 30 && ${q(id("services-added"))}?.textContent.includes("MySQL")`, "ready-made services");
+  await waitFor(win, `${cards}.slice(0, 6).every((el) => el.querySelector("img")?.naturalWidth === 96)`, "real service logos");
+  await evaluate(win, `void ${q(id("services"))}.scrollIntoView()`);
+  await noHorizontalOverflow(win, `services ${theme}`);
+  await screenshot(win, `services-${theme}`);
+  await fill(win, id("services-search"), "zzz-no-such-service");
+  await waitFor(win, q(id("services-empty")), "no matching service");
+  await fill(win, id("services-search"), "mysql");
+  await click(win, `[data-service="mysql"]`);
+  await waitFor(win, `${q(id("service-app"))}?.querySelector('option[value="fake@test hello"]')?.disabled`, "the app that has MySQL already");
+  await noHorizontalOverflow(win, `service dialog ${theme}`);
+  await screenshot(win, `service-dialog-${theme}`);
+  await click(win, id("service-cancel"));
+  await waitFor(win, `!${q(id("service-dialog"))}`, "closed service window");
+  await click(win, `[data-service="mysql"]`);
+  await click(win, id("service-prepare"));
+  await prepared(win, "service add draft mysql", "fake");
+  await click(win, id("service-remove"));
+  await prepared(win, "service remove hello mysql", "fake");
+  await fill(win, id("services-search"), "");
+}
+
 /** Giriş isteyen sunucunun son bilinen veritabanı ve alarmı girişsiz görünür; işlem sunmaz. */
 async function stored(win: Page, theme: string) {
   await installSites(win);
@@ -93,6 +118,7 @@ export async function databaseJourney(win: Page, theme: string) {
   await stored(win, theme);
   await click(win, id("rail-databases"));
   await waitFor(win, q(card), "Postgres card");
+  await services(win, theme);
   if (theme === "light") {
     await actions(win);
     await create(win);

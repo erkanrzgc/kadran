@@ -14553,4 +14553,6 @@ Sahte saatle 5 dakikalık eşikte 299. saniyede uygulama çalışıyordu, 300. s
 **Ölçülen (WSL, Docker 29.1.3, 5 dakikalık eşik):** Uygulama son istekten 5 dk 28 sn sonra durdu; Postgres ve Redis çalışmaya devam etti, alarm
 açılmadı. İlk istek 503 ve bekleme sayfası aldı, uygulama 4,7 sn sonra yanıt verdi. Yanına MySQL eklenince makinenin kullandığı bellek uyurken
 1464 MB'tan 1021 MB'a indi, uyanma 7,8 sn sürdü. Parolalı uygulamada yarım dakikada bir gelen parolasız istekler (401) uyumayı geciktirmedi,
-uyuyanı da uyandırmadı. Uyurken makine yeniden başlayınca uygulama uyur kaldı, ilk istek onu uyandırdı. **Ölçülmeyen:** daha küçük gerçek sunucudaki uyanma süresi.
+uyuyanı da uyandırmadı. Uyurken makine yeniden başlayınca uygulama uyur kaldı, ilk istek onu uyandırdı.
+Parolalı WordPress + MySQL'de girişli ziyaretçi 20 saniyede bir gelirken uygulama 6,5 dakika uyumadı, yalnız parolasız istek gelirken 297 sn'de uyudu. Uyurken
+alınan yedek (23 sn) ve geri yükleme (30 sn) sonrası uyur kaldı, girişli ilk istekten 9,1 sn sonra uyandı. **Ölçülmeyen:** daha küçük gerçek sunucudaki uyanma süresi.

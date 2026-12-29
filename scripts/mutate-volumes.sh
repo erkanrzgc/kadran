@@ -146,7 +146,7 @@ mutate "replicaVolumes referans paylasiyor" "$ROLLOUT" \
 # uid 101 ile koşan konteyner root:root dizine "Permission denied" alıyor.
 
 mutate "chown hic cagrilmiyor" "$DRV_OWN" \
-    "s=s.replace('if err := chownDir(dir, uid); err != nil {','if false {',1)" \
+    "s=s.replace('if err := chownDir(dir, uid); err != nil {','if err := error(nil); err != nil {',1)" \
     "./internal/dockerdrv/" "Volume|Image|Chown|Create"
 
 mutate "MkdirAll kaldirildi (Docker'a birakildi)" "$DRV_OWN" \

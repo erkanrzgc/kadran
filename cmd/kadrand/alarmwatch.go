@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
@@ -180,6 +181,10 @@ func humanBytes(n uint64) string {
 // günde 43.200 gereksiz RPC demekti.
 const defaultDiskInterval = 5 * time.Minute
 
+// skippedAtStartup, vekil çalıştığı hâlde bazı uygulamaların rotasız kaldığını
+// anlatan açılış iletisinin başı (reconcileAtStartup).
+const skippedAtStartup = "some apps could not be routed: "
+
 // recordProxyAlarm, açılış uzlaştırmasının sonucunu alarma çevirir.
 //
 // ── Neden bu koşul en yüksek ciddiyette ─────────────────────────────
@@ -203,6 +208,10 @@ func recordProxyAlarm(
 		am.Clear(ctx, id)
 		return
 	}
+	detail := "NO TRAFFIC IS FLOWING: " + problem
+	if apps, partly := strings.CutPrefix(problem, skippedAtStartup); partly {
+		detail = "some apps had no traffic at startup and at least one still has none: " + apps
+	}
 	am.Raise(ctx, store.Alarm{
 		ID:       id,
 		Kind:     alarm.KindProxyUnreconciled,
@@ -212,7 +221,6 @@ func recordProxyAlarm(
 		// `problem` metni bizim ürettiğimiz sabit bir açıklama
 		// (reconcileAtStartup döndürüyor), kullanıcı verisi değil —
 		// bu yüzden ayrıntıya yazılabiliyor.
-		Detail: "reverse proxy could not be reconciled at startup, NO TRAFFIC IS FLOWING: " +
-			problem,
+		Detail: detail,
 	})
 }

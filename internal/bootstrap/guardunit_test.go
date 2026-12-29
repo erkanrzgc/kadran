@@ -36,7 +36,7 @@ func TestGuardUnits(t *testing.T) {
 		"ProtectProc=invisible", "NoNewPrivileges=yes", "RestrictSUIDSGID=yes", "RestrictNamespaces=yes", "RestrictRealtime=yes",
 		"LockPersonality=yes", "MemoryDenyWriteExecute=yes", "SystemCallArchitectures=native", "SystemCallFilter=@system-service",
 		"SystemCallErrorNumber=EPERM", "CapabilityBoundingSet=", "AmbientCapabilities=", "IPAddressDeny=any",
-		"RestrictAddressFamilies=AF_NETLINK AF_UNIX", "LogLevelMax=notice", "TimeoutStartSec=2min", "Nice=10", "IOSchedulingClass=idle",
+		"RestrictAddressFamilies=AF_NETLINK AF_UNIX", "LogLevelMax=notice", "TimeoutStartSec=2min", "Nice=10", "IOSchedulingClass=idle", "IgnoreSIGPIPE=no",
 	}, []string{"User", "PrivateNetwork", "IPAddressAllow", "ReadWritePaths", "LoadCredential"})
 	check("kadran-guard.timer", []string{"OnBootSec=3min", "OnUnitActiveSec=15min", "WantedBy=timers.target"}, nil)
 }

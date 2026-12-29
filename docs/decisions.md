@@ -14082,6 +14082,10 @@ fail2ban kurulu değil, 5 güncelleme.
 Bir koşunun işlemci süresi Hetzner'de 10,6–13,5, GCP'de 5,4–6,2 saniye; Hetzner'de `apt-get -s upgrade` tek başına 3,7 saniye. GCP'de
 bellek tepesi ilk koşuda 301 MB, ikincide 137 MB (sayfa önbelleği dahil). 15 dakikada bir için pahalı; hafifletilecek.
 
+**Nedeni bulundu (2026-12-29, v0.31):** aynı işler Hetzner'de kabuktan 0,6 saniye sürüyor. Fark `SIGPIPE`: systemd onu servislerde yok
+saydığı için günlüğün en eski satırını isteyen `journalctl | head -n 1` ilk satırdan sonra durmuyor, 1,9 GB'ın tamamını okuyordu. Birime
+`IgnoreSIGPIPE=no` eklendi; deneme makinesinde (132 MB günlük) koşu 1600 ms'den 154 ms'ye indi. Hetzner ve GCP'de v0.31 kurulunca ölçülecek.
+
 **Ölçülmeyen:** `kadran security fail2ban`ın systemd'li gerçek bir Debian 13'te koşması.
 
 **Testler:** `scripts/check-guard-status.sh` (sahte journal ve araçlar, gerçek kod), `internal/guardstatus`, `internal/bootstrap` (`TestSecurity…`),
@@ -14220,8 +14224,13 @@ aynı listeyi gösterir ve komutu konsola yazar. Tasarım: `docs/specs/2026-12-2
   harfiyle görünür; uydurma simge ve kişisel hesap fotoğrafı konmaz. Kaynak ve özet `desktop/scripts/app-logos.json`'da.
 - Mağaza sunucuya sormaz ve kurmaz: liste uygulamanın içindedir, düğme `app install` satırını konsola yazar, Enter'a kullanıcı basar.
 
-**Ölçülen:** denenen uygulamaların sonuçları deneme makinesinde (WSL, 32 çekirdek, 23 GB) alındı; gerçek bir Kadran sunucusunda kurulum
-henüz denenmedi.
+- **İlk sayfa hata veriyorsa uygulama listeye girmez.** Deneme önce yalnız sağlık yolunu yokluyordu; alan adıyla açılınca hata veren uygulamalar
+  da geçmişti. Kök adresi boş olanlar `open` ile gerçek sayfasını söyler ve kurulum o adresi yazar.
+- **Kurulum derleme önbelleği bırakmıyor** (önce 0 B, iki kurulumdan sonra 0 B); ayrı bir temizlik gerekmedi.
+
+**Ölçülen (2026-12-29):** 332 uygulama deneme makinesinde (WSL, 32 çekirdek, 23 GB; her uygulamaya 4 çekirdek) açıldı ve aynı diskle yeniden
+kuruldu. Aynı makinedeki gerçek Kadran'a `kadran app install` ile yedisi kuruldu: it-tools, Uptime Kuma, Miniflux, Umami, WordPress, PocketBase
+(15 sn), RabbitMQ (28 sn). **Ölçülmeyen:** kalanların gerçek Kadran'la kurulumu ve uzak bir sunucu.
 
 ## K-193 — Uygulamanın önünde Kadran parolası (2026-12-29)
 
@@ -14253,11 +14262,18 @@ MySQL, MongoDB, arama sunucusu gibi ek bir konteyner isteyen uygulamalar tek tan
   eskisi geri başlatılır ve trafik hiç taşınmaz. Geri alma parçalara dokunmaz: eski sürüm yeni veri dosyasını okuyamayabilir.
 - **Gözetim:** duran parça yeniden başlatılır, `start_seconds` içinde cevap vermezse alarm (`part_down`) açılır. Süresi dolan parça uygulamanın
   iyileştirilmesini durdurmaz.
+- **Çökme uyarısı (`app_crashing`):** duran uygulama zaten yeniden başlatıldığı için sürekli çöken uygulamayı kimse fark etmiyordu. Bir saatte üç
+  başarılı onarım alarm açar; bir saat çökmezse, yeni sürüm gelirse ya da kadrand yeniden başlarsa kapanır. Deneme makinesinde konteyner üç kez
+  öldürüldü: her seferinde 6 saniyede geri geldi, üçüncüde alarm açıldı.
 - **Parçanın ortam değişkenleri mühürlü saklanır**; denetim kaydına, `app show`a ve MCP'ye yalnız adları gider. Derleme argümanları parçaya verilmez.
 - **`-start-seconds`** (30–900) açılışı 90 saniyeyi aşan uygulamalar, **`-stop-first`** aynı diske iki sürüm birden yazamayanlar içindir:
   kısa kesinti olur, yenisi açılmazsa eskisi geri gelir.
 
-**Ölçülen:** testler sahte yürütücüyle. **Ölçülmeyen:** gerçek Docker'da Kadran'ın kendi dağıtımı.
+- **Parçanın günlüğü** `kadran logs -part <ad>` ile okunur; uygulama yayında olmasa da, çünkü çoğu zaman tam da parçası açılmadığı için yayında
+  değildir. Parçaları bilmeyen eski sunucu alanı atlayıp uygulamanın günlüğünü yollardı; istemci önce sunucudaki parça adlarına bakar.
+
+**Ölçülen (2026-12-29, deneme makinesi, gerçek Kadran):** WordPress + MariaDB `kadran app install` ile 85 saniyede kuruldu, parolasız 401,
+parolayla WordPress'in kurulum sayfası; `logs -part mysql` MariaDB'nin çıktısını verdi. **Ölçülmeyen:** uzak bir sunucuda çalışan parça.
 
 ## K-195 — Yapay zekâ yardımcısı için salt okur MCP (2026-12-29)
 
@@ -14272,4 +14288,5 @@ MySQL, MongoDB, arama sunucusu gibi ek bir konteyner isteyen uygulamalar tek tan
 - **Yeni kütüphane yok:** protokolün araç kısmı küçük (`internal/mcp`); resmî SDK'nın getirdiği bağımlılıklara değmedi.
 - Sunucu tarafında yeni bir şey yok: aynı RPC'ler, aynı oturum, aynı denetim kaydı. Oturum gerekiyorsa `kadran login` ayrı bir terminalde açılır.
 
-**Ölçülen:** protokol, sınırlar ve sızıntı testleri sahte sunucuyla. **Ölçülmeyen:** gerçek sunucu ve gerçek bir yardımcıyla uçtan uca.
+**Ölçülen:** protokol, sınırlar ve sızıntı testleri sahte sunucuyla; deneme makinesindeki gerçek Kadran'a karşı sekiz aracın hepsi cevap
+verdi, cevaplarda ortam değeri yoktu. **Ölçülmeyen:** gerçek bir yardımcıyla (Claude Code, Codex) uçtan uca.

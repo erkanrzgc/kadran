@@ -519,7 +519,7 @@ func reconcileAtStartup(rc startupReconciler) string {
 			deploy.WarnSkippedRedirects(res.SkippedRedirects)
 			if len(res.Skipped) > 0 {
 				slog.Warn("some apps could not be routed", "detail", res.Error())
-				return "some apps could not be routed: " + res.Error()
+				return skippedAtStartup + res.Error()
 			}
 			slog.Info("reverse proxy reconciled", "routed", res.Routed)
 			return ""

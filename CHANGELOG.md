@@ -41,6 +41,12 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - The traffic charts are columns, with the numbers under the pointer.
 - The server page's side column shows security numbers instead of repeating the tabs.
 
+### Fixed
+
+- The security reader no longer reads the whole system journal every 15 minutes. On a server with a 1.9 GB journal one run took 10 seconds of
+  CPU time; on the test machine it went from 1.6 to 0.15 seconds.
+- When only some apps have no traffic after a restart, the alarm says so instead of claiming that no traffic is flowing at all.
+
 ## v0.30.0 — 2026-12-29
 
 A Security page: who is trying to get in, whether they are blocked, and which updates wait. Upgrade the servers to fill it.

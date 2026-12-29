@@ -39,7 +39,9 @@ func listDatabases(ctx context.Context, rpc pb.KadranServiceClient) (any, error)
 		if !desktopAppID.MatchString(id) {
 			return nil, errors.New("invalid app id")
 		}
-		ids = append(ids, id)
+		if app.GetSpec().GetPreviewOf() == "" {
+			ids = append(ids, id)
+		}
 	}
 	rows := scanDatabases(ctx, ids, func(ctx context.Context, id, engine string) (*pb.Database, error) {
 		if engine == "db" {

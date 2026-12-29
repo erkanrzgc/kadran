@@ -19,7 +19,8 @@ export interface AddedService { target: string; server: string; app: string; ser
 /** Kaynağı Kadran'ın katalog dalı olan parça hazır servistir; ötekiler uygulamanın kendi parçası. */
 const isService = ({ source }: AppPart) => source?.git_owner.toLowerCase() === "erkanrzgc" && source.git_repo.toLowerCase() === "kadran";
 
-const apps = (cards: readonly FleetCard[]) => cards.flatMap(({ profile, apps }) => (apps?.apps ?? [])
+// Dal önizlemesine servis ve veritabanı eklenmez (K-202).
+const apps = (cards: readonly FleetCard[]) => cards.flatMap(({ profile, apps }) => (apps?.apps ?? []).filter(({ spec }) => !spec.preview_of)
   .map(({ spec }) => ({ target: profile.target, server: profile.name, id: spec.app_id, image: !!spec.image, parts: spec.parts?.items ?? [] })));
 
 export function serviceApps(cards: readonly FleetCard[], service: string): ServiceApp[] {

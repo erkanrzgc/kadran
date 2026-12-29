@@ -14,7 +14,7 @@ const cards = [
   { profile: { target: "root@one", name: "one" }, apps: { apps: [
     app("blog", { parts: { items: [{ name: "mysql", source: ours }] } }),
     app("shop", { parts: { items: [{ name: "mysql", source: null }] } }),
-    app("site", { parts: null }), app("ready", { image: "docker.io/library/nginx:1" }),
+    app("site", { parts: null }), app("ready", { image: "docker.io/library/nginx:1" }), app("site-pre1", { preview_of: "site" }),
   ] } },
   { profile: { target: "root@two", name: "two" }, apps: null },
 ] as unknown as FleetCard[];

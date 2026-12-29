@@ -209,7 +209,7 @@ async function main(): Promise<number> {
   } catch (err) {
     problems.push(`smoke: ${(err as Error).message}`);
     // CI'da pencere görülemiyor: düştüğü andaki ekran günlüğe yazılır.
-    await evaluate<string>(win, `document.title + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 3000)`).then((seen) => console.error("on screen:", seen), () => undefined);
+    await evaluate<string>(win, `document.title + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 6000)`).then((seen) => console.error("on screen:", seen), () => undefined);
   }
   try {
     problems.push(...(await evaluate<string[]>(win, "window.__smokeProblems ?? ['the problem collector is missing']")));

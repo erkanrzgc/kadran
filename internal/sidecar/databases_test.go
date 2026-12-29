@@ -84,3 +84,26 @@ func TestBackupFields(t *testing.T) {
 		t.Fatal(string(raw), err)
 	}
 }
+
+type previewLister struct{ pb.KadranServiceClient }
+
+func (previewLister) ListApps(context.Context, *pb.ListAppsRequest, ...grpc.CallOption) (*pb.ListAppsResponse, error) {
+	return &pb.ListAppsResponse{Apps: []*pb.App{{Spec: &pb.AppSpec{AppId: "blog"}}, {Spec: &pb.AppSpec{AppId: "blog-pre1", PreviewOf: "blog"}}}}, nil
+}
+func (previewLister) GetDatabase(context.Context, *pb.GetDatabaseRequest, ...grpc.CallOption) (*pb.GetDatabaseResponse, error) {
+	return nil, status.Error(codes.NotFound, "")
+}
+func (previewLister) GetRedis(context.Context, *pb.GetRedisRequest, ...grpc.CallOption) (*pb.GetRedisResponse, error) {
+	return nil, status.Error(codes.NotFound, "")
+}
+
+// Önizlemeye veritabanı eklenemez; sayfa onu seçenek olarak göstermemeli.
+func TestDatabasesLeavePreviewsOut(t *testing.T) {
+	v, err := listDatabases(t.Context(), previewLister{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := v.(map[string]any)["apps"].([]databaseRow); len(rows) != 1 || rows[0].ID != "blog" {
+		t.Fatalf("listelenen: %+v", rows)
+	}
+}

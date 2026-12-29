@@ -9,6 +9,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 - **Sleep idle apps (K-204).** Run `kadran app update -sleep-after 30m blog` to stop the app and its side services after 30 quiet minutes.
   The next visit wakes them up and the browser retries automatically. Postgres and Redis stay running. Use `-sleep-after 0` to turn sleep off.
+  The app's page in the desktop app has the same setting, and sleeping apps are marked in the list.
 - **An app store (K-192).** Pick a ready-made app such as n8n, Grafana or Vaultwarden, give it an address, and Kadran installs it with its own
   Postgres or Redis when it needs one: `kadran app install -domain n8n.example.com n8n`, or the App store page in the desktop app. Every app in
   the list was really installed and opened first, runs as a non-root user, and shows its own logo. `kadran catalog` lists them.
@@ -39,6 +40,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   their own address and keeps them up to date; deleting a branch deletes its preview, and `-previews off` removes them all. Set a wildcard
   domain with `-preview-domain`, or get a free test address. Previews start empty: they never receive the app's environment, disks, databases or
   build arguments. Give them test values with `-preview-env`. A password-protected app has protected previews. Branches of forks are not built.
+  The app's page in the desktop app turns previews on, lists them and opens each one.
 - **Look inside an app's files (K-203).** `kadran app files <app> /data` lists a folder of the live release, and `-get /data/config.yml`
   downloads a file of up to 5 MB. It is read-only and recorded in the audit log. The app's page lists its disks and opens each one in the console.
 - **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,

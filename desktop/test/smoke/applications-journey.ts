@@ -152,6 +152,11 @@ async function branchPreviews(win: Page) {
   await fill(win, id("previews-pattern"), "feature/*");
   await fill(win, id("previews-domain"), "https://preview.example.com/");
   await screenshot(win, "previews-dialog");
+  await click(win, id("previews-cancel"));
+  await waitFor(win, `!${q(id("previews-pattern"))}`, "the closed previews dialog");
+  await click(win, id("previews-edit"));
+  await fill(win, id("previews-pattern"), "feature/*");
+  await fill(win, id("previews-domain"), "https://preview.example.com/");
   await click(win, id("previews-prepare"));
   await prepared(win, "app update -previews 'feature/*' -preview-domain preview.example.com hello", "fake");
   await evaluate(win, `void (() => { const go = window.go.bridge.Bridge; const real = window.realPreviews = { AppGet: go.AppGet, AppsOverview: go.AppsOverview };
@@ -169,7 +174,7 @@ async function branchPreviews(win: Page) {
     }; })()`);
   try {
     await click(win, id("sites-refresh"));
-    await waitFor(win, `${panel}?.querySelector('${id("preview-row")}')?.textContent.includes("feature/new-menu") && ${panel}.textContent.includes("Not given to previews: OLD")`, "the open preview and the missing variable");
+    await waitFor(win, `${panel}?.querySelector('${id("preview-row")}')?.textContent.includes("feature/new-menu") && ${panel}.textContent.includes("Not given to previews: EMPTY")`, "the open preview and the missing variable");
     await evaluate(win, `void ${panel}.scrollIntoView({ block: "center" })`);
     await noHorizontalOverflow(win, "previews");
     await screenshot(win, "previews");

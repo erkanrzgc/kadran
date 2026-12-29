@@ -68,7 +68,9 @@ async function states(win: Page) {
 async function services(win: Page, theme: string) {
   const cards = `[...document.querySelectorAll('${id("service-card")}')]`;
   await waitFor(win, `${cards}.length > 30 && ${q(id("services-added"))}?.textContent.includes("MySQL")`, "ready-made services");
-  await waitFor(win, `${cards}.slice(0, 6).every((el) => el.querySelector("img")?.naturalWidth === 96)`, "real service logos");
+  // Ekran dışındaki kart çizilmez, logosu da yüklenmez: önce kartlara, görüntü için bölümün başına.
+  await evaluate(win, `void ${cards}[0].scrollIntoView()`);
+  await waitFor(win, `${cards}.slice(0, 4).every((el) => el.querySelector("img")?.naturalWidth === 96)`, "real service logos");
   await evaluate(win, `void ${q(id("services"))}.scrollIntoView()`);
   await noHorizontalOverflow(win, `services ${theme}`);
   await screenshot(win, `services-${theme}`);

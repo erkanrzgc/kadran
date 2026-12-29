@@ -164,8 +164,6 @@ async function appBackups(win: Page, theme: string) {
   await click(win, `${card} ${id("appbackup-list")}`);
   await click(win, `${card} ${id("appbackup-restore")}`);
   await prepared(win, "app restore hello 20261226T031500Z", "fake");
-  await fill(win, id("console-input"), "");
-  await click(win, id("console-close"));
 }
 
 /** Overview, Deployments, Domains, Backups: her düğme beklenen işi yapıyor mu? Geniş pencerede başlar ve biter. */

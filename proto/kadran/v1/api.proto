@@ -886,6 +886,12 @@ message AppSpec {
   string post_deploy = 25;
   // Bu kadar dakika istek gelmezse uygulama uyutulur (K-204); 0 hiç uyutmaz.
   uint32 sleep_after_minutes = 26;
+  // Dal önizlemeleri (K-202); yoksa kapalı.
+  AppPreviews previews = 27;
+
+  // Yalnız önizlemede dolu ve yalnız sunucu yazar: asıl uygulama ve dalı.
+  string preview_of = 28;
+  string preview_branch = 29;
 }
 
 message AppParts {
@@ -960,6 +966,16 @@ message AppVolume {
   string mount_path = 2;
 
   bool read_only = 3;
+}
+
+// AppPreviews, asıl uygulamanın dal önizleme ayarları.
+message AppPreviews {
+  // Dal adı deseni; '*' bölü işaretini de kapsar.
+  string branches = 1;
+  // Önizleme adreslerinin alanı: <uygulama>-<dal>.<domain>
+  string domain = 2;
+  // Önizlemelere konmuş değişkenlerin adları; yalnız yanıtta dolar.
+  repeated string env_keys = 3;
 }
 
 // App, AppSpec artı sunucu tarafından üretilen alanlar.
@@ -1160,6 +1176,11 @@ message UpdateAppRequest {
   optional string post_deploy = 23;
   // Bkz. AppSpec; belirtilmezse dokunulmaz.
   optional uint32 sleep_after_minutes = 24;
+  // Belirtilmezse dokunulmaz; branches boşsa önizlemeler kapanır ve silinir.
+  AppPreviews previews = 25;
+  // Önizlemelere konacak ortam değişkenleri; sunucu her önizleme yeri için ayrı mühürler.
+  map<string, string> preview_env = 26;
+  repeated string unset_preview_env = 27;
 }
 
 message UpdateAppResponse {

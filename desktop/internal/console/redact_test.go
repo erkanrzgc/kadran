@@ -285,3 +285,11 @@ func TestCloudflareCommandsMatchRenderer(t *testing.T) {
 		t.Fatalf("Go=%v TS=%v", cloudflareCommands, list)
 	}
 }
+
+func TestPreviewEnvRedacted(t *testing.T) {
+	for _, args := range [][]string{{"-preview-env", "KEY=private"}, {"--preview-env=KEY=private"}} {
+		if strings.Contains(Redact(append([]string{"app", "update"}, args...)), "private") {
+			t.Fatal("preview secret")
+		}
+	}
+}

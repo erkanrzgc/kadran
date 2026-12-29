@@ -44,7 +44,7 @@ func (s *Server) UpdateApp(
 	params := updateAuditParams(req)
 	upd := updateFromProto(req)
 
-	if upd.IsEmpty() {
+	if upd.IsEmpty() && !previewChange(req) {
 		return nil, s.denied(ctx, action, tgt, params, errors.New(
 			"no field given — this call would only advance the timestamp, "+
 				"that is, a silent no-op"))
@@ -90,20 +90,20 @@ func (s *Server) UpdateApp(
 		return nil, appError(err)
 	}
 
-	if upd.GitBranch != nil && *upd.GitBranch != current.GitBranch {
-		a, err := s.store.AutoDeploy(ctx, appID)
-		if err != nil {
-			return nil, appError(err)
-		}
-		if a.Enabled {
-			caller, _ := callerFromContext(ctx)
-			if err := s.CheckSession(ctx, caller.Identity, kadranv1.KadranService_SetAutoDeploy_FullMethodName); err != nil {
-				return nil, err
-			}
-		}
+	if current.PreviewOf != "" {
+		return nil, s.denied(ctx, action, tgt, params, errors.New("update the parent app to change a preview"))
 	}
 	if err := s.checkPartChange(ctx, current, upd); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
+	}
+	if err := s.checkPreviewSession(ctx, current, req); err != nil {
+		return nil, err
+	}
+	if previewChange(req) {
+		upd.Previews, err = s.previewSettings(ctx, current, req)
+		if err != nil {
+			return nil, appError(s.completed(ctx, action, tgt, params, err))
+		}
 	}
 	next := upd.Apply(current)
 	if err := validateRetiredVolumes(next); err != nil {
@@ -200,6 +200,13 @@ func (s *Server) UpdateApp(
 		resp.RedirectDetail = redirect
 		if gateChanged {
 			resp.GateDetail = gateDetail(app)
+		}
+	}
+	// Trafikten SONRA: önizlemeler temizlenemese de asıl uygulamanın adresi ve
+	// parolası uygulanmış olur.
+	if upd.Previews != nil || app.Previews.Branches != "" {
+		if err := s.cleanPreviews(ctx, app); err != nil {
+			return nil, s.completed(ctx, action, tgt, params, err)
 		}
 	}
 	if envChanged {
@@ -548,6 +555,16 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	if req.SleepAfterMinutes != nil {
 		params["sleep_after_minutes"] = strconv.FormatUint(uint64(req.GetSleepAfterMinutes()), 10)
 	}
+	if req.Previews != nil {
+		params["previews"] = req.Previews.Branches
+		params["preview_domain"] = req.Previews.Domain
+	}
+	for k := range req.PreviewEnv {
+		params["preview_env."+k] = "[REDACTED]"
+	}
+	for _, k := range req.UnsetPreviewEnv {
+		params["preview_env_remove."+k] = "[REDACTED]"
+	}
 	if req.StartSeconds != nil {
 		params["start_seconds"] = strconv.FormatUint(uint64(req.GetStartSeconds()), 10)
 	}
@@ -628,4 +645,25 @@ func volumesNeedRedeploy(appID string) string {
 		"\u26a0 volume definition SAVED but RUNNING CONTAINERS still run with the old "+
 			"mounts -- a disk is mounted when the container is created. "+
 			"Apply it: kadran deploy %s", appID)
+}
+
+// Önizlemeler de kendiliğinden kod çalıştırır. Aynı istekte dal ve
+// önizleme değişse bile oturumun taze kodunu yalnız bir kez tüket.
+func (s *Server) checkPreviewSession(ctx context.Context, current store.App, req *kadranv1.UpdateAppRequest) error {
+	needsCode := previewChange(req)
+	if !needsCode && req.GitBranch != nil && req.GetGitBranch() != current.GitBranch {
+		a, err := s.store.AutoDeploy(ctx, current.ID)
+		if err != nil {
+			return appError(err)
+		}
+		if a.Enabled {
+			needsCode = true
+		}
+		needsCode = needsCode || current.Previews.Branches != ""
+	}
+	if !needsCode {
+		return nil
+	}
+	caller, _ := callerFromContext(ctx)
+	return s.CheckSession(ctx, caller.Identity, kadranv1.KadranService_SetAutoDeploy_FullMethodName)
 }

@@ -168,3 +168,22 @@ func TestRepositoryID(t *testing.T) {
 		})
 	}
 }
+
+func TestListBranchesByCommitDate(t *testing.T) {
+	gh := connectedGH()
+	const page = `{"data":{"repository":{"refs":{"pageInfo":{"hasNextPage":true},"nodes":[
+ {"name":"old","target":{"oid":"` + testSHA + `","committedDate":"2024-01-01T00:00:00Z"}},
+ {"name":"feature/x","target":{"oid":"` + testSHA + `","committedDate":"2025-01-01T00:00:00Z"}}]}}}}`
+	gh.body("POST", "/graphql", page)
+	e := newEnv(t, gh, true, nil)
+	got, err := e.s.ListBranches(t.Context(), "octo", "priv")
+	if err != nil || !got.GetTruncated() || len(got.Branches) != 2 || got.Branches[0].Name != "feature/x" || got.Branches[0].CommitSha != testSHA {
+		t.Fatal(got, err)
+	}
+	for _, bad := range []string{strings.Replace(page, testSHA, "abc", 1), strings.Replace(page, "old", "a..b", 1), strings.Replace(page, `"data":`, `"errors":[{}],"data":`, 1), "{}"} {
+		gh.body("POST", "/graphql", bad)
+		if _, err := e.s.ListBranches(t.Context(), "octo", "priv"); err == nil {
+			t.Fatal(bad)
+		}
+	}
+}

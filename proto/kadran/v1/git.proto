@@ -39,6 +39,9 @@ service GitAdminService {
   // Çağıran: kadrand (otomatik dağıtım, K-182); jeton asla dönmez.
   rpc GetRepositoryID(GetRepositoryIDRequest) returns (GetRepositoryIDResponse);
 
+  // ListBranches, deponun dallarını ve uçlarını verir (K-202); en çok 100.
+  rpc ListBranches(ListBranchesRequest) returns (ListBranchesResponse);
+
   // StageImage, imajdan kurulan uygulamanın kaynağını hazırlar (K-200).
   // Dockerfile'ı kadran-git bu alanlardan kendisi yazar; serbest metin
   // almaz. Çağıran: kadrand, her derlemeden hemen önce. Kaynak bellekte
@@ -143,6 +146,22 @@ message GetGitStatusResponse {
 message DisconnectGitRequest {}
 
 message DisconnectGitResponse {}
+
+message ListBranchesRequest {
+  string owner = 1;
+  string repo = 2;
+}
+
+message ListBranchesResponse {
+  repeated GitBranch branches = 1;
+  // truncated, 100'den çok dal olduğunu söyler: eksik listeyle önizleme silinmez.
+  bool truncated = 2;
+}
+
+message GitBranch {
+  string name = 1;
+  string commit_sha = 2;
+}
 
 message ResolveBranchRequest {
   string owner = 1;

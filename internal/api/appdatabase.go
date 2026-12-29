@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
 	"google.golang.org/grpc"
@@ -46,6 +47,15 @@ func (s *Server) createDatabase(
 	}
 	defer release()
 
+	if reservedPreview.MatchString(appID) {
+		app, err := s.store.GetApp(ctx, appID)
+		if err != nil {
+			return nil, appError(err)
+		}
+		if app.PreviewOf != "" {
+			return nil, s.denied(ctx, action, tgt, params, errors.New("cannot attach a database to a preview"))
+		}
+	}
 	db, err := svc.Create(ctx, appID, limits, p)
 	if err != nil {
 		return nil, s.completed(ctx, action, tgt, params, appError(err))

@@ -413,3 +413,19 @@ func TestAdminGetRepositoryID(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func (f *fakeSvc) ListBranches(_ context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error) {
+	f.repoRef = [2]string{owner, repo}
+	return &kadranv1.ListBranchesResponse{Truncated: true}, nil
+}
+func TestAdminListBranches(t *testing.T) {
+	f := &fakeSvc{}
+	a := adminServer{svc: f}
+	if _, err := a.ListBranches(t.Context(), nil); status.Code(err) != codes.InvalidArgument || f.repoRef != [2]string{} {
+		t.Fatal(err)
+	}
+	got, err := a.ListBranches(t.Context(), &kadranv1.ListBranchesRequest{Owner: "o", Repo: "r"})
+	if err != nil || !got.GetTruncated() || f.repoRef != [2]string{"o", "r"} {
+		t.Fatal(got, err)
+	}
+}

@@ -315,7 +315,7 @@ func (c *cli) runAppList(ctx context.Context, args []string) int {
 			replicas = "Sleeping"
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\t%d\n",
-			s.GetAppId(), source, branch, s.GetContainerPort(), replicas, a.GetReleaseCount())
+			listAppName(s), source, branch, s.GetContainerPort(), replicas, a.GetReleaseCount())
 	}
 	_ = tw.Flush()
 	return ExitOK
@@ -372,6 +372,11 @@ func (c *cli) runAppShow(ctx context.Context, args []string) int {
 	}
 
 	c.printApp(resp)
+	if spec := resp.GetApp().GetSpec(); spec.GetPreviews() != nil {
+		if err := c.printPreviewReleases(ctx, conn.RPC(), spec.GetAppId()); err != nil {
+			return c.fail(err)
+		}
+	}
 	return ExitOK
 }
 
@@ -395,7 +400,8 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	s := resp.GetApp().GetSpec()
 	fmt.Fprintf(c.stdout, "%s\n", s.GetAppId())
 	fmt.Fprintf(c.stdout, "  Source   : %s\n", sourceLine(s))
-	if s.GetImage() == "" {
+	c.printPreviewSettings(s)
+	if s.GetImage() == "" && s.GetPreviewOf() == "" {
 		fmt.Fprintf(c.stdout, "  Auto-deploy: %s\n", autoDeployText(resp.GetApp().GetAutoDeploy()))
 	}
 	if d := s.GetDomain(); d != "" {

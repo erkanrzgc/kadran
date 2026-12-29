@@ -181,3 +181,13 @@ func mapError(err error) error {
 		return status.Error(codes.Internal, "kadran-git failed")
 	}
 }
+
+func (c *Client) ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error) {
+	ctx, cancel := context.WithTimeout(ctx, resolveTimeout)
+	defer cancel()
+	page, err := c.rpc.ListBranches(ctx, &kadranv1.ListBranchesRequest{Owner: owner, Repo: repo})
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return page, nil
+}

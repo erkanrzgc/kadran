@@ -105,7 +105,7 @@ func (l *Loop) Pass(ctx context.Context) {
 			l.cooldown = time.Now().Add(retryDelay(err))
 		}
 		if err != nil {
-			b.delay = min(30*Interval, max(2*Interval, 2*b.delay))
+			b.delay = NextDelay(b.delay)
 			b.until = time.Now().Add(b.delay)
 			next[a.AppID] = b
 			slog.Warn("auto-deploy check failed", "app", a.AppID, "retry_in", b.delay, "error", err)
@@ -144,4 +144,23 @@ func (l *Loop) heartbeat(ctx context.Context) func() {
 		}
 	}()
 	return func() { close(stop) }
+}
+
+func NextDelay(previous time.Duration) time.Duration {
+	return min(30*Interval, max(2*Interval, 2*previous))
+}
+
+// Önizleme yalnız GitHub yoklaması sırasında ortak sırayı tutar.
+// Derleme sürerken asıl uygulamanın otomatik dağıtımı ilerleyebilir.
+func (l *Loop) PollPreview(check func() error) error {
+	l.Serial.Lock()
+	defer l.Serial.Unlock()
+	if time.Now().Before(l.cooldown) {
+		return nil
+	}
+	err := check()
+	if status.Code(err) == codes.ResourceExhausted {
+		l.cooldown = time.Now().Add(retryDelay(err))
+	}
+	return err
 }

@@ -14463,6 +14463,21 @@ Tasarım `docs/specs/2026-12-29-uygulama-isleri-design.md` dosyasında.
 **Ölçülen:** betik gerçek Docker'da (WSL) Alpine ve kabuğu olmayan (`scratch`) imajla koştu: çıkış kodu geldi, satır sonu yazılmayan çıktı sonucu bozmadı.
 Ayrıcalıklı kod 2997 satır kaldı.
 
+## K-202 — Dal önizlemeleri (2026-12-29)
+
+`kadran app update -previews 'feature/*' <uygulama>`: desene uyan en yeni üç dal kendi adresinde çalışır. Tasarım:
+`docs/specs/2026-12-29-onizleme-design.md`.
+
+- **Depodaki dallar yoklanır, PR okunmaz**: yeni GitHub izni gerekmez, çatalların kodu kendiliğinden çalışmaz.
+- **Hata hiçbir şeyi silmez.** Boş, 100'den uzun ya da okunamayan liste atlanır; depo kimliği değişmişse önizleme dağıtılmaz.
+- **Asıl uygulamanın ortamı, diskleri, veritabanları, derleme argümanları ve dağıtım komutları önizlemeye geçmez.** `-preview-env` değeri geldiği anda üç
+  yer için ayrı ayrı mühürlenir; `app show` eksik adları yazar.
+- **Parola geçer.** Korunan uygulamanın denenmemiş sürümü herkese açılmaz. Parola, port, sağlık yolu ya da sınır değişince önizleme silinip
+  yeni ayarla kurulur.
+- **Asıl uygulama beklemez.** Döngü yalnız önizlemenin kilidini tutar. Asıl uygulamanın ayarı değişirken derlenen önizleme en çok 5 sn
+  beklenir; kalanı döngü bitirir ve komut bunu söyler.
+- **Bozuk dal alarm üretmez**; sürümünde ve asıl uygulamanın `app show` çıktısında görünür.
+
 ## K-203 — Uygulama dosyalarına bakma (2026-12-29)
 
 `kadran app files <uygulama> [/klasör]` listeler, `-get /yol [-o dosya]` indirir. Yalnız okur; `-part` yan servisin içine bakar.

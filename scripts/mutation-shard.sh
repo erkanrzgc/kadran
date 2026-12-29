@@ -72,6 +72,7 @@ scripts/mutate-redirects.sh 69
 scripts/mutate-redis.sh 111
 scripts/mutate-servis.sh 120
 scripts/mutate-apprun.sh 120
+scripts/mutate-preview.sh 150
 scripts/mutate-release.sh 85
 scripts/mutate-resources.sh 39
 scripts/mutate-restore.sh 29

@@ -338,6 +338,12 @@ func run() error {
 		return fmt.Errorf("could not recover interrupted auto-deploys: %w", err)
 	}
 	autoBeat := registerLoop(beats, "auto-deploy", autodeploy.Interval)
+	previewBeat := registerLoop(beats, "previews", autodeploy.Interval)
+	previewDone := make(chan struct{})
+	go func() {
+		defer close(previewDone)
+		service.PreviewLoop(auto).Run(shutdown, previewBeat.Mark)
+	}()
 	autoDone := make(chan struct{})
 	go func() {
 		defer close(autoDone)
@@ -347,6 +353,7 @@ func run() error {
 	defer func() {
 		stopSignals()
 		<-autoDone
+		<-previewDone
 	}()
 
 	// Tampon erken bildirimi saklar. İzleyici recordProxyAlarm'dan

@@ -127,16 +127,22 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if set["user"] {
 		req.ImageUser = &v.user
 	}
+	if err := c.previewRequest(req, o.previews, set); err != nil {
+		return c.usageError("%v", err)
+	}
 	if isEmptyUpdate(req) {
 		return c.usageError("nothing to change — " +
 			"use -daily-backup, -pre-deploy, -post-deploy, -sleep-after, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
 			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
-			"-protect or -no-protect")
+			"-previews, -preview-domain, -preview-env, -preview-env-rm, -protect or -no-protect")
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
 
+	if err := c.checkPreviewDomain(ctx, req, fs.Arg(1), *o.skipDNS); err != nil {
+		return c.failUpdate(err)
+	}
 	finish := noFinish
 	// Yalnızca yeni bir alan adı verildiğinde; `-domain=""` vekilden
 	// çıkarır, denetlenecek ad yok (K-128).
@@ -180,6 +186,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		}
 	}
 
+	if err := c.completePreviews(ctx, conn.RPC(), req, fs.Arg(1)); err != nil {
+		return c.failUpdate(err)
+	}
 	if err := imageapp.PrepareUpdate(ctx, c.images(), conn.RPC(), req); err != nil {
 		return c.failUpdate(err)
 	}
@@ -210,6 +219,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if req.GetSleepAfterMinutes() > 0 {
 		fmt.Fprintln(c.stderr, "Warning: avoid sleep for apps with scheduled jobs or clients on the internal network.")
+	}
+	if (req.Previews.GetBranches() != "" || len(req.PreviewEnv)+len(req.UnsetPreviewEnv) > 0) && s.GetPreviews() == nil {
+		return c.failUpdate(errors.New("the server did not confirm previews; upgrade the server and check any other changes"))
 	}
 	if err := imageapp.Applied(req, s); err != nil {
 		return c.failUpdate(err)
@@ -247,6 +259,12 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if req.Domain != nil {
 		fmt.Fprintf(c.stdout, "  Domain  : %s\n", orNone(s.GetDomain()))
+	}
+	if req.Previews != nil || len(req.PreviewEnv)+len(req.UnsetPreviewEnv) > 0 {
+		c.printPreviewSettings(s)
+		if req.Previews != nil && req.Previews.Branches == "" {
+			fmt.Fprintln(c.stdout, "  Previews: off")
+		}
 	}
 	if known {
 		fmt.Fprint(c.stdout, redirectsLine(s))
@@ -343,6 +361,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 type appUpdateOpts struct {
 	pre, post      *string
 	daily          *bool
+	previews       previewFlags
 	start          *startFlags
 	v              appUpdateFlags
 	env            *[]string
@@ -367,6 +386,7 @@ func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	o.pre = fs.String("pre-deploy", "", "command to run with the new image before it takes over, e.g. 'npm run migrate'; an empty value removes it")
 	o.post = fs.String("post-deploy", "", "command to run once the new release is live; an empty value removes it")
 	o.daily = fs.Bool("daily-backup", false, "stop the app for a daily backup between 03:00 and 05:00 UTC (-daily-backup=false to disable)")
+	c.bindPreviews(fs, &o.previews)
 	v := &o.v
 	fs.Func("sleep-after", "sleep after inactivity (5m to 168h, 0 disables sleep and wakes the app)", func(raw string) error {
 		n, err := sleepMinutes(raw)
@@ -514,7 +534,8 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
 		req.DailyBackup == nil && req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil &&
 		req.Image == nil && req.ImageUser == nil &&
-		req.PreDeploy == nil && req.PostDeploy == nil && req.SleepAfterMinutes == nil
+		req.PreDeploy == nil && req.PostDeploy == nil && req.SleepAfterMinutes == nil &&
+		req.Previews == nil && len(req.PreviewEnv)+len(req.UnsetPreviewEnv) == 0
 }
 
 // orNone, boş değeri görünür kılar.

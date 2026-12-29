@@ -49,6 +49,9 @@ type App struct {
 	SleepAfterMinutes uint32
 	AsleepSince       int64
 
+	Previews                 Previews
+	PreviewOf, PreviewBranch string
+
 	ID string
 
 	GitHost   string
@@ -129,17 +132,9 @@ type App struct {
 // Zaman damgaları çağırandan alınmaz; sunucu saatinden yazılır. Çağırana
 // bırakmak, geçmişe tarihli kayıtlar üretilebilmesi demekti.
 func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
-	now := time.Now()
-	app.CreatedAt = now
-	app.UpdatedAt = now
-	app.ReleaseSeq = 0
-	app.AsleepSince = 0
-
-	args, err := json.Marshal(sortedArgs(app.BuildArgs))
-	if err != nil {
-		return App{}, fmt.Errorf("could not serialize build args: %w", err)
+	if app.PreviewOf != "" || app.PreviewBranch != "" {
+		return App{}, errors.New("use CreatePreview for preview slots")
 	}
-
 	// Normalleştirme DÖNEN yapıya da yazılıyor. Yalnızca serileştirmede
 	// yapılsaydı `CreateApp`'in döndürdüğü kayıt ile `GetApp`'in okuduğu
 	// kayıt ayrışırdı: biri nil, diğeri boş harita. Aynı satırı iki farklı
@@ -153,6 +148,22 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		return App{}, err
 	}
 	app.Env = sortedArgs(sealed)
+
+	return s.insertApp(ctx, app)
+}
+
+func (s *Store) insertApp(ctx context.Context, app App) (App, error) {
+	now := time.Now()
+	app.CreatedAt = now
+	app.UpdatedAt = now
+	app.ReleaseSeq = 0
+	app.AsleepSince = 0
+
+	args, err := json.Marshal(sortedArgs(app.BuildArgs))
+	if err != nil {
+		return App{}, fmt.Errorf("could not serialize build args: %w", err)
+	}
+
 	parts, rawParts, err := s.sealParts(app.ID, app.Parts)
 	if err != nil {
 		return App{}, err
@@ -197,8 +208,8 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
 			www, redirects_json, gate, start_seconds, stop_first, parts_json,
-			image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?)`
+			image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, preview_of, preview_branch
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -207,7 +218,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
-		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes,
+		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes, app.PreviewOf, app.PreviewBranch,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -262,9 +273,9 @@ func (s *Store) GetApp(ctx context.Context, id string) (App, error) {
 	return app, nil
 }
 
-// ListApps, tanımlı uygulamaları kimlik sırasına göre döner.
+// ListApps uygulamaları kimliğe göre sıralar, önizlemeleri asıl uygulamanın hemen altına koyar.
 func (s *Store) ListApps(ctx context.Context) ([]App, error) {
-	rows, err := s.db.QueryContext(ctx, appSelect+` ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, appSelect+` ORDER BY CASE WHEN preview_of = '' THEN id ELSE preview_of END, id`)
 	if err != nil {
 		return nil, fmt.Errorf("could not read apps: %w", err)
 	}
@@ -297,18 +308,18 @@ const appSelect = `
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
 	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json,
-	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since
+	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since, preview_of, preview_branch, previews_json
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
 	var (
-		app           App
-		argsJSON      string
-		envJSON       string
-		volsJSON      string
-		created, upd  int64
-		redirectsJSON string
-		parts, states string
+		app                     App
+		argsJSON                string
+		envJSON                 string
+		volsJSON                string
+		created, upd            int64
+		redirectsJSON           string
+		parts, states, previews string
 	)
 	err := sc.Scan(
 		&app.ID, &app.GitHost, &app.GitOwner, &app.GitRepo, &app.GitBranch,
@@ -317,10 +328,13 @@ func scanApp(sc scanner) (App, error) {
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
 		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
-		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy, &app.SleepAfterMinutes, &app.AsleepSince,
+		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy, &app.SleepAfterMinutes, &app.AsleepSince, &app.PreviewOf, &app.PreviewBranch, &previews,
 	)
 	if err != nil {
 		return App{}, err
+	}
+	if err := json.Unmarshal([]byte(previews), &app.Previews); err != nil {
+		return App{}, fmt.Errorf("could not decode preview settings: %w", err)
 	}
 	if err := json.Unmarshal([]byte(parts), &app.Parts); err != nil {
 		return App{}, errors.New("invalid app parts")

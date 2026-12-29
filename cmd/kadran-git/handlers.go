@@ -25,6 +25,7 @@ type gitService interface {
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
 	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
+	ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error)
 	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
 	Decide(ctx context.Context, owner, repo string) (github.Decision, error)
 	Tarball(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
@@ -242,4 +243,15 @@ func streamBody(stream kadranv1.GitFetchService_FetchArchiveServer, body io.Read
 			return statusFor(err)
 		}
 	}
+}
+
+func (a *adminServer) ListBranches(ctx context.Context, req *kadranv1.ListBranchesRequest) (*kadranv1.ListBranchesResponse, error) {
+	if !github.ValidRepoRef(req.GetOwner(), req.GetRepo()) {
+		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")
+	}
+	page, err := a.svc.ListBranches(ctx, req.Owner, req.Repo)
+	if err != nil {
+		return nil, statusFor(err)
+	}
+	return page, nil
 }

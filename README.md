@@ -336,6 +336,7 @@ variables, visible through `docker inspect` on the host.
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
 | `app backup\|backups\|restore\|upgrade <app>` | Back up or restore app and side-service disks and managed databases, or upgrade a store app. Backups stop the app. Enable nightly backups with `app update -daily-backup <app>` (03:00–05:00 UTC) |
+| `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them) |
 | `app files <app> [/folder]` | List a folder of the live release, or download a file with `-get /path` (read-only, at most 5 MB) |
 | `app update -pre-deploy\|-post-deploy '<command>' <app>` | Run a command with the new image before it takes over, or once it is live |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |

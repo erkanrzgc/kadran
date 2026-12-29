@@ -46,6 +46,7 @@ type GitAdmin interface {
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
 	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
+	ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error)
 	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
 	StageImage(ctx context.Context, src imageref.Source) (string, error)
 }

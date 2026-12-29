@@ -60,6 +60,9 @@ func (s *Server) SetAutoDeploy(ctx context.Context, req *kadranv1.SetAutoDeployR
 }
 
 func (s *Server) setAutoLocked(ctx context.Context, app store.App, enabled bool) error {
+	if app.PreviewOf != "" {
+		return status.Error(codes.FailedPrecondition, "a preview follows its branch automatically")
+	}
 	if !enabled {
 		if err := s.store.DisableAutoDeploy(ctx, app.ID); err != nil {
 			return err

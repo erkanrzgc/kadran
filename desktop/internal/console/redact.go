@@ -11,7 +11,7 @@ const redacted = "***"
 // maskedFlags, değeri arıtılan bayraklar: env ve build-arg KEY=değer
 // biçiminde sır taşır, dağıtım komutları her biçimde. Geçmişten geri çağrılan *** değerini reddeden denetim (R9) de bu
 // listeye bakar.
-var maskedFlags = []string{"env", "build-arg", "pre-deploy", "post-deploy"}
+var maskedFlags = []string{"env", "build-arg", "preview-env", "pre-deploy", "post-deploy"}
 
 // wholeFlags, değeri "=" içerse de tümü gizlenen bayraklar: kabuk komutunda sır
 // "="ten önce de olabilir. Boş değer (komutu kaldırır) görünür kalır.
@@ -140,7 +140,7 @@ var commonValue = regexp.MustCompile(`^--?(s|timeout)$`)
 
 // updateValue: `app update`in değer alan bayrakları. Değerleri (dal adı, sayı)
 // koda benzeyebilir ama kod değildir; konum değeri de sayılmaz.
-var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$`)
+var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|preview-domain|preview-env|preview-env-rm|previews|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$`)
 
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {

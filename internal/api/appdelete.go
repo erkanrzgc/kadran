@@ -73,6 +73,9 @@ func (s *Server) DeleteApp(
 		return nil, s.completed(ctx, action, tgt, params, err)
 	}
 	s.clearAutoAlarm(ctx, appID)
+	if err := s.deletePreviews(ctx, app); err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
 	if live != "" {
 		if err := s.takeOffline(ctx, app); err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)

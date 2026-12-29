@@ -25,6 +25,7 @@ const (
 
 // fakeGit, GitAdmin'in sahtesi. Alanlar mutekse korunur: eszamanli testler.
 type fakeGit struct {
+	page     *kadranv1.ListBranchesResponse
 	staged   []imageref.Source
 	mu       sync.Mutex
 	prompt   *kadranv1.GitHubUserCodePrompt

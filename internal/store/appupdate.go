@@ -56,6 +56,7 @@ type AppUpdate struct {
 	AddPart           *AppPart
 	RemovePart        string
 	SleepAfterMinutes *uint32
+	Previews          *Previews
 	Domain            *string
 	GitBranch         *string
 	HealthPath        *string
@@ -134,6 +135,7 @@ type AppUpdate struct {
 func (u AppUpdate) IsEmpty() bool {
 	return u.AddPart == nil && u.RemovePart == "" && u.Domain == nil && u.GitBranch == nil &&
 		u.SleepAfterMinutes == nil &&
+		u.Previews == nil &&
 		u.HealthPath == nil && u.Replicas == nil &&
 		len(u.Env) == 0 && len(u.EnvRemove) == 0 &&
 		len(u.Volumes) == 0 && len(u.VolumeRemove) == 0 &&
@@ -198,6 +200,9 @@ func (u AppUpdate) Apply(app App) App {
 func (u AppUpdate) applyTo(app *App) {
 	if u.SleepAfterMinutes != nil {
 		app.SleepAfterMinutes = *u.SleepAfterMinutes
+	}
+	if u.Previews != nil {
+		app.Previews = *u.Previews
 	}
 	if u.Domain != nil {
 		app.Domain = *u.Domain
@@ -417,16 +422,20 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 		return App{}, err
 	}
 
+	previews, err := json.Marshal(app.Previews)
+	if err != nil {
+		return App{}, fmt.Errorf("could not encode previews: %w", err)
+	}
 	const q = `
 		UPDATE apps SET
-			parts_json = ?, part_states_json = ?,
+			parts_json = ?, part_states_json = ?, previews_json = ?,
 			git_branch = ?, health_path = ?, domain = ?, replicas = ?,
 			env_json = ?, volumes_json = ?, updated_at = ?,
 			www = ?, redirects_json = ?, gate = ?, start_seconds = ?, stop_first = ?,
 			image = ?, image_user = ?, daily_backup = ?, pre_deploy = ?, post_deploy = ?, sleep_after_minutes = ?
 		WHERE id = ?`
 
-	if _, err := tx.ExecContext(ctx, q, string(parts), string(states),
+	if _, err := tx.ExecContext(ctx, q, string(parts), string(states), string(previews),
 		app.GitBranch, app.HealthPath, app.Domain, app.Replicas,
 		string(env), string(vols), app.UpdatedAt.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst,

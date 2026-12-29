@@ -23,9 +23,9 @@ const CODE_SHAPE = /^([0-9 ]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/;
 const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
 const COMMON_VALUE = /^--?(s|timeout)$/;
-const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$/;
+const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|preview-domain|preview-env|preview-env-rm|previews|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$/;
 /** Go'daki maskedFlags. */
-const MASKED_FLAG = /^--?(env|build-arg|pre-deploy|post-deploy)$/;
+const MASKED_FLAG = /^--?(env|build-arg|preview-env|pre-deploy|post-deploy)$/;
 /** Go'daki wholeFlags: değerin tümü gizlenir, boş değer görünür kalır. */
 const WHOLE_FLAG = /^--?(pre-deploy|post-deploy)$/;
 

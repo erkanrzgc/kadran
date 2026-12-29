@@ -26,6 +26,9 @@ func (s *Server) CreateApp(
 	tgt := appTarget(spec.GetAppId())
 	params := appAuditParams(spec)
 
+	if reservedPreview.MatchString(spec.GetAppId()) || spec.GetPreviews() != nil || spec.GetPreviewOf() != "" || spec.GetPreviewBranch() != "" {
+		return nil, s.denied(ctx, action, tgt, params, errors.New("preview slots are reserved; use app update -previews on the parent app"))
+	}
 	spec, err := withImageSource(spec)
 	if err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
@@ -181,6 +184,9 @@ func appToProto(a store.App) *kadranv1.App {
 			AppId:             a.ID,
 			Parts:             partsToProto(a.Parts),
 			SleepAfterMinutes: a.SleepAfterMinutes,
+			Previews:          previewProto(a.Previews),
+			PreviewOf:         a.PreviewOf,
+			PreviewBranch:     a.PreviewBranch,
 
 			StartSeconds:   proto.Uint32(a.StartSeconds),
 			StopFirst:      proto.Bool(a.StopFirst),

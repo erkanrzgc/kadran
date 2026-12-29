@@ -46,7 +46,7 @@ var dispatchedLeaves = []string{
 	"sidecar", "bootstrap",
 	"github connect", "github status", "github disconnect",
 	"key list", "key add", "key remove",
-	"notify telegram", "notify gmail", "notify test", "notify off",
+	"notify telegram", "notify gmail", "notify discord", "notify slack", "notify test", "notify off",
 	"security bans", "security unban", "security fail2ban", "security updates",
 	"login", "logout",
 	"session policy", "totp status", "totp enable", "totp disable", "totp reset",
@@ -158,6 +158,8 @@ func TestClassTable(t *testing.T) {
 		{[]string{"totp", "reset", "root@h"}, ClassRoot},
 		{[]string{"notify", "telegram", "root@h"}, ClassRoot},
 		{[]string{"notify", "gmail", "-to", "a@b.co", "root@h"}, ClassRoot},
+		{[]string{"notify", "discord", "root@h"}, ClassRoot},
+		{[]string{"notify", "slack", "-sudo", "ops@h"}, ClassRoot},
 		{[]string{"notify", "test", "gmail", "root@h"}, ClassRoot},
 		{[]string{"notify", "off", "telegram", "root@h"}, ClassRoot},
 

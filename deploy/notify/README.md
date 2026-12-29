@@ -1,10 +1,10 @@
-# Alarm delivery (Telegram, Gmail)
+# Alarm delivery (Telegram, Gmail, Discord, Slack)
 
 kadrand detects alarms but cannot send them anywhere: it runs with
 `IPAddressDeny=any`, on purpose. This unit reads the alarms from kadrand's
-journal and forwards them to Telegram, Gmail or both. It also reports when a core service
+journal and forwards them to the channels you set up. It also reports when a core service
 (kadrand, kadran-exec, kadran-caddy) crashes or stops. Details and
-measurements: `docs/decisions.md`, K-108, K-110 and K-185.
+measurements: `docs/decisions.md`, K-108, K-110, K-185 and K-190.
 
 ## What gets sent
 
@@ -19,8 +19,8 @@ measurements: `docs/decisions.md`, K-108, K-110 and K-185.
 | 🔴 NOT RUNNING | no process for two checks in a row (`exit 0`, `stop`, gave up) |
 | ✅ RECOVERED / RUNNING AGAIN | the crash or the stop is over |
 
-The channels do not wait for each other: if one fails, the other still gets the
-event, and the failed one gets it later.
+The channels run side by side and do not wait for each other: if one fails or is
+slow, the others still get the event, and the failed one gets it later.
 
 Delay is at most ~1 minute. If sending fails, the event is NOT lost; the
 next run tries again.
@@ -31,7 +31,7 @@ are delivered too.
 
 Service messages carry only systemd's fields (result: `signal`,
 `exit-code`, `oom-kill`…). The service's own output, such as a panic
-message, is not sent to Telegram.
+message, is not sent.
 
 ## Security model
 
@@ -42,6 +42,11 @@ message, is not sent to Telegram.
   even a compromised kadrand cannot send messages in your name.
 - The same holds for the Gmail app password. The mail goes to
   `smtp.gmail.com:587`, always encrypted.
+- A Discord or Slack webhook URL is a secret too: whoever has it can post to that
+  channel. Only `https://discord.com/api/webhooks/…` (or `discordapp.com`) and
+  `https://hooks.slack.com/services/…` are accepted, redirects are not followed, and
+  the URL never appears in arguments, logs or errors. `@everyone`, `@here` and
+  `<!channel>` in an alarm text notify nobody.
 - `/run/kadran-notify.status` shows the time of the last run and, per channel,
   the result and the last delivery. It holds no address, chat id or secret.
 - Network: outbound only. The server itself (localhost), link-local addresses
@@ -57,6 +62,8 @@ The short way, from your own computer (CLI v0.28 or newer, server upgraded to th
 ```bash
 kadran notify telegram root@your-server   # asks for the bot token, finds the chat by itself
 kadran notify gmail root@your-server      # asks for the address and a Google app password
+kadran notify discord root@your-server    # asks for the webhook URL
+kadran notify slack root@your-server      # asks for the webhook URL
 kadran notify test gmail root@your-server
 kadran notify off telegram root@your-server
 ```
@@ -93,6 +100,16 @@ account password here.
 GMAIL_USER=you@gmail.com
 GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
 GMAIL_TO=you@gmail.com
+```
+
+For Discord: channel settings → Integrations → Webhooks → New Webhook → Copy
+Webhook URL. For Slack: create an app at <https://api.slack.com/apps>, turn on
+Incoming Webhooks, add one to a channel and copy its URL. Both need Python 3 on the
+server, which Debian and Ubuntu cloud images have.
+
+```ini
+DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/…
+SLACK_WEBHOOK_URL=https://hooks.slack.com/services/…
 ```
 
 ### 3. Find the chat id (Telegram)

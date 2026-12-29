@@ -104,3 +104,36 @@ func TestNotifyKeysAreSentOnlyToRoot(t *testing.T) {
 		}
 	}
 }
+
+func TestNotifyWebhookLines(t *testing.T) {
+	const discord = "https://discord.com/api/webhooks/12/GIZLI_-9"
+	const slack = "https://hooks.slack.com/services/T01/B2Z/GIZLIabc123"
+	for _, tc := range []struct {
+		ch       NotifyChannel
+		url, key string
+	}{
+		{"discord", discord, "DISCORD_WEBHOOK_URL"},
+		{"discord", strings.Replace(discord, "discord.", "discordapp.", 1), "DISCORD_WEBHOOK_URL"},
+		{"slack", slack, "SLACK_WEBHOOK_URL"},
+	} {
+		if got, err := webhookLines(tc.ch, tc.url); err != nil || got != tc.key+"="+tc.url+"\n" {
+			t.Errorf("%s: geçerli adres reddedildi", tc.ch)
+		}
+		for _, u := range []string{
+			"", tc.url + "?x", tc.url + "#x", tc.url + "/..", tc.url + "\nGMAIL_TO=x", tc.url + "=", tc.url + "%20",
+			strings.Replace(tc.url, "https:", "http:", 1), strings.Replace(tc.url, "//", "//x@", 1),
+			strings.Replace(tc.url, ".com/", ".com:443/", 1), strings.Replace(tc.url, ".com/", ".com.x/", 1),
+			strings.Replace(discord, "/12/", "/abc/", 1), strings.Replace(slack, "/B", "/A", 1),
+			strings.Replace(slack, "/T", "/X", 1),
+		} {
+			if got, err := webhookLines(tc.ch, u); err == nil || got != "" || strings.Contains(err.Error(), "GIZLI") {
+				t.Errorf("%s: bozuk adres kabul edildi ya da gösterildi", tc.ch)
+			}
+		}
+	}
+	for ch, u := range map[NotifyChannel]string{"discord": slack, "slack": discord, "telegram": discord} {
+		if _, err := webhookLines(ch, u); err == nil {
+			t.Errorf("%s: yanlış hizmet", ch)
+		}
+	}
+}

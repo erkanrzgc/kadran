@@ -17,12 +17,15 @@ func TestStatusNotify(t *testing.T) {
 		Channels: []*pb.NotifyChannel{
 			{Name: "telegram", State: pb.NotifyState_NOTIFY_STATE_OK, LastSentUnix: now - 7200},
 			{Name: "gmail", State: pb.NotifyState_NOTIFY_STATE_AUTH},
+			{Name: "discord", State: pb.NotifyState_NOTIFY_STATE_OK},
+			{Name: "slack", State: pb.NotifyState_NOTIFY_STATE_OTHER},
 		},
 	}}
 	c, out, _ := newTestCLI("")
 	c.printStatus("test", nil, info)
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	if len(lines) != 7 || !strings.HasPrefix(lines[5], "Telegram ") || !strings.Contains(lines[5], "working, last message 2h") ||
+	if len(lines) != 9 || !strings.HasPrefix(lines[7], "Discord ") || !strings.HasPrefix(lines[8], "Slack ") ||
+		!strings.HasPrefix(lines[5], "Telegram ") || !strings.Contains(lines[5], "working, last message 2h") ||
 		!strings.HasPrefix(lines[6], "Gmail ") || !strings.HasSuffix(lines[6], "sign-in refused") {
 		t.Errorf("kanal satırları yanlış:\n%s", out)
 	}
@@ -46,7 +49,8 @@ func TestStatusNotify(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := v.System.Notify
-	if n.Report != "NOTIFY_REPORT_FRESH" || n.Checked != strconv.FormatInt(now, 10) || len(n.Channels) != 2 ||
+	if n.Report != "NOTIFY_REPORT_FRESH" || n.Checked != strconv.FormatInt(now, 10) || len(n.Channels) != 4 ||
+		n.Channels[2].Name != "discord" || n.Channels[3].Name != "slack" ||
 		n.Channels[0].Name != "telegram" || n.Channels[0].Last != strconv.FormatInt(now-7200, 10) ||
 		n.Channels[1].State != "NOTIFY_STATE_AUTH" || n.Channels[1].Last != "0" {
 		t.Fatalf("bildirim JSON'u yanlış: %s", out)

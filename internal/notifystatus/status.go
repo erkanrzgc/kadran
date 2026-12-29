@@ -41,7 +41,7 @@ func Read(path string, now time.Time) Status {
 		return bad
 	}
 	fields := strings.Split(line, " ")
-	if len(fields) < 3 || len(fields) > 4 || fields[0] != "v1" {
+	if len(fields) < 3 || len(fields) > 6 || fields[0] != "v1" {
 		return bad
 	}
 	limit := now.Add(clockSkew).Unix()
@@ -57,7 +57,7 @@ func Read(path string, now time.Time) Status {
 			return bad
 		}
 		name := parts[0]
-		if (name != "telegram" && name != "gmail") || seen[name] {
+		if (name != "telegram" && name != "gmail" && name != "discord" && name != "slack") || seen[name] {
 			return bad
 		}
 		seen[name] = true

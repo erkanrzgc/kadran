@@ -13,7 +13,7 @@ import (
 // ── Bildirim kanalını bağlama (K-185) ─────────────────────────────────
 //
 // Anahtarları yalnız root okuyor (/etc/kadran/notify.conf, 0600; K-108), bu
-// yüzden onları yazan da yönetici SSH'ı: kadrand Telegram ya da Gmail
+// yüzden onları yazan da yönetici SSH'ı: kadrand hiçbir kanalın
 // anahtarını hiç görmüyor. Değerler ssh'ın standart girdisinden gider,
 // argümana yazılmaz.
 
@@ -35,6 +35,8 @@ state=/var/lib/private/kadran-notify
 case "$channel" in
 telegram) keys='TELEGRAM_TOKEN|TELEGRAM_CHAT_ID'; first=TELEGRAM_TOKEN ;;
 gmail)    keys='GMAIL_USER|GMAIL_APP_PASSWORD|GMAIL_TO'; first=GMAIL_USER ;;
+discord)  keys=DISCORD_WEBHOOK_URL; first=$keys ;;
+slack)    keys=SLACK_WEBHOOK_URL; first=$keys ;;
 *) exit 2 ;;
 esac
 
@@ -104,7 +106,7 @@ off)
     chown root:root "$tmp"
     mv -f "$tmp" "$conf"
     forget
-    if ! grep -qE '^[[:space:]]*(TELEGRAM_TOKEN|GMAIL_USER)[[:space:]]*=[[:space:]]*[^[:space:]]' "$conf"; then
+    if ! grep -qE '^[[:space:]]*(TELEGRAM_TOKEN|GMAIL_USER|DISCORD_WEBHOOK_URL|SLACK_WEBHOOK_URL)[[:space:]]*=[[:space:]]*[^[:space:]]' "$conf"; then
         systemctl disable --now kadran-notify.timer >&2
         rm -f /run/kadran-notify.status
     fi
@@ -119,6 +121,8 @@ type NotifyChannel string
 const (
 	NotifyTelegram NotifyChannel = "telegram"
 	NotifyGmail    NotifyChannel = "gmail"
+	NotifyDiscord  NotifyChannel = "discord"
+	NotifySlack    NotifyChannel = "slack"
 )
 
 // TelegramSettings, bir Telegram kanalı. ChatID boşsa sunucu bota yazan tek
@@ -135,6 +139,8 @@ var (
 	telegramToken  = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
 	telegramChat   = regexp.MustCompile(`^-?[0-9]+$`)
 	gmailAddress   = regexp.MustCompile(`^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$`)
+	discordURL     = regexp.MustCompile(`^https://discord(app)?\.com/api/webhooks/[0-9]+/[A-Za-z0-9_-]+$`)
+	slackURL       = regexp.MustCompile(`^https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9_-]+$`)
 	gmailAppSecret = regexp.MustCompile(`^[a-z]{16}$`)
 )
 
@@ -182,6 +188,26 @@ func ConnectGmail(ctx context.Context, opts KeyOptions, g GmailSettings) error {
 	return runNotify(ctx, opts, "connect", NotifyGmail, lines)
 }
 
+func webhookLines(ch NotifyChannel, url string) (string, error) {
+	switch {
+	case ch == NotifyDiscord && discordURL.MatchString(url):
+		return "DISCORD_WEBHOOK_URL=" + url + "\n", nil
+	case ch == NotifySlack && slackURL.MatchString(url):
+		return "SLACK_WEBHOOK_URL=" + url + "\n", nil
+	default:
+		return "", errors.New("invalid incoming webhook URL: copy the full URL from the selected service without query parameters")
+	}
+}
+
+// ConnectWebhook, adresi yalnız yönetici bağlantısının standart girdisine verir.
+func ConnectWebhook(ctx context.Context, opts KeyOptions, ch NotifyChannel, url string) error {
+	lines, err := webhookLines(ch, url)
+	if err != nil {
+		return err
+	}
+	return runNotify(ctx, opts, "connect", ch, lines)
+}
+
 // SendTestNotification, bağlı bir kanala deneme mesajı gönderir.
 func SendTestNotification(ctx context.Context, opts KeyOptions, ch NotifyChannel) error {
 	return runNotify(ctx, opts, "test", ch, "")
@@ -211,7 +237,14 @@ func runNotify(ctx context.Context, opts KeyOptions, verb string, ch NotifyChann
 	if err != nil {
 		return fmt.Errorf("notify %s: %w", verb, err)
 	}
-	return notifyError(ch, opts.Sudo, code, strings.TrimSpace(stderr.String()))
+	msg := strings.TrimSpace(stderr.String())
+	// Uzak uç girdiyi hataya geri yazsa bile adresi göstermeyelim.
+	if ch == NotifyDiscord || ch == NotifySlack {
+		if _, url, ok := strings.Cut(strings.TrimSpace(stdin), "="); ok && url != "" {
+			msg = strings.ReplaceAll(msg, url, "[hidden]")
+		}
+	}
+	return notifyError(ch, opts.Sudo, code, msg)
 }
 
 var errBotToken = errors.New("this bot token is unknown to Telegram: copy it again from @BotFather")

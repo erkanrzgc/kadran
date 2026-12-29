@@ -75,6 +75,9 @@ func (r *Runner) pipeline(rs *runState, server, line string) int {
 	if len(words) == 0 {
 		return cli.ExitOK
 	}
+	if err := cli.CheckNotifyArgs(words[commandStart(words):]); err != nil {
+		return rs.refuse(lineErr(err))
+	}
 	r.remember(rs, server, Redact(words))
 	if words[0] == "kadran" {
 		words = words[1:]

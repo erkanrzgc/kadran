@@ -20,7 +20,7 @@ import (
 // ve kipini günlüğe yazar; $K/dene.rc varsa deneme o kodla düşer.
 const sahteGonderici = `#!/usr/bin/env bash
 case "$1" in
-kanallar) [ -e "$K/eski" ] && exit 1; echo "telegram gmail" ;;
+kanallar) [ -e "$K/eski" ] && exit 1; echo "telegram gmail discord slack" ;;
 sohbet-bul) cat "$K/sohbetler" 2>/dev/null || { echo "no messages" >&2; exit 1; } ;;
 dene) echo "dene $2" >> "$K/gunluk"; cp "$KADRAN_NOTIFY_CONF" "$K/denenen"
       echo x > "$K/deniyor"; while [ -e "$K/dene.bekle" ]; do sleep 0.05; done
@@ -347,5 +347,41 @@ func TestNotifyChangesWaitForEachOther(t *testing.T) {
 	}
 	if got := o.oku("etc/notify.conf"); got != yeniGmail {
 		t.Fatalf("kapatılan kanal geri geldi ya da yenisi kayboldu:\n%s", got)
+	}
+}
+
+func TestNotifyWebhookLifecycle(t *testing.T) {
+	for ch, line := range map[string]string{
+		"discord": "DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/1/GIZLI\n",
+		"slack":   "SLACK_WEBHOOK_URL=https://hooks.slack.com/services/T1/B2/GIZLI\n",
+	} {
+		t.Run(ch, func(t *testing.T) {
+			const old = eskiTelegram + yeniGmail + nabizSatiri
+			o := yeniNotifyOrtami(t, old)
+			rc := filepath.Join(o.kok, "dene.rc")
+			if err := os.WriteFile(rc, nil, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if code, _, _ := o.kos(line, "connect", ch); code != notifySendFailed || o.oku("etc/notify.conf") != old || strings.Contains(o.oku("gunluk"), "enable") {
+				t.Fatal("deneme hatasında kayıt değişti")
+			}
+			if err := os.Remove(rc); err != nil {
+				t.Fatal(err)
+			}
+			if code, out, e := o.kos(line, "connect", ch); code != 0 || o.oku("etc/notify.conf") != old+line || strings.Contains(out+e+o.oku("gunluk"), "GIZLI") {
+				t.Fatal("bağlama ya da gizlilik hatası")
+			}
+			if code, _, _ := o.kos("", "test", ch); code != 0 || !strings.HasSuffix(o.oku("gunluk"), "dene "+ch+"\n") {
+				t.Fatal("yanlış kanal denendi")
+			}
+			for _, other := range []string{"gmail", "telegram"} {
+				if code, _, _ := o.kos("", "off", other); code != 0 || strings.Contains(o.oku("gunluk"), "disable") {
+					t.Fatal("zamanlayıcı erken kapandı")
+				}
+			}
+			if code, _, _ := o.kos("", "off", ch); code != 0 || o.oku("etc/notify.conf") != nabizSatiri || !strings.Contains(o.oku("gunluk"), "disable") {
+				t.Fatal("son kanal kapatılamadı")
+			}
+		})
 	}
 }

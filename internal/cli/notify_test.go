@@ -14,6 +14,7 @@ type sahteBildirim struct {
 	opts  bootstrap.KeyOptions
 	tg    bootstrap.TelegramSettings
 	gm    bootstrap.GmailSettings
+	url   string
 	kanal bootstrap.NotifyChannel
 	is    string
 	hata  error
@@ -95,8 +96,8 @@ func TestNotifyTestAndOffNameTheChannel(t *testing.T) {
 // Kullanım hatası sunucuya hiç gitmez ve anahtar sorulmaz.
 func TestNotifyUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
-		{}, {"slack", "root@srv"}, {"telegram"}, {"gmail"}, {"telegram", "a", "root@srv"},
-		{"test", "root@srv"}, {"test", "slack", "root@srv"}, {"off", "gmail"},
+		{}, {"unknown", "root@srv"}, {"telegram"}, {"gmail"}, {"telegram", "a", "root@srv"},
+		{"test", "root@srv"}, {"test", "unknown", "root@srv"}, {"off", "gmail"},
 	} {
 		s := &sahteBildirim{}
 		kod, _, errOut := bildirimKos(t, s, "123:gizli\n", args...)
@@ -119,6 +120,37 @@ func TestNotifyNeedsARemoteTargetAndAnAnswer(t *testing.T) {
 		s := &sahteBildirim{}
 		if kod, _, _ := bildirimKos(t, s, tc.stdin, tc.args...); kod == ExitOK || s.is != "" {
 			t.Errorf("%v: çıkış %d, iş %q", tc.args, kod, s.is)
+		}
+	}
+}
+
+func (s *sahteBildirim) ConnectWebhook(_ context.Context, o bootstrap.KeyOptions, ch bootstrap.NotifyChannel, url string) error {
+	s.opts, s.kanal, s.url, s.is = o, ch, url, "connect"
+	return s.hata
+}
+
+func TestNotifyWebhook(t *testing.T) {
+	for ch, name := range map[string]string{"discord": "Discord", "slack": "Slack"} {
+		s := &sahteBildirim{}
+		kod, out, errOut := bildirimKos(t, s, "GIZLI\n", ch, "-sudo", "ops@srv")
+		if kod != ExitOK || s.is != "connect" || string(s.kanal) != ch || !s.opts.Sudo || s.url != "GIZLI" ||
+			!strings.HasSuffix(errOut, HiddenPrompt) || strings.Contains(out+errOut, "GIZLI") || !strings.Contains(out, name) {
+			t.Errorf("%s: %d, %q / %q", ch, kod, out, errOut)
+		}
+		for _, verb := range []string{"test", "off"} {
+			s = &sahteBildirim{}
+			kod, out, _ = bildirimKos(t, s, "", verb, ch, "root@srv")
+			if kod != ExitOK || s.is != verb || string(s.kanal) != ch || !strings.Contains(out, name) {
+				t.Errorf("%s %s: %d", verb, ch, kod)
+			}
+		}
+		const url = "https://discord.com/api/webhooks/1/GIZLI"
+		for _, args := range [][]string{{ch, url}, {ch, url, "root@srv"}, {ch, "-sudo=" + url, "root@srv"}, {ch, "-s", url}, {"test", url, "root@srv"}} {
+			s = &sahteBildirim{}
+			kod, out, errOut = bildirimKos(t, s, "x\n", args...)
+			if kod != ExitUsage || s.is != "" || strings.Contains(out+errOut, "GIZLI") {
+				t.Errorf("%s: adres kabul edildi ya da gösterildi", ch)
+			}
 		}
 	}
 }

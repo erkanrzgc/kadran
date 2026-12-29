@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { bridge } from "../bridge.ts";
-import { checkRound, knownChecks, offline, siteQueue, type Checked, type Row, type Site, type SiteResult } from "../lib/applications.ts";
+import { checkRound, knownChecks, offline, siteQueue, watched, type Checked, type Row, type Site, type SiteResult } from "../lib/applications.ts";
 
 const ROUND_MS = 60_000;
 const START_MS = 100;
@@ -26,7 +26,7 @@ function visibleKeys(): Set<string> {
  * görünürken, 60 saniyede bir. `revision` değişince hemen yeni tur başlar.
  */
 export function useSiteChecks(rows: readonly Row[], revision: string, watch: boolean) {
-  const signature = JSON.stringify(rows.filter((r) => r.checkable).map((r) => ({ key: r.key, target: r.profile!.target, name: r.name, domain: r.domain })));
+  const signature = JSON.stringify(rows.filter(watched).map((r) => ({ key: r.key, target: r.profile!.target, name: r.name, domain: r.domain })));
   const scope = useMemo(() => JSON.parse(signature) as Site[], [signature, revision]);
   const [data, setData] = useState({ scope, checked: new Map<string, Checked>(), complete: false });
   const [now, setNow] = useState(Date.now);

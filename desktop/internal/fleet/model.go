@@ -22,13 +22,15 @@ type List[T any] struct {
 }
 
 type App struct {
-	Name         string   `json:"name"`
-	Domain       string   `json:"domain"`
-	Branch       string   `json:"branch"`
-	Repository   string   `json:"repository"`
-	Replicas     uint32   `json:"replicas"`
-	ReleaseCount uint32   `json:"releaseCount"`
-	Last         *Release `json:"last,omitempty"`
+	Name         string `json:"name"`
+	Domain       string `json:"domain"`
+	Branch       string `json:"branch"`
+	Repository   string `json:"repository"`
+	Replicas     uint32 `json:"replicas"`
+	ReleaseCount uint32 `json:"releaseCount"`
+	// Uyuyabilen uygulama kayıtlı listede de denetlenmez (K-204).
+	SleepAfter uint32   `json:"sleepAfter,omitempty"`
+	Last       *Release `json:"last,omitempty"`
 }
 
 type Release struct {
@@ -178,7 +180,7 @@ func (s *Snapshot) project(method string, raw []byte, now time.Time) bool {
 			default:
 				return false
 			}
-			row := App{Name: a.Name, Domain: a.Domain, Branch: a.Branch, Repository: a.Repository, Replicas: a.Replicas, ReleaseCount: *a.Count}
+			row := App{Name: a.Name, Domain: a.Domain, Branch: a.Branch, Repository: a.Repository, Replicas: a.Replicas, ReleaseCount: *a.Count, SleepAfter: a.SleepAfter}
 			if r := a.Last; r != nil {
 				row.Last = &Release{Time: r.Time, State: r.State, Commit: r.Commit}
 			}

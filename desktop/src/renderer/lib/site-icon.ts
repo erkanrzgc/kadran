@@ -1,15 +1,15 @@
-import type { Row } from "./applications.ts";
+import { watched, type Row } from "./applications.ts";
 
 /** İkonu olmayan ya da yanıtsız site bu süre dolmadan yeniden sorulmaz. */
 const RETRY_MS = 5 * 60_000;
 
 export interface IconRequest { place: "server" | "vercel" | "railway"; ref: string; name: string; domain: string }
 
-/** Uygulamanın ikonu hangi siteden okunur? Alan adı okunamayan satırın ikonu sorulmaz. */
+/** Uygulamanın ikonu hangi siteden okunur? Alan adı okunamayan ve uyuyabilen satırın ikonu sorulmaz. */
 export function iconRequest(row: Row): IconRequest | null {
   if (!row.domain) return null;
   if (row.platform) return { place: row.platform, ref: row.service ?? "", name: row.name, domain: row.domain };
-  return row.checkable && row.profile ? { place: "server", ref: row.profile.target, name: row.name, domain: row.domain } : null;
+  return watched(row) && row.profile ? { place: "server", ref: row.profile.target, name: row.name, domain: row.domain } : null;
 }
 
 /** Okunan ikon; `null` sitenin ikonu yok, `undefined` henüz bilinmiyor. */

@@ -77,11 +77,12 @@ function List({ rows, selected, site, select, cards }: {
         <span className="sites-row-label"><strong title={row.name}>{row.name}</strong>
           <span className="meta"><PlaceLabel row={row} /></span>
           <AutoDeployMark mark={mark(row)} />
+          {row.asleep && <span className="badge is-muted">{t("sites.asleep")}</span>}
           {row.seen && <span className="meta">{t("sites.seen", { age: relativeTime(row.seen, site.now, lang) })}</span>}
         </span>
         <span className="sites-age meta">
           {row.locked && <LineIcon name="lock" size={13} />}
-          <i className={"dot is-" + state} role="img" aria-label={t(`sites.${state}`)} />
+          <i className={"dot is-" + state} role="img" aria-label={t(row.asleep ? "sites.asleep" : `sites.${state}`)} />
           <time title={t("sites.last")}>{age}</time>
         </span>
       </button>;

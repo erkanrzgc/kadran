@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deployCommandLine, filesLine, MAX_COMMAND, quoteWord, validCommand } from "../src/renderer/lib/app-jobs.ts";
+import { deployCommandLine, filesLine, MAX_COMMAND, quoteWord, sleepLine, validCommand } from "../src/renderer/lib/app-jobs.ts";
 
 /** internal/console/line.go'daki sözcük ayırma: tırnak içi olduğu gibi, yan yana parçalar tek sözcük. */
 function words(line: string): string[] {
@@ -37,4 +37,11 @@ test("dosya satırı klasörü tek sözcük taşır", () => {
   assert.deepEqual(words(filesLine("blog", "/app/my data")), ["app", "files", "blog", "/app/my data"]);
   assert.throws(() => filesLine("blog", "data"), /invalid/);
   assert.equal(quoteWord("/a'b"), `"/a'b"`);
+});
+
+test("uyutma satırı sunucunun kabul ettiği süreyi yazar", () => {
+  assert.equal(sleepLine("blog", 30), "app update -sleep-after 30m blog");
+  assert.equal(sleepLine("blog", 0), "app update -sleep-after 0 blog");
+  for (const minutes of [4, 10081, 7.5, -5, NaN]) assert.throws(() => sleepLine("blog", minutes), /invalid/);
+  assert.throws(() => sleepLine("-x", 30), /invalid/);
 });

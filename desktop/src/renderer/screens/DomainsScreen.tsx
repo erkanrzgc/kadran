@@ -6,7 +6,7 @@ import { RefreshButton } from "../components/RefreshButton.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { tone, type Row, type SiteResult, type Tone } from "../lib/applications.ts";
+import { siteNote, tone, type Row, type SiteResult, type Tone } from "../lib/applications.ts";
 import { formatTime } from "../lib/format.ts";
 import { certificate } from "../lib/overview.ts";
 import { PLATFORMS } from "../lib/providers.ts";
@@ -24,8 +24,7 @@ function siteLevel(row: Row, result: SiteResult | undefined): Tone {
 
 interface CellProps { row: Row; result: SiteResult | undefined; ready: boolean }
 
-/** Sonucu olmayan sitede: ölçüm sürüyor mu, yoksa hiç ölçülemiyor mu? */
-const pending = ({ row, ready }: CellProps) => (row.checkable && !ready ? "sites.checking" : "domains.unknown");
+const pending = ({ row, ready }: CellProps) => siteNote(row, ready, "domains.unknown");
 
 function CertificateCell({ now, ...cell }: CellProps & { now: number }) {
   const { row, result } = cell;
@@ -80,7 +79,7 @@ export function DomainsScreen({ onApp }: { onApp: (key: string) => void }) {
             return (
               <tr key={row.key} data-testid="domain-row" data-domain={row.domain}>
                 <td><button type="button" className="domain-cell" onClick={() => onApp(row.key)} data-testid="domain-app"><AppIcon row={row} size="sm" /><span><strong>{row.domain}</strong><span>{row.name} · {row.label}</span></span></button></td>
-                <td><span className="cert" data-level={level}><i className={`dot is-${level}`} aria-hidden="true" />{t(result ? `sites.${result.state}` : `sites.${level}`, { code: result?.code ?? "" })}{result && result.state !== "no_answer" ? <span className="cell-faint">{t("topbar.rtt", { ms: result.durationMs })}</span> : null}</span></td>
+                <td><span className="cert" data-level={level}><i className={`dot is-${level}`} aria-hidden="true" />{t(result ? `sites.${result.state}` : row.asleep ? "sites.asleep" : `sites.${level}`, { code: result?.code ?? "" })}{result && result.state !== "no_answer" ? <span className="cell-faint">{t("topbar.rtt", { ms: result.durationMs })}</span> : null}</span></td>
                 <td><CertificateCell row={row} result={result} ready={site.ready} now={site.now} /></td>
                 <td><DnsCell row={row} result={result} ready={site.ready} /></td>
                 <td><button type="button" className="icon-btn" disabled={!row.platform && !row.checkable} title={t("sites.openSite")} aria-label={t("domains.open", { domain: row.domain })} onClick={() => void openSite(row).catch(() => toast("vc.openError"))} data-testid="domain-open"><LineIcon name="external" /></button></td>

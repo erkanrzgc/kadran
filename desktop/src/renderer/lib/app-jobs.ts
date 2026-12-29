@@ -29,6 +29,14 @@ export function deployCommandLine(id: string, when: When, command: string): stri
   return `app update -${when}-deploy${command === "" ? "=" : ` ${quoteWord(command)}`} ${appId(id)}`;
 }
 
+/** Uyutma seçenekleri, dakika; sunucu 5 dakika ile 7 gün arasını kabul eder. */
+export const SLEEP_MINUTES = [0, 15, 30, 60, 240, 1440];
+
+export function sleepLine(id: string, minutes: number): string {
+  if (!Number.isInteger(minutes) || (minutes !== 0 && (minutes < 5 || minutes > 10080))) throw new Error("invalid sleep time");
+  return `app update -sleep-after ${minutes === 0 ? "0" : `${minutes}m`} ${appId(id)}`;
+}
+
 export function filesLine(id: string, path: string): string {
   if (!path.startsWith("/")) throw new Error("invalid path");
   return `app files ${appId(id)} ${quoteWord(path)}`;

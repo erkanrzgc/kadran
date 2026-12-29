@@ -41,6 +41,9 @@ func (f *overviewRPC) GetApp(_ context.Context, p *pb.GetAppRequest, _ ...grpc.C
 		return nil, errors.New("SECRET")
 	}
 	a := &pb.App{Spec: &pb.AppSpec{AppId: id, BuildArgs: map[string]string{"SECRET": "SECRET"}}, ReleaseCount: 2}
+	if id == "other" {
+		a.Spec.SleepAfterMinutes, a.AsleepSinceUnix = 30, 1
+	}
 	live := "r1"
 	r := &pb.GetAppResponse{App: a, ActiveReleaseId: &live}
 	if id == "fresh" {
@@ -76,5 +79,8 @@ func TestOverview(t *testing.T) {
 	a := v.Apps
 	if strings.Contains(string(b), "SECRET") || len(a) != 6 || f.peak.Load() > 4 || f.peak.Load() < 2 || a[0].Live.State != "built" || a[0].Last.State != "failed" || a[1].State != "failed" || a[2].State != "unknown" || a[3].State != "never" || a[4].State != "outside_history" || a[4].Live != nil {
 		t.Fatal(string(b), f.peak.Load())
+	}
+	if a[5].SleepAfter != 30 || !a[5].Asleep || a[0].SleepAfter != 0 || a[0].Asleep {
+		t.Fatal("uyku bilgisi yok:", string(b))
 	}
 }

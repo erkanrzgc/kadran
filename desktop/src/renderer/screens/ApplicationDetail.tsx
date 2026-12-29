@@ -3,6 +3,7 @@ import { isCancelled } from "../../shared/management.ts";
 import { bridge } from "../bridge.ts";
 import { AppIcon, PlaceLabel } from "../components/AppIcon.tsx";
 import { AppFolders, DeployCommands } from "../components/AppJobs.tsx";
+import { AppSleep } from "../components/AppSleep.tsx";
 import { AppTraffic } from "../components/AppTraffic.tsx";
 import { AutoDeployPanel } from "../components/AutoDeploy.tsx";
 import { BrandTile, SourceTile } from "../components/BrandTile.tsx";
@@ -15,7 +16,7 @@ import { operations } from "../hooks/useApplications.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useResources } from "../hooks/useResources.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { fromImage, fromStore, operationBasis, type Link, type Release, type Row, type SiteResult } from "../lib/applications.ts";
+import { fromImage, fromStore, operationBasis, siteNote, type Link, type Release, type Row, type SiteResult } from "../lib/applications.ts";
 import { formatTime, humanBytes, percentNumber, relativeTime } from "../lib/format.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { AppLogs } from "./AppsScreen.tsx";
@@ -39,7 +40,7 @@ interface Props {
 function SiteStatus({ row, result, ready }: Pick<Props, "row" | "result" | "ready">) {
   const t = useT();
   if (!row.domain || row.platform) return null;
-  if (!result) return <span className="meta">{t(!row.checkable || ready ? "sites.unchecked" : "sites.checking")}</span>;
+  if (!result) return <span className="meta" data-testid="sites-note">{t(siteNote(row, !!ready, "sites.unchecked"))}</span>;
   const color = result.state === "open" ? "ok" : result.state === "responds" ? "warn" : "bad";
   return <span className="pill" data-testid="sites-status">
     <i className={`dot is-${color}`} />{t(`sites.${result.state}`, { code: result.code ?? "" })}
@@ -186,6 +187,7 @@ export function ApplicationDetail(props: Props) {
     {/* Mağaza uygulamasının tarifi sabittir, sunucu komutu reddeder. */}
     {fresh && row.profile && data?.app && !fromStore(data.app.spec.git_repo, data.app.spec.git_branch)
       && <DeployCommands key={"jobs" + row.key} spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
+    {fresh && row.domain && data?.app && <AppSleep app={data.app} prepare={line => props.prepare(row.label, line)} />}
     {fresh && row.live && data?.app && <AppFolders spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
     {row.app && <>
       <div className="sites-source"><SourceTile image={fromImage(row.app)} size="sm" />

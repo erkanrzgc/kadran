@@ -141,6 +141,26 @@ async function jobsAndFolders(win: Page) {
   await prepared(win, "app files hello /app/data", "fake");
 }
 
+/** Uyuyan uygulama (K-204): "Uyuyor" yazar ve denetim ona istek atmaz; istek onu uyandırırdı. */
+async function sleeping(win: Page) {
+  const note = q(id("sites-note"));
+  await choose(win, test);
+  await evaluate(win, `void (window.siteChange = { sleepAfter: 30, asleep: true }, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${note}?.textContent === "Sleeping" && ${q(row(test))}.textContent.includes("Sleeping")`, "a sleeping app");
+  await evaluate(win, `void (window.siteCalls.length = 0, window.siteChange = { sleepAfter: 30 }, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${note}?.textContent.includes("so it can sleep")`, "an app that can sleep");
+  // Yeni denetim turu en geç 100 ms sonra başlar.
+  await evaluate(win, "new Promise(done => setTimeout(() => done(true), 400))");
+  expect(await evaluate<boolean>(win, '!window.siteCalls.some(c => (c[0] === "CheckSite" || c[0] === "SiteIcon") && c.includes("fake@test"))'), "a site check keeps the app awake");
+  const choice = id("sleep-after");
+  await evaluate(win, `void ${q(id("app-sleep"))}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "app-sleep");
+  await evaluate(win, `(() => { const el = ${q(choice)}; el.value = "30"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await prepared(win, "app update -sleep-after 30m hello", "fake");
+  await evaluate(win, `void (window.siteChange = null, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "an ordinary app is checked again");
+}
+
 /** Canlı tarifi eski olan mağaza uygulaması güncellemeyi önerir; kendi deposundan kurulan önermez. */
 async function storeUpdate(win: Page) {
   expect(await evaluate<boolean>(win, `!${q(id("store-update"))}`), "an app from its own repository offers a store update");
@@ -181,6 +201,7 @@ async function serverActions(win: Page, theme: string) {
   await prepared(win, "app auto-deploy off hello", "fake");
   await jobsAndFolders(win);
   await storeUpdate(win);
+  await sleeping(win);
   await click(win, id("sites-open"));
   await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await click(win, id("sites-logs"));

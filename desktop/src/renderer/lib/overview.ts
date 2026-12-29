@@ -1,6 +1,6 @@
 /** Overview, Deployments ve Domains sayfalarının ortak hesapları. Saf: DOM ve köprü yok. */
 
-import { tone, type Release, type Row, type SiteResult } from "./applications.ts";
+import { tone, watched, type Release, type Row, type SiteResult } from "./applications.ts";
 import { alarmCount, coverage, type FleetCard } from "./fleet.ts";
 
 const DAY_MS = 86_400_000;
@@ -140,7 +140,7 @@ export function deploysTile({ week, failed, last }: Deploys, pending: boolean, b
 
 /** İlk okumalar bitmeden "her şey yolunda" denmez. unread: uygulamaları hiç okunmamış yer var. */
 export function stillChecking(unread: boolean, cards: readonly FleetCard[], rows: readonly Row[], checks: ReadonlyMap<string, SiteResult>, ready: boolean): boolean {
-  return unread || cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => row.checkable && !checks.has(row.key)));
+  return unread || cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => watched(row) && !checks.has(row.key)));
 }
 
 interface Input {

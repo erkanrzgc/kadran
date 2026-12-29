@@ -15,15 +15,19 @@ type overview struct {
 }
 
 type overviewRow struct {
-	Name         string           `json:"name"`
-	Domain       string           `json:"domain"`
-	Branch       string           `json:"branch"`
-	Repository   string           `json:"repository"`
-	Replicas     uint32           `json:"replicas"`
-	ReleaseCount uint32           `json:"releaseCount"`
-	State        string           `json:"state"`
-	Live         *overviewRelease `json:"live,omitempty"`
-	Last         *overviewRelease `json:"last,omitempty"`
+	Name         string `json:"name"`
+	Domain       string `json:"domain"`
+	Branch       string `json:"branch"`
+	Repository   string `json:"repository"`
+	Replicas     uint32 `json:"replicas"`
+	ReleaseCount uint32 `json:"releaseCount"`
+	// Uyutma süresi (dakika) ve şimdi uyuyor mu (K-204). Site denetimi uyuyabilen
+	// uygulamaya istek atmaz: her istek onu uyanık tutar.
+	SleepAfter uint32           `json:"sleepAfter,omitempty"`
+	Asleep     bool             `json:"asleep,omitempty"`
+	State      string           `json:"state"`
+	Live       *overviewRelease `json:"live,omitempty"`
+	Last       *overviewRelease `json:"last,omitempty"`
 }
 
 type overviewRelease struct {
@@ -82,7 +86,8 @@ func shortSource(v *pb.Release) string {
 
 func projectOverview(id string, r *pb.GetAppResponse) overviewRow {
 	s := r.App.Spec
-	a := overviewRow{Name: id, Domain: s.Domain, Branch: s.GitBranch, Repository: s.GitRepo, Replicas: s.Replicas, ReleaseCount: r.App.ReleaseCount, State: "failed"}
+	a := overviewRow{Name: id, Domain: s.Domain, Branch: s.GitBranch, Repository: s.GitRepo, Replicas: s.Replicas, ReleaseCount: r.App.ReleaseCount, State: "failed",
+		SleepAfter: s.GetSleepAfterMinutes(), Asleep: r.App.GetAsleepSinceUnix() > 0}
 	if s.GetImage() != "" {
 		a.Repository = s.GetImage()
 	}

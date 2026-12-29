@@ -99,6 +99,8 @@ export interface AppSpec {
   image?: string; image_user?: string;
   /** Dağıtım komutları (K-201); eski sunucuda da boştur. */
   pre_deploy?: string; post_deploy?: string;
+  /** Bu kadar dakika istek gelmezse uygulama uyur (K-204); 0 hiç. */
+  sleep_after_minutes?: number;
   /** Uygulamanın yanındaki konteynerler (K-194); eski sunucuda yoktur. */
   parts?: { items: AppPart[] } | null;
 }
@@ -113,7 +115,7 @@ export interface AutoDeploy {
   enabled: boolean; paused: boolean; branch: string; seen_sha: string; checked_at: string | null;
   attempt_sha: string; release_id: string; outcome: string; detail: string; attempted_at: string | null; check_error: string;
 }
-export interface ManagedApp { spec: AppSpec; created_at: string | null; updated_at: string | null; release_count: number; auto_deploy?: AutoDeploy | null }
+export interface ManagedApp { spec: AppSpec; created_at: string | null; updated_at: string | null; release_count: number; auto_deploy?: AutoDeploy | null; asleep_since_unix?: U64 }
 export interface AppRelease { release_id: string; app_id: string; commit_sha: string; status: string; image_id: string; started_at: string | null; finished_at: string | null; detail: string; image?: string }
 export interface AppsListPayload { apps: ManagedApp[] }
 export interface AppGetPayload { app: ManagedApp; releases: AppRelease[]; active_release_id?: string }

@@ -219,3 +219,16 @@ test("a platform counts as read only after its own answer", () => {
   assert.equal(api.hasUnread(["one"], servers, [{ ...read, loading: true }]), false);
   assert.equal(api.hasUnread(["one"], servers, [{ ...read, last: null }]), false);
 });
+
+test("uyuyabilen uygulamaya denetim istek atmaz: istek onu uyanık tutar", () => {
+  const [plain] = api.serverRows(profile, [overview], {});
+  const [asleep] = api.serverRows(profile, [{ ...overview, sleepAfter: 30, asleep: true }], {});
+  const [stored] = api.serverRows(profile, null, { apps: { seen, rows: [{ ...app, sleepAfter: 30 }] } });
+  assert.deepEqual([plain, asleep, stored].map(api.watched), [true, false, false]);
+  assert.equal(asleep.checkable, true, "site elle açılabilir");
+  assert.equal(api.tone(asleep), "muted");
+  assert.equal(api.siteNote(asleep, true, "x"), "sites.asleep");
+  assert.equal(api.siteNote(stored, true, "x"), "sites.sleeps");
+  assert.equal(api.siteNote(plain, false, "x"), "sites.checking");
+  assert.equal(api.siteNote(plain, true, "x"), "x");
+});

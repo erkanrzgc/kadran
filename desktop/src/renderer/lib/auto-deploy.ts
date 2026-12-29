@@ -1,3 +1,4 @@
+import { alarmKindKey } from "./alarm-kinds.ts";
 import type { Row } from "./applications.ts";
 import type { FleetCard } from "./fleet.ts";
 import type { AppUpdate, AutoDeploy, ManagedApp } from "./types.ts";
@@ -63,8 +64,10 @@ export function branchCommand(id: string, changes: AppUpdate) {
 }
 
 type Translate = (key: string) => string;
-export const alarmTitle = (kind: string, t: Translate) =>
-  kind === "auto_deploy_failed" ? t("auto.alarm") : kind;
+export function alarmTitle(kind: string, t: Translate): string {
+  const key = alarmKindKey(kind);
+  return key ? t(key) : kind;
+}
 
 // Alarmda sonuç kodu yok. Yalnız sunucunun sabit cümlelerini çevir.
 const details = new Map<string, typeof issues[number]>([

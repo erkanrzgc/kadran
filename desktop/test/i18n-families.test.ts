@@ -6,6 +6,7 @@
  * tanımlanmazsa test düşer (ve tersi: kaynakta artık olmayan aile de düşer).
  */
 
+import { WATCHED } from "../src/renderer/lib/alarm-kinds.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -85,6 +86,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "auto.action.${}": ["on", "off", "again"],
     "outcome.${}": [...OUTCOME_KEYS, "unspecified"],
     "alarm.${}": protoEnum(proto, "AlarmSeverity"),
+    "watch.${}": Object.keys(WATCHED),
     "release.${}": protoEnum(proto, "ReleaseStatus"),
     "apps.tab_${}": appTabs(appsSrc),
     "settings.section.${}": SETTINGS_SECTIONS.map(({ key }) => key),

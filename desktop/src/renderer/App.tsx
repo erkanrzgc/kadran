@@ -406,7 +406,7 @@ export function App() {
               ) : view === "traffic" ? (
                 <TrafficScreen key={focusTraffic?.pick ?? 0} focus={focusTraffic} profiles={profiles} cards={cards} sessions={sessionRevisions} onLogin={onLogin} onServers={listProps.onServers} />
               ) : view === "alarms" ? (
-                <FleetAlarms {...listProps} />
+                <FleetAlarms {...listProps} onIntegrations={() => navigate("integrations")} />
               ) : view === "audit" ? (
                 <FleetAudit {...listProps} />
               ) : (

@@ -1,6 +1,7 @@
 import { alarmDetail, alarmTitle } from "../lib/auto-deploy.ts";
 import type { Profile } from "../bridge.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
+import { AlarmWatch } from "../components/AlarmWatch.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
 import { OperationsTable } from "../components/OperationsTable.tsx";
 import { PageHead } from "../components/PageHead.tsx";
@@ -23,7 +24,7 @@ interface ListProps {
 }
 
 /** Tüm alarmlar: salt okunur. */
-export function FleetAlarms({ cards, onOpen, onLogin, onServers }: ListProps) {
+export function FleetAlarms({ cards, onOpen, onLogin, onServers, onIntegrations }: ListProps & { onIntegrations: () => void }) {
   const t = useT();
   const language = useLanguage();
   const rows = cards.flatMap((card) => (card.alarms?.alarms ?? []).map((alarm) => ({ card, alarm })));
@@ -64,6 +65,7 @@ export function FleetAlarms({ cards, onOpen, onLogin, onServers }: ListProps) {
           </table>
         </div>
       </FleetResults>
+      <AlarmWatch cards={cards} onIntegrations={onIntegrations} />
     </div>
   );
 }

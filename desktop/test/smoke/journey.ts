@@ -238,6 +238,10 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `${q('[data-testid="fleet-unread"]')}?.textContent.includes("noalarms")`, "server with unreadable alarms named");
   const badge = await text(win, '[data-testid="rail-alarms"] .nav-count');
   expect(Number(badge) >= 1, `alarm badge is not a count: ${badge}`);
+  await waitFor(win, `${q('[data-testid="watch-kind-auto_deploy_failed"]')}?.dataset.state === "bad"`, "open alarm marked among the watched conditions");
+  await screenshot(win, "alarms-watch-1280x820");
+  await click(win, '[data-testid="watch-integrations"]');
+  await waitFor(win, q('[data-testid="integration-telegram"]'), "alert delivery opens integrations");
   await click(win, '[data-testid="rail-apps"]');
   await waitFor(win, q('[data-testid="fleet-app-row"]'), "merged applications");
   await click(win, '[data-testid="rail-audit"]');

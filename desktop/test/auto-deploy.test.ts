@@ -104,7 +104,8 @@ for (const lang of ["en", "tr"]) {
     const kind = "auto_deploy_failed";
     assert.equal(alarmTitle(kind, t), lang === "en" ? "Auto-deploy needs attention" : "Otomatik dağıtımı kontrol edin");
     assert.equal(alarmDetail(kind, "Build failed. Check the release and deploy manually.", t), t("auto.outcome.build_failed"));
-    assert.equal(alarmTitle("disk_low", t), "disk_low");
+    assert.equal(alarmTitle("disk_low", t), lang === "en" ? "Disk is almost full" : "Disk dolmak üzere");
+    assert.equal(alarmTitle("future_kind", t), "future_kind");
     assert.equal(alarmDetail(kind, "future", t), t("auto.outcome.unknown"));
     assert.equal(alarmDetail(kind, "Deployed.", t), t("auto.outcome.unknown"));
     assert.equal(alarmDetail("disk_low", "detail", t), "detail");

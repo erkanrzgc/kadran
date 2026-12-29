@@ -79,7 +79,7 @@ async function stored(win: Page, theme: string) {
     await click(win, id("db-login-fake@totp"));
     await prepared(win, "login", "totp");
     await click(win, id("rail-alarms"));
-    await waitFor(win, `${q(id("fleet-alarm-stored"))}?.textContent.includes("disk_low · hello") && ${q(id("fleet-alarm-stored"))}.textContent.includes("Seen 2 hours ago")`, "stored alarm");
+    await waitFor(win, `${q(id("fleet-alarm-stored"))}?.textContent.includes("Disk is almost full · hello") && ${q(id("fleet-alarm-stored"))}.textContent.includes("Seen 2 hours ago")`, "stored alarm");
     const live = await evaluate<number>(win, `document.querySelectorAll('${id("fleet-alarm-row")}').length`);
     expect(await evaluate<boolean>(win, `Number(${q(`${id("rail-alarms")} .nav-count`)}.textContent) === ${live}`), "a stored alarm is counted as open");
     await noHorizontalOverflow(win, "alarms " + theme);

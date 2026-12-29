@@ -185,6 +185,14 @@ button.ov-line:hover .ov-line-name { text-decoration: underline; text-underline-
 .backup-line { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 26px; }
 .backup-line time { flex: 1; min-width: 0; }
 .backup-line .ov-line-name + time { flex: none; }
+.watch { display: grid; gap: 10px; }
+.watch .izgara { grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+.watch-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--fg-dim); }
+.watch-card .ov-line-name { flex: 1; min-width: 0; }
+.watch-card .backup-line > [class^="is-"] { white-space: nowrap; }
+.watch-card .is-muted { color: var(--fg-faint); }
+.watch-card .is-bad { color: var(--bad); }
+.watch-channel { flex: none; border-radius: 4px; }
 
 @media (width < 900px) {
   .dep-row { grid-template-columns: 24px minmax(0, 1fr) auto; row-gap: 4px; }

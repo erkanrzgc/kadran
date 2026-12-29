@@ -347,7 +347,7 @@
   "settings.ui_font": "Interface font",
   "settings.ui_font_hint": "Any font installed on this computer.",
   "settings.code_font": "Code font",
-  "settings.code_font_hint": "Hashes, versions and sequence numbers.",
+  "settings.code_font_hint": "Console, logs and command fields.",
   "settings.theme": "Theme",
   "settings.theme_hint": "The sidebar is glass in both themes: your desktop shows blurred behind it.",
   "settings.theme_hint_no_glass": "This system doesn't support glass; the sidebar is opaque.",
@@ -902,6 +902,8 @@
   "traffic.server_errors": "Server errors",
   "traffic.minute_ago": "60 seconds ago",
   "traffic.now": "now",
+  "traffic.seconds_ago_one": "{count} second ago",
+  "traffic.seconds_ago_other": "{count} seconds ago",
   "traffic.pages": "Most opened pages",
   "traffic.other_pages": "Other pages",
   "traffic.no_pages": "No page opened in about the last minute.",
@@ -1034,5 +1036,10 @@
   "security.action.repair_fail2ban": "Repair",
   "security.action.updates": "Show list",
   "security.action.install": "Install",
-  "security.note": "The buttons write the command into the console; you press Enter. They use your admin SSH login. Addresses appear only in the console and are not saved. The numbers update about every 15 minutes and after a command."
+  "security.note": "The buttons write the command into the console; you press Enter. They use your admin SSH login. Addresses appear only in the console and are not saved. The numbers update about every 15 minutes and after a command.",
+  "side.restart": "Restart",
+  "side.restart_needed": "Needed",
+  "side.restart_no": "Not needed",
+  "integrations.about.discord": "Alerts in a Discord channel",
+  "integrations.about.slack": "Alerts in a Slack channel"
 }

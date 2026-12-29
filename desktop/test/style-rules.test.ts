@@ -22,11 +22,11 @@ async function styles(): Promise<Map<string, string>> {
 }
 const read = async (name: string): Promise<string> => (await styles()).get(name) ?? "";
 
-test("K-186: kart 14, iç yüzey 10, denetim 8 px; kenar çubuğu 200 px", async () => {
+test("K-191: kart 10, denetim 6 px; kenar çubuğu 200 px", async () => {
   const tokens = await read("tokens.css");
-  assert.match(tokens, /--radius-card:\s*14px/);
-  assert.match(tokens, /--radius:\s*10px/);
-  assert.match(tokens, /--radius-sm:\s*8px/);
+  assert.match(tokens, /--radius-card:\s*10px/);
+  assert.match(tokens, /--radius:\s*8px/);
+  assert.match(tokens, /--radius-sm:\s*6px/);
   const controls = await read("controls.css");
   for (const selector of [".btn", ".field", ".sel", ".seg"]) assert.match(block(controls, selector), /border-radius: var\(--radius-sm\)/, selector);
   const layout = await read("layout.css");
@@ -265,7 +265,9 @@ test("uygulama Overview'da açılır; her menü satırının bir ekranı var", a
 
 test("yazı: harf aralığı form öğelerine geçer, eş aralıklı yazıda sıfır (K-186)", async () => {
   const base = await read("base.css");
-  assert.match(base, /letter-spacing: -0\.01em;/);
+  // Sayfa yazısı aralıksız ve kendi katmanında: ClearType kalınlığı ve renkli saçak yok (K-191).
+  assert.doesNotMatch(block(base, "\nbody"), /letter-spacing/);
+  assert.match(block(base, "\n#root"), /will-change: transform;/);
   assert.match(base, /button, input, select, textarea \{ letter-spacing: inherit; \}/);
   for (const [name, css] of await styles())
     for (const [rule] of css.matchAll(/\{[^{}]*font-family: var\(--font-mono\)[^{}]*\}/g)) assert.match(rule, /letter-spacing: 0;/, `${name}: ${rule}`);
@@ -276,9 +278,9 @@ test("metin karakteri simge yok", async () => {
   assert.doesNotMatch(apps, /◇/);
 });
 
-test("K-174, K-186: renkler, çizgisiz seçim ve içe çizilen anlık halka", async () => {
+test("K-174, K-191: renkler, çizgisiz seçim ve içe çizilen anlık halka", async () => {
   const tokens = await read("tokens.css");
-  for (const color of ["0a0a0a","141414","1A1B1D","202124","292B2F","303237","F2F3F5","B4BAC4","99CEFF","7317ff","EFF1F4","E6EAF0","20242B","525D6B","145CA8"])
+  for (const color of ["0a0a0a","141414","18191B","ECEDEF","A4A9B2","99CEFF","7317ff","EFF1F4","E6EAF0","20242B","525D6B","145CA8"])
     assert.ok(tokens.includes("#" + color), color);
   assert.doesNotMatch(tokens, /--depth/);
   // Koyu temanın grileri ve çizgileri nötr: mor ton yok (kullanıcı, 28 Aralık).
@@ -290,7 +292,7 @@ test("K-174, K-186: renkler, çizgisiz seçim ve içe çizilen anlık halka", as
   assert.doesNotMatch(focus, /transition: (all|outline)/);
 });
 
-test("derinlik: kart ve düğme gölgeyle kabarır, çizgiyle çevrilmez (K-174)", async () => {
+test("kart ve düğmenin kenarı gölge olarak çizilir: yer kaplamaz (K-174, K-191)", async () => {
   const tokens = await read("tokens.css");
   for (const selector of THEME_BLOCKS) {
     for (const name of ["--card-shadow", "--raise", "--raise-shadow", "--groove"]) assert.ok(block(tokens, selector).includes(`${name}:`), `${selector}: ${name}`);
@@ -361,14 +363,24 @@ test("sunucular sayfasında tek kat kart ve kart içinde sağlayıcı", async ()
   assert.match(await read("screens.css"), /repeat\(auto-fill, minmax\(min\(100%, 280px\), 1fr\)\)/);
 });
 
-test("yazı en az 12 px; panel çift çerçeveli, kart ızgarası kutusuz (K-186)", async () => {
+test("yazı en az 12 px; kart tek yüzey, kart ızgarası kutusuz (K-191)", async () => {
   for (const [name, css] of await styles()) {
     for (const m of css.matchAll(/font-size:\s*([\d.]+)px/g)) assert.ok(Number(m[1]) >= 12, name);
   }
   const screens = await read("screens.css");
-  assert.match(block(screens, ".panel"), /padding: 0 5px 5px;/);
-  assert.match(screens, /\n\.well \{[^}]*border-radius: var\(--radius\); background: var\(--inner\)/);
+  assert.doesNotMatch(block(screens, ".panel"), /padding/);
+  assert.match(screens, /\n\.panel > :is\(\.well, \.table-card\) \{ border-radius: 0; box-shadow: none; border-top: 1px solid var\(--line-soft\); \}/);
   assert.match(screens, /\.panel:has\(> \.well > :is\(\.resource-grid, \.db-grid\)\) \{ padding: 0; background: transparent; box-shadow: none; \}/);
+});
+
+test("K-191: düğme düz, durum nokta ve yazı; kod yazısı yalnız kod alanında", async () => {
+  const tokens = await read("tokens.css");
+  for (const theme of THEME_BLOCKS) for (const name of ["--raise", "--raise-hover", "--tile-shadow"]) assert.doesNotMatch(new RegExp(`\\n  ${name}: [^;]*;`).exec(block(tokens, theme))?.[0] ?? "gradient", /gradient|\d+px/, `${theme}: ${name}`);
+  const controls = await read("controls.css");
+  assert.match(controls, /\n\.pill, \.badge, \.ov-badge \{[^}]*\}/);
+  assert.doesNotMatch(block(controls, ".pill, .badge, .ov-badge"), /border|background|[^-]height: \d/);
+  assert.doesNotMatch(block(controls, ".btn-primary"), /gradient|shadow: [^n]/);
+  assert.doesNotMatch(block(await read("base.css"), "\n.mono"), /font-family/);
 });
 
 test("duman testi karttan konsola geçişi ve kısmi sayımı sınar", async () => {

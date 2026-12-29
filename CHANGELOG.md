@@ -5,6 +5,14 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Changed
+
+- **A calmer look (K-191).** Page text is drawn as smoothly as the sidebar's, icons are thin lines, buttons are flat, and states are a dot and a
+  word instead of a coloured box. Cards are one surface.
+- **Every app shows its own icon (K-191).** Kadran reads it from the app's site over HTTPS; a site without one shows the first letter of the app.
+- The traffic charts are columns, with the numbers under the pointer.
+- The server page's side column shows security numbers instead of repeating the tabs.
+
 ## v0.30.0 — 2026-12-29
 
 A Security page: who is trying to get in, whether they are blocked, and which updates wait. Upgrade the servers to fill it.

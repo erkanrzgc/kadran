@@ -34,6 +34,10 @@ export async function installSites(win: Page) {
     });
     stub("CheckSite", () => window.sitesDown ? { state: "no_answer", durationMs: 5000 }
       : { state: "open", durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });
+    stub("SiteIcon", (place, ref, name, domain) => {
+      if (!domain.startsWith("icon-")) throw new Error("the site has no usable icon");
+      return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#0c0c0c"/></svg>');
+    });
     for (const name of ["OpenVercel", "OpenRailway"]) stub(name, () => null);
     stub("OpenApp", () => { if (window.noBrowser) throw new Error("no browser"); });
     stub("AppDeploy", () => ({ cancelled: true }));
@@ -101,6 +105,21 @@ async function staleConfirmation(win: Page) {
   await reread({ domain: "new.example.org" });
   await waitFor(win, `${detail}.textContent.includes("new.example.org") && !${q(id("sites-open-failed"))}`, "the warning goes with its address");
   await restored();
+}
+
+/** Uygulama kendi sitesinin ikonunu taşır; ikonu olmayan site adının harfini. */
+async function icons(win: Page) {
+  // Yanıt siteye göre saklanır: önceki yolculukların sormadığı bir adres gerekir.
+  const domain = `icon-${await evaluate<number>(win, "Date.now()")}.example.org`;
+  await choose(win, test);
+  await evaluate(win, `void (window.siteCalls.length = 0, window.siteChange = { domain: "${domain}" }, ${q(id("sites-refresh"))}.click())`);
+  const shown = (selector: string) => `document.querySelector('${selector} .app-icon')`;
+  for (const place of [row(test, "hello"), id("sites-detail")])
+    await waitFor(win, `${shown(place)}?.dataset.icon === "site" && ${shown(place)}.dataset.plate === "full" && ${shown(place)}.querySelector("img").naturalWidth > 0`, `the site's own icon in ${place}`);
+  await called(win, "SiteIcon", "server", "fake@test", "hello", domain);
+  expect(await evaluate<boolean>(win, `window.siteCalls.filter(c => c[0] === "SiteIcon" && c[4] === "${domain}").length === 1`), "one site is asked twice for its icon");
+  await evaluate(win, `void (window.siteChange = null, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${detail}.textContent.includes("hello.example.org") && ${shown(id("sites-detail"))}.dataset.icon === "letter" && ${shown(id("sites-detail"))}.textContent === "H"`, "a letter for a site without an icon");
 }
 
 async function serverActions(win: Page, theme: string) {
@@ -256,6 +275,7 @@ export async function applicationsJourney(win: Page, theme: string) {
     await waitFor(win, q(id("sites-refresh")), "applications page");
     await click(win, id("sites-refresh"));
     await lateHistory(win);
+    await icons(win);
     await serverActions(win, theme);
     await stored(win, theme);
     await forgotten(win);

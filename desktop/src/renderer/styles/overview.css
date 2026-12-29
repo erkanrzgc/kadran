@@ -2,39 +2,37 @@
 .overview .btn { height: 28px; font-size: 12px; }
 .overview .page-head .btn { height: 32px; font-size: 13px; }
 
-.ov-tiles { min-width: 0; padding: 5px; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); }
+.ov-tiles { min-width: 0; padding: 0; border-radius: var(--radius-card); background: var(--card-bg); box-shadow: var(--card-shadow); overflow: hidden; }
 .ov-more { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; font: inherit; font-size: 12px; font-weight: 500; color: var(--fg-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; }
 .ov-more:hover { color: var(--fg); background: var(--flat); }
 .ov-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: var(--page-gap); }
 
 /* Altı sayı tek kartta, aralarında ince çizgi. */
-.ov-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; }
+.ov-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .ov-tile {
-  display: grid; gap: 2px; min-width: 0; padding: 11px 12px 10px; font: inherit; color: inherit; text-align: left; cursor: pointer; text-shadow: none;
-  border: 0; background: var(--inner); box-shadow: 0 0 0 1px var(--line-soft); transition: background-color var(--fade);
+  display: grid; gap: 2px; min-width: 0; padding: 14px 16px 13px; font: inherit; color: inherit; text-align: left; cursor: pointer; text-shadow: none;
+  border: 0; background: var(--inner); box-shadow: none; transition: background-color var(--fade);
 }
-.ov-tile:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
-.ov-tile:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .ov-tile:hover { background-color: var(--control); }
-.ov-tile-head { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; font-weight: 500; color: var(--fg-dim); transition: color var(--fade); }
+.ov-tile-head { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; font-weight: 400; color: var(--fg-dim); transition: color var(--fade); }
 .ov-tile:hover .ov-tile-head { color: var(--fg); }
 .ov-tile-head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-tile-value { display: flex; align-items: baseline; gap: 5px; min-width: 0; font-size: 12px; color: var(--fg-faint); white-space: nowrap; }
-.ov-tile strong { font-size: 22px; line-height: 30px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--fg); }
-.ov-tile-chart { display: flex; align-items: flex-end; height: 24px; margin: 2px 0 4px; }
+.ov-tile strong { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--fg); }
+.ov-tile-chart { display: flex; align-items: flex-end; height: 26px; margin: 4px 0 6px; }
 .ov-tile-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--fg-faint); }
-.ov-tile[data-level="ok"] .ov-tile-note { color: var(--ok); }
+.ov-tile[data-level="ok"] .ov-tile-note { color: var(--fg-faint); }
 .ov-tile[data-level="warn"] .ov-tile-note { color: var(--warn); }
 .ov-tile[data-level="bad"] .ov-tile-note { color: var(--bad); }
 
-.ov-split { display: flex; gap: 3px; width: 100%; height: 6px; }
-.ov-split i { min-width: 4px; border-radius: 3px; background: var(--fg-faint); opacity: 0.45; }
+.ov-split { display: flex; gap: 2px; width: 100%; height: 3px; }
+.ov-split i { min-width: 4px; border-radius: 2px; background: var(--fg-faint); opacity: 0.45; }
 .ov-split .is-ok { background: var(--ok); opacity: 1; }
 .ov-split .is-warn { background: var(--warn); opacity: 1; }
 .ov-split .is-bad { background: var(--bad); opacity: 1; }
 .ov-bars { display: flex; align-items: flex-end; gap: 3px; width: 100%; height: 100%; }
-.ov-bars > span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; height: 100%; max-width: 18px; border-bottom: 2px solid var(--line); }
-.ov-bars i { display: block; border-radius: 2px 2px 0 0; }
+.ov-bars > span { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; height: 100%; max-width: 6px; border-bottom: 1px solid var(--line); }
+.ov-bars i { display: block; border-radius: 1px 1px 0 0; }
 .ov-bars .is-on { min-height: 3px; background: var(--series-1); }
 .ov-bars .is-bad { min-height: 3px; background: var(--bad); }
 .ov-spark { width: 100%; height: 24px; }
@@ -49,14 +47,8 @@
 .ov-needs .btn { flex: none; }
 
 .ov-live { display: grid; gap: 12px; padding: 12px; }
-.ov-live .traffic-chart .chart-svg { height: 72px; }
 .ov-live .share-list { gap: 8px; }
 
-.ov-badge { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line-soft); border-radius: 7px; }
-.ov-badge.is-ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); border-color: color-mix(in srgb, var(--ok) 16%, transparent); }
-.ov-badge.is-warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 16%, transparent); }
-/* Düz kırmızı kendi zemininde 4,48 kalıyordu; yazı rengine yaklaşınca en az 4,86. */
-.ov-badge.is-bad { color: color-mix(in srgb, var(--bad) 80%, var(--fg)); background: color-mix(in srgb, var(--bad) 14%, transparent); border-color: color-mix(in srgb, var(--bad) 18%, transparent); }
 
 .ov-table th { height: 38px; padding: 0 12px; }
 .ov-table td { height: 44px; padding: 5px 12px; font-size: 13px; }
@@ -68,7 +60,7 @@
 .ov-site span span { font-size: 12px; color: var(--fg-faint); }
 .ov-site:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 .ov-answer { display: grid; gap: 4px; width: 84px; font-size: 12px; }
-.ov-answer .meter-track { height: 4px; }
+.ov-answer .meter-track { height: 2px; }
 .ov-answer .meter-fill { background: var(--series-1); }
 .ov-answer.is-warn { color: var(--warn); }
 .ov-answer.is-warn .meter-fill { background: var(--warn); }
@@ -99,6 +91,53 @@ button.ov-line:hover .ov-line-name { text-decoration: underline; text-underline-
 .overview .dot.is-warn { color: var(--warn); }
 .overview .dot.is-bad { color: var(--bad); }
 .overview .dep-row { grid-template-columns: 24px minmax(80px, 1fr) minmax(0, 1fr) 96px 84px; gap: 10px; min-height: 44px; padding: 4px 12px; }
+.overview .btn { height: 26px; padding: 0 10px; }
+.ov-needs .btn > svg { display: none; }
+.ov-th > svg { display: none; }
+.data-table th { font-weight: 400; font-size: 12px; color: var(--fg-faint); }
+.ov-site strong, .dep-app strong { font-weight: 500; }
+
+.ov-stack { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+.ov-stack > :last-child { flex: 1; }
+
+
+.ov-tile + .ov-tile { border-left: 1px solid var(--line-soft); }
+.ov-tile-head > svg { display: none; }
+.ov-tile > :is(.ov-tile-head, .ov-tile-value) { font-variant-numeric: normal; }
+
+@media (width < 1050px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
+  .tile:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .set-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .settings-body { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .settings-nav { position: static; display: flex; gap: 4px; overflow: auto hidden; scrollbar-width: none; }
+  .settings-link { flex: none; }
+  .set-ctl { flex-wrap: wrap; }
+  .font-row, .set-ctl .seg { max-width: 100%; }
+}
+@media (max-width: 820px) {
+  .kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chains { grid-template-columns: minmax(0, 1fr); }
+  .seg { flex-wrap: wrap; }
+}
+
+/* Help: solda rehberler, sağda kısayollar ve iletişim. */
+.help { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.help-side { display: grid; gap: 14px; min-width: 0; }
+.help-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; font: inherit; text-align: left; color: var(--fg); background: none; border: 0; cursor: pointer; transition: background-color var(--fade); }
+.help-row + .help-row, .help-keys > div + div { border-top: 1px solid var(--line-soft); }
+.help-row:hover { background: var(--flat); }
+.help-row > svg { flex: none; color: var(--icon); transition: color var(--fade); }
+.help-row:hover > svg { color: var(--fg); }
+.help-row .set-label { flex: 1; min-width: 0; }
+.help-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--fg-dim); background: var(--flat); border-radius: var(--radius-sm); }
+.help-keys { margin: 0; }
+.help-keys > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 6px 14px; }
+.help-keys dt { min-width: 0; font-weight: 500; }
+.help-keys dt span { margin-left: 8px; font-size: 12px; color: var(--fg-faint); }
+.help-keys dd { flex: none; display: flex; gap: 4px; margin: 0; }
+.help-keys kbd { min-width: 24px; height: 22px; padding: 0 6px; font: 500 12px/20px var(--font-ui); text-align: center; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line); border-radius: 5px; }
+@media (max-width: 1050px) { .help { grid-template-columns: minmax(0, 1fr); } }
 
 @media (width < 1050px) {
   .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }

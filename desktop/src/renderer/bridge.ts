@@ -62,6 +62,8 @@ export interface KadranBridge {
   fleetSnapshot(target: string): Promise<FleetSnapshot>;
   /** domain, ekranda yazan ad: Kadran'ın okuduğu artık başkaysa çağrı reddedilir. */
   checkSite(target: string, id: string, domain: string): Promise<SiteResult>;
+  /** Uygulamanın kendi ikonu (data: adresi); ikonu yoksa reddeder. */
+  siteIcon(place: string, ref: string, name: string, domain: string): Promise<string>;
   openApp(target: string, id: string, domain: string): Promise<void>;
   railwayInstalled(): Promise<boolean>;
   railwayServices(seq: number): Promise<rw.ServiceList>;
@@ -147,6 +149,7 @@ interface GoBridge {
   SetFleetEnabled(on: boolean): Promise<unknown>;
   ClearFleet(): Promise<unknown>;
   CheckSite(target: string, id: string, domain: string): Promise<unknown>;
+  SiteIcon(place: string, ref: string, name: string, domain: string): Promise<string>;
   OpenApp(target: string, id: string, domain: string): Promise<void>;
   RailwayInstalled(): Promise<unknown>;
   RailwayServices(seq: number): Promise<unknown>;
@@ -264,6 +267,7 @@ export const bridge: KadranBridge = {
   clearFleet: () => call((go) => go.ClearFleet()),
   fleetSnapshot: target => call(go => go.FleetSnapshot(target)),
   checkSite: (target, id, domain) => call(go => go.CheckSite(target, id, domain)),
+  siteIcon: (place, ref, name, domain) => call(go => go.SiteIcon(place, ref, name, domain)),
   openApp: (target, id, domain) => call(go => go.OpenApp(target, id, domain)),
   railwayInstalled: () => call((go) => go.RailwayInstalled()).then(rw.done),
   railwayServices: (seq) => call((go) => go.RailwayServices(seq)).then(rw.services),

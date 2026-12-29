@@ -18,7 +18,8 @@ async function live(win: Page, theme: string) {
   await waitFor(win, `${q(id("traffic-rate"))}?.textContent.includes("531 in the last minute · peak 13")`, "requests of the last minute");
   expect((await text(win, id("traffic-errors"))).includes("1.1%") && (await text(win, id("traffic-errors"))).includes("6 server (5xx) · 11 client (4xx)"), `error rate: ${await text(win, id("traffic-errors"))}`);
   expect((await text(win, id("traffic-time"))).includes("18 ms") && (await text(win, id("traffic-time"))).includes("74 ms"), "answer time");
-  expect(await evaluate<boolean>(win, `${count(`${id("traffic-chart")} path.chart-line`)} === 2`), "the chart lacks requests or errors");
+  expect(await evaluate<boolean>(win, `${count(`${id("traffic-chart")} .rq-bars > span`)} === 60 && ${count(`${id("traffic-chart")} .rq-bars .is-err`)} > 0`), "the chart lacks requests or errors");
+  expect((await text(win, `${id("traffic-chart")} .rq-sum`)).includes("531"), "the chart total");
   expect((await text(win, id("traffic-pages"))).includes("/orders/{id}") && (await text(win, id("traffic-codes"))).includes("502server error"), "pages or answer codes are missing");
   expect(await evaluate<boolean>(win, `${count(id("traffic-visitor"))} === 2 && ${q(id("traffic-visitors"))}.textContent.includes("203.0.113.7")`), "visitor addresses are missing");
   await noHorizontalOverflow(win, `traffic ${theme}`);

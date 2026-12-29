@@ -14087,3 +14087,28 @@ bellek tepesi ilk koşuda 301 MB, ikincide 137 MB (sayfa önbelleği dahil). 15 
 **Testler:** `scripts/check-guard-status.sh` (sahte journal ve araçlar, gerçek kod), `internal/guardstatus`, `internal/bootstrap` (`TestSecurity…`),
 masaüstünde `test/security.test.ts` ve pencere yolculuğu (`test/smoke/security-journey.ts`: her düğme, eksik ölçüm, komut sonrası yenileme).
 Mutantlar `mutate-guard.sh` ve `mutate-security.sh` içinde.
+
+## K-191 — Sakin görünüm ve uygulamanın kendi ikonu (2026-12-29)
+
+Kullanıcı sayfa içi yazıyı "rezalet", düğme, ikon ve durum etiketlerini "balon gibi, şişmiş hamur gibi", trafik grafiğini "vasat" buldu;
+ölçü olarak cam kenar çubuğunu gösterdi. K-186'nın kabaran düğmesi, çift çerçeveli kartı ve dolu sayfa simgeleri kalktı.
+
+- **Yazı neden kötüydü:** kenar çubuğu ve sayfa aynı yazı tipiyle farklı çiziliyordu. Kenar çubuğu kendi katmanında olduğu için gri tonlu,
+  sayfa ClearType ile renkli saçaklı ve daha kalındı. Pencere görüntüsünde kenar çubuğunun yazı kenarlarında renkli piksel yok, sayfa
+  başlığında %92'ydi. `#root { will-change: transform }` sayfayı da kendi katmanına aldı: aynı pencerede sayfa başlığında renkli
+  kenar kalmadı.
+- **Yazı:** harf aralığı sıfır, kalın 600 → 500. Kimlik ve sayılar arayüz yazısıyla, eş genişlikli rakamlarla; kod yazısı yalnız konsol,
+  günlük ve komut alanında.
+- **Yüzey:** kart tek yüzey (10 px), bölümler ince çizgiyle ayrılır; geçiş rengi ve kabartma gölgesi yok. Durum kutusuz: renkli nokta ve yazı.
+- **Simgeler:** sayfa içi Phosphor'un ince çizimi, cam çerçeve aynı setin dolu çizimi olarak kaldı. Reicon çıktı; tek paket, tek SHA-256.
+- **Uygulama kendi ikonuyla görünür.** Sağlayıcı karesi yerine sitenin `<link rel=icon>` ya da `/favicon.ico` dosyası; ikonu olmayan
+  sitede adın harfi. Uydurma ikon yok. Okuyan masaüstüdür, sunucu değil: yalnız https, port 443, genel adres, en çok 3 yönlendirme,
+  sayfa 512 KB, ikon 256 KB, 8 saniye. Adresi arayüz seçemez: köprü yalnız Kadran'ın kendi okuduğu uygulama listesindeki adrese gider.
+  İçerik türü baytlardan belirlenir; ikon `<img>` içinde `data:` olarak durur, SVG'deki betik orada koşmaz. Sonuç oturum boyunca
+  bellekte kalır, başarısız okuma 5 dakika yinelenmez.
+- **Trafik grafiği sütun oldu:** dakikanın 2 saniyelik (Traffic sayfasında 1 saniyelik) sütunları, hata üstte kırmızı, imleçle sayı.
+- **Dış servis logoları gerçek:** Gmail, Slack, Discord, Telegram ve Cloudflare SVG Logos setinden (CC0-1.0, sabit sürüm ve SHA-256).
+- **Sunucu sayfasının sağ sütunu sekmeleri yinelemez;** yerine güvenlik özeti ve künye var.
+
+**Ölçülen:** eski ve yeni biçim dosyaları 14 sayfa + sunucu sayfasında, koyu/açık/girişsiz ve iki genişlikte 23.775 öğede karşılaştırıldı.
+İkon okuma beş gerçek sitede (kullanıcının üç sitesi, github.com, n8n.io) ikonu getirdi.

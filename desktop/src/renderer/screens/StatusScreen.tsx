@@ -206,7 +206,7 @@ export function StatusScreen({ server, profile, card, revision, onEdit, onNaviga
           />
       </Panel>
       </div>
-      {card ? <ServerSide card={card} onNavigate={onNavigate} /> : null}
+      {card ? <ServerSide card={card} /> : null}
       </div>
     </div>
   );

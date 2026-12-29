@@ -1,11 +1,6 @@
 /* Canlı trafik (K-180). */
 .traffic-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .traffic-pick .sel { width: 180px; text-overflow: ellipsis; }
-.traffic-chart { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.traffic-chart .chart { display: grid; margin-top: 0; }
-.traffic-chart .chart-svg { grid-row: 2; height: 150px; }
-.traffic-chart .chart-legend { margin: 0 0 12px; }
-.traffic-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--fg-faint); }
 
 .traffic-lists { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 20px; }
 .traffic-lists > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
@@ -15,7 +10,7 @@
 .share-label > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .share-label .cell-faint { flex: none; max-width: 50%; font-size: 12px; }
 .share-value { font-variant-numeric: tabular-nums; }
-.share-track { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
+.share-track { grid-column: 1 / -1; height: 2px; border-radius: 3px; background: var(--line-soft); overflow: hidden; }
 .share-track i { display: block; height: 100%; border-radius: 3px; background: var(--series-1); transform-origin: left center; transition: transform 300ms var(--ease-out); }
 .share-track .is-ok { background: var(--ok); }
 .share-track .is-warn { background: var(--warn); }
@@ -23,8 +18,26 @@
 
 .sites-traffic { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
 .sites-traffic-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sites-traffic .traffic-chart .chart-svg { height: 64px; }
-.sites-traffic .btn { font-size: 12px; padding: 0 9px; }
+.sites-traffic .sites-traffic .btn { font-size: 12px; padding: 0 9px; }
+
+/* İstek sütunları: üstte 4 px yuvarlak, tabanda düz; aralarında 2 px. */
+.rq { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.rq-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 22px; font-size: 12px; color: var(--fg-faint); }
+.rq-sum b { margin-right: 5px; font-size: 18px; font-weight: 400; color: var(--fg); font-variant-numeric: tabular-nums; }
+.rq-sum i { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 2px; }
+.rq :is(.rq-bars, .rq-sum) .is-all { background: var(--series-1); }
+.rq :is(.rq-bars, .rq-sum) .is-err { background: var(--series-2); }
+.rq-plot { position: relative; height: 132px; margin-right: 34px; }
+.rq[data-size="lg"] .rq-plot { height: 200px; }
+.rq[data-size="sm"] .rq-plot { height: 72px; }
+.rq-grid { position: absolute; inset-inline: 0; height: 1px; background: var(--line-soft); }
+.rq-grid span { position: absolute; left: calc(100% + 8px); top: -8px; font-size: 12px; line-height: 16px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+.rq-bars { position: absolute; inset: 0; display: flex; align-items: stretch; gap: 2px; }
+.rq-bars > span { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; border-radius: 4px 4px 0 0; }
+.rq-bars > span:hover { background: var(--flat); }
+.rq-bars i { display: block; border-radius: 4px 4px 0 0; }
+.rq-bars .is-err + .is-all { border-radius: 0; }
+.rq-axis { display: flex; justify-content: space-between; margin-right: 34px; font-size: 12px; color: var(--fg-faint); }
 
 @media (width < 900px) {
   .traffic-lists { grid-template-columns: minmax(0, 1fr); }

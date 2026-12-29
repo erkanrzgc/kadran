@@ -42,9 +42,9 @@
   --amber-from: #f0943c;
   --amber-to: #f5b980;
 
-  --radius-card: 14px;
-  --radius: 10px;
-  --radius-sm: 8px;
+  --radius-card: 10px;
+  --radius: 8px;
+  --radius-sm: 6px;
   --radius-xs: 4px;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -54,7 +54,7 @@
   --font-ui: "Geist Bundled", "Segoe UI", -apple-system, system-ui, sans-serif;
   --font-mono: "Geist Mono Bundled", Consolas, ui-monospace, monospace;
   --w-ui: 400;
-  --w-strong: 600;
+  --w-strong: 500;
   --w-mono: 400;
 }
 
@@ -66,34 +66,34 @@
   --frame: rgb(22 22 24 / 20%);
   --frame-solid: #0a0a0a;
   --sheet: #141414;
-  /* Çift çerçeveli kartın iç yüzeyi: kartla sayfa arasında bir ton. */
-  --inner: #1A1B1D;
+  /* Kartın içeriği kartla aynı yüzeyde durur (K-191). */
+  --inner: transparent;
   --sheet-edge: rgb(255 255 255 / 8%);
   --sheet-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
 
-  --fg: #F2F3F5;
-  --fg-dim: #B4BAC4;
-  --icon: #8E949E;
+  --fg: #ECEDEF;
+  --fg-dim: #A4A9B2;
+  --icon: #8A9099;
   --focus: #99CEFF;
-  --control: #292B2F;
-  --hover: #303237;
+  --control: rgb(255 255 255 / 4%);
+  --hover: rgb(255 255 255 / 7%);
   --brand-ink: oklch(96.12% 0 0);
   --fg-faint: var(--fg-dim);
   --line: rgb(255 255 255 / 8%);
-  --line-soft: rgb(255 255 255 / 7%);
+  --line-soft: rgb(255 255 255 / 6%);
   --flat: rgb(255 255 255 / 5%);
   --flat-on: rgb(255 255 255 / 8%);
   --menu: oklch(25.2% 0 0);
 
-  --card-bg: #202124;
-  /* Kart ince çizgiyle ayrılır; düğme üstten ışık ve kısa gölgeyle kabarır. */
-  --card-shadow: 0 0 0 1px rgb(255 255 255 / 6%), 0 1px 2px rgb(0 0 0 / 40%);
-  --raise: linear-gradient(180deg, #34363B, #2A2C30);
-  --raise-hover: linear-gradient(180deg, #3C3F45, #313338);
-  --raise-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 0 0 1px rgb(0 0 0 / 28%), 0 1px 3px rgb(0 0 0 / 32%);
+  --card-bg: #18191B;
+  /* Kart ve düğme ince çizgiyle ayrılır; geçiş ve kabartma yok (K-191). */
+  --card-shadow: 0 0 0 1px rgb(255 255 255 / 7%);
+  --raise: rgb(255 255 255 / 6%);
+  --raise-hover: rgb(255 255 255 / 10%);
+  --raise-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
   --groove: #17181A;
   --groove-shadow: inset 0 1px 3px rgb(0 0 0 / 40%), inset 0 0 0 1px rgb(255 255 255 / 4%);
-  --tile-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 2px 6px rgb(0 0 0 / 30%);
+  --tile-shadow: none;
   --thead: rgb(0 0 0 / 20%);
   --code-bg: rgb(0 0 0 / 45%);
   /* Yüzen konsol: cam kart ve içindeki komut blokları. */
@@ -104,9 +104,9 @@
   --series-1: #3987e5;
   --series-2: #d95926;
 
-  --ok: oklch(72.27% 0.192 149.58);
-  --warn: oklch(88.13% 0.1507 91.7);
-  --bad: oklch(66% 0.2 27.33);
+  --ok: #4CC38A;
+  --warn: #E8C268;
+  --bad: #EB6A66;
   --muted: oklch(65% 0 0);
 }
 
@@ -119,7 +119,7 @@
   --frame: rgb(244 244 247 / 0%);
   --frame-solid: #ededf0;
   --sheet: #fbfcfd;
-  --inner: #FFFFFF;
+  --inner: transparent;
   --sheet-edge: rgb(0 0 0 / 8%);
   --sheet-shadow: 0 1px 2px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 6%);
 
@@ -137,15 +137,15 @@
   --flat-on: rgb(0 0 0 / 6%);
   --menu: oklch(96% 0 0);
 
-  --card-bg: #F1F3F6;
-  /* Kart ince çizgiyle ayrılır; düğme üstten ışık ve kısa gölgeyle kabarır. */
-  --card-shadow: 0 0 0 1px rgb(20 30 50 / 8%), 0 1px 2px rgb(20 30 50 / 5%);
-  --raise: linear-gradient(180deg, #FFFFFF, #F3F5F8);
-  --raise-hover: linear-gradient(180deg, #F7F9FB, #E8ECF1);
-  --raise-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgb(20 30 50 / 10%), 0 1px 3px rgb(20 30 50 / 10%);
+  --card-bg: #FFFFFF;
+  /* Kart ve düğme ince çizgiyle ayrılır; geçiş ve kabartma yok (K-191). */
+  --card-shadow: 0 0 0 1px rgb(20 30 50 / 9%);
+  --raise: #FFFFFF;
+  --raise-hover: #F2F4F7;
+  --raise-shadow: inset 0 0 0 1px rgb(20 30 50 / 13%);
   --groove: #ECEFF3;
   --groove-shadow: inset 0 1px 3px rgb(20 30 50 / 9%);
-  --tile-shadow: inset 0 1px 0 rgb(255 255 255 / 30%), 0 2px 6px rgb(20 30 50 / 16%);
+  --tile-shadow: none;
   --thead: rgb(0 0 0 / 2%);
   --code-bg: oklch(96% 0 0);
   --console-glass: rgb(246 247 251 / 84%);

@@ -4,7 +4,7 @@ import { formatCount, relativeTime } from "../../lib/format.ts";
 import { requestsOf } from "../../lib/overview-detail.ts";
 import { certificate } from "../../lib/overview.ts";
 import type { TrafficView } from "../../lib/traffic.ts";
-import { PlaceTile } from "../../screens/ApplicationDetail.tsx";
+import { AppIcon } from "../../components/AppIcon.tsx";
 import { ReleaseState } from "../ReleaseState.tsx";
 import { Th } from "../Th.tsx";
 
@@ -44,7 +44,7 @@ export function Sites({ rows, checks, traffic, now, onApp }: Props) {
             <tr key={row.key} data-testid="overview-site" data-name={row.name} data-place={row.place}>
               <td className="cell-fit">
                 <button type="button" className="ov-site" onClick={() => onApp(row.key)} data-testid="overview-site-open">
-                  <PlaceTile row={row} size="sm" /><span><strong>{row.name}</strong><span>{row.domain || row.label}</span></span>
+                  <AppIcon row={row} size="sm" /><span><strong>{row.name}</strong><span>{row.domain || row.label}</span></span>
                 </button>
               </td>
               <td><span className={`ov-badge is-${level}`}><i className={`dot is-${level}`} aria-hidden="true" />{t(row.locked && !result ? "overview.site_locked" : STATUS[level])}</span></td>

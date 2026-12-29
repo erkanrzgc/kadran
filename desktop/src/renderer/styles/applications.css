@@ -52,6 +52,17 @@
 .sites-history .sites-release { padding: 9px 0; }
 .sites-history .sites-release + .sites-release { border-top: 1px solid var(--line-soft); }
 
+/* Uygulamanın kendi ikonu. Zemini olan ikon kareyi doldurur; zeminsiz koyu ve açık ikon karşıt zemin alır. */
+.app-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; overflow: hidden; border-radius: 9px; background: var(--flat); color: var(--fg-dim); font-size: 15px; line-height: 1; }
+.app-icon-sm { width: 24px; height: 24px; border-radius: 6px; font-size: 12px; }
+.app-icon img { width: 68%; height: 68%; object-fit: contain; }
+.app-icon[data-plate="full"] { background: none; }
+.app-icon[data-plate="full"] img { width: 100%; height: 100%; }
+.app-icon[data-plate="dark"] { background: #f4f4f5; }
+.app-icon[data-plate="light"] { background: #27272a; }
+.place-label { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; vertical-align: bottom; }
+.place-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (width < 1050px) {
   .sites-split { grid-template-columns: minmax(0, 1fr); }
   .sites-browser { position: static; }

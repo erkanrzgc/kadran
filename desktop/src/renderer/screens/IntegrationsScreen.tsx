@@ -28,6 +28,8 @@ const SERVICES = {
   github: { name: "GitHub", color: "#24292f" },
   telegram: { name: "Telegram", color: "#26a5e4" },
   gmail: { name: "Gmail", color: "#ea4335" },
+  discord: { name: "Discord", color: "#5865f2" },
+  slack: { name: "Slack", color: "#4a154b" },
 } as const;
 
 const ACTION_ICONS = { connect: "link", test: "play", off: "trash" } as const satisfies Record<string, LineIconName>;
@@ -38,7 +40,7 @@ function ServiceCard({ service, children }: { service: keyof typeof SERVICES; ch
   return (
     <article className="kart integration-card" data-testid={`integration-${service}`}>
       <div className="kart-bas">
-        <BrandTile icon={service} color={color} ink="#fff" />
+        {service === "github" ? <BrandTile icon={service} color={color} ink="#fff" /> : <span className="logo-tile"><img src={`./logos/${service}.svg`} alt="" /></span>}
         <span className="kart-kim">
           <span className="kart-ad"><span lang="en">{name}</span></span>
           <span className="sag-ad">{t(`integrations.about.${service}`)}</span>

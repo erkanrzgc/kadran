@@ -73,6 +73,7 @@
 
 @media (prefers-reduced-transparency: reduce) { .console { background: var(--menu); backdrop-filter: none; } }
 /* Dar pencerede sunucu adı komuta yer bırakır; simgesi kalır. */
+
 @media (width < 900px) { .console-on { display: none; } }
 
 /* Gizli çıktı kartı: panelin üstünde açılır; içerik seçilemez. */

@@ -11,7 +11,7 @@ import { formatTime } from "../lib/format.ts";
 import { certificate } from "../lib/overview.ts";
 import { PLATFORMS } from "../lib/providers.ts";
 import { useToast } from "../toast/ToastProvider.tsx";
-import { PlaceTile } from "./ApplicationDetail.tsx";
+import { AppIcon } from "../components/AppIcon.tsx";
 import { Th } from "../components/Th.tsx";
 
 const openSite = (row: Row) => (row.platform === "vercel" ? bridge.openVercel(row.name) : row.platform === "railway" ? bridge.openRailway(row.service!) : bridge.openApp(row.profile!.target, row.name, row.domain));
@@ -79,7 +79,7 @@ export function DomainsScreen({ onApp }: { onApp: (key: string) => void }) {
             const level = siteLevel(row, result);
             return (
               <tr key={row.key} data-testid="domain-row" data-domain={row.domain}>
-                <td><button type="button" className="domain-cell" onClick={() => onApp(row.key)} data-testid="domain-app"><PlaceTile row={row} size="sm" /><span><strong>{row.domain}</strong><span>{row.name} · {row.label}</span></span></button></td>
+                <td><button type="button" className="domain-cell" onClick={() => onApp(row.key)} data-testid="domain-app"><AppIcon row={row} size="sm" /><span><strong>{row.domain}</strong><span>{row.name} · {row.label}</span></span></button></td>
                 <td><span className="cert" data-level={level}><i className={`dot is-${level}`} aria-hidden="true" />{t(result ? `sites.${result.state}` : `sites.${level}`, { code: result?.code ?? "" })}{result && result.state !== "no_answer" ? <span className="cell-faint">{t("topbar.rtt", { ms: result.durationMs })}</span> : null}</span></td>
                 <td><CertificateCell row={row} result={result} ready={site.ready} now={site.now} /></td>
                 <td><DnsCell row={row} result={result} ready={site.ready} /></td>

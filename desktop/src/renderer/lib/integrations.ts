@@ -11,7 +11,7 @@ import { errorText } from "./errors.ts";
 import { classifyFailure, type FleetCard } from "./fleet.ts";
 import { githubFailure, rejectedNotice, type GitHubConnection } from "./github.ts";
 
-export const CHANNELS = ["telegram", "gmail"] as const;
+export const CHANNELS = ["telegram", "gmail", "discord", "slack"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /**

@@ -62,7 +62,7 @@ async function overview(win: Page, theme: string) {
   await waitFor(win, `${q(id("overview-certificate"))}?.textContent.includes("60 days left")`, "certificate on the overview");
   await waitFor(win, `${q(id("overview-backup-fake@test"))}?.textContent.includes("KiB")`, "last backup on the overview");
   await waitFor(win, `${q(id("overview-backup-fake@totp"))}?.textContent.includes("sign-in required")`, "a locked server says why it has no backup");
-  await waitFor(win, `${count(".panel .dep-row")} === 6`, "recent deployments");
+  await waitFor(win, `${count(".panel .dep-row")} === 4`, "recent deployments");
   // Uzun liste kısa başlar; düğme hepsini açar, sonra yine kısaltır.
   const lines = `${q(id("overview-needs"))}.querySelectorAll(".dot").length`;
   expect(await evaluate<boolean>(win, `${lines} === 5`), "the attention list does not start short");

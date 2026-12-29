@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Profile } from "../bridge.ts";
 import { useNarrow } from "../hooks/useNarrow.ts";
+import { AppIcon, PlaceLabel } from "../components/AppIcon.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
@@ -13,7 +14,7 @@ import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { tone, visibleRows, type Row } from "../lib/applications.ts";
 import { relativeTime } from "../lib/format.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
-import { ApplicationDetail, PlaceTile } from "./ApplicationDetail.tsx";
+import { ApplicationDetail } from "./ApplicationDetail.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 
 interface Props {
@@ -71,9 +72,9 @@ function List({ rows, selected, site, select, cards }: {
       return <button className="sites-row" key={row.key} data-key={row.key} data-testid="fleet-app-row"
         data-place={row.place} data-name={row.name} aria-pressed={selected?.key === row.key}
         onKeyDown={e => move(e, i)} onClick={() => select(row, true)}>
-        <PlaceTile row={row} />
+        <AppIcon row={row} />
         <span className="sites-row-label"><strong title={row.name}>{row.name}</strong>
-          <span className="meta" title={row.label}>{row.label}</span>
+          <span className="meta"><PlaceLabel row={row} /></span>
           <AutoDeployMark mark={mark(row)} />
           {row.seen && <span className="meta">{t("sites.seen", { age: relativeTime(row.seen, site.now, lang) })}</span>}
         </span>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { isCancelled } from "../../shared/management.ts";
 import { bridge } from "../bridge.ts";
+import { AppIcon, PlaceLabel } from "../components/AppIcon.tsx";
 import { AppTraffic } from "../components/AppTraffic.tsx";
 import { AutoDeployPanel } from "../components/AutoDeploy.tsx";
 import { BrandTile } from "../components/BrandTile.tsx";
@@ -14,7 +15,7 @@ import { useResources } from "../hooks/useResources.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { operationBasis, type Link, type Release, type Row, type SiteResult } from "../lib/applications.ts";
 import { formatTime, humanBytes, percentNumber, relativeTime } from "../lib/format.ts";
-import { PLATFORMS, providerView, type Platform } from "../lib/providers.ts";
+import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { AppLogs } from "./AppsScreen.tsx";
 
 interface Props {
@@ -31,11 +32,6 @@ interface Props {
   onSettings: (target: string, app: string) => void;
   onTraffic: (target: string, app: string) => void;
   onPlatform: (platform: Platform) => void;
-}
-
-export function PlaceTile({ row, size = "md" }: { row: Row; size?: "sm" | "md" }) {
-  const brand = row.platform ? PLATFORMS[row.platform] : providerView(row.profile?.provider ?? "");
-  return <BrandTile icon={brand.icon} color={brand.color} ink={"ink" in brand ? brand.ink : undefined} size={size} />;
 }
 
 function SiteStatus({ row, result, ready }: Pick<Props, "row" | "result" | "ready">) {
@@ -175,8 +171,8 @@ export function ApplicationDetail(props: Props) {
   const { data, loading, error } = useManagementQuery(load);
   return <article className="kart sites-detail" data-testid="sites-detail" data-place={row.place} data-name={row.name} data-key={row.key}>
     <header className="sites-identity">
-      <PlaceTile row={row} />
-      <div><h2>{row.name}</h2><span className="meta">{row.label}{row.seen && " · " + seen(row.seen)}</span></div>
+      <AppIcon row={row} />
+      <div><h2>{row.name}</h2><span className="meta"><PlaceLabel row={row} />{row.seen && " · " + seen(row.seen)}</span></div>
       <SiteStatus {...props} />
     </header>
     <div className="mono sites-address">{row.domain || t(row.state === "failed" ? "sites.failed" : "sites.noDomain")}</div>

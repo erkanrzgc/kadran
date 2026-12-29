@@ -347,7 +347,7 @@
   "settings.ui_font": "Arayüz yazı tipi",
   "settings.ui_font_hint": "Bu bilgisayarda kurulu herhangi bir yazı tipi.",
   "settings.code_font": "Kod yazı tipi",
-  "settings.code_font_hint": "Hash'ler, sürümler ve sıra numaraları.",
+  "settings.code_font_hint": "Konsol, günlükler ve komut alanları.",
   "settings.theme": "Tema",
   "settings.theme_hint": "Kenar çubuğu iki temada da cam: arkasında masaüstü bulanık görünür.",
   "settings.theme_hint_no_glass": "Bu sistem camı desteklemiyor; kenar çubuğu opak.",
@@ -902,6 +902,8 @@
   "traffic.server_errors": "Sunucu hatası",
   "traffic.minute_ago": "60 saniye önce",
   "traffic.now": "şimdi",
+  "traffic.seconds_ago_one": "{count} saniye önce",
+  "traffic.seconds_ago_other": "{count} saniye önce",
   "traffic.pages": "En çok açılan sayfalar",
   "traffic.other_pages": "Diğer sayfalar",
   "traffic.no_pages": "Son bir dakika içinde açılan sayfa yok.",
@@ -1034,5 +1036,10 @@
   "security.action.repair_fail2ban": "Onar",
   "security.action.updates": "Listeyi göster",
   "security.action.install": "Yükle",
-  "security.note": "Düğmeler komutu konsola yazar; Enter'a siz basarsınız. Yönetici SSH girişinizi kullanırlar. Adresler yalnız konsolda görünür, kaydedilmez. Sayılar yaklaşık 15 dakikada bir ve her komuttan sonra yenilenir."
+  "security.note": "Düğmeler komutu konsola yazar; Enter'a siz basarsınız. Yönetici SSH girişinizi kullanırlar. Adresler yalnız konsolda görünür, kaydedilmez. Sayılar yaklaşık 15 dakikada bir ve her komuttan sonra yenilenir.",
+  "side.restart": "Yeniden başlatma",
+  "side.restart_needed": "Gerekiyor",
+  "side.restart_no": "Gerekmiyor",
+  "integrations.about.discord": "Uyarılar bir Discord kanalına gider",
+  "integrations.about.slack": "Uyarılar bir Slack kanalına gider"
 }

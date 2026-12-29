@@ -1,9 +1,9 @@
 import { useTraffic } from "../hooks/useTraffic.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { formatCount, percentNumber, relativeTime } from "../lib/format.ts";
+import { percentNumber, relativeTime } from "../lib/format.ts";
 import { duration, summary } from "../lib/traffic.ts";
 import { LineIcon } from "./LineIcon.tsx";
-import { TrafficChart } from "./TrafficChart.tsx";
+import { RequestColumns } from "./RequestColumns.tsx";
 
 const POLL_MS = 5_000;
 const UNREAD = { loading: "resource.loading", live: "resource.loading", failed: "traffic.failed", signin: "traffic.signin", unsupported: "traffic.unsupported" } as const;
@@ -23,9 +23,8 @@ export function AppTraffic({ target, app, onOpen }: { target: string; app: strin
       {traffic && s ? (
         <>
           {state === "failed" ? <p className="meta" role="status">{t("traffic.stale", { age: relativeTime(new Date(readAt!).toISOString(), Date.now(), language) })}</p> : null}
-          <TrafficChart traffic={traffic} testId="sites-traffic-chart" />
+          <RequestColumns requests={traffic.requests} errors={traffic.errors} testId="sites-traffic-chart" size="sm" />
           <dl className="sites-resources">
-            <div><dt>{t("traffic.requests")}</dt><dd>{formatCount(s.total, language)}</dd></div>
             <div><dt>{t("traffic.error_rate")}</dt><dd>{s.errorRate === null ? "—" : t("unit.percent", { value: percentNumber(s.errorRate, language) })}</dd></div>
             <div><dt>{t("traffic.answer_time")}</dt><dd>{s.averageUs === null ? "—" : duration(s.averageUs, language)}</dd></div>
           </dl>

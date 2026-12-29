@@ -117,8 +117,9 @@ func (c *Client) Digest(ctx context.Context, ref imageref.Ref) (string, error) {
 	return "", describe(ref, errors.New("the registry did not name the version"))
 }
 
-// Inspect, imajı kurmadan önce okur.
-func (c *Client) Inspect(ctx context.Context, ref imageref.Ref) (Image, error) {
+// Inspect, imajı kurmadan önce okur. Kullanıcı, port ve diskler sunucunun
+// işlemcisine (arch) ait sürümden gelir: iki sürümün ayarı farklı olabilir.
+func (c *Client) Inspect(ctx context.Context, ref imageref.Ref, arch string) (Image, error) {
 	digest, err := c.Digest(ctx, ref)
 	if err != nil {
 		return Image{}, err
@@ -136,7 +137,7 @@ func (c *Client) Inspect(ctx context.Context, ref imageref.Ref) (Image, error) {
 				continue
 			}
 			img.Archs = append(img.Archs, p.Platform.Arch)
-			if first == "" || p.Platform.Arch == "amd64" {
+			if first == "" || p.Platform.Arch == dockerArch(arch) {
 				first = p.Digest
 			}
 		}

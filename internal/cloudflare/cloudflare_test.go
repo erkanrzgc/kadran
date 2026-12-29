@@ -136,3 +136,12 @@ func TestNewRejectsWhatIsNotAToken(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusePartialRecordList(t *testing.T) {
+	c := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"success":true,"result":[],"result_info":{"total_pages":2}}`)
+	})
+	if _, err := c.Records(t.Context(), Zone{ID: zoneID}, "a.example.com"); err == nil {
+		t.Fatal("eksik liste kabul edildi")
+	}
+}

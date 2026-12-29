@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/proto"
@@ -126,10 +127,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
 
-	if err := imageapp.PrepareUpdate(ctx, c.images(), req); err != nil {
-		return c.failUpdate(err)
-	}
-
+	finish := noFinish
 	// Yalnızca yeni bir alan adı verildiğinde; `-domain=""` vekilden
 	// çıkarır, denetlenecek ad yok (K-128).
 	if req.Domain != nil {
@@ -138,7 +136,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 			return c.fail(err)
 		}
 		req.Domain = &domain
-		if err := c.checkDomain(ctx, req.GetDomain(), fs.Arg(1), *o.skipDNS); err != nil {
+		if finish, err = c.checkDomain(ctx, req.GetDomain(), fs.Arg(1), *o.skipDNS); err != nil {
 			return c.fail(err)
 		}
 	}
@@ -161,6 +159,14 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		if req.Domain == nil && spec.GetDomain() == "" {
 			return c.failUpdate(errors.New(gateNeedsDomain))
 		}
+	}
+
+	if err := imageapp.PrepareUpdate(ctx, c.images(), conn.RPC(), req); err != nil {
+		return c.failUpdate(err)
+	}
+
+	if err := finish(); err != nil {
+		return c.fail(err)
 	}
 
 	moved, err := address.Move(ctx, conn.RPC(), req)
@@ -285,7 +291,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		fmt.Fprintf(c.stdout, "\n%s\n", d)
 	}
 	if moved {
-		fmt.Fprintf(c.stdout, "\nThe variables that hold the app's own address were set to the new one. Finish the move with: kadran deploy %s\n", s.GetAppId())
+		fmt.Fprintf(c.stdout, "\nThe variables that hold the app's own address were set to the new one. Finish the move with: %s\n", strings.TrimSpace("kadran deploy "+s.GetAppId()+" "+fs.Arg(1)))
 	}
 	// Hacim uyarisi da SUSULAMAZ ve AYRI: env ile hacim ayni anda
 	// degismis olabilir ve ikisi farkli sey soylemek zorunda.

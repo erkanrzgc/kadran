@@ -8,14 +8,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/cloudflare"
 	"github.com/erkanrzgc/kadran/internal/domaincheck"
 	"github.com/erkanrzgc/kadran/internal/domaincheck/dnstest"
 	"github.com/erkanrzgc/kadran/internal/localsecret"
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
 const (
@@ -68,6 +71,11 @@ func cloudflareCLI(t *testing.T, f *fakeCloudflare, stdin string) (c *cli, stdou
 		f.res = cliResolver{}
 	}
 	c, stdout, stderr, dials = dnsTestCLI(f.res)
+	n := dials
+	c.dial = func(context.Context, string) (*client.Client, *kadranv1.PingResponse, error) {
+		*n++
+		return client.NewWithRPC(roomyServer()), nil, nil
+	}
 	c.stdin = strings.NewReader(stdin)
 	c.nsResolver = cliNS{"example.com": {"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"}}
 	c.secrets = localsecret.Store{Dir: t.TempDir()}
@@ -103,7 +111,7 @@ func TestCloudflareAddsTheMissingRecord(t *testing.T) {
 	if *dials != 1 {
 		t.Errorf("kayıt eklendi ama kuruluma geçilmedi (%d)\n%s", *dials, stderr)
 	}
-	if !strings.Contains(stderr.String(), "app.example.com → 203.0.113.10") || stdout.Len() != 0 {
+	if !strings.Contains(stderr.String(), "app.example.com → 203.0.113.10") || strings.Contains(stdout.String(), "Cloudflare") {
 		t.Errorf("stdout %q\nstderr %s", stdout, stderr)
 	}
 }
@@ -203,9 +211,11 @@ func TestCloudflareLeavesTheRestAlone(t *testing.T) {
 	})
 	t.Run("yetki yetmiyor", func(t *testing.T) {
 		f := &fakeCloudflare{refuse: true}
-		c, _, stderr, dials := cloudflareCLI(t, f, "")
+		c, _, stderr, _ := cloudflareCLI(t, f, "")
 		connected(t, c)
-		if code := createApp(t, c); code != ExitError || *dials != 0 || !strings.Contains(stderr.String(), cloudflare.Template) {
+		rpc := roomyServer()
+		c.dial = newRPCCLI(rpc).dial
+		if code := createApp(t, c); code != ExitError || slices.Contains(rpc.calls, "app") || !strings.Contains(stderr.String(), cloudflare.Template) {
 			t.Errorf("çıkış %d\n%s", code, stderr)
 		}
 	})

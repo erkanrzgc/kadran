@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/erkanrzgc/kadran/internal/client"
+	"github.com/erkanrzgc/kadran/internal/mcp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -188,7 +189,27 @@ func TestMCPLogsAreBoundedAndPlain(t *testing.T) {
 func TestMCPReconnectsAfterAFailure(t *testing.T) {
 	rpc := &mcpRPC{logsErr: errors.New("connection lost")}
 	answers, failed, dials := askMCP(t, rpc, `{"name":"app_logs","arguments":{"app":"blog"}}`, `{"name":"alarms"}`)
-	if !failed[0] || failed[1] || dials != 2 || !strings.Contains(answers[0], "connection lost") {
+	if !failed[0] || failed[1] || dials != 2 || strings.Contains(answers[0], "connection lost") {
 		t.Errorf("%v %v, %d bağlantı", answers, failed, dials)
+	}
+}
+
+func TestMCPPrivateConnectionDetails(t *testing.T) {
+	const detail = "ssh 203.0.113.10 /tmp/private.sock"
+	for _, dial := range []bool{true, false} {
+		c, _, stderr := newTestCLI("")
+		c.dial = func(context.Context, string) (*client.Client, *kadranv1.PingResponse, error) {
+			if dial {
+				return nil, nil, errors.New(detail)
+			}
+			return client.NewWithRPC(&mcpRPC{}), nil, nil
+		}
+		s := mcpSession{cli: c, target: "kimse@203.0.113.10", timeout: defaultTimeout}
+		_, err := s.on(func(context.Context, kadranv1.KadranServiceClient, mcp.Args) (string, error) {
+			return "", errors.New(detail)
+		})(t.Context(), mcp.Args{})
+		if err == nil || strings.ContainsAny(err.Error(), "/0123456789") || strings.Contains(err.Error(), "ssh") || !strings.Contains(stderr.String(), detail) {
+			t.Errorf("%v: %v %s", dial, err, stderr)
+		}
 	}
 }

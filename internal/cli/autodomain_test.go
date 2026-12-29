@@ -83,7 +83,7 @@ func TestUpdateMovesTheStoreAppsOwnAddress(t *testing.T) {
 	if got, want := rpc.updated.GetEnv()[key], recipe.AddressEnv("app.example.com")[key]; got != want {
 		t.Errorf("%s = %q, beklenen %q", key, got, want)
 	}
-	if !strings.Contains(out, "kadran deploy web") {
+	if !strings.Contains(out, "kadran deploy web kimse@203.0.113.10") {
 		t.Errorf("dağıtım gerektiği söylenmedi:\n%s", out)
 	}
 	if rpc, _ = update(spec, "-env", key+"=benim"); rpc.updated.GetEnv()[key] != "benim" {

@@ -52,7 +52,7 @@ func initialized(t *testing.T, lines ...string) []map[string]any {
 }
 
 func TestHandshakeAnswersInTheAskedVersion(t *testing.T) {
-	for asked, want := range map[string]string{"2025-11-25": "2025-11-25", "2025-06-18": "2025-06-18", "2025-03-26": "2025-03-26", "1999-01-01": versions[0], "": versions[0]} {
+	for asked, want := range map[string]string{"2025-11-25": "2025-11-25", "2025-06-18": "2025-06-18", "2025-03-26": "2025-03-26", "1999-01-01": versions[0]} {
 		got := talk(t, testServer(),
 			strings.Replace(hello, "2025-11-25", asked, 1),
 			`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
@@ -157,6 +157,19 @@ func TestInvalidRequests(t *testing.T) {
 		e, _ := r["error"].(map[string]any)
 		if id, ok := r["id"]; !ok || id != nil || e["code"] != float64(codeInvalidRequest) {
 			t.Errorf("%s: %v", lines[i], r)
+		}
+	}
+}
+
+func TestInvalidVersionLeavesConnectionUninitialized(t *testing.T) {
+	for _, params := range []string{`null`, `{}`, `{"protocolVersion":null}`, `{"protocolVersion":""}`, `{"protocolVersion":"bad"}`, `{"protocolVersion":"2025-02-30"}`} {
+		got := talk(t, testServer(), `{"jsonrpc":"2.0","id":1,"method":"initialize","params":`+params+`}`, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, hello)
+		for i, want := range []int{-32602, -32600} {
+			e, _ := got[i]["error"].(map[string]any)
+			if e["code"] != float64(want) || got[2]["result"] == nil {
+				t.Errorf("%s: %v", params, got)
+				break
+			}
 		}
 	}
 }

@@ -196,9 +196,6 @@ type appState struct {
 
 	// repairs, son CrashWindow içindeki başarılı iyileştirmeler.
 	repairs []time.Time
-	// crashCleared: çökme alarmı bu sürüm için kapatıldı; her turda yeniden
-	// sorulmasın.
-	crashCleared bool
 }
 
 // startupParallel, açılış turunda aynı anda ziyaret edilen uygulama sayısı.
@@ -474,11 +471,12 @@ func (s *Supervisor) markHealthy(ctx context.Context, appID string, st *appState
 	// Çökme alarmı uygulama sağlıklı görünürken de açık kalır; pencere boyunca
 	// hiç çökmeyince kapanır. Sayaç bellekte: kadrand yeniden başlarsa ya da
 	// yeni sürüm yayına çıkarsa ilk sağlıklı ölçüm kapatır.
+	// Açma da kapatma da her turda yinelenir: yazılamayan alarm kaybolmaz.
 	st.repairs = s.recentRepairs(st)
-	if len(st.repairs) == 0 && !st.crashCleared {
+	if len(st.repairs) == 0 {
 		s.alarms.Clear(ctx, alarm.KindAppCrashing+":"+appID)
-		st.crashCleared = true
 	}
+	s.raiseCrash(ctx, appID, st)
 }
 
 // recentRepairs, pencerenin dışında kalan iyileştirmeleri atar.
@@ -487,13 +485,17 @@ func (s *Supervisor) recentRepairs(st *appState) []time.Time {
 	return slices.DeleteFunc(slices.Clone(st.repairs), func(t time.Time) bool { return !t.After(oldest) })
 }
 
-// noteCrash, başarılı bir iyileştirmeyi sayar ve eşikte alarmı açar.
+// noteCrash, başarılı bir iyileştirmeyi sayar.
 func (s *Supervisor) noteCrash(ctx context.Context, appID string, st *appState) {
 	st.repairs = append(s.recentRepairs(st), s.clock.Now())
+	s.raiseCrash(ctx, appID, st)
+}
+
+// raiseCrash, penceredeki çökmeler eşiğe ulaştıysa alarmı açar.
+func (s *Supervisor) raiseCrash(ctx context.Context, appID string, st *appState) {
 	if len(st.repairs) < s.opts.CrashesBeforeAlarm {
 		return
 	}
-	st.crashCleared = false
 	s.alarms.Raise(ctx, store.Alarm{
 		ID: alarm.KindAppCrashing + ":" + appID, Kind: alarm.KindAppCrashing, Target: appID,
 		Severity: store.SeverityWarning, Since: st.repairs[0],

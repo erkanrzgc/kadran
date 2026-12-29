@@ -156,3 +156,19 @@ func TestImageDeployRefusesAnUnexpectedID(t *testing.T) {
 		t.Errorf("yer tutucu kaynak yazılmadı: %v", got.GetApp().GetSpec())
 	}
 }
+
+func TestInvalidImageNeverReachesAuditOrError(t *testing.T) {
+	for _, name := range []string{"owner:secret@ghcr.io/u/app", "invalid secret/name"} {
+		spec := imageSpec()
+		spec.Image = name
+		_, err := canonicalImage(name)
+		if err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("hata: %v", err)
+		}
+		for _, params := range []map[string]string{appAuditParams(spec), updateAuditParams(&kadranv1.UpdateAppRequest{Image: &name})} {
+			if strings.Contains(fmt.Sprint(params), "secret") {
+				t.Errorf("denetim kaydı: %v", params)
+			}
+		}
+	}
+}

@@ -14301,6 +14301,8 @@ ekler; `www` gibi yönlendirme adları da içindedir. Tasarım: `docs/specs/2026
 - **Var olan kayda dokunulmaz.** Adda A, AAAA ya da CNAME varsa Kadran durur ve onu gösterir. Pakette kayıt değiştiren ya da silen işlev yoktur.
 - **Yalnız önkontrolün durduğu yerde çalışır** (K-128): ad sunucuları Cloudflare'in, sunucunun genel adresi biliniyor, `-skip-dns-check` yok.
   `domain check` yalnız okur.
+- **Denetim bağlanmadan önce, ekleme sunucunun denetimlerinden sonra.** Eski sunucu, yer yetersizliği ya da başka adla yarım kalmış kurulum komutu
+  geri çevirirse geride kayıt kalmaz. Kayıt listesi birden çok sayfaysa eklenmez.
 - **Kayıt "DNS only" eklenir:** turuncu bulut Caddy'nin sertifikasını ve ziyaretçi adresini gizler.
 - **Eklendikten sonra yetkili ad sunucusunun cevabına bakılır** (K-151); bu bilgisayarın önbelleğindeki eski "kayıt yok" beklenmez.
 - **Vazgeçilen:** anahtarı sunucuda tutmak (sızarsa bütün alan adları gider), Wrangler'ın oturumunu kullanmak (DNS yazma yetkisi vermiyor).
@@ -14317,14 +14319,15 @@ herkese açık DNS hizmetleridir; kayıt açmak gerekmez, sertifikayı Caddy her
 - **Deneme adresidir, kalıcı değildir; Kadran bunu söyler.** İki hizmet Public Suffix List'te yok (29 Aralık 2026'da bakıldı), bu yüzden Let's
   Encrypt sınırı bütün kullanıcılarına ortaktır. sslip.io'nun sınırı haftada 250.000'e çıkarılmış, daha fazlası reddedilmiş; 7 Mayıs 2026'da
   dolmuş (nip.io sayfası ve cunnie/sslip.io 110 numaralı konu). Dolunca sertifika alınamaz.
-- **İki hizmet sırayla denenir:** bu bilgisayarın çözebildiği ve sunucuyu gösteren ilki seçilir.
+- **İki hizmet sırayla denenir:** sunucuyu gösterdiği doğrulanan ilki seçilir. İkisi de doğrulanamazsa ilk denetlenemeyen seçilir ve bu söylenir.
 - **Yalnız genel IPv4.** Özel adreste, Tailscale'de ve yerel sokette durur: Let's Encrypt oraya ulaşamaz.
 - **Kendi alan adına geçiş uygulamanın ayarını da taşır.** 106 tarif kendi adresini ortam değişkeninde tutuyor (`{{url}}`, `{{host}}`).
   `app update -domain` ve masaüstü formu yalnız trafiği taşıyordu; uygulama bağlantılarını ve girişini eski ada göre kuruyordu. Artık o değişkenler
   de yeni adı alır (`internal/catalog/address`), kullanıcının aynı komutta verdiği değer korunur, sonraki dağıtım gerektiği söylenir. Sunucu
   yalnız değişken adlarını döndürdüğü için kurulumda elle verilmiş bir adres de yenisiyle değişir.
 - **Mağaza uygulamasında `kadran deploy` çalışan sürümü yeniden kurar**, dalın ucunu değil. Yoksa ayar değişikliği için yapılan dağıtım uygulamayı
-  habersiz ve yedeksiz yükseltirdi. `-branch` ya da `-commit` verilirse eski yol geçerli.
+  habersiz ve yedeksiz yükseltirdi. `-branch` ya da `-commit` verilirse eski yol geçerli. Çalışan sürüm okunamazsa dağıtım durur, tarife dönmez;
+  masaüstü bu uygulamalarda dal sormaz.
 - **Vazgeçilen:** Kadran'ın kendi alan adından ad dağıtması. Bir hizmet işletmek, kötüye kullanımla uğraşmak ve bütün kullanıcıları tek alan adına
   bağlamak demek.
 
@@ -14346,6 +14349,7 @@ imajı" seçimi vardır. Tasarım: `docs/specs/2026-12-29-kendi-imajin-design.md
   içerik kotasız aynadan (`mirror.gcr.io`) gelir.
 - **Çalışmayacak imaj sunucuya varmadan durur:** root ile başlıyorsa (`-user 1000` ile devam edilir, 0 kabul edilmez), kullanıcısı adla yazılmış ve
   kalıcı disk istenmişse, sunucunun işlemcisini desteklemiyorsa, portunu söylemiyorsa. Kalıcı saydığı dizin diske bağlanmamışsa uyarılır.
+- **Kullanıcı, port ve diskler sunucunun işlemcisine ait imajdan okunur:** amd64 ile arm64 sürümünün ayarı farklı olabilir.
 - **`kadran deploy` etiketi yeniden çözer** ve denetimleri yineler. `-digest sha256:…` CI içindir: tanımı okumaz, kayıt defterine gitmez.
 - **Kapsam dışı:** özel kayıt defteri (parolası yürütücüye alan eklemeyi gerektirir), otomatik dağıtım, yan servis.
 

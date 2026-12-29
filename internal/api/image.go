@@ -152,3 +152,11 @@ func (s *Server) stageImage(ctx context.Context, appID, digest string) (sha, lab
 	}
 	return sha, label, nil
 }
+
+// auditImage, geçersiz adla birlikte gönderilmiş olabilecek parolayı kayda geçirmez.
+func auditImage(name string) string {
+	if _, err := imageref.Parse(name); err != nil {
+		return "[invalid image]"
+	}
+	return name
+}

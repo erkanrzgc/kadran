@@ -107,7 +107,7 @@ function Actions({ row, busy, onLogin, onSettings, onPlatform }: Props) {
     {failedAddress === row.domain && <p role="alert" className="is-bad" data-testid="sites-open-failed">{t("vc.openError")}</p>}
     {changed && <p role="status" className="meta" data-testid="sites-changed">{t("sites.changed")}</p>}
     {busy && <p role="status" className="meta">{t("operation.running")}</p>}
-    {asking && !stale && row.app && <OperationDialog action={asking.action} appId={row.name} branch={row.app.branch} {...(fromImage(row.app) ? { image: row.app.repository } : {})}
+    {asking && !stale && row.app && <OperationDialog action={asking.action} appId={row.name} branch={row.app.branch} repository={row.app.repository} {...(fromImage(row.app) ? { image: row.app.repository } : {})}
       pending={busy} error={null} onClose={() => setAsking(null)}
       onConfirm={(ref, confirmation) => { setAsking(null); run(row, asking.action, ref, confirmation); }} />}
     {logs && !blocked && <AppLogs key={row.live?.time} target={row.profile!.target} appId={row.name} />}

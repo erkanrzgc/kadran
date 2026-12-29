@@ -623,6 +623,7 @@
   "operation.delete_body": "Deletes the definition and release history, and removes its containers. Named volumes stay on disk.",
   "operation.ref": "Branch, tag or full commit SHA",
   "operation.deploy_image": "Current version of",
+  "operation.deploy_store": "The version that runs now is deployed again with your latest settings.",
   "operation.confirm_name": "Type {app} to confirm",
   "operation.running": "Operation in progress…",
   "operation.review_hint": "The server will validate this request before changing anything.",

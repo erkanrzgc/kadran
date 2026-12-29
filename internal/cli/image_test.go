@@ -189,3 +189,26 @@ func TestUpdateChangesTheImage(t *testing.T) {
 		t.Errorf("eski sunucu fark edilmedi:\n%s", out)
 	}
 }
+
+func TestServerPlatformChoosesImageConfig(t *testing.T) {
+	rpc := &imageRPC{arch: "aarch64", spec: imageAppSpec()}
+	c, out, _ := imageCLI(t, rpc, plainImage)
+	c.registry, _ = registrytest.Multi(t, plainImage, `{"User":"1001","ExposedPorts":{"8081/tcp":{}},"Volumes":{"/arm":{}}}`)
+	if code := c.runAppCreate(t.Context(), []string{"-image", "ghcr.io/ben/web:1", "web"}); code != ExitOK || rpc.created.GetContainerPort() != 8081 || !strings.Contains(out.String(), "/arm") {
+		t.Errorf("arm64: %v %s", rpc.created, out)
+	}
+	c.registry, _ = registrytest.Multi(t, plainImage, `{"User":"root"}`)
+	if code := c.runDeploy(t.Context(), []string{"web"}); code == ExitOK || rpc.deployed != nil || !strings.Contains(out.String(), "runs as root") {
+		t.Errorf("arm64: %s", out)
+	}
+}
+
+func TestImageUpdateChecksSourceFirst(t *testing.T) {
+	for _, args := range [][]string{{"-user", "1000"}, {"-image", "ghcr.io/ben/web:1"}} {
+		rpc := &imageRPC{spec: &kadranv1.AppSpec{AppId: "web"}, old: true}
+		c, out, _ := imageCLI(t, rpc, plainImage)
+		if code := c.runAppUpdate(t.Context(), append(args, "-domain", "a.example.org", "-skip-dns-check", "web")); code == ExitOK || rpc.updated != nil {
+			t.Errorf("%v: %v %s", args, rpc.updated, out)
+		}
+	}
+}

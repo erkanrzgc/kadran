@@ -87,11 +87,17 @@ function maskTypedCodes(args: readonly string[], start: number): string[] {
   return out;
 }
 
+const CLOUDFLARE_COMMANDS = ["connect", "status", "disconnect"];
+
 /** login, session ve totp'a yazılan her değer sırdır; öbür komutlarda yalnız koda benzeyen. */
 function maskPositionals(args: readonly string[]): string[] {
   let start = 0;
   while (args[start] === "kadran") start++;
   const head = args[start];
+  if (head === "cloudflare") {
+    const first = start + (CLOUDFLARE_COMMANDS.includes(args[start + 1] ?? "") ? 2 : 1);
+    return args.map((word, i) => i < first ? word : REDACTED);
+  }
   if (head !== "login" && head !== "session" && head !== "totp") return maskTypedCodes(args, start);
   let from = start + (head === "login" ? 1 : 2);
   if (head === "session" && SIGN_IN_POLICIES.includes(args[from] as SignInPolicy)) from++;

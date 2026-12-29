@@ -14,6 +14,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"github.com/erkanrzgc/kadran/internal/catalog"
 	"github.com/erkanrzgc/kadran/internal/catalog/address"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/imageapp"
@@ -213,10 +214,10 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 				return nil, errors.New("invalid app update")
 			}
 			update.AppId = p.AppID
-			if _, err := address.Move(ctx, rpc, &update); err != nil {
+			if err := imageapp.PrepareUpdate(ctx, d.registry(), rpc, &update); err != nil {
 				return nil, err
 			}
-			if err := imageapp.PrepareUpdate(ctx, d.registry(), &update); err != nil {
+			if _, err := address.Move(ctx, rpc, &update); err != nil {
 				return nil, err
 			}
 			resp, err := rpc.UpdateApp(ctx, &update)
@@ -246,6 +247,10 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			commit, branch := "", p.Ref
 			if fullSHA.MatchString(p.Ref) {
 				commit, branch = p.Ref, ""
+			}
+			// Mağaza uygulamasında dal seçilmez: çalışan sürüm yeniden dağıtılır.
+			if _, fromStore := catalog.FromSource(app.GetGitHost(), app.GetGitOwner(), app.GetGitRepo(), app.GetGitBranch(), app.GetDockerfilePath()); fromStore && branch == catalog.GitBranch {
+				branch = ""
 			}
 			if d.deps.ResolveCommit == nil {
 				return nil, errors.New("commit resolution is not available")

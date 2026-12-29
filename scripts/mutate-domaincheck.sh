@@ -258,10 +258,10 @@ mutate_in "$CLI" "uyarı stdout'a yazılıyor" \
 
 # Boş ad (vekilden çıkarma) denetlenirse kaldırma imkânsızlaşır.
 mutate_in "$CLI" "boş alan adı da denetleniyor" \
-    "s=s.replace('\tif domain == \"\" {\n\t\treturn nil\n\t}\n','',1)"
+    "s=s.replace('\tif domain == \"\" {\n\t\treturn noFinish, nil\n\t}\n','',1)"
 
 mutate_in "$APP" "app create denetlemiyor" \
-    "s=s.replace('\tif err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {\n\t\treturn c.fail(err)\n\t}\n','\t_ = o.skipDNS\n',1)"
+    "s=s.replace('finish, err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS)','finish, err := c.checkDomain(ctx, \"\", fs.Arg(1), *o.skipDNS)',1)"
 
 mutate_in "$UPD" "app update denetlemiyor" \
     "s=s.replace('\tif req.Domain != nil {\n\t\tdomain, err := c.readyDomain','\tif req.Domain != nil && false {\n\t\tdomain, err := c.readyDomain',1)"
@@ -295,6 +295,10 @@ mutate_in "$CFCLI" "var olan kaydın yanına ekleniyor" \
 mutate_in "$CFCLI" "başka DNS firmasındaki ad için deneniyor" \
     "s=s.replace('rep.Verdict != domaincheck.Stop || !rep.AtCloudflare() ||','rep.Verdict != domaincheck.Stop ||',1)"
 
+# Sunucunun geri çevireceği komut geride kayıt bırakmamalı.
+mutate_in "$CLI" "kayıt sunucuya sorulmadan ekleniyor" \
+    "s=s.replace('\tif add == nil {','\tif add != nil {\n\t\trep = add()\n\t}\n\tif rep.Domain != \\"\\" {',1)"
+
 mutate_in "$CFCLI" "hiçbir alan adı görmeyen anahtar saklanıyor" \
     "s=s.replace('if len(zones) == 0 {','if len(zones) < 0 {',1)"
 
@@ -308,10 +312,16 @@ mutate_in "$CFAPI" "yönlendirme izleniyor" \
 mutate_in "$CFAPI" "başka adın kaydı bu adınki sayılıyor" \
     "s=s.replace('if strings.EqualFold(r.Name, name) {','if r.Name != \"\" {',1)"
 
+mutate_in "$CFAPI" "yarım kayıt listesi tam sayılıyor" \
+    "s=s.replace('env.Info.TotalPages > 1','env.Info.TotalPages > 99',1)"
+
 echo "== Hazır adres (K-199) =="
 
 mutate_in "$AUTO" "sunucuyu göstermeyen hazır ad seçiliyor" \
-    "s=s.replace('v == domaincheck.OK || v == domaincheck.Warn','v == domaincheck.OK || v != domaincheck.OK',1)"
+    "s=s.replace('if v == domaincheck.OK {','if v != domaincheck.Verdict(99) {',1)"
+
+mutate_in "$AUTO" "denetlenemeyen ad doğrulananın önüne geçiyor" \
+    "s=s.replace('if v == domaincheck.OK {','if v == domaincheck.OK || v == domaincheck.Warn {',1)"
 
 mutate_in "$MOVE" "uygulamanın kendi adresi eski adda kalıyor" \
     "s=s.replace('req.Env[key], moved = value, true','moved = value != \"\"',1)"

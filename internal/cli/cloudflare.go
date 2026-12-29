@@ -150,53 +150,80 @@ func (c *cli) cloudflareDisconnect(context.Context) int {
 	return ExitOK
 }
 
-// fixAtCloudflare, önkontrolün durduğu ad Cloudflare'de boşsa kaydı ekler ve
-// yeni kararı döner. Ekleyemezse nedenini yazar, raporu olduğu gibi bırakır:
-// kullanıcı elle ne yapacağını yine görür.
-func (c *cli) fixAtCloudflare(ctx context.Context, rep domaincheck.Report, server string) domaincheck.Report {
+// planAtCloudflare, önkontrolün durduğu ad Cloudflare'de boşsa kaydı ekleyecek
+// işi döner; henüz eklemez, sunucu komutu geri çevirebilir. İş yeni raporu
+// verir. Eklenemeyecekse nedeni yazılır, eski rapor kalır: kullanıcı elle ne
+// yapacağını yine görür.
+func (c *cli) planAtCloudflare(ctx context.Context, rep domaincheck.Report, server string) func() domaincheck.Report {
 	if rep.Verdict != domaincheck.Stop || !rep.AtCloudflare() || len(rep.Fix.Add) == 0 {
-		return rep
+		return nil
 	}
 	cf, err := c.cloudflareClient()
 	if cf == nil && err == nil {
 		fmt.Fprintln(c.stderr, progName+": tip: `kadran cloudflare connect` lets Kadran add missing records for you")
-		return rep
+		return nil
 	}
+	var zone cloudflare.Zone
 	if err == nil {
-		err = c.addRecords(ctx, cf, rep)
+		zone, err = freeZone(ctx, cf, rep.Domain)
 	}
 	if err != nil {
-		fmt.Fprintf(c.stderr, progName+": Kadran could not add the DNS record at Cloudflare: %v\n", err)
-		if errors.Is(err, cloudflare.ErrToken) {
-			fmt.Fprintf(c.stderr, "  The token needs the %q template for this domain: kadran cloudflare connect\n", cloudflare.Template)
-		}
-		return rep
+		c.cloudflareRefused(err)
+		return nil
 	}
-	return c.waitForRecord(ctx, rep, server)
+	return func() domaincheck.Report {
+		if err := c.addRecords(ctx, cf, zone, rep); err != nil {
+			c.cloudflareRefused(err)
+			return rep
+		}
+		return c.waitForRecord(ctx, rep, server)
+	}
 }
 
-// addRecords, adda A, AAAA ya da CNAME yoksa eksik kayıtları ekler.
-func (c *cli) addRecords(ctx context.Context, cf *cloudflare.Client, rep domaincheck.Report) error {
+// fixAtCloudflare, işi hemen yapar.
+func (c *cli) fixAtCloudflare(ctx context.Context, rep domaincheck.Report, server string) domaincheck.Report {
+	if add := c.planAtCloudflare(ctx, rep, server); add != nil {
+		return add()
+	}
+	return rep
+}
+
+func (c *cli) cloudflareRefused(err error) {
+	fmt.Fprintf(c.stderr, progName+": Kadran could not add the DNS record at Cloudflare: %v\n", err)
+	if errors.Is(err, cloudflare.ErrToken) {
+		fmt.Fprintf(c.stderr, "  The token needs the %q template for this domain: kadran cloudflare connect\n", cloudflare.Template)
+	}
+}
+
+// freeZone, adın bölgesini bulur; adda A, AAAA ya da CNAME varsa durur.
+func freeZone(ctx context.Context, cf *cloudflare.Client, domain string) (cloudflare.Zone, error) {
 	ctx, cancel := context.WithTimeout(ctx, cloudflareTimeout)
 	defer cancel()
 	zones, err := cf.Zones(ctx)
 	if err != nil {
-		return err
+		return cloudflare.Zone{}, err
 	}
-	zone, ok := cloudflare.ZoneFor(zones, rep.Domain)
+	zone, ok := cloudflare.ZoneFor(zones, domain)
 	if !ok {
-		return fmt.Errorf("the token does not cover %s", rep.Domain)
+		return zone, fmt.Errorf("the token does not cover %s", domain)
 	}
-	records, err := cf.Records(ctx, zone, rep.Domain)
+	records, err := cf.Records(ctx, zone, domain)
 	if err != nil {
-		return err
+		return zone, err
 	}
 	for _, r := range records {
 		if r.Type == "A" || r.Type == "AAAA" || r.Type == "CNAME" {
-			return fmt.Errorf("there is already a record, %s → %s, and Kadran does not change it; edit or delete it at Cloudflare",
+			return zone, fmt.Errorf("there is already a record, %s → %s, and Kadran does not change it; edit or delete it at Cloudflare",
 				r.Type, recordValue(r.Content))
 		}
 	}
+	return zone, nil
+}
+
+// addRecords, eksik kayıtları ekler. Ad az önce boştu; arada eklenen kayda dokunulmaz.
+func (c *cli) addRecords(ctx context.Context, cf *cloudflare.Client, zone cloudflare.Zone, rep domaincheck.Report) error {
+	ctx, cancel := context.WithTimeout(ctx, cloudflareTimeout)
+	defer cancel()
 	for _, add := range rep.Fix.Add {
 		if err := cf.Add(ctx, zone, add.Type, rep.Domain, add.Value); err != nil {
 			return fmt.Errorf("%s %s: %w", add.Type, add.Value, err)

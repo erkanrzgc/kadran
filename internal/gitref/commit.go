@@ -74,7 +74,7 @@ func ResolveCommit(
 
 	if branch == "" {
 		if recipe, ok := catalog.FromSource(spec.GetGitHost(), spec.GetGitOwner(), spec.GetGitRepo(), spec.GetGitBranch(), spec.GetDockerfilePath()); ok {
-			return storeCommit(resp, recipe, progress), nil
+			return storeCommit(resp, recipe, progress)
 		}
 		branch = spec.GetGitBranch()
 	}
@@ -110,16 +110,22 @@ func (e *ImageAppError) Error() string {
 // commit'i. Dalın ucu yeni sürüm olabilir; ayar değişikliği için yapılan
 // dağıtım uygulamayı habersiz ve yedeksiz yükseltirdi. Hiç yayına çıkmamışsa bu
 // Kadran sürümünün denediği tarif.
-func storeCommit(resp *kadranv1.GetAppResponse, recipe catalog.App, progress io.Writer) string {
+func storeCommit(resp *kadranv1.GetAppResponse, recipe catalog.App, progress io.Writer) (string, error) {
+	if resp.ActiveReleaseId == nil {
+		return "", errors.New("the server did not report the live release")
+	}
+	if resp.GetActiveReleaseId() == "" {
+		return recipe.Commit, nil
+	}
 	for _, r := range resp.GetReleases() {
 		if r.GetReleaseId() == resp.GetActiveReleaseId() && FullSHA.MatchString(r.GetCommitSha()) {
 			if progress != nil {
 				fmt.Fprintf(progress, "deploying the version of %s that is already running\n", recipe.Name)
 			}
-			return r.GetCommitSha()
+			return r.GetCommitSha(), nil
 		}
 	}
-	return recipe.Commit
+	return "", errors.New("could not read the commit of the live release")
 }
 
 // resolveViaServer, anonim çözüm başarısız olunca (özel depo) dalı

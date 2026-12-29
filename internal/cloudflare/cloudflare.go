@@ -166,6 +166,9 @@ func (c *Client) Add(ctx context.Context, z Zone, typ, name, address string) err
 }
 
 type envelope struct {
+	Info struct {
+		TotalPages int `json:"total_pages"`
+	} `json:"result_info"`
 	Success bool            `json:"success"`
 	Errors  []apiError      `json:"errors"`
 	Result  json.RawMessage `json:"result"`
@@ -204,6 +207,8 @@ func (c *Client) do(ctx context.Context, method, path string, body []byte, out a
 		return fmt.Errorf("%w%s", ErrToken, reason(env.Errors))
 	case resp.StatusCode/100 != 2 || !env.Success:
 		return fmt.Errorf("the request was refused by Cloudflare (HTTP %d)%s", resp.StatusCode, reason(env.Errors))
+	case strings.HasSuffix(req.URL.Path, "/dns_records") && method == http.MethodGet && env.Info.TotalPages > 1:
+		return errors.New("the list of DNS records from Cloudflare is incomplete")
 	case out == nil:
 		return nil
 	}

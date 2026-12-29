@@ -13,7 +13,6 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/imageapp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
-	"github.com/erkanrzgc/kadran/internal/registry"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -124,25 +123,14 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
 
-	var img registry.Image
-	if *o.image != "" {
-		spec.Image, spec.ImageUser = *o.image, *o.user
-		portGiven := false
-		fs.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "port" })
-		if !portGiven {
-			spec.ContainerPort = 0
-		}
-		if img, err = imageapp.Complete(ctx, c.images(), spec); err != nil {
-			return c.fail(err)
-		}
-	}
 	if spec.Domain, err = c.readyDomain(ctx, spec.Domain, fs.Arg(0), fs.Arg(1)); err != nil {
 		return c.fail(err)
 	}
 	*o.domain = spec.Domain
 	// Bağlanmadan ÖNCE: yanlış DNS'le kaydedilen alan adı sertifika
 	// alamıyordu ve bunu söyleyen bir şey yoktu (K-128).
-	if err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {
+	finish, err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS)
+	if err != nil {
 		return c.fail(err)
 	}
 
@@ -152,10 +140,26 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
+	if *o.image != "" {
+		spec.Image, spec.ImageUser = *o.image, *o.user
+		portGiven := false
+		fs.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "port" })
+		if !portGiven {
+			spec.ContainerPort = 0
+		}
+		img, err := imageapp.Complete(ctx, c.images(), conn.RPC(), spec)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.warnUnkept(img, spec.GetVolumes())
+	}
+	if err := finish(); err != nil {
+		return c.fail(err)
+	}
+
 	var resp *kadranv1.CreateAppResponse
 	if *o.image != "" {
-		c.warnUnkept(img, spec.GetVolumes())
-		resp, err = imageapp.Create(ctx, conn.RPC(), spec, img)
+		resp, err = imageapp.Create(ctx, conn.RPC(), spec)
 	} else {
 		resp, err = conn.RPC().CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
 	}

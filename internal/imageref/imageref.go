@@ -39,13 +39,16 @@ type Ref struct{ Host, Path, Tag, Digest string }
 // Parse, "nginx", "ghcr.io/ben/web:1.2" ya da "…@sha256:…" biçimini çözer.
 func Parse(s string) (Ref, error) {
 	bad := func(why string) (Ref, error) {
-		return Ref{}, fmt.Errorf("invalid image (%q): %s — write it like ghcr.io/owner/app:1.2", s, why)
+		return Ref{}, fmt.Errorf("invalid image: %s — write it like ghcr.io/owner/app:1.2", why)
 	}
 	if s == "" || len(s) > maxNameLen {
 		return bad("empty or too long")
 	}
 	name, digest, pinned := strings.Cut(s, "@")
 	if pinned && !digestPattern.MatchString(digest) {
+		if strings.Contains(digest, "/") || strings.Contains(name, ":") && !strings.HasPrefix(digest, "sha256:") {
+			return Ref{}, errors.New("invalid image: registry credentials are not supported")
+		}
 		return bad("the digest must be sha256: and 64 hex digits")
 	}
 	host, path, found := strings.Cut(name, "/")

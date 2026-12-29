@@ -19,6 +19,8 @@ import (
 	"github.com/erkanrzgc/kadran/internal/mcp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/version"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 // Yardımcıya giden günlüğün sınırları.
@@ -90,15 +92,18 @@ func (s *mcpSession) on(call mcpCall) func(context.Context, mcp.Args) (string, e
 		if s.conn == nil {
 			conn, _, err := s.cli.connect(ctx, s.target)
 			if err != nil {
-				return "", err
+				fmt.Fprintln(s.cli.stderr, err)
+				return "", errors.New("could not connect to the server; the terminal command `kadran status` shows why")
 			}
 			s.conn = conn
 		}
 		text, err := call(ctx, s.conn.RPC(), args)
 		if err != nil {
 			s.close()
+			fmt.Fprintln(s.cli.stderr, err)
+			return "", errors.New(publicReason(err))
 		}
-		return text, err
+		return text, nil
 	}
 }
 
@@ -268,4 +273,15 @@ func plainText(text string) string {
 func mcpCatalog(_ context.Context, args mcp.Args) (string, error) {
 	raw, err := json.Marshal(searchCatalog(args.Text("search")))
 	return string(raw), err
+}
+
+// publicReason, yardımcıya gösterilecek neden: yalnız Kadran sunucusunun
+// uygulama ya da oturum hakkında kendi yazdığı cümle geçer. Bağlantı ve SSH
+// hatası yol ve adres taşıyabilir, o yalnız terminale yazılır.
+func publicReason(err error) string {
+	switch st, _ := status.FromError(err); st.Code() {
+	case codes.NotFound, codes.InvalidArgument, codes.FailedPrecondition, codes.Unauthenticated:
+		return st.Message()
+	}
+	return "the server request failed; Kadran wrote the reason to its error output"
 }

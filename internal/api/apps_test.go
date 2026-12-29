@@ -333,3 +333,34 @@ func TestNewServerRejectsTypedNilExecutor(t *testing.T) {
 		t.Fatal("tipli nil executor kabul edildi — ilk RPC'de nil başvurusu olurdu")
 	}
 }
+
+func TestDefaultHistoryIncludesOldLiveRelease(t *testing.T) {
+	ctx := t.Context()
+	srv, db := newDeployServerWith(t, okBuild(), &fakeRollout{})
+	mustCreateApp(t, srv, testSpec())
+	if err := srv.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: apiSHA}, newDeployStream(ctx)); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetActiveRelease(ctx, "blog", "r1"); err != nil {
+		t.Fatal(err)
+	}
+	for range 21 {
+		r, err := db.StartRelease(ctx, "blog", apiSHA)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := db.FailRelease(ctx, "blog", r.ID, "failed"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	resp, err := srv.GetApp(ctx, &kadranv1.GetAppRequest{AppId: "blog"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range resp.GetReleases() {
+		if r.GetReleaseId() == "r1" && r.GetCommitSha() == apiSHA {
+			return
+		}
+	}
+	t.Fatal("çalışan sürüm geçmişte yok")
+}

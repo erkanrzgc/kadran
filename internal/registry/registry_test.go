@@ -87,7 +87,7 @@ const config = `{"architecture":"ARCH","config":{"User":"node","ExposedPorts":{"
 
 func TestInspectReadsWhatMattersBeforeInstalling(t *testing.T) {
 	f, c := newFake(t, config)
-	img, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:1.2"))
+	img, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:1.2"), "x86_64")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,18 +100,18 @@ func TestInspectReadsWhatMattersBeforeInstalling(t *testing.T) {
 func TestInspectRefusesContentThatDoesNotMatchItsDigest(t *testing.T) {
 	f, c := newFake(t, config)
 	f.blobs[digestOf(f.index)] = strings.Replace(f.index, "arm64", "amd64", 1)
-	if img, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:1.2")); err == nil {
+	if img, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:1.2"), "x86_64"); err == nil {
 		t.Errorf("değiştirilmiş içerik kabul edildi: %+v", img)
 	}
 }
 
 func TestMissingAndPrivateImagesLookTheSame(t *testing.T) {
 	f, c := newFake(t, config)
-	if _, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:9")); !errors.Is(err, ErrNotFound) {
+	if _, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:9"), "x86_64"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("olmayan etiket: %v", err)
 	}
 	f.noTokens = true
-	if _, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:1.2")); !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "private images are not supported") {
+	if _, err := c.Inspect(t.Context(), ref(t, "ghcr.io/ben/web:1.2"), "x86_64"); !errors.Is(err, ErrNotFound) || !strings.Contains(err.Error(), "private images are not supported") {
 		t.Errorf("özel imaj: %v", err)
 	}
 }

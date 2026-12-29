@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -245,5 +246,18 @@ func TestRedactDoublePrefix(t *testing.T) {
 		if got := Redact(words); strings.Contains(got, "123456") {
 			t.Errorf("Redact(%q) = %q", line, got)
 		}
+	}
+}
+
+func TestCloudflareCommandsMatchRenderer(t *testing.T) {
+	src, err := os.ReadFile("../../src/renderer/lib/consoleRedact.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, tail, _ := strings.Cut(string(src), "const CLOUDFLARE_COMMANDS = ")
+	list, _, _ := strings.Cut(tail, ";")
+	var got []string
+	if json.Unmarshal([]byte(list), &got) != nil || !slices.Equal(got, cloudflareCommands) {
+		t.Fatalf("Go=%v TS=%v", cloudflareCommands, list)
 	}
 }

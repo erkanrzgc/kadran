@@ -156,7 +156,7 @@ func (s storeRPC) GetApp(context.Context, *kadranv1.GetAppRequest, ...grpc.CallO
 	resp := &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: &kadranv1.AppSpec{
 		GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo, GitBranch: catalog.GitBranch, DockerfilePath: "n8n/Dockerfile",
 	}}, Releases: []*kadranv1.Release{{ReleaseId: "r2", CommitSha: strings.Repeat("b", 40)}, {ReleaseId: "r1", CommitSha: fallbackSHA}}}
-	if s.active != "" {
+	if s.active != "unknown" {
 		resp.ActiveReleaseId = &s.active
 	}
 	return resp, nil
@@ -182,5 +182,13 @@ func TestStoreAppRedeploysTheRunningVersion(t *testing.T) {
 	// Dal açıkça verilirse eski yol: istenen dal çözülür.
 	if _, err := ResolveCommit(t.Context(), storeRPC{active: "r1"}, "n8n", "", "catalog", nil); err == nil {
 		t.Error("-branch yok sayıldı")
+	}
+}
+
+func TestMissingLiveReleaseStopsDeploy(t *testing.T) {
+	for _, active := range []string{"unknown", "r0"} {
+		if sha, err := ResolveCommit(t.Context(), storeRPC{active: active}, "n8n", "", "", nil); err == nil || sha != "" {
+			t.Errorf("kayıp sürüm: %q %v", sha, err)
+		}
 	}
 }

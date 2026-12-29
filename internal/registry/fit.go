@@ -29,15 +29,17 @@ func (i Image) Fits(user string, hasVolumes bool) error {
 // Supports, sunucunun işlemcisinin desteklendiğini söyler. Sunucu "x86_64" ya
 // da "amd64" diyebilir; boş ad "bilinmiyor" demektir ve engel değildir.
 func (i Image) Supports(arch string) bool {
+	return arch == "" || slices.Contains(i.Archs, dockerArch(arch))
+}
+
+func dockerArch(arch string) string {
 	switch arch {
-	case "":
-		return true
 	case "x86_64":
-		arch = "amd64"
+		return "amd64"
 	case "aarch64":
-		arch = "arm64"
+		return "arm64"
 	}
-	return slices.Contains(i.Archs, arch)
+	return arch
 }
 
 // Unkept, imajın kalıcı saydığı ama diske bağlanmamış yollar. mounts bir üst

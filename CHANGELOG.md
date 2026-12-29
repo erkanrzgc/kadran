@@ -19,8 +19,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   `-start-seconds` gives slow apps up to 15 minutes to open, and `-stop-first` stops the old release before the new one starts, for apps that
   cannot share their disk.
 - **Ask an AI assistant about your server (K-195).** `kadran mcp` lets Claude Code, Codex and other MCP clients read status, apps, logs, alarms
-  and traffic. It is read-only and leaves out environment values and the visitor list; logs are passed on as the app wrote them,
-  with whatever the app prints.
+  and traffic. It is read-only and leaves out environment values and the visitor list. **Logs can contain secrets and addresses.**
+  Kadran passes log text to the assistant without masking them.
 - **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
   sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
   `@everyone` or `<!channel>` in an alarm text notifies nobody.

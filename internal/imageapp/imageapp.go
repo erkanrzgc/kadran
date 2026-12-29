@@ -20,15 +20,15 @@ import (
 // ErrOldServer, sunucunun imaj alanlarını tanımadığını söyler.
 var ErrOldServer = errors.New("this server cannot run ready-made images yet — upgrade the server first (kadran bootstrap)")
 
+// ErrNotImage, depodan kurulan bir uygulamada imaj ayarı istendiğini söyler.
+// İmaj alanını tanımayan eski sunucuda da her uygulama böyle görünür.
+var ErrNotImage = errors.New("this app is built from a repository, so it has no image or image user to change")
+
 // Complete, imajı okuyup yeni uygulamanın tanımını tamamlar: imajın tam adı
-// ve verilmemişse (0) portu. Kurmadan önce durulması gereken her şey, sunucunun
-// işlemcisi dışında, burada söylenir.
-func Complete(ctx context.Context, reg *registry.Client, spec *kadranv1.AppSpec) (registry.Image, error) {
-	ref, err := imageref.Parse(spec.GetImage())
-	if err != nil {
-		return registry.Image{}, err
-	}
-	img, err := inspect(ctx, reg, ref, spec)
+// ve verilmemişse (0) portu. Kurmadan önce durulması gereken her şey burada
+// söylenir.
+func Complete(ctx context.Context, reg *registry.Client, rpc kadranv1.KadranServiceClient, spec *kadranv1.AppSpec) (registry.Image, error) {
+	ref, img, err := inspect(ctx, reg, rpc, spec)
 	if err != nil {
 		return registry.Image{}, err
 	}
@@ -49,26 +49,35 @@ func Complete(ctx context.Context, reg *registry.Client, spec *kadranv1.AppSpec)
 // Resolve, uygulamanın etiketini şu anki özete çevirir. Denetimler yinelenir:
 // etiket kurulumdan sonra başka bir imaja taşınmış olabilir.
 func Resolve(ctx context.Context, reg *registry.Client, rpc kadranv1.KadranServiceClient, spec *kadranv1.AppSpec) (registry.Image, error) {
-	ref, err := imageref.Parse(spec.GetImage())
-	if err != nil {
-		return registry.Image{}, err
-	}
-	img, err := inspect(ctx, reg, ref, spec)
-	if err != nil {
-		return registry.Image{}, err
-	}
-	return img, CheckServer(ctx, rpc, img)
+	_, img, err := inspect(ctx, reg, rpc, spec)
+	return img, err
 }
 
-func inspect(ctx context.Context, reg *registry.Client, ref imageref.Ref, spec *kadranv1.AppSpec) (registry.Image, error) {
-	if err := checkUser(spec.GetImageUser()); err != nil {
-		return registry.Image{}, err
-	}
-	img, err := reg.Inspect(ctx, ref)
+func inspect(ctx context.Context, reg *registry.Client, rpc kadranv1.KadranServiceClient, spec *kadranv1.AppSpec) (imageref.Ref, registry.Image, error) {
+	stop := func(err error) (imageref.Ref, registry.Image, error) { return imageref.Ref{}, registry.Image{}, err }
+	ref, err := imageref.Parse(spec.GetImage())
 	if err != nil {
-		return registry.Image{}, err
+		return stop(err)
 	}
-	return img, img.Fits(spec.GetImageUser(), len(spec.GetVolumes()) > 0)
+	if err := checkUser(spec.GetImageUser()); err != nil {
+		return stop(err)
+	}
+	info, err := rpc.GetSystemInfo(ctx, &kadranv1.GetSystemInfoRequest{})
+	if err != nil {
+		return stop(fmt.Errorf("could not read the server: %w", err))
+	}
+	arch := info.GetHost().GetArchitecture()
+	img, err := reg.Inspect(ctx, ref, arch)
+	if err != nil {
+		return stop(err)
+	}
+	if !img.Supports(arch) {
+		return stop(fmt.Errorf("the image has no version for this server's processor (%s, only %s)", arch, strings.Join(img.Archs, ", ")))
+	}
+	if err := img.Fits(spec.GetImageUser(), len(spec.GetVolumes()) > 0); err != nil {
+		return stop(err)
+	}
+	return ref, img, nil
 }
 
 func checkUser(user string) error {
@@ -78,23 +87,8 @@ func checkUser(user string) error {
 	return nil
 }
 
-// CheckServer, imajın sunucunun işlemcisinde çalışıp çalışmadığına bakar.
-func CheckServer(ctx context.Context, rpc kadranv1.KadranServiceClient, img registry.Image) error {
-	info, err := rpc.GetSystemInfo(ctx, &kadranv1.GetSystemInfoRequest{})
-	if err != nil {
-		return fmt.Errorf("could not read the server: %w", err)
-	}
-	if arch := info.GetHost().GetArchitecture(); !img.Supports(arch) {
-		return fmt.Errorf("the image has no version for this server's processor (%s, only %s)", arch, strings.Join(img.Archs, ", "))
-	}
-	return nil
-}
-
-// Create, tanımı tamamlayıp uygulamayı açar.
-func Create(ctx context.Context, rpc kadranv1.KadranServiceClient, spec *kadranv1.AppSpec, img registry.Image) (*kadranv1.CreateAppResponse, error) {
-	if err := CheckServer(ctx, rpc, img); err != nil {
-		return nil, err
-	}
+// Create, Complete ile tamamlanmış tanımdan uygulamayı açar.
+func Create(ctx context.Context, rpc kadranv1.KadranServiceClient, spec *kadranv1.AppSpec) (*kadranv1.CreateAppResponse, error) {
 	resp, err := rpc.CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
 	// Eski sunucu bilmediği alanı atar ve boş depoyu reddeder.
 	if status.Code(err) == codes.InvalidArgument && strings.Contains(err.Error(), "git_host must not be empty") {
@@ -104,10 +98,21 @@ func Create(ctx context.Context, rpc kadranv1.KadranServiceClient, spec *kadranv
 }
 
 // PrepareUpdate, güncellemedeki imaj alanlarını denetler ve adı tamamlar.
-// İmajın varlığı burada, uygunluğu dağıtımda denetlenir.
-func PrepareUpdate(ctx context.Context, reg *registry.Client, req *kadranv1.UpdateAppRequest) error {
+// İmajın varlığı burada, uygunluğu dağıtımda denetlenir. Uygulama önce okunur:
+// aynı istekteki alan adı, imaj değişmeden uygulanmış olmasın.
+func PrepareUpdate(ctx context.Context, reg *registry.Client, rpc kadranv1.KadranServiceClient, req *kadranv1.UpdateAppRequest) error {
 	if err := checkUser(req.GetImageUser()); err != nil {
 		return err
+	}
+	if req.Image == nil && req.ImageUser == nil {
+		return nil
+	}
+	current, err := rpc.GetApp(ctx, &kadranv1.GetAppRequest{AppId: req.GetAppId()})
+	if err != nil {
+		return err
+	}
+	if current.GetApp().GetSpec().GetImage() == "" {
+		return ErrNotImage
 	}
 	if req.Image == nil {
 		return nil

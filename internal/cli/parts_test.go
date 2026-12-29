@@ -27,7 +27,7 @@ func TestOldServerStopsBeforeDeploy(t *testing.T) {
 	spec := notesSpec(t)
 	spec.Parts = &v1.AppParts{Items: []*v1.AppPart{{Name: "mysql"}}}
 	c, _, errs := dbCLI()
-	if c.install(t.Context(), s, notesRecipe, spec, "") == ExitOK || len(s.calls) != 1 || !strings.Contains(errs.String(), "parts") {
+	if c.tryInstall(t.Context(), s, notesRecipe, spec, "") == ExitOK || len(s.calls) != 1 || !strings.Contains(errs.String(), "parts") {
 		t.Fatalf("calls %v, %s", s.calls, errs)
 	}
 }
@@ -70,7 +70,7 @@ func TestOldServerResume(t *testing.T) {
 	wanted := notesSpec(t)
 	wanted.Parts = &v1.AppParts{Items: []*v1.AppPart{{Name: "mysql"}}}
 	c, _, errs := dbCLI()
-	if c.install(t.Context(), rpc, recipe, wanted, "") == ExitOK || len(rpc.calls) != 0 || !strings.Contains(errs.String(), "parts") {
+	if c.tryInstall(t.Context(), rpc, recipe, wanted, "") == ExitOK || len(rpc.calls) != 0 || !strings.Contains(errs.String(), "parts") {
 		t.Errorf("calls %v", rpc.calls)
 	}
 }

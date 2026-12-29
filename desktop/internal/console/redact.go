@@ -186,6 +186,8 @@ func maskTypedCodes(args []string, start int) []string {
 	return out
 }
 
+var cloudflareCommands = []string{"connect", "status", "disconnect"}
+
 // maskSecretPositionals: login, session, totp ve cloudflare alt komutlarına yazılan değerler (kod,
 // kurtarma kodu) -env değeri gibi sırdır ve CLI reddetse bile satır geçmişe
 // düşerdi. Komuttan sonraki tireli olmayan her sözcük *** olur, tireli
@@ -206,7 +208,7 @@ func maskSecretPositionals(args []string) []string {
 			rest++
 		}
 	case "cloudflare":
-		return maskAfterSubcommand(args, start+1, "connect", "status", "disconnect")
+		return maskAfterSubcommand(args, start+1, cloudflareCommands...)
 	default:
 		return maskTypedCodes(args, start)
 	}

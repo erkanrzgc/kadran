@@ -623,6 +623,7 @@
   "operation.delete_body": "Tanımı ve sürüm geçmişini siler, konteynerlerini kaldırır. Adlandırılmış hacimler diskte kalır.",
   "operation.ref": "Dal, etiket veya tam commit SHA",
   "operation.deploy_image": "Şu imajın güncel sürümü:",
+  "operation.deploy_store": "Şu an çalışan sürüm son ayarlarınla yeniden dağıtılır.",
   "operation.confirm_name": "Onaylamak için {app} yazın",
   "operation.running": "İşlem sürüyor…",
   "operation.review_hint": "Sunucu değişiklik yapmadan önce bu isteği doğrular.",

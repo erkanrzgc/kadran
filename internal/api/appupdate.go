@@ -490,7 +490,7 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 		params["stop_first"] = strconv.FormatBool(req.GetStopFirst())
 	}
 	if req.Image != nil {
-		params["image"] = req.GetImage()
+		params["image"] = auditImage(req.GetImage())
 	}
 	if req.ImageUser != nil {
 		params["image_user"] = req.GetImageUser()

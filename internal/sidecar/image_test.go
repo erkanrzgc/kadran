@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/erkanrzgc/kadran/internal/client"
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -149,4 +151,40 @@ func TestOverviewShowsTheImage(t *testing.T) {
 	if row.Repository != "ghcr.io/ben/web:1" || row.Last.Commit != digest[7:14] {
 		t.Errorf("satır: %+v, son sürüm %+v", row, row.Last)
 	}
+}
+
+type sourceRPC struct {
+	imageRPC
+	spec    *kadranv1.AppSpec
+	updated bool
+}
+
+func (s *sourceRPC) GetApp(context.Context, *kadranv1.GetAppRequest, ...grpc.CallOption) (*kadranv1.GetAppResponse, error) {
+	return &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: s.spec}}, nil
+}
+func (s *sourceRPC) UpdateApp(context.Context, *kadranv1.UpdateAppRequest, ...grpc.CallOption) (*kadranv1.UpdateAppResponse, error) {
+	s.updated = true
+	return &kadranv1.UpdateAppResponse{App: &kadranv1.App{Spec: s.spec}}, nil
+}
+func TestDesktopStoreSource(t *testing.T) {
+	rpc := &sourceRPC{spec: &kadranv1.AppSpec{AppId: "web", GitHost: "github.com", GitOwner: "erkanrzgc", GitRepo: "kadran", GitBranch: "catalog", DockerfilePath: "n8n/Dockerfile"}}
+	got := "?"
+	d := New(Deps{CallTimeout: time.Second, ResolveCommit: func(_ context.Context, _ kadranv1.KadranServiceClient, _, _, branch string) (string, error) {
+		got = branch
+		return strings.Repeat("a", 40), nil
+	}})
+	target, err := client.ParseTarget("unix:///tmp/kadran.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.conns[target.String()] = client.NewWithRPC(rpc)
+	_, e := d.Dispatch(t.Context(), "apps.update", json.RawMessage(`{"target":"unix:///tmp/kadran.sock","app_id":"web","update":{"image_user":"1000","domain":"web.example.org"}}`))
+	if e == nil || rpc.updated {
+		t.Errorf("imajsız güncelleme: %v %v", rpc.updated, e)
+	}
+	_, e = d.Dispatch(t.Context(), "apps.deploy", json.RawMessage(`{"target":"unix:///tmp/kadran.sock","app_id":"web","ref":"catalog"}`))
+	if e != nil || got != "" {
+		t.Errorf("dal %q: %v", got, e)
+	}
+
 }

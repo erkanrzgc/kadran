@@ -33,7 +33,9 @@ type installRPC struct {
 	commit   string
 	deployed bool
 	// oldGate, parolayı bilmeyen eski sunucu: cevabında alan yoktur.
-	oldGate bool
+	oldGate    bool
+	oldStart   bool
+	lastUpdate *kadranv1.UpdateAppRequest
 }
 
 func (r *installRPC) GetSystemInfo(context.Context, *kadranv1.GetSystemInfoRequest, ...grpc.CallOption) (*kadranv1.GetSystemInfoResponse, error) {
@@ -57,6 +59,10 @@ func (r *installRPC) GetApp(context.Context, *kadranv1.GetAppRequest, ...grpc.Ca
 func (r *installRPC) CreateApp(_ context.Context, req *kadranv1.CreateAppRequest, _ ...grpc.CallOption) (*kadranv1.CreateAppResponse, error) {
 	r.calls, r.spec = append(r.calls, "app"), req.GetSpec()
 	saved, _ := proto.Clone(req.GetSpec()).(*kadranv1.AppSpec)
+	if r.oldStart {
+		saved.StartSeconds = nil
+		saved.StopFirst = nil
+	}
 	if saved.Gate == nil {
 		saved.Gate = proto.String("")
 	}
@@ -67,6 +73,7 @@ func (r *installRPC) CreateApp(_ context.Context, req *kadranv1.CreateAppRequest
 }
 
 func (r *installRPC) UpdateApp(_ context.Context, req *kadranv1.UpdateAppRequest, _ ...grpc.CallOption) (*kadranv1.UpdateAppResponse, error) {
+	r.lastUpdate = req
 	r.calls = append(r.calls, "update")
 	if r.oldGate {
 		return nil, oldServerEmptyUpdate
@@ -143,7 +150,7 @@ func notesSpec(t *testing.T, args ...string) *kadranv1.AppSpec {
 func TestAppInstallRunsEveryStepInOrder(t *testing.T) {
 	rpc, spec := roomyServer(), notesSpec(t, "-env", "EXTRA=1")
 	c, out, _ := dbCLI()
-	if code := c.install(t.Context(), rpc, notesRecipe, spec, ""); code != ExitOK {
+	if code := c.tryInstall(t.Context(), rpc, notesRecipe, spec, ""); code != ExitOK {
 		t.Fatalf("çıkış %d", code)
 	}
 	if want := []string{"app", "db", "deploy"}; !slices.Equal(rpc.calls, want) || rpc.commit != notesRecipe.Commit {
@@ -183,7 +190,7 @@ func TestAppInstallStopsBeforeCreatingWhenItDoesNotFit(t *testing.T) {
 			rpc := roomyServer()
 			tc.change(rpc)
 			c, _, errOut := dbCLI()
-			if code := c.install(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitError || len(rpc.calls) != 0 {
+			if code := c.tryInstall(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitError || len(rpc.calls) != 0 {
 				t.Errorf("çıkış %d, çağrılar %v", code, rpc.calls)
 			}
 			if !strings.Contains(errOut.String(), tc.want) {
@@ -197,7 +204,7 @@ func TestAppInstallUnknownDiskIsOnlyAWarning(t *testing.T) {
 	rpc := roomyServer()
 	rpc.disk = nil
 	c, _, errOut := dbCLI()
-	if code := c.install(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitOK || !strings.Contains(errOut.String(), "could not read the server's free disk") {
+	if code := c.tryInstall(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitOK || !strings.Contains(errOut.String(), "could not read the server's free disk") {
 		t.Errorf("çıkış %d:\n%s", code, errOut)
 	}
 }
@@ -217,7 +224,7 @@ func TestAppInstallContinuesAnUnfinishedInstall(t *testing.T) {
 	rpc := roomyServer()
 	rpc.app, rpc.ready = &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: source}}, true
 	c, out, _ := dbCLI()
-	if code := c.install(t.Context(), rpc, recipe, &kadranv1.AppSpec{AppId: "notes"}, ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"deploy"}) {
+	if code := c.tryInstall(t.Context(), rpc, recipe, &kadranv1.AppSpec{AppId: "notes"}, ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"deploy"}) {
 		t.Errorf("çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 	// Parola ilk denemede yazıldı; bu koşudaki değer sunucudaki değil.
@@ -225,7 +232,7 @@ func TestAppInstallContinuesAnUnfinishedInstall(t *testing.T) {
 		t.Errorf("sunucudakiyle ilgisiz bir parola yazıldı:\n%s", out)
 	}
 	rpc.app.ActiveReleaseId, rpc.calls = proto.String("r1"), nil
-	if code := c.install(t.Context(), rpc, recipe, &kadranv1.AppSpec{AppId: "notes"}, ""); code != ExitError || len(rpc.calls) != 0 {
+	if code := c.tryInstall(t.Context(), rpc, recipe, &kadranv1.AppSpec{AppId: "notes"}, ""); code != ExitError || len(rpc.calls) != 0 {
 		t.Errorf("canlı uygulama: çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 }
@@ -236,7 +243,7 @@ func TestAppInstallProtectsAnAppWithoutALogin(t *testing.T) {
 	recipe.Login, recipe.Needs = catalog.Login{Kind: catalog.LoginNone}, nil
 	rpc := roomyServer()
 	c, out, _ := dbCLI()
-	if code := c.install(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitOK {
+	if code := c.tryInstall(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitOK {
 		t.Fatalf("çıkış %d", code)
 	}
 	m := regexp.MustCompile(`Password : ([a-z0-9]{26,})\n`).FindStringSubmatch(out.String())
@@ -247,7 +254,7 @@ func TestAppInstallProtectsAnAppWithoutALogin(t *testing.T) {
 	rpc = roomyServer()
 	rpc.oldGate = true
 	c, out, errOut := dbCLI()
-	if code := c.install(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitError || !slices.Equal(rpc.calls, []string{"app"}) ||
+	if code := c.tryInstall(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitError || !slices.Equal(rpc.calls, []string{"app"}) ||
 		!strings.Contains(errOut.String(), "NO password was set") || strings.Contains(out.String(), "Password") {
 		t.Errorf("eski sunucu: çıkış %d, çağrılar %v\n%s%s", code, rpc.calls, out, errOut)
 	}
@@ -258,7 +265,7 @@ func TestAppInstallProtectsAnAppWithoutALogin(t *testing.T) {
 		GitBranch: catalog.GitBranch, DockerfilePath: first.DockerfilePath(), Domain: "notes.example.org",
 		StartSeconds: proto.Uint32(0), StopFirst: proto.Bool(true),
 	}}}
-	if code := c.install(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitError || slices.Contains(rpc.calls, "deploy") {
+	if code := c.tryInstall(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitError || slices.Contains(rpc.calls, "deploy") {
 		t.Errorf("eski sunucuda ikinci deneme uygulamayı açık kurdu: çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 
@@ -266,7 +273,7 @@ func TestAppInstallProtectsAnAppWithoutALogin(t *testing.T) {
 	rpc.oldGate, rpc.calls = false, nil
 	rpc.app.App.Spec.Gate = proto.String("")
 	c, out, _ = dbCLI()
-	if code := c.install(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"update", "deploy"}) {
+	if code := c.tryInstall(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"update", "deploy"}) {
 		t.Errorf("yükseltilmiş sunucu: çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 	if m := regexp.MustCompile(`Password : ([a-z0-9]{26,})\n`).FindStringSubmatch(out.String()); m == nil || proxydrv.GateHash(m[1]) != rpc.spec.GetGate() {
@@ -275,7 +282,7 @@ func TestAppInstallProtectsAnAppWithoutALogin(t *testing.T) {
 
 	// Parolası olan yarım kurulum olduğu gibi sürer.
 	rpc.calls, rpc.app.App.Spec.Gate = nil, proto.String(proxydrv.GateHash("ilk"))
-	if code := c.install(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"deploy"}) {
+	if code := c.tryInstall(t.Context(), rpc, recipe, notesSpec(t), ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"deploy"}) {
 		t.Errorf("parolalı yarım kurulum: çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 }
@@ -293,7 +300,7 @@ func TestAppInstallExplainsTheFirstSignIn(t *testing.T) {
 		recipe := notesRecipe
 		recipe.Login = tc.login
 		c, out, _ := dbCLI()
-		if code := c.install(t.Context(), roomyServer(), recipe, notesSpec(t), ""); code != ExitOK || !strings.Contains(out.String(), tc.want) {
+		if code := c.tryInstall(t.Context(), roomyServer(), recipe, notesSpec(t), ""); code != ExitOK || !strings.Contains(out.String(), tc.want) {
 			t.Errorf("%s: çıkış %d, %q yok:\n%s", tc.login.Kind, code, tc.want, out)
 		}
 	}
@@ -303,7 +310,7 @@ func TestAppInstallFailureSaysHowToContinue(t *testing.T) {
 	rpc := roomyServer()
 	rpc.deployed = false
 	c, out, errOut := dbCLI()
-	if code := c.install(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitError || !strings.Contains(errOut.String(), "Run the same command again") {
+	if code := c.tryInstall(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitError || !strings.Contains(errOut.String(), "Run the same command again") {
 		t.Errorf("çıkış %d:\n%s", code, errOut)
 	}
 	if !strings.Contains(out.String(), "Password :") {
@@ -373,7 +380,7 @@ func TestResumeDomainMismatch(t *testing.T) {
 	rpc := roomyServer()
 	rpc.app = &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: stored}}
 	c, out, errs := dbCLI()
-	if code := c.install(t.Context(), rpc, recipe, spec, ""); code != ExitError || len(rpc.calls) > 0 || !strings.Contains(errs.String(), stored.Domain) || !strings.Contains(errs.String(), "kadran app update -domain") || strings.Contains(out.String(), spec.Domain) {
+	if code := c.tryInstall(t.Context(), rpc, recipe, spec, "me@host"); code != ExitError || len(rpc.calls) > 0 || !strings.Contains(errs.String(), stored.Domain) || !strings.Contains(errs.String(), "kadran app update -domain "+spec.Domain+" notes me@host") || strings.Contains(out.String(), spec.Domain) {
 		t.Errorf("%d %v: %s%s", code, rpc.calls, out, errs)
 	}
 }
@@ -383,7 +390,7 @@ func TestAppInstallWithoutHost(t *testing.T) {
 	rpc.host = nil
 	rpc.noHost = true
 	c, _, errs := dbCLI()
-	if code := c.install(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitOK || !strings.Contains(errs.String(), "free disk") {
+	if code := c.tryInstall(t.Context(), rpc, notesRecipe, notesSpec(t), ""); code != ExitOK || !strings.Contains(errs.String(), "free disk") {
 		t.Errorf("%d %s", code, errs)
 	}
 }
@@ -399,11 +406,11 @@ func TestResumeSavesTheStartSettings(t *testing.T) {
 	rpc := roomyServer()
 	rpc.app = &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: stored}}
 	c, _, errs := dbCLI()
-	if code := c.install(t.Context(), rpc, recipe, spec, ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"update", "deploy"}) {
+	if code := c.tryInstall(t.Context(), rpc, recipe, spec, ""); code != ExitOK || !slices.Equal(rpc.calls, []string{"update", "deploy"}) {
 		t.Errorf("çıkış %d, çağrılar %v: %s", code, rpc.calls, errs)
 	}
 	stored.StopFirst, rpc.calls = nil, nil
-	if code := c.install(t.Context(), rpc, recipe, spec, ""); code != ExitError || len(rpc.calls) != 0 || !strings.Contains(errs.String(), "older Kadran") {
+	if code := c.tryInstall(t.Context(), rpc, recipe, spec, ""); code != ExitError || len(rpc.calls) != 0 || !strings.Contains(errs.String(), "older Kadran") {
 		t.Errorf("eski sunucu: çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 }
@@ -414,7 +421,7 @@ func TestAppInstallShowsThePageThatOpens(t *testing.T) {
 	recipe := notesRecipe
 	recipe.Open, recipe.Login = "/admin/", catalog.Login{Kind: catalog.LoginSignup}
 	c, out, _ := dbCLI()
-	if code := c.install(t.Context(), roomyServer(), recipe, notesSpec(t), ""); code != ExitOK {
+	if code := c.tryInstall(t.Context(), roomyServer(), recipe, notesSpec(t), ""); code != ExitOK {
 		t.Fatalf("çıkış %d", code)
 	}
 	for _, want := range []string{"is installed: https://notes.example.org/admin/\n", "first page: https://notes.example.org/admin/\n"} {
@@ -422,4 +429,73 @@ func TestAppInstallShowsThePageThatOpens(t *testing.T) {
 			t.Errorf("%q yok:\n%s", want, out)
 		}
 	}
+}
+
+func TestResumeKeepsTheUsersStartSettings(t *testing.T) {
+	for name, tc := range map[string]struct {
+		seconds uint32
+		stop    bool
+		filled  bool
+	}{
+		"eski sunucuda düşmüş":   {0, false, true},
+		"kullanıcı süre vermiş":  {600, false, false},
+		"kullanıcı durdur demiş": {0, true, false},
+	} {
+		rpc := &installRPC{}
+		wanted := &kadranv1.AppSpec{AppId: "notes", StartSeconds: proto.Uint32(300), StopFirst: proto.Bool(true)}
+		stored := &kadranv1.AppSpec{AppId: "notes", StartSeconds: &tc.seconds, StopFirst: &tc.stop}
+		rpc.app = &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: stored}}
+		if err := ensureStart(t.Context(), rpc, wanted, stored); err != nil || (rpc.lastUpdate != nil) != tc.filled {
+			t.Errorf("%s: %v %v", name, rpc.lastUpdate, err)
+		}
+	}
+}
+
+func TestGeneratedPasswordIsShownBeforeAnOldServerStops(t *testing.T) {
+	recipe := notesRecipe
+	recipe.ID = catalog.All()[0].ID
+	spec := notesSpec(t)
+	spec.DockerfilePath = recipe.DockerfilePath()
+	rpc := roomyServer()
+	rpc.oldStart = true
+	c, out, errs := dbCLI()
+	if code := c.tryInstall(t.Context(), rpc, recipe, spec, ""); code == ExitOK || !strings.Contains(out.String(), spec.Env["ADMIN_PASSWORD"]) {
+		t.Errorf("%d %s %s", code, out, errs)
+	}
+}
+
+func TestCloudflareAfterRefusalChecks(t *testing.T) {
+	const target = "kimse@203.0.113.10"
+	for _, kind := range []string{"gate", "fit", "resume"} {
+		f := &fakeCloudflare{}
+		c, _, stderr, _ := cloudflareCLI(t, f, "")
+		connected(t, c)
+		rpc := roomyServer()
+		c.dial = newRPCCLI(rpc).dial
+		args := []string{"-domain", "app.example.com", "n8n", target}
+		spec := notesSpec(t)
+		spec.AppId, spec.DockerfilePath = "n8n", "n8n/Dockerfile"
+		rpc.app = &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: spec}}
+		run := c.runAppInstall
+		switch kind {
+		case "gate":
+			run = c.runAppUpdate
+			args = append([]string{"-protect"}, args...)
+		case "fit":
+			rpc.app = nil
+			rpc.host.MemoryAvailableBytes = 1
+		}
+		if code := run(t.Context(), args); code == ExitOK || len(f.added) != 0 {
+			t.Errorf("%s: %d %v %s", kind, code, f.added, stderr)
+		}
+	}
+}
+
+// tryInstall, komutun bağlandıktan sonraki iki adımı: denetim ve kurulum.
+func (c *cli) tryInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, spec *kadranv1.AppSpec, target string) int {
+	stored, err := c.checkInstall(ctx, rpc, recipe, spec, target)
+	if err != nil {
+		return c.fail(err)
+	}
+	return c.install(ctx, rpc, recipe, spec, stored, target)
 }

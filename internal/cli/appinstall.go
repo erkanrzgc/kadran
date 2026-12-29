@@ -77,7 +77,8 @@ func (c *cli) runAppInstall(ctx context.Context, args []string) int {
 	if err != nil {
 		return c.usageError("%v", err)
 	}
-	if err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {
+	finish, err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS)
+	if err != nil {
 		return c.fail(err)
 	}
 	conn, _, err := c.connect(ctx, fs.Arg(1))
@@ -85,7 +86,15 @@ func (c *cli) runAppInstall(ctx context.Context, args []string) int {
 		return c.fail(err)
 	}
 	defer func() { _ = conn.Close() }()
-	return c.install(ctx, conn.RPC(), recipe, spec, fs.Arg(1))
+	stored, err := c.checkInstall(ctx, conn.RPC(), recipe, spec, fs.Arg(1))
+	if err != nil {
+		return c.fail(err)
+	}
+	// Reddedilecek kurulum Cloudflare'e kayıt ekletmesin diye denetimlerden SONRA.
+	if err := finish(); err != nil {
+		return c.fail(err)
+	}
+	return c.install(ctx, conn.RPC(), recipe, spec, stored, fs.Arg(1))
 }
 
 // recipeSpec, tariften uygulama tanımını kurar.
@@ -146,12 +155,18 @@ func recipeVolumes(volumes []catalog.Volume) []*kadranv1.AppVolume {
 	return out
 }
 
-func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, spec *kadranv1.AppSpec, target string) int {
-	spec = proto.CloneOf(spec)
-	stored, err := c.unfinishedInstall(ctx, rpc, recipe, spec)
-	if err != nil {
-		return c.fail(err)
+// checkInstall, kurulumun başlayabileceğini hiçbir şey değiştirmeden denetler.
+// Yarım kalmış kurulum varsa onun kaydını döndürür.
+func (c *cli) checkInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, spec *kadranv1.AppSpec, target string) (*kadranv1.AppSpec, error) {
+	stored, err := c.unfinishedInstall(ctx, rpc, recipe, spec, target)
+	if err != nil || stored != nil {
+		return stored, err
 	}
+	return nil, c.checkFits(ctx, rpc, recipe, totalMemory(spec))
+}
+
+func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, spec, stored *kadranv1.AppSpec, target string) int {
+	spec = proto.CloneOf(spec)
 	var signIn func()
 	if stored != nil {
 		fmt.Fprintf(c.stderr, "Continuing the unfinished install of %s. Any password was shown by the first run.\n", spec.GetAppId())
@@ -164,13 +179,10 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 			return c.fail(err)
 		}
 		signIn = func() {
-			c.printEarlierSignIn(recipe, spec)
+			c.printEarlierSignIn(recipe, spec, target)
 			c.printSetup(recipe, spec, target)
 		}
 	} else {
-		if err := c.checkFits(ctx, rpc, recipe, totalMemory(spec)); err != nil {
-			return c.fail(err)
-		}
 		gatePassword := ""
 		if recipe.Protected() {
 			gatePassword, spec.Gate = newGate()
@@ -179,10 +191,18 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 		if err != nil {
 			return c.fail(fmt.Errorf("could not create the app: %w", err))
 		}
+		gated := serverKnowsGate(created.GetApp().GetSpec())
+		if !gated {
+			gatePassword = ""
+		}
+		// Hemen, denetimlerden ÖNCE yazılır: kurulum aşağıda ya da sonra yarıda
+		// kalsa da kayıttaki parola okunmuş olur.
+		c.printSignIn(recipe, spec, gatePassword, target)
+		c.printSetup(recipe, spec, target)
 		if err := checkParts(spec, created.GetApp().GetSpec()); err != nil {
 			return c.fail(err)
 		}
-		if gatePassword != "" && !serverKnowsGate(created.GetApp().GetSpec()) {
+		if recipe.Protected() && !gated {
 			return c.fail(fmt.Errorf("%s needs a password in front of it and was saved but NOT opened: %s", recipe.Name, gateUnsupported))
 		}
 		if !serverKnowsStart(created.GetApp().GetSpec()) {
@@ -192,8 +212,6 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 			c.printSignIn(recipe, spec, gatePassword, target)
 			c.printSetup(recipe, spec, target)
 		}
-		// Hemen yazılır: kurulum sonra yarıda kalsa da parola okunmuş olur.
-		signIn()
 	}
 	for _, need := range recipe.Needs {
 		if code := c.installService(ctx, rpc, need, spec.GetAppId()); code != ExitOK {
@@ -220,7 +238,7 @@ func (c *cli) installStopped(recipe catalog.App, code int) int {
 
 // unfinishedInstall, aynı tariften kaydedilmiş ama hiç yayına girmemiş bir
 // uygulamanın tanımını döndürür; yoksa nil. Başka bir uygulamanın adı alınmaz.
-func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, wanted *kadranv1.AppSpec) (*kadranv1.AppSpec, error) {
+func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, wanted *kadranv1.AppSpec, target string) (*kadranv1.AppSpec, error) {
 	name := wanted.GetAppId()
 	resp, err := rpc.GetApp(ctx, &kadranv1.GetAppRequest{AppId: name})
 	if status.Code(err) == codes.NotFound {
@@ -236,8 +254,8 @@ func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceC
 			return nil, err
 		}
 		if spec.GetDomain() != wanted.GetDomain() {
-			return nil, fmt.Errorf("the unfinished install of %s uses the address %s — run the command again with -domain %s, or change it first: kadran app update -domain %s %s",
-				name, spec.GetDomain(), spec.GetDomain(), wanted.GetDomain(), name)
+			return nil, fmt.Errorf("the unfinished install of %s uses the address %s — run the command again with -domain %s, or change it first: %s",
+				name, spec.GetDomain(), spec.GetDomain(), strings.TrimSpace("kadran app update -domain "+wanted.GetDomain()+" "+name+" "+target))
 		}
 		return spec, nil
 	}
@@ -335,7 +353,7 @@ func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePasswo
 
 // printEarlierSignIn, sürdürülen kurulumda ilk koşuda yazılan parolaları
 // hatırlatır: sunucu onları mühürlü tutar, bu koşu yeniden yazamaz.
-func (c *cli) printEarlierSignIn(recipe catalog.App, spec *kadranv1.AppSpec) {
+func (c *cli) printEarlierSignIn(recipe catalog.App, spec *kadranv1.AppSpec, target string) {
 	if recipe.Login.Kind == catalog.LoginSecret {
 		if user := recipe.LoginUser(spec.GetDomain()); user != "" {
 			fmt.Fprintf(c.stdout, "  User     : %s\n", user)
@@ -343,7 +361,7 @@ func (c *cli) printEarlierSignIn(recipe catalog.App, spec *kadranv1.AppSpec) {
 		fmt.Fprintln(c.stdout, "  Sign in with the password this command showed when it first ran.")
 	}
 	if recipe.Protected() {
-		fmt.Fprintf(c.stdout, "  Visitors need the Kadran password this command showed when it first ran. Lost it? Make a new one: kadran app update -protect %s\n", spec.GetAppId())
+		fmt.Fprintf(c.stdout, "  Visitors need the Kadran password this command showed when it first ran. Lost it? Make a new one: %s\n", strings.TrimSpace("kadran app update -protect "+spec.GetAppId()+" "+target))
 	}
 }
 

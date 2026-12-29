@@ -22,6 +22,8 @@ interface SavedApp {
 }
 /** Uygulama hazır bir imajdan mı kurulu (K-200)? İmajın tam adında hep "/" vardır, depo adında hiç. */
 export const fromImage = (app?: { repository: string }) => !!app?.repository.includes("/");
+/** Uygulama mağazadan mı kurulu? Mağaza tarifleri tek depoda, tek dalda durur (internal/catalog). */
+export const fromStore = (repository: string, branch: string) => repository === "kadran" && branch === "catalog";
 export interface OverviewApp extends SavedApp {
   state: "live" | "never" | "unknown" | "inactive" | "outside_history" | "failed";
   live?: Release;

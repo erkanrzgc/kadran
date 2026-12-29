@@ -1,4 +1,9 @@
 [
+  {"line": "cloudflare connect cf-Token_123456", "want": "cloudflare connect ***"},
+  {"line": "kadran cloudflare connect -token -cf0123456789", "want": "kadran cloudflare connect *** ***"},
+  {"line": "cloudflare cf-Token_123456", "want": "cloudflare ***"},
+  {"line": "cloudflare status xyz", "want": "cloudflare status ***"},
+  {"line": "cloudflare disconnect -key=value", "want": "cloudflare disconnect ***"},
   {"line": "app list", "want": "app list"},
   {"line": "app update -branch feature-12345 web", "want": "app update -branch feature-12345 web"},
   {"line": "app update -env-rm TOKEN web", "want": "app update -env-rm TOKEN web"},

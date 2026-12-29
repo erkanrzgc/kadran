@@ -55,12 +55,14 @@ func serverKnowsStart(spec *kadranv1.AppSpec) bool {
 	return spec.StartSeconds != nil && spec.StopFirst != nil
 }
 
-// ensureStart, kaydı eski sunucuda açılmış bir kurulumun düşen ayarlarını tamamlar.
+// ensureStart, kaydı eski sunucuda açılmış bir kurulumun düşen ayarlarını
+// tamamlar. Düşen ayar ikisi birden varsayılan görünür; kullanıcının `app update`
+// ile verdiği değer ezilmez.
 func ensureStart(ctx context.Context, rpc kadranv1.KadranServiceClient, wanted, stored *kadranv1.AppSpec) error {
 	if !serverKnowsStart(stored) {
 		return errors.New(startUnsupported)
 	}
-	if stored.GetStartSeconds() == wanted.GetStartSeconds() && stored.GetStopFirst() == wanted.GetStopFirst() {
+	if stored.GetStartSeconds() != 0 || stored.GetStopFirst() || wanted.GetStartSeconds() == 0 && !wanted.GetStopFirst() {
 		return nil
 	}
 	_, err := rpc.UpdateApp(ctx, &kadranv1.UpdateAppRequest{

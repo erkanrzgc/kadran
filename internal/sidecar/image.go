@@ -22,11 +22,11 @@ func (d *Dispatcher) registry() *registry.Client {
 // imajın kalıcı saydığı ama diske bağlanmamış yolları söyler; masaüstü onu
 // güncelleme yanıtındaki aynı alan gibi gösterir.
 func (d *Dispatcher) createFromImage(ctx context.Context, rpc kadranv1.KadranServiceClient, spec *kadranv1.AppSpec) (any, error) {
-	img, err := imageapp.Complete(ctx, d.registry(), spec)
+	img, err := imageapp.Complete(ctx, d.registry(), rpc, spec)
 	if err != nil {
 		return nil, err
 	}
-	resp, err := imageapp.Create(ctx, rpc, spec, img)
+	resp, err := imageapp.Create(ctx, rpc, spec)
 	if err != nil {
 		return nil, err
 	}

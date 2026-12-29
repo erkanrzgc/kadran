@@ -15,6 +15,7 @@ import (
 	"io"
 	"slices"
 	"strconv"
+	"time"
 )
 
 // maxMessage, tek iletinin üst sınırı.
@@ -196,6 +197,9 @@ func (s *Server) initialize(params json.RawMessage) (any, *rpcError) {
 	}
 	if err := json.Unmarshal(params, &asked); err != nil {
 		return nil, &rpcError{codeInvalidParams, "initialize needs a protocolVersion"}
+	}
+	if _, err := time.Parse(time.DateOnly, asked.Version); err != nil {
+		return nil, &rpcError{codeInvalidParams, "protocolVersion must be a date in YYYY-MM-DD format"}
 	}
 	// Bilinmeyen sürüme en yenisi önerilir; kabul edip etmemek istemcinindir.
 	version := versions[0]

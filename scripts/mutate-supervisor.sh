@@ -189,7 +189,11 @@ mutate "eski cokmeler unutulmuyor" "TestRareCrashesRaiseNoAlarm" \
     "s=s.replace('!t.After(oldest)','t.IsZero() && oldest.IsZero()',1)"
 
 mutate "cokme alarmi hemen kapaniyor" "TestAppThatKeepsCrashingRaisesAnAlarm" \
-    "s=s.replace('if len(st.repairs) == 0 && !st.crashCleared {','if !st.crashCleared {',1)"
+    "s=s.replace('if len(st.repairs) == 0 {','if len(st.repairs) >= 0 {',1)"
+
+# Yazılamayan alarm sağlıklı turda yeniden denenmeli.
+mutate "yazilamayan cokme alarmi kayboluyor" "TestRetryCrashAlarmOnHealthyCycle" \
+    "s=s.replace('	}\n	s.raiseCrash(ctx, appID, st)\n','	}\n',1)"
 
 restore
 echo

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -102,6 +103,15 @@ func (s *Server) GetApp(
 	switch {
 	case err == nil:
 		active = d.ReleaseID
+		// Varsayılan geçmişte mağazanın yeniden dağıtacağı sürüm de bulunur.
+		// Açıkça istenen satır sınırını değiştirmiyoruz.
+		if req.GetReleaseLimit() == 0 && !slices.ContainsFunc(out, func(r *kadranv1.Release) bool { return r.GetReleaseId() == active }) {
+			live, err := s.store.GetRelease(ctx, app.ID, active)
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "could not read the live release: %v", err)
+			}
+			out = append(out, releaseToProto(live))
+		}
 	case !errors.Is(err, store.ErrNoDeployment):
 		return nil, status.Errorf(codes.Internal, "could not read the live release: %v", err)
 	}
@@ -256,7 +266,7 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 		params["protection"] = "on"
 	}
 	if spec.GetImage() != "" {
-		params["image"], params["image_user"] = spec.GetImage(), spec.GetImageUser()
+		params["image"], params["image_user"] = auditImage(spec.GetImage()), spec.GetImageUser()
 	}
 	for k := range spec.GetBuildArgs() {
 		params["build_arg."+k] = "[REDACTED]"

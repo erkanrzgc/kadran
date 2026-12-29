@@ -424,7 +424,7 @@ func TestAppInstallShowsThePageThatOpens(t *testing.T) {
 	if code := c.tryInstall(t.Context(), roomyServer(), recipe, notesSpec(t), ""); code != ExitOK {
 		t.Fatalf("çıkış %d", code)
 	}
-	for _, want := range []string{"is installed: https://notes.example.org/admin/\n", "first page: https://notes.example.org/admin/\n"} {
+	for _, want := range []string{"is installed: https://notes.example.org/admin/\n", "HTTPS certificate", "first page: https://notes.example.org/admin/\n"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("%q yok:\n%s", want, out)
 		}

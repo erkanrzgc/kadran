@@ -21,7 +21,7 @@
     ],
     "version": "3.10.1"
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "67f5a41f38d47afe9dfec411555fd8f19ff16ad4",
   "port": 9200,
   "health": "/_cluster/health",
   "user": 1000,
@@ -34,7 +34,6 @@
     }
   ],
   "env": {
-    "discovery.type": "single-node",
     "DISABLE_SECURITY_PLUGIN": "true",
     "DISABLE_INSTALL_DEMO_CONFIG": "true",
     "OPENSEARCH_JAVA_OPTS": "-Xms1g -Xmx1g"
@@ -42,5 +41,8 @@
   "login": {
     "kind": "none"
   },
-  "start_seconds": 150
+  "start_seconds": 150,
+  "dockerfile": [
+    "RUN echo 'discovery.type: single-node' >> /usr/share/opensearch/config/opensearch.yml"
+  ]
 }

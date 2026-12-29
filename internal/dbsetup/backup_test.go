@@ -34,6 +34,20 @@ func (f *fixture) backupNames(t *testing.T) string {
 	return strings.Join(names, " ")
 }
 
+// Aynı saniyedeki ikinci yedek reddedilmez: geri yüklemenin hemen ardından
+// silme böyle duruyordu.
+func TestBackupsInTheSameSecondGetTheirOwnNames(t *testing.T) {
+	f, _ := backupFixture(t)
+	for range 3 {
+		if _, err := f.m.Backup(t.Context(), "blog"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if names := f.backupNames(t); names != "20261225T223002Z 20261225T223001Z 20261225T223000Z" {
+		t.Errorf("yedekler: %s", names)
+	}
+}
+
 func TestBackupIsRecorded(t *testing.T) {
 	f, now := backupFixture(t)
 	var c *fakeContainer

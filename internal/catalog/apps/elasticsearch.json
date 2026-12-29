@@ -36,8 +36,8 @@
     }
   ],
   "env": {
-    "discovery.type": "single-node",
-    "xpack.security.enabled": "false",
+    "ES_SETTING_DISCOVERY_TYPE": "single-node",
+    "ES_SETTING_XPACK_SECURITY_ENABLED": "false",
     "ES_JAVA_OPTS": "-Xms1g -Xmx1g"
   },
   "login": {

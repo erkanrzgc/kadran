@@ -68,7 +68,7 @@ func TestStartupAlarmIsClosedByTheProxyWatcher(t *testing.T) {
 // yok" dememeli.
 func TestStartupAlarmSaysHowMuchIsDown(t *testing.T) {
 	for problem, want := range map[string]string{
-		skippedAtStartup + "web: no running replica":    "some apps had no traffic at startup and at least one still has none: web: no running replica",
+		skippedAtStartup + "web: no running replica":     "some apps had no traffic at startup and at least one still has none: web: no running replica",
 		"reverse proxy could not be reconciled: refused": "NO TRAFFIC IS FLOWING: reverse proxy could not be reconciled: refused",
 	} {
 		am, db, _ := gercekAlarmlar(t)

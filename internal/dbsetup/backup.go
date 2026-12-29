@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -57,7 +58,10 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string)
 	ctx, release := m.untilShutdown(ctx)
 	defer release()
 
-	name := store.DatabaseBackupName(m.now())
+	name, err := m.freeBackupName(ctx, db.AppID)
+	if err != nil {
+		return store.DatabaseBackup{}, err
+	}
 	out, err := m.runJob(ctx, db, job{
 		mode: modeBackup, secrets: []string{envAdminPassword}, timeout: backupTimeout,
 		env: map[string]string{envBackupName: name, envKeepBackup: keep},
@@ -94,6 +98,20 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string)
 		return store.DatabaseBackup{}, err
 	}
 	return taken, nil
+}
+
+// freeBackupName, yeni yedeğin adını verir. Ad saniyeye kadar iniyor: aynı
+// saniyede ikinci yedek (geri yükleme, hemen ardından silme) ilk boş saniyeyi alır.
+func (m *Manager) freeBackupName(ctx context.Context, appID string) (string, error) {
+	taken, err := m.dbs.ListDatabaseBackups(ctx, appID)
+	if err != nil {
+		return "", err
+	}
+	at := m.now()
+	for slices.ContainsFunc(taken, func(b store.DatabaseBackup) bool { return b.Name == store.DatabaseBackupName(at) }) {
+		at = at.Add(time.Second)
+	}
+	return store.DatabaseBackupName(at), nil
 }
 
 var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)

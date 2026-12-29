@@ -59,6 +59,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Fixed
 
+- Deleting a database or Redis right after a restore no longer fails with "a backup … already exists": two backups in the same second now get
+  different names.
 - When an app or its side service does not start, `kadran deploy` and `app install` now show its last 40 lines of output. Before, the app was
   not live yet, so `kadran logs` could not show why it stopped.
 - The security reader no longer reads the whole system journal every 15 minutes. On a server with a 1.9 GB journal one run took 10 seconds of

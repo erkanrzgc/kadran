@@ -227,6 +227,7 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 		return c.installStopped(recipe, code)
 	}
 	fmt.Fprintf(c.stdout, "%s is installed: %s\n", recipe.Name, recipe.StartPage(spec.GetDomain()))
+	fmt.Fprintln(c.stdout, "  The first visit may fail for a minute while the server gets the HTTPS certificate.")
 	signIn()
 	return ExitOK
 }

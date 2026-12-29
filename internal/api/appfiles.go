@@ -80,9 +80,63 @@ func (s *Server) lookInside(ctx context.Context, action, appID, part, path strin
 
 	app, rel, err := s.liveRelease(ctx, appID)
 	if err == nil {
+		err = s.checkFileImage(ctx, app, rel, part)
+	}
+	if err == nil {
 		err = look(app, rel)
 	}
 	return s.completed(ctx, action, tgt, params, err)
+}
+
+// Derleme etiketi trafik değişmeden önce taşınır. Başarısız veya yarım
+// deneme de etiketi değiştirmiş olabilir. Kontrol ve iş aynı kilit altındadır.
+func (s *Server) checkFileImage(ctx context.Context, app store.App, live store.Release, part string) error {
+	uncertain := status.Error(codes.FailedPrecondition, "cannot verify the live image for this tag — files are unavailable")
+	if live.ImageID == "" || live.Seq > app.ReleaseSeq {
+		return uncertain
+	}
+	sha, attempts := live.CommitSHA, app.ReleaseSeq-live.Seq
+	if part == "" {
+		if attempts == 0 {
+			return nil
+		}
+	} else {
+		state, ok := app.PartStates[part]
+		if !ok {
+			return nil // Dosya işi eksik servis ile dağıtılmamış servisi ayırır.
+		}
+		// Parça durumunda imaj kimliği yok. Ayrı kaynak her dağıtımda
+		// aynı etiketle derlenir, diğerlerinde yalnız aynı commit çakışır.
+		for _, p := range app.Parts {
+			if p.Name == part && p.Source != nil {
+				if app.ReleaseSeq != 1 {
+					return uncertain
+				}
+				return nil
+			}
+		}
+		sha, attempts = state.CommitSHA, app.ReleaseSeq
+	}
+	releases, err := s.store.ListReleases(ctx, app.ID, int(attempts))
+	if err != nil {
+		return appError(err)
+	}
+	if len(releases) != int(attempts) {
+		return uncertain
+	}
+	matches := 0
+	for _, r := range releases {
+		if r.CommitSHA == sha {
+			matches++
+			if part == "" && r.ImageID != live.ImageID {
+				return uncertain
+			}
+		}
+	}
+	if part != "" && matches != 1 {
+		return uncertain
+	}
+	return nil
 }
 
 // liveRelease, uygulamayı ve yayındaki sürümünü okur.

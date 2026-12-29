@@ -48,6 +48,7 @@ type operation struct {
 	disks         []owner
 	stage         string
 	built         map[string]bool
+	stopped       bool
 	saved, chosen store.AppBackup
 	removed       []string
 	progress      Progress
@@ -178,7 +179,7 @@ func (op *operation) space(ctx context.Context) error {
 	return nil
 }
 
-// Durdurma kısmen başarılı olabilir. Her çıkışta yeniden başlatılır;
+// Durdurma kısmen başarılı olabilir. Her çıkışta onarım adımı çalışır;
 // kesilmiş istemci bağlantısı onarımı iptal edemez.
 func offline(ctx context.Context, restore bool, step func(context.Context, string) error) (err error) {
 	swapped, loaded := false, false

@@ -33,6 +33,9 @@ func TestGateHandlerRoundTrips(t *testing.T) {
 		t.Fatal(err)
 	}
 	routes := cfg.Apps.HTTP.Servers[serverName].Routes
+	if !routes[0].Handle[0].Gated {
+		t.Fatal("etkinlik kapıdan önce sayılıyor")
+	}
 	var order []string
 	for _, h := range routes[0].Handle {
 		order = append(order, h.Handler)
@@ -69,11 +72,12 @@ func TestFixedConfigRejectsABadGate(t *testing.T) {
 
 func TestSafeRoutesRejectsATamperedGate(t *testing.T) {
 	for name, change := range map[string]func(*Route){
-		"boş özet":       func(r *Route) { r.Handle[1].SHA256 = "" },
-		"vekilden sonra": func(r *Route) { r.Handle = []Handler{r.Handle[0], r.Handle[2], r.Handle[3], r.Handle[1]} },
-		"sayaçtan önce":  func(r *Route) { r.Handle[0], r.Handle[1] = r.Handle[1], r.Handle[0] },
-		"iki kez":        func(r *Route) { r.Handle = append([]Handler{r.Handle[0], r.Handle[1]}, r.Handle[1:]...) },
-		"fazladan alan":  func(r *Route) { r.Handle[1].Body = "{file./etc/passwd}" },
+		"kapıdan önce etkinlik": func(r *Route) { r.Handle[0].Gated = false },
+		"boş özet":              func(r *Route) { r.Handle[1].SHA256 = "" },
+		"vekilden sonra":        func(r *Route) { r.Handle = []Handler{r.Handle[0], r.Handle[2], r.Handle[3], r.Handle[1]} },
+		"sayaçtan önce":         func(r *Route) { r.Handle[0], r.Handle[1] = r.Handle[1], r.Handle[0] },
+		"iki kez":               func(r *Route) { r.Handle = append([]Handler{r.Handle[0], r.Handle[1]}, r.Handle[1:]...) },
+		"fazladan alan":         func(r *Route) { r.Handle[1].Body = "{file./etc/passwd}" },
 	} {
 		cfg, err := FixedConfig(korunanKume())
 		if err != nil {

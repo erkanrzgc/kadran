@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
@@ -235,7 +236,7 @@ func (l *Loop) apply(ctx context.Context, a store.App, i int, t Target) error {
 		return nil
 	}
 	if s.ID == "" {
-		if _, err := l.DB.CreatePreview(ctx, child(a, i, t), i); err != nil {
+		if _, err := l.DB.CreatePreview(ctx, child(a, i, t), i, a); err != nil {
 			return err
 		}
 	} else if s.PreviewBranch != t.Name {
@@ -246,7 +247,17 @@ func (l *Loop) apply(ctx context.Context, a store.App, i int, t Target) error {
 		return err
 	}
 	if len(releases) > 0 && releases[0].CommitSHA == t.SHA {
-		return nil
+		// Kilit bizde: yarım kalan derleme ya da yayına alma artık ilerleyemez.
+		last := releases[0]
+		if last.Status == store.ReleaseFailed || last.Detail != "" {
+			return nil
+		}
+		if last.Status == store.ReleaseBuilt {
+			activated, err := l.DB.PreviewWasActivated(ctx, id, last.ID)
+			if err != nil || activated {
+				return err
+			}
+		}
 	}
 	run, stop := context.WithTimeout(ctx, 45*time.Minute)
 	defer stop()
@@ -257,10 +268,12 @@ func (l *Loop) apply(ctx context.Context, a store.App, i int, t Target) error {
 // yok: store onu asıl uygulamanın satırından okur. Ortam, derleme argümanları,
 // diskler, servisler ve dağıtım komutları geçmez.
 func child(a store.App, i int, t Target) store.App {
+	// Sağlık yolunun sorgusunda asıl uygulamanın sırrı olabilir.
+	health, _, _ := strings.Cut(a.HealthPath, "?")
 	return store.App{
 		ID: store.PreviewID(a.ID, i), PreviewOf: a.ID, PreviewBranch: t.Name,
 		GitHost: a.GitHost, GitOwner: a.GitOwner, GitRepo: a.GitRepo, GitBranch: t.Name,
-		DockerfilePath: a.DockerfilePath, ContainerPort: a.ContainerPort, HealthPath: a.HealthPath,
+		DockerfilePath: a.DockerfilePath, ContainerPort: a.ContainerPort, HealthPath: health,
 		Replicas: 1, MemoryBytes: a.MemoryBytes, CPUMillis: a.CPUMillis, BlkioWeight: a.BlkioWeight,
 		StartSeconds: a.StartSeconds, StopFirst: a.StopFirst, Domain: t.Domain,
 		SleepAfterMinutes: sleepMinutes,

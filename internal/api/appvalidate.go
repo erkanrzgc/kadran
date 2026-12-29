@@ -131,13 +131,14 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if gate := spec.GetGate(); gate != "" && !proxydrv.ValidGate(gate) {
 		return errors.New("gate must be the hex SHA-256 of the app's password")
 	}
-	if err := validateParts(spec); err != nil {
-		return err
-	}
 	if err := validateDeployCommands(spec); err != nil {
 		return err
 	}
-	return validateLimits(spec.GetLimits())
+	if err := validateLimits(spec.GetLimits()); err != nil {
+		return err
+	}
+	// UpdateApp yalnız eski parça adını bağışlar; bütün diğer sınamalar önce gelir.
+	return validateParts(spec)
 }
 
 func validateSource(spec *kadranv1.AppSpec) error {

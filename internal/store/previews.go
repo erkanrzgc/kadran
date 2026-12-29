@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
+	"maps"
 	"strconv"
 )
 
@@ -14,6 +16,16 @@ type Previews struct {
 
 func PreviewID(parent string, i int) string {
 	return parent + "-pre" + strconv.Itoa(i+1)
+}
+
+// Geri alınmış bir sürüm de yayına çıkmıştır. Yalnız etkin satıra bakmak
+// sonraki yoklamada geri almayı bozar.
+func (s *Store) PreviewWasActivated(ctx context.Context, appID, releaseID string) (bool, error) {
+	var activated bool
+	err := s.db.QueryRowContext(ctx,
+		"SELECT EXISTS(SELECT 1 FROM deployments WHERE app_id = ? AND release_id = ?)",
+		appID, releaseID).Scan(&activated)
+	return activated, err
 }
 
 // Yalnız yeni gelen değerleri mühürle. Eski değerler yer değiştiremez.
@@ -30,16 +42,32 @@ func (s *Store) SealPreviews(id string, p Previews, set map[string]string, remov
 	return p, nil
 }
 
-// Yer dışarıdan ortam kabul etmez. Yalnız o yer için mühürlenmiş değerler okunur.
-func (s *Store) CreatePreview(ctx context.Context, a App, i int) (App, error) {
-	parent, err := s.GetApp(ctx, a.PreviewOf)
-	if err != nil {
-		return App{}, err
-	}
+type previewSource struct {
+	parent App
+	slot   int
+}
+
+// Yer dışarıdan ortam kabul etmez. parent, dal seçilirken okunan kayıt.
+func (s *Store) CreatePreview(ctx context.Context, a App, i int, parent App) (App, error) {
 	if i < 0 || i >= len(parent.Previews.Env) || a.ID != PreviewID(parent.ID, i) || parent.Previews.Branches == "" ||
-		a.GitBranch == parent.GitBranch || a.GitBranch != a.PreviewBranch || len(a.Env) != 0 {
+		a.PreviewOf != parent.ID || a.GitBranch == parent.GitBranch || a.GitBranch != a.PreviewBranch || len(a.Env) != 0 {
 		return App{}, fmt.Errorf("invalid preview slot %s", a.ID)
 	}
-	a.Env = sortedArgs(parent.Previews.Env[i])
-	return s.insertApp(ctx, a)
+	return s.insertApp(ctx, a, &previewSource{parent: parent, slot: i})
+}
+
+// Dal seçimini doğrulama, mühürlü ortamı okuma ve yeri açma aynı işlemdedir.
+func (p previewSource) environment(ctx context.Context, tx *sql.Tx, a App) (map[string]string, error) {
+	current, err := scanApp(tx.QueryRowContext(ctx, appSelect+" WHERE id = ?", a.PreviewOf))
+	if err != nil {
+		return nil, fmt.Errorf("could not read preview parent: %w", err)
+	}
+	want := p.parent
+	if !current.CreatedAt.Equal(want.CreatedAt) || !current.UpdatedAt.Equal(want.UpdatedAt) ||
+		current.GitBranch != want.GitBranch || current.Previews.Branches != want.Previews.Branches ||
+		current.Previews.RepoID != want.Previews.RepoID || current.Previews.Domain != want.Previews.Domain ||
+		!maps.Equal(current.Previews.Env[p.slot], want.Previews.Env[p.slot]) {
+		return nil, fmt.Errorf("preview settings changed for %s", current.ID)
+	}
+	return sortedArgs(current.Previews.Env[p.slot]), nil
 }

@@ -172,11 +172,14 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 
 	s := resp.GetApp().GetSpec()
+	if password != "" {
+		if s.GetGate() != spec.GetGate() {
+			return c.fail(errors.New(gateUnsupported))
+		}
+		c.printGate(s.GetDomain(), password)
+	}
 	if err := checkParts(spec, s); err != nil {
 		return c.fail(err)
-	}
-	if password != "" && !serverKnowsGate(s) {
-		return c.fail(errors.New(gateUnsupported))
 	}
 	known := c.afterRedirectReply(ctx, s, spec.GetWww() || len(spec.GetRedirects()) > 0,
 		true, fs.Arg(1), *o.skipDNS)
@@ -196,9 +199,6 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	fmt.Fprintf(c.stdout, "  Port    : %d · replicas: %d\n", s.GetContainerPort(), s.GetReplicas())
 	if known {
 		fmt.Fprint(c.stdout, redirectsLine(s))
-	}
-	if password != "" {
-		c.printGate(s.GetDomain(), password)
 	}
 	fmt.Fprintf(c.stdout, "\nTo deploy: kadran deploy %s\n", s.GetAppId())
 	return ExitOK

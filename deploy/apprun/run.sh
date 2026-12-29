@@ -3,7 +3,7 @@
 # başlayan satırdır: "<değer> <çıkış kodu> [<ek>]". Kadran yalnız ona inanır.
 b=/kadran/busybox
 
-# Kullanıcının komutu aynı kullanıcıyla koşuyor ve /proc/1/environ'ı okuyabilir.
+# Komut betikle aynı kullanıcıyla koşuyor ve /proc/1/environ'ı okuyabilir.
 # Değer orada kalmasın diye boruyla taşınır ve betik onsuz yeniden başlar.
 if [ -n "${KADRAN_TOKEN:-}" ]; then
 	exec 3<<-TOKEN
@@ -31,6 +31,8 @@ run() {
 }
 
 # Çıkış kodları internal/apprun/files.go'daki fileErrors ile aynıdır.
+# realpath yalnız denetim anındaki hedefi gösterir. Uygulama diske yazarken
+# bağlantıyı değiştirebilir; okuma iş konteynerinin izinleriyle sınırlıdır.
 find_path() {
 	[ -e "$KADRAN_PATH" ] || finish 3
 	real=$($b realpath "$KADRAN_PATH") || finish 3

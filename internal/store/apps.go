@@ -149,10 +149,10 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 	}
 	app.Env = sortedArgs(sealed)
 
-	return s.insertApp(ctx, app)
+	return s.insertApp(ctx, app, nil)
 }
 
-func (s *Store) insertApp(ctx context.Context, app App) (App, error) {
+func (s *Store) insertApp(ctx context.Context, app App, preview *previewSource) (App, error) {
 	now := time.Now()
 	app.CreatedAt = now
 	app.UpdatedAt = now
@@ -170,10 +170,6 @@ func (s *Store) insertApp(ctx context.Context, app App) (App, error) {
 	}
 	app.Parts = parts
 	app.PartStates = map[string]PartState{}
-	env, err := json.Marshal(app.Env)
-	if err != nil {
-		return App{}, fmt.Errorf("could not serialize environment variables: %w", err)
-	}
 
 	app.Volumes = sortedVolumes(app.Volumes)
 	vols, err := json.Marshal(app.Volumes)
@@ -193,6 +189,17 @@ func (s *Store) insertApp(ctx context.Context, app App) (App, error) {
 		return App{}, fmt.Errorf("could not begin the create transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+
+	if preview != nil {
+		app.Env, err = preview.environment(ctx, tx, app)
+		if err != nil {
+			return App{}, err
+		}
+	}
+	env, err := json.Marshal(app.Env)
+	if err != nil {
+		return App{}, fmt.Errorf("could not serialize environment variables: %w", err)
+	}
 
 	if err := checkNames(ctx, tx, appnames.Owner{
 		AppID: app.ID, Domain: app.Domain, WWW: app.WWW, Redirects: app.Redirects,

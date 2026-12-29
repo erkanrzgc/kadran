@@ -33,10 +33,19 @@ func (op *operation) stop(ctx context.Context) error {
 			return err
 		}
 	}
+	op.stopped = true
 	return nil
 }
 
 func (op *operation) start(ctx context.Context) error {
+	// Uyuyan uygulamada yedekten sonra yarım kalmış durdurmayı tamamla.
+	// Geri yüklemede ise yeni verinin sağlık denetimi için açılış gerekir.
+	if op.app.AsleepSince != 0 && op.chosen.Name == "" {
+		if !op.stopped {
+			return op.stop(ctx)
+		}
+		return nil
+	}
 	parts := deploy.Parts{Exec: op.Exec, Store: op.Store}
 	var errs []error
 	for _, p := range op.app.Parts {

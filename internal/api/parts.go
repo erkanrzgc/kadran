@@ -20,6 +20,10 @@ import (
 
 var partNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,15}$`)
 
+var errReservedPart = errors.New("part names starting with kadran- are reserved")
+
+func reservedPart(name string) bool { return strings.HasPrefix(name, "kadran-") }
+
 func validateParts(spec *v1.AppSpec) error {
 	items := spec.GetParts().GetItems()
 	if spec.GetDailyBackup() {
@@ -41,12 +45,18 @@ func validateParts(spec *v1.AppSpec) error {
 	}
 	for _, p := range items {
 		name := p.GetName()
-		if !partNamePattern.MatchString(name) || strings.HasPrefix(name, "kadran-") || name == appdb.ReleaseID || name == appdb.RedisReleaseID || names[name] {
+		if !partNamePattern.MatchString(name) || name == appdb.ReleaseID || name == appdb.RedisReleaseID || names[name] {
 			return errors.New("invalid, reserved or duplicate part name")
 		}
 		names[name] = true
 		if err := validatePart(p, volumes); err != nil {
 			return fmt.Errorf("part %s: %w", name, err)
+		}
+	}
+	// Eski adlara yalnız güncellemede izin verilir. Diğer hataları gölgeleme.
+	for name := range names {
+		if reservedPart(name) {
+			return errReservedPart
 		}
 	}
 	return nil
@@ -167,6 +177,9 @@ func (s *Server) checkPartChange(ctx context.Context, app store.App, u store.App
 	p := u.AddPart
 	if p == nil {
 		return nil
+	}
+	if reservedPart(p.Name) {
+		return errReservedPart
 	}
 	if _, ok := app.PartStates[p.Name]; ok {
 		return fmt.Errorf("part %s already has a container; deploy any pending removal first", p.Name)

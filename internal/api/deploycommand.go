@@ -57,7 +57,13 @@ func (s *Server) deployCommand(ctx context.Context, app store.App, rel store.Rel
 	if command == "" {
 		return nil
 	}
+	if stage.name == postDeploy.name {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), apprun.CommandTimeout)
+		defer cancel()
+	}
 	if s.jobs == nil {
+		s.noteRelease(ctx, rel, "The "+stage.name+" command was skipped because app jobs are unavailable.")
 		return errNoAppJobs
 	}
 	if err := output([]byte("\nRunning the "+stage.name+" command…\n"), false); err != nil {
@@ -100,6 +106,16 @@ func validateDeployCommands(spec *kadranv1.AppSpec) error {
 			return fmt.Errorf("%s must be one line of text", c.name)
 		case strings.TrimSpace(c.value) == "":
 			return fmt.Errorf("%s must not be only spaces", c.name)
+		}
+		// Yürütücünün sınırları işin eklediği değişkenleri de kapsar.
+		env := map[string]string{"KADRAN_MODE": "run", "KADRAN_COMMAND": c.value, "KADRAN_TOKEN": strings.Repeat("0", 48)}
+		for k, v := range spec.GetEnv() {
+			if _, ours := env[k]; !ours {
+				env[k] = v
+			}
+		}
+		if err := validateEnv(env); err != nil {
+			return fmt.Errorf("%s needs space for its job environment: %w", c.name, err)
 		}
 	}
 	return nil

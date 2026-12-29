@@ -20,6 +20,8 @@ type backupHost struct {
 	log              string
 	open             func(string) string
 	stopped, started int
+	partStops        int
+	firstStopErr     error
 	alarm            store.Alarm
 }
 
@@ -43,6 +45,11 @@ func (h *backupHost) ListReplicas(context.Context, string) ([]execclient.Replica
 func (h *backupHost) StopRelease(_ context.Context, _, id string, _ time.Duration) (uint32, error) {
 	if id == "r1" {
 		h.stopped++
+	} else if id == "part-mysql" {
+		h.partStops++
+		if h.partStops == 1 && h.firstStopErr != nil {
+			return 0, h.firstStopErr
+		}
 	}
 	return 1, nil
 }
@@ -73,6 +80,38 @@ func (h *backupHost) CreateReplica(_ context.Context, o execclient.CreateReplica
 
 func (h *backupHost) ContainerLogs(_ context.Context, _ execclient.LogOptions, sink execclient.LogSink) error {
 	return sink([]byte(h.log), false)
+}
+
+func TestSleepingBackupLeavesAppAndPartsStopped(t *testing.T) {
+	for _, tc := range []struct {
+		stop, save error
+		stops      int
+	}{
+		{nil, nil, 1},
+		{nil, errors.New("disk full"), 1},
+		{context.Canceled, nil, 2},
+	} {
+		h := &backupHost{firstStopErr: tc.stop}
+		op := operation{Manager: &Manager{Exec: h, Rollout: h}, app: store.App{
+			ID: "blog", AsleepSince: 99, Parts: []store.AppPart{{Name: "mysql"}},
+		}}
+		err := offline(t.Context(), false, func(ctx context.Context, mode string) error {
+			if mode == "save" {
+				if tc.stop != nil {
+					t.Fatal("durdurma başarısızken yedek başladı")
+				}
+				return tc.save
+			}
+			return op.step(ctx, mode)
+		})
+		want := tc.save
+		if tc.stop != nil {
+			want = tc.stop
+		}
+		if !errors.Is(err, want) || h.started != 0 || h.stopped != tc.stops || h.partStops != tc.stops {
+			t.Errorf("hata %v, başlatma %d, durdurma %d/%d", err, h.started, h.stopped, h.partStops)
+		}
+	}
 }
 
 func TestBackupManagerRestartsAndAlarms(t *testing.T) {
@@ -115,5 +154,15 @@ func TestBackupManagerRestartsAndAlarms(t *testing.T) {
 	}
 	if err = m.visit(ctx, a.ID, attempts); err != nil || h.alarm.ID != "" {
 		t.Fatal(err, h.alarm)
+	}
+	if err := db.SetAsleep(ctx, a.ID, 99); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.Run(ctx, a.ID, "", nil); err == nil || !strings.Contains(err.Error(), "no space left") {
+		t.Fatal(err)
+	}
+	dep, err := db.ActiveDeployment(ctx, a.ID)
+	if err != nil || dep.AsleepSince != 99 || h.started != 1 || h.stopped != 2 {
+		t.Fatal(err, dep.AsleepSince, h.started, h.stopped)
 	}
 }

@@ -121,7 +121,10 @@ func (s *Server) UpdateApp(
 		items[len(items)-1].Env = req.AddPart.Env
 	}
 	if err := validateAppSpec(merged); err != nil {
-		return nil, s.denied(ctx, action, tgt, params, err)
+		// checkPartChange yeni ayrılmış adları zaten reddetti.
+		if !errors.Is(err, errReservedPart) {
+			return nil, s.denied(ctx, action, tgt, params, err)
+		}
 	}
 	if upd.Gate != nil && *upd.Gate != "" && merged.GetDomain() == "" {
 		return nil, s.denied(ctx, action, tgt, params,

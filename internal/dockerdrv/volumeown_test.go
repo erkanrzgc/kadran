@@ -57,6 +57,37 @@ func captureChown(t *testing.T) *[]chownCall {
 	return &calls
 }
 
+func TestReadOnlyVolumeOwnership(t *testing.T) {
+	calls := captureChown(t)
+	f := newFakeDocker(t)
+	root := hardenedRoot(t, "rw,nosuid,nodev,relatime")
+	c := f.client(root)
+	spec := validSpec()
+	spec.Mounts = []Mount{{VolumeName: "data", MountPath: "/data", ReadOnly: true}}
+	dir := filepath.Join(root, "blog", "data")
+	if err := c.ContainerCreate(t.Context(), spec); err == nil || !strings.Contains(err.Error(), "data") {
+		t.Errorf("eksik dizin bildirilmedi: %v", err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Error("salt okunur dizin oluşturuldu")
+	}
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	f.imageUser = "nginx"
+	if err := c.ContainerCreate(t.Context(), spec); err != nil {
+		t.Errorf("salt okunur disk kullanıcı kimliği gerektirmemeli: %v", err)
+	}
+	f.imageUser = "101"
+	spec.Mounts = append(spec.Mounts, Mount{VolumeName: "other", MountPath: "/other"})
+	if err := c.ContainerCreate(t.Context(), spec); err != nil {
+		t.Fatal(err)
+	}
+	if len(*calls) != 1 || !strings.HasSuffix((*calls)[0].path, "/other") {
+		t.Errorf("chown: %v", *calls)
+	}
+}
+
 // TestCreateMakesVolumeDirectory, dizinin GERÇEKTEN oluşturulduğunu
 // doğrular.
 //

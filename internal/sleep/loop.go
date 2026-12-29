@@ -211,6 +211,12 @@ func (l *Loop) visit(ctx context.Context, d store.Deployment, key string, zero i
 	if err := l.route(ctx, d.AppID); err != nil {
 		return errors.Join(err, l.clear(ctx, d.AppID))
 	}
+	// Eski rota son ölçümden sonra istek almış olabilir. Etkinlikte
+	// veya sayaç kaybında çalışan konteynerlere geri dön.
+	after, ok := activity(l.read(ctx), key)
+	if !ok || after.Last < a.Last || !idle(cur, after, zero, now) {
+		return l.clear(ctx, d.AppID)
+	}
 	return l.runtime.Stop(ctx, app, d.ReleaseID)
 }
 
@@ -227,17 +233,13 @@ func (l *Loop) route(ctx context.Context, id string) error {
 }
 
 // Wake, uygulama kilidini tutan çağıranın isteğini yerine getirir.
-// Kapı düşse de gözetmen devralır; istemcinin ayrılması temizliği kesmez.
+// Kapı düşerse uyku rotası ve uyku başlangıcı korunur. İstek hâlâ
+// görünüyorsa sonraki tur yeniden dener. İstemci ayrılsa da durdurur.
 func (l *Loop) Wake(ctx context.Context, id string) error {
 	d, err := l.db.ActiveDeployment(ctx, id)
 	if err != nil || d.AsleepSince == 0 {
 		return err
 	}
-	startErr := l.start(ctx, d)
-	return errors.Join(startErr, l.clear(ctx, id))
-}
-
-func (l *Loop) start(ctx context.Context, d store.Deployment) error {
 	app, err := l.db.GetApp(ctx, d.AppID)
 	if err != nil {
 		return err
@@ -246,7 +248,11 @@ func (l *Loop) start(ctx context.Context, d store.Deployment) error {
 	if err != nil {
 		return err
 	}
-	return l.runtime.Start(ctx, app, rel)
+	startErr := l.runtime.Start(ctx, app, rel)
+	if startErr != nil {
+		return errors.Join(startErr, l.runtime.Stop(context.WithoutCancel(ctx), app, d.ReleaseID))
+	}
+	return errors.Join(startErr, l.clear(ctx, id))
 }
 
 func (l *Loop) clear(parent context.Context, id string) error {

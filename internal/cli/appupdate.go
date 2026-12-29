@@ -214,6 +214,14 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 
 	s := resp.GetApp().GetSpec()
+	if req.Gate != nil && (!serverKnowsGate(s) || s.GetGate() != req.GetGate()) {
+		return c.failUpdate(errors.New(gateUnsupported))
+	}
+	// Eski sunucu başka bir ayarı atmış olsa da parola kaydedildi.
+	if password != "" {
+		c.printGate(s.GetDomain(), password)
+		fmt.Fprintln(c.stdout, "  If a CDN such as Cloudflare caches this site, clear its cache: old copies open without the password.")
+	}
 	if err := sleepApplied(req, s); err != nil {
 		return c.failUpdate(err)
 	}
@@ -225,9 +233,6 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if err := imageapp.Applied(req, s); err != nil {
 		return c.failUpdate(err)
-	}
-	if req.Gate != nil && !serverKnowsGate(s) {
-		return c.failUpdate(errors.New(gateUnsupported))
 	}
 	if s.GetPreDeploy() != wanted(req.PreDeploy, s.GetPreDeploy()) || s.GetPostDeploy() != wanted(req.PostDeploy, s.GetPostDeploy()) {
 		return c.failUpdate(errors.New("the server does not support deploy commands and they were NOT saved — upgrade the server"))
@@ -334,11 +339,6 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if d := resp.GetGateDetail(); d != "" {
 		fmt.Fprintf(c.stdout, "\n%s\n", d)
 	}
-	if password != "" {
-		c.printGate(s.GetDomain(), password)
-		fmt.Fprintln(c.stdout, "  If a CDN such as Cloudflare caches this site, clear its cache: old copies open without the password.")
-	}
-
 	// Env uyarısı da SUSULAMAZ ve ayrı basılıyor: env değişikliği
 	// çalışan konteynerlere ULAŞMAZ. Bunu yutmak, kullanıcının
 	// DATABASE_URL'in devreye girdiğini sanması demek — ve uygulama

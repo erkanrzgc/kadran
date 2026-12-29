@@ -15,9 +15,9 @@ type ExitError struct{ Code int }
 
 func (e ExitError) Error() string { return fmt.Sprintf("it exited with code %d", e.Code) }
 
-// Command, komutu verilen commit'in imajıyla, uygulamanın ortamı, kullanıcısı,
-// sınırları ve ağıyla bir kez çalıştırır. Diskler BAĞLANMAZ: eski sürüm aynı
-// diske yazıyor olabilir.
+// Command, komutu uygulamanın ortamı, sınırları ve ağıyla bir kez çalıştırır.
+// İş imajının kullanıcısını tabanın ONBUILD adımları değiştirebilir.
+// Diskler BAĞLANMAZ: eski sürüm aynı diske yazıyor olabilir.
 func (r Runner) Command(ctx context.Context, app store.App, commit, command string, output execclient.LogSink) error {
 	return r.command(ctx, app, commit, command, CommandTimeout, output)
 }

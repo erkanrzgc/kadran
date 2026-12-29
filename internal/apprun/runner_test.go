@@ -61,16 +61,28 @@ func (f *fakeHost) CreateReplica(_ context.Context, o execclient.CreateReplicaOp
 	return nil
 }
 
-func (f *fakeHost) StartReplica(context.Context, string, string, uint32) error { return nil }
+func (f *fakeHost) StartReplica(_ context.Context, _, name string, index uint32) error {
+	o := f.created[len(f.created)-1]
+	if o.Index != index || o.ReleaseID != name {
+		return errors.New("başka kopya başlatıldı")
+	}
+	return nil
+}
 
-func (f *fakeHost) StopRelease(ctx context.Context, _, name string, _ time.Duration) (uint32, error) {
+func (f *fakeHost) StopReplica(ctx context.Context, _, name string, index uint32, _ time.Duration) (uint32, error) {
+	if index != 2 {
+		return 0, errors.New("servis durduruldu")
+	}
 	f.calls = append(f.calls, "stop "+name)
 	return 1, ctx.Err()
 }
 
-func (f *fakeHost) RemoveRelease(ctx context.Context, _, name string) (uint32, error) {
+func (f *fakeHost) RemoveReplica(ctx context.Context, _, name string, index uint32) error {
+	if index != 2 {
+		return errors.New("servis silindi")
+	}
 	f.calls = append(f.calls, "remove "+name)
-	return 1, ctx.Err()
+	return ctx.Err()
 }
 
 func (f *fakeHost) ContainerLogs(ctx context.Context, o execclient.LogOptions, sink execclient.LogSink) error {
@@ -155,6 +167,32 @@ func TestCommandRunsWithTheAppsSettingsAndNoDisks(t *testing.T) {
 	}
 	if h.opts.TailLines != 0 || !h.opts.Follow {
 		t.Errorf("çıktının başı kaybolabilir: %+v", h.opts)
+	}
+}
+
+func TestLegacyJobPartCollision(t *testing.T) {
+	r, h := newRunner(t, func(token string) string { return token + " 0 0\n" })
+	app := testApp()
+	app.Parts = append(app.Parts, store.AppPart{Name: "kadran-run"})
+	app.PartStates["kadran-files"] = store.PartState{Index: 1}
+	if err := r.Command(t.Context(), app, appSHA, "true", func([]byte, bool) error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := r.List(t.Context(), app, liveRelease, "", "/"); err != nil {
+		t.Fatal(err)
+	}
+	if h.created[0].Index != 2 || h.created[1].Index != 2 || h.opts.Replica != 2 {
+		t.Fatal("iş, servis kopyasıyla çakıştı")
+	}
+	for _, b := range h.built {
+		if name := b.Release.ReleaseId; name == commandJob || name == filesJob {
+			t.Errorf("servis etiketi kullanıldı: %s", name)
+		}
+	}
+	for _, call := range h.calls {
+		if _, name, _ := strings.Cut(call, " "); name == commandJob || name == filesJob {
+			t.Errorf("servise dokunuldu: %s", call)
+		}
 	}
 }
 

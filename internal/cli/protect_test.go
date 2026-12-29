@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -17,12 +19,16 @@ import (
 // Eski sunucu www alanını bilse bile gate alanını düşürebilir.
 type gateRPC struct {
 	fakeRedirectRPC
-	omitGate bool
-	updates  int
+	omitGate  bool
+	omitParts bool
+	updates   int
 }
 
 func (f *gateRPC) CreateApp(ctx context.Context, req *kadranv1.CreateAppRequest, opts ...grpc.CallOption) (*kadranv1.CreateAppResponse, error) {
 	resp, err := f.fakeRedirectRPC.CreateApp(ctx, req, opts...)
+	if err == nil && f.omitParts {
+		resp.App.Spec.Parts = nil
+	}
 	if err == nil && f.omitGate {
 		resp.App.Spec.Gate = nil
 	}
@@ -83,6 +89,29 @@ func TestAppProtectOnce(t *testing.T) {
 				t.Error("istek yalnızca yazılan parolanın özetini taşımalı, özet ekrana çıkmamalı")
 			}
 		})
+	}
+}
+
+func TestProtectWithIgnoredSetting(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "parts.json")
+	if err := os.WriteFile(file, []byte(`{"items":[{"name":"mysql","port":3306}]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		setting string
+		args    []string
+	}{
+		{"sleep", []string{"update", "-protect", "-sleep-after", "5m"}},
+		{"parts", []string{"create", "-repo", "github.com/u/r", "-domain", "example.com", "-protect", "-parts", file}},
+	} {
+		rpc := &gateRPC{omitParts: true}
+		rpc.show = &kadranv1.AppSpec{AppId: "web", Domain: "example.com", Gate: proto.String("")}
+		code, out, stderr := rpc.run(t, tc.args...)
+		m := printedGate.FindStringSubmatch(out)
+		hash := rpc.created.GetGate() + rpc.updated.GetGate()
+		if code != ExitError || !strings.Contains(stderr, tc.setting) || m == nil || strings.Count(out+stderr, m[1]) != 1 || proxydrv.GateHash(m[1]) != hash || strings.Contains(out+stderr, hash) {
+			t.Errorf("%s: çıkış %d, parola yazıldı mı %t, hata %s", tc.setting, code, m != nil, stderr)
+		}
 	}
 }
 

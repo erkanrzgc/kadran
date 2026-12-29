@@ -78,7 +78,7 @@ func (s *Server) Deploy(
 }
 
 // deployCommit, Deploy'un akıştan bağımsız çekirdeği. send her olayı alır;
-// hatası dağıtımı durdurur (alıcı gitmiştir).
+// hatası trafik taşınmadan önce dağıtımı durdurur.
 func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(*kadranv1.DeployResponse) error) error {
 	const action = "app.deploy"
 
@@ -167,6 +167,11 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 	if buildErr == nil {
 		images, buildErr = s.buildParts(ctx, app, sha, output)
 	}
+	// Döngünün kapanışta yarım bıraktığı denemeyi dal hatası diye
+	// mühürleme. Süre aşımı ve istemci iptali bu istisnaya girmez.
+	previewShutdown := func() bool {
+		return actor.Origin == "preview" && ctx.Err() == context.Canceled
+	}
 	if buildErr != nil {
 		// ⚠ Hata METNİ sürüm satırına yazılır ama denetim zincirine
 		// YAZILMAZ. Ayrım kasıtlı ve önemli: zincir ekle-sadece'dir, bir
@@ -174,7 +179,9 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 		// değiştirilebilir ve kullanıcının kendi derleme çıktısıdır —
 		// hata sebebini orada görmesi gerekir.
 		result = autodeploy.BuildFailed
-		s.sealFailed(ctx, rel, buildErr.Error())
+		if !previewShutdown() {
+			s.sealFailed(ctx, rel, buildErr.Error())
+		}
 		return result, s.completedAs(ctx, actor, action, tgt, params, buildErr)
 	}
 
@@ -187,52 +194,76 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 	//
 	// Sürüm BUILT olarak mühürlendi ve öyle KALIYOR: imaj gerçekten
 	// üretildi ve bu, dağıtımın devamı başarısız olsa bile doğru.
-	// Başarısızlık hâlinde değişmeyen şey TRAFİK — eski sürüm canlıda
-	// kalır ve istemci hata alır.
-	if err := s.store.RememberVolumes(ctx, app); err != nil {
+	// Önizlemede sonuçsuz kalan derlemeyi gerçek bir hatadan ayır.
+	beforeLive := func(err error) (autodeploy.Outcome, error) {
+		if app.PreviewOf != "" && !previewShutdown() {
+			s.noteRelease(ctx, rel, "Preview deployment failed before activation.")
+		}
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+	}
+	if err := s.store.RememberVolumes(ctx, app); err != nil {
+		return beforeLive(err)
 	}
 	parts := deploy.Parts{Exec: s.exec, Store: s.store}
 	if err := parts.Apply(ctx, app, sha, images); err != nil {
 		sendLastOutput(err, output)
-		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+		return beforeLive(err)
 	}
 	rel.CommitSHA = sha
 	if err := s.deployCommand(ctx, app, rel, preDeploy, output); err != nil {
 		return autodeploy.PreDeployFailed, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
+	var liveErr error
 	if err := s.rollout.Run(ctx, app, rel); err != nil {
 		sendLastOutput(err, output)
 		skipped, warningOnly := unrelatedSkippedRoutes(err, app.ID)
-		if !warningOnly {
-			var drain deploy.DrainError
-			var proxy deploy.ProxyError
-			switch {
-			case errors.As(err, &drain):
-				result = autodeploy.DrainFailed
-			case errors.As(err, &proxy):
-				result = autodeploy.ProxyPending
+		var drain deploy.DrainError
+		var proxy deploy.ProxyError
+		switch {
+		case errors.As(err, &drain):
+			result = autodeploy.DrainFailed
+			liveErr = err
+		case errors.As(err, &proxy):
+			result = autodeploy.ProxyPending
+			if app.PostDeploy != "" {
+				s.noteRelease(ctx, rel, "The post-deploy command was skipped because the proxy switch could not be confirmed.")
 			}
 			return result, s.completedAs(ctx, actor, action, tgt, params, err)
+		case !warningOnly:
+			return beforeLive(err)
+		default:
+			slog.Warn("deploy finished but some apps could not be routed",
+				"app", app.ID, "release", rel.ID, "detail", skipped.Error())
+			params["skipped_routes"] = skipped.Error()
 		}
-		// Bu sürüm canlıya ÇIKTI; rotalanamayan BAŞKA uygulamalar var.
-		// Dağıtımı başarısız saymak yanlış olurdu ama sessiz kalmak da:
-		// operatörün bunu görmesi gerekiyor.
-		slog.Warn("deploy finished but some apps could not be routed",
-			"app", app.ID, "release", rel.ID, "detail", skipped.Error())
-		params["skipped_routes"] = skipped.Error()
 	}
 
-	if err := parts.RemoveRetired(ctx, app); err != nil {
-		return result, s.completedAs(ctx, actor, action, tgt, params, fmt.Errorf("app is live but part removal failed; deploy again: %w", err))
+	if liveErr == nil {
+		if err := parts.RemoveRetired(ctx, app); err != nil {
+			liveErr = fmt.Errorf("app is live but part removal failed; deploy again: %w", err)
+		}
+	}
+	// Trafik taşındı. Çıktıyı iletememek komutu yarıda bırakmamalı.
+	var streamErr error
+	write := output
+	output = func(data []byte, stderr bool) error {
+		if streamErr == nil {
+			streamErr = write(data, stderr)
+		}
+		return nil
+	}
+	postErr := s.deployCommand(ctx, app, rel, postDeploy, output)
+	if liveErr != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, errors.Join(liveErr, postErr, streamErr))
 	}
 	result = autodeploy.Success
-	// Sürüm yayında: komut düşse de önce bu bildirilir, sonra hata döner.
-	postErr := s.deployCommand(ctx, app, rel, postDeploy, output)
 	if postErr != nil {
 		result = autodeploy.PostDeployFailed
 	} else {
 		s.clearAutoAlarm(ctx, appID)
+	}
+	if streamErr != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, errors.Join(postErr, streamErr))
 	}
 	if err := send(&kadranv1.DeployResponse{
 		Event: &kadranv1.DeployResponse_Succeeded{Succeeded: &kadranv1.DeploySucceeded{

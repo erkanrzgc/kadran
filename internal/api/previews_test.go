@@ -7,12 +7,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/erkanrzgc/kadran/internal/catalog"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/catalog"
+	"github.com/erkanrzgc/kadran/internal/deploy"
+	"github.com/erkanrzgc/kadran/internal/execclient"
 	pb "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/preview"
+	"github.com/erkanrzgc/kadran/internal/proxydrv"
 	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/vault/vaulttest"
 )
@@ -30,12 +33,17 @@ func branches(names ...string) *pb.ListBranchesResponse {
 func previewServer(t *testing.T, fe *fakeExec, names ...string) (*Server, *fakeGit) {
 	t.Helper()
 	s, g := autoServer(t, fe, "blog")
+	enablePreviews(t, s, g, names...)
+	return s, g
+}
+
+func enablePreviews(t *testing.T, s *Server, g *fakeGit, names ...string) {
+	t.Helper()
 	g.page = branches(names...)
 	_, err := s.UpdateApp(t.Context(), &pb.UpdateAppRequest{AppId: "blog", Env: map[string]string{"LIVE": "production-secret"}, Previews: &pb.AppPreviews{Branches: "*", Domain: "preview.example.com"}, PreviewEnv: map[string]string{"TEST": "test-only"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, g
 }
 func children(t *testing.T, s *Server, n int) map[string]store.App {
 	t.Helper()
@@ -53,8 +61,21 @@ func children(t *testing.T, s *Server, n int) map[string]store.App {
 	return got
 }
 func TestPreviewNeverCopiesParentEnvironment(t *testing.T) {
-	s, _ := previewServer(t, okBuild(), "a", "b", "c")
+	fe := okBuild()
+	s, g := autoServer(t, fe)
+	spec := partSpec()
+	spec.BuildArgs = map[string]string{"LIVE": "production-only"}
+	spec.Volumes = []*pb.AppVolume{{Name: "uploads", MountPath: "/uploads"}}
+	mustCreateApp(t, s, spec)
+	enablePreviews(t, s, g, "a", "b", "c")
+	parent, err := s.store.GetApp(t.Context(), "blog")
+	if err != nil || len(parent.BuildArgs) == 0 || len(parent.Volumes) == 0 || len(parent.Parts) == 0 {
+		t.Fatalf("asıl uygulamada derleme argümanı, disk ve servis olmalı: %v", err)
+	}
 	s.PreviewLoop(s.AutoDeployLoop()).Pass(t.Context())
+	if fe.buildCalls != 3 || len(fe.lastReq.GetBuildArgs()) != 0 {
+		t.Fatal("yalnız önizleme imajları argümansız derlenmeliydi")
+	}
 	for _, a := range children(t, s, 3) {
 		if len(a.Env) != 1 || a.Env["TEST"] == "" || len(a.BuildArgs)+len(a.Volumes)+len(a.Parts) != 0 {
 			t.Fatal(a.ID)
@@ -65,6 +86,103 @@ func TestPreviewNeverCopiesParentEnvironment(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewDropsHealthQuery(t *testing.T) {
+	s, _ := previewServer(t, okBuild(), "a")
+	ctx := t.Context()
+	health := "/ready?token=private&other=1"
+	if _, err := s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", HealthPath: &health}); err != nil {
+		t.Fatal(err)
+	}
+	l := s.PreviewLoop(s.AutoDeployLoop())
+	l.Pass(ctx)
+	l.Pass(ctx)
+	if a := children(t, s, 1)["a"]; a.HealthPath != "/ready" || a.ReleaseSeq != 1 {
+		t.Fatalf("önizleme sağlık yolu %q, sürüm %d", a.HealthPath, a.ReleaseSeq)
+	}
+	if a, err := s.store.GetApp(ctx, "blog"); err != nil || a.HealthPath != health {
+		t.Fatalf("asıl uygulamanın sağlık yolu değişti: %v", err)
+	}
+}
+
+func TestPreviewResumesInterruptedRelease(t *testing.T) {
+	for _, built := range []bool{false, true} {
+		s, g := previewServer(t, okBuild(), "a")
+		ctx := t.Context()
+		s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+		id := children(t, s, 1)["a"].ID
+		sha := strings.Repeat("b", 40)
+		g.page.Branches[0].CommitSha = sha
+		rel, err := s.store.StartRelease(ctx, id, sha)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if built {
+			if err := s.store.FinishRelease(ctx, id, rel.ID, "sha256:built"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		l := s.PreviewLoop(s.AutoDeployLoop())
+		l.Pass(ctx)
+		l.Pass(ctx)
+		live, err := s.store.ActiveDeployment(ctx, id)
+		if err != nil || live.ReleaseID != "r3" || children(t, s, 1)["a"].ReleaseSeq != 3 {
+			t.Errorf("derlendi=%t, canlı sürüm %q, r3 beklendi: %v", built, live.ReleaseID, err)
+		}
+	}
+}
+
+func TestPreviewDoesNotRetryFailedRollout(t *testing.T) {
+	s, _ := previewServer(t, okBuild(), "a")
+	s.rollout.(*fakeRollout).err = errors.New("gate failed")
+	ctx := t.Context()
+	s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+	id := children(t, s, 1)["a"].ID
+	rel, err := s.store.GetRelease(ctx, id, "r1")
+	if err != nil || rel.Status != store.ReleaseBuilt || rel.Detail == "" {
+		t.Errorf("yayına alma hatası kaydedilmedi: %+v %v", rel, err)
+	}
+	s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+	if children(t, s, 1)["a"].ReleaseSeq != 1 {
+		t.Fatal("başarısız dağıtım yeniden denendi")
+	}
+}
+
+func TestPreviewRetriesBuildInterruptedByShutdown(t *testing.T) {
+	ctx, shutdown := context.WithCancel(t.Context())
+	defer shutdown()
+	fe := okBuild()
+	s, _ := previewServer(t, fe, "a")
+	fe.build = func(run context.Context, _ *pb.ImageBuildRequest, _ execclient.BuildSink) (string, error) {
+		shutdown()
+		return "", run.Err()
+	}
+	s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+	fe.build = okBuild().build
+	s.PreviewLoop(s.AutoDeployLoop()).Pass(t.Context())
+	id := children(t, s, 1)["a"].ID
+	if live, err := s.store.ActiveDeployment(t.Context(), id); err != nil || live.ReleaseID != "r2" {
+		t.Fatalf("kapanışta kesilen derleme yeniden denenmedi: %q %v", live.ReleaseID, err)
+	}
+}
+
+func TestPreviewDoesNotRetryRolledBackRelease(t *testing.T) {
+	s, g := previewServer(t, okBuild(), "a")
+	ctx := t.Context()
+	l := s.PreviewLoop(s.AutoDeployLoop())
+	l.Pass(ctx)
+	id := children(t, s, 1)["a"].ID
+	g.page.Branches[0].CommitSha = strings.Repeat("b", 40)
+	l.Pass(ctx)
+	if _, err := s.Rollback(ctx, &pb.RollbackRequest{AppId: id}); err != nil {
+		t.Fatal(err)
+	}
+	l.Pass(ctx)
+	if live, err := s.store.ActiveDeployment(ctx, id); err != nil || live.ReleaseID != "r1" {
+		t.Fatalf("geri alınmış sürüm yeniden dağıtıldı: %q %v", live.ReleaseID, err)
+	}
+}
+
 func TestPreviewIncompleteListPreservesSlots(t *testing.T) {
 	s, g := previewServer(t, okBuild(), "x", "y", "z")
 	l := s.PreviewLoop(s.AutoDeployLoop())
@@ -296,6 +414,15 @@ func TestPreviewFollowsParentPassword(t *testing.T) {
 	ctx := t.Context()
 	l := s.PreviewLoop(s.AutoDeployLoop())
 	l.Pass(ctx)
+	world := &runtimeWorld{replicas: []execclient.Replica{{
+		AppID: store.PreviewID("blog", 0), ReleaseID: "r1",
+		State: pb.ContainerState_CONTAINER_STATE_RUNNING, IPAddress: "172.18.0.11",
+	}}}
+	rec, err := deploy.New(s.store, world, world, proxydrv.Admin{Listen: "fd/3", Origins: []string{"localhost"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.reconciler = rec
 	unlock, err := s.acquireApp(ctx, store.PreviewID("blog", 0))
 	if err != nil {
 		t.Fatal(err)
@@ -303,13 +430,17 @@ func TestPreviewFollowsParentPassword(t *testing.T) {
 	defer unlock()
 	g.err = errors.New("GitHub is down")
 	domain := "blog.example.com"
-	for _, gate := range []string{strings.Repeat("a", 64), ""} {
+	for _, gate := range []string{strings.Repeat("a", 64), strings.Repeat("b", 64), ""} {
 		if _, err := s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", Domain: &domain, Gate: &gate}); err != nil {
 			t.Fatal(err)
 		}
 		d, err := s.store.ActiveDeployment(ctx, store.PreviewID("blog", 0))
 		if err != nil || d.Gate != gate || children(t, s, 1)["a"].Gate != gate {
 			t.Fatalf("önizleme rotasının parolası %q, hata %v", d.Gate, err)
+		}
+		routes, err := proxydrv.SafeRoutes(world.live)
+		if err != nil || len(routes.Routes) != 1 || routes.Routes[0].Domain != "blog-a.preview.example.com" || routes.Routes[0].Gate != gate {
+			t.Fatalf("vekil rotası yanlış: %+v %v", routes, err)
 		}
 	}
 }

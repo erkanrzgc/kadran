@@ -1,6 +1,7 @@
 package dockerdrv
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -45,13 +46,6 @@ import (
 // paket dışına açık değil — yalnızca bu paketin testleri değiştirebilir.
 var chownDir = platformChownDir
 
-// imageInspect, imaj sorgusunun umursadığımız kadarıdır.
-type imageInspect struct {
-	Config struct {
-		User string `json:"User"`
-	} `json:"Config"`
-}
-
 // imageUID, imajın çalışacağı kullanıcı kimliğini döndürür.
 //
 // ── Neden yalnızca SAYISAL kabul ediliyor? ──────────────────────────
@@ -65,30 +59,28 @@ type imageInspect struct {
 // Açıkça reddetmek, kullanıcıya Dockerfile'ında `USER 101` yazmasını
 // söyleyen anlaşılır bir hata üretir.
 func (c *Client) imageUID(ctx context.Context, tag string) (int, error) {
-	var ins imageInspect
+	var ins struct {
+		Config struct{ User string }
+	}
 	if err := c.doJSON(ctx, http.MethodGet, "/images/"+tag+"/json", nil, nil, &ins); err != nil {
 		return 0, fmt.Errorf("could not read the image user (%s): %w", tag, err)
 	}
 
 	// Boş USER "root" demektir ve GEÇERLİDİR: USER yazmayan bir imaj
 	// bugün canlıda çalışıyor (ölçüldü).
-	user := ins.Config.User
-	if user == "" {
-		return 0, nil
-	}
 	// "uid:gid" biçimi geçerli; grup kısmı atılır, chown ikisine de aynı
 	// değeri veriyor (hacim uygulamaya ait, paylaşılmıyor).
-	uid, _, _ := strings.Cut(user, ":")
+	uid, _, _ := strings.Cut(cmp.Or(ins.Config.User, "0"), ":")
 	n, err := strconv.Atoi(uid)
 	if err != nil || n < 0 {
 		return 0, fmt.Errorf(
 			"the image USER is not numeric (%q) — the volume owner cannot be determined. "+
-				"Use a numeric id in the Dockerfile (e.g. USER 101)", user)
+				"Use a numeric id in the Dockerfile (e.g. USER 101)", ins.Config.User)
 	}
 	return n, nil
 }
 
-// prepareVolumes, hacim dizinlerini oluşturur ve sahibini ayarlar.
+// prepareVolumes, yazılabilir hacim dizinlerini oluşturur ve sahibini ayarlar.
 //
 // ⚠ VAR OLAN DİZİN KORUNUR. Bu yol her dağıtımda, her geri almada ve her
 // iyileştirmede yeniden koşuyor; dizini yeniden oluşturan bir uygulama
@@ -101,15 +93,23 @@ func (c *Client) imageUID(ctx context.Context, tag string) (int, error) {
 // geçmelidir. Bir kez ayarlayıp bırakmak, kullanıcı değişince sessizce
 // yazılamaz hâle gelen bir hacim bırakırdı.
 func (c *Client) prepareVolumes(ctx context.Context, spec CreateSpec) error {
-	if len(spec.Mounts) == 0 {
-		return nil
-	}
-	uid, err := c.imageUID(ctx, ImageTag(spec.AppID, spec.ReleaseID, spec.CommitSHA))
-	if err != nil {
-		return err
-	}
+	uid := -1
 	for _, m := range spec.Mounts {
 		dir := c.volumePath(spec.AppID, m.VolumeName)
+		// Eksik bind kaynağını Docker'ın oluşturmasına da izin verme.
+		if m.ReadOnly {
+			if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+				return fmt.Errorf("read-only volume %q has no accessible directory", m.VolumeName)
+			}
+			continue
+		}
+		if uid < 0 {
+			var err error
+			uid, err = c.imageUID(ctx, ImageTag(spec.AppID, spec.ReleaseID, spec.CommitSHA))
+			if err != nil {
+				return err
+			}
+		}
 		// 0750: sahibi okur/yazar, grup okur, diğerleri hiçbir şey.
 		// Konteyner dizini SAHİBİ olarak görüyor, yani gevşetmeye gerek
 		// yok; 0777 denendi ve reddedildi — hacim kökü `--x` taşıdığı
@@ -118,8 +118,7 @@ func (c *Client) prepareVolumes(ctx context.Context, spec CreateSpec) error {
 			return fmt.Errorf("could not create the volume directory (%s): %w", dir, err)
 		}
 		if err := chownDir(dir, uid); err != nil {
-			return fmt.Errorf("could not set the volume owner (%s → uid %d): %w",
-				dir, uid, err)
+			return fmt.Errorf("could not set the volume owner (%s → uid %d): %w", dir, uid, err)
 		}
 	}
 	return nil

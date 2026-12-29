@@ -81,6 +81,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		})
 	}
+	// Trafik sayacı kapının önündeyse reddedilen istekler yalnız rapora girer.
+	if counter, ok := w.(interface{ BeginActivity() }); ok {
+		counter.BeginActivity()
+	}
 	return next.ServeHTTP(&privateWriter{ResponseWriterWrapper: &caddyhttp.ResponseWriterWrapper{ResponseWriter: w}}, r)
 }
 

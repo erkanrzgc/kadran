@@ -9,7 +9,8 @@
   "handle": [
     {
       "handler": "kadran_traffic",
-      "key": "0123456789abcdef0123456789abcdef"
+      "key": "0123456789abcdef0123456789abcdef",
+      "gated": true
     },
     {
       "handler": "kadran_gate",

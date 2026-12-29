@@ -156,8 +156,9 @@ type Handler struct {
 	Prefer    []string            `json:"prefer,omitempty"`
 
 	// kadran_traffic
-	Key  string `json:"key,omitempty"`
-	Wake bool   `json:"wake,omitempty"`
+	Key   string `json:"key,omitempty"`
+	Wake  bool   `json:"wake,omitempty"`
+	Gated bool   `json:"gated,omitempty"`
 
 	// kadran_gate
 	SHA256 string `json:"sha256,omitempty"`
@@ -314,9 +315,9 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 				return nil, fmt.Errorf("traffic key of %q is already used by %q", r.Domain, prev)
 			}
 			counted[r.Traffic] = r.Domain
-			// Uyuyanda kapıdan sonra sayılır. Parolasız istek uyandıramaz.
+			// Uyanıkken trafik raporu retleri de içerir. Etkinliği kapı başlatır.
 			if !r.Asleep {
-				handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic})
+				handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic, Gated: r.Gate != ""})
 			}
 		}
 		if r.Gate != "" {

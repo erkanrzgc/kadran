@@ -14,6 +14,32 @@ import (
 
 const partSecret = "hidden-password-987"
 
+func TestLegacyJobPartUpdate(t *testing.T) {
+	srv, db := newDeployServer(t, &fakeExec{})
+	spec := partSpec()
+	spec.Parts.Items[0].Name = "kadran-files"
+	if _, err := srv.CreateApp(t.Context(), &v1.CreateAppRequest{Spec: spec}); err == nil {
+		t.Fatal("yeni uygulamada ayrılmış ad kabul edildi")
+	}
+	if _, err := db.CreateApp(t.Context(), appFromProto(spec)); err != nil {
+		t.Fatal(err)
+	}
+	path := "/ok"
+	got, err := srv.UpdateApp(t.Context(), &v1.UpdateAppRequest{AppId: spec.AppId, HealthPath: &path})
+	if err != nil || got.GetApp().GetSpec().GetHealthPath() != path || got.App.Spec.Parts.Items[0].Name != "kadran-files" {
+		t.Fatalf("eski servis ayar değişikliğini engelledi: %v", err)
+	}
+	p := partSpec().Parts.Items[0]
+	p.Name = "kadran-other"
+	if _, err := srv.UpdateApp(t.Context(), &v1.UpdateAppRequest{AppId: spec.AppId, AddPart: p}); err == nil {
+		t.Fatal("yeni serviste ayrılmış ad kabul edildi")
+	}
+	bad := "bad\ncommand"
+	if _, err := srv.UpdateApp(t.Context(), &v1.UpdateAppRequest{AppId: spec.AppId, PreDeploy: &bad}); err == nil {
+		t.Fatal("eski ad komut hatasını gizledi")
+	}
+}
+
 func partSpec() *v1.AppSpec {
 	s := testSpec()
 	s.Parts = &v1.AppParts{Items: []*v1.AppPart{{

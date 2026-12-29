@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,60 @@ import (
 	_ "github.com/caddyserver/caddy/v2/modules/caddyhttp/encode"
 	_ "github.com/caddyserver/caddy/v2/modules/caddyhttp/encode/gzip"
 	_ "github.com/caddyserver/caddy/v2/modules/caddyhttp/reverseproxy"
+	"github.com/erkanrzgc/kadran/build/caddy/gate"
 )
+
+func TestGateCountsTrafficButOnlyAdmittedActivity(t *testing.T) {
+	raw, err := os.ReadFile("../../../internal/proxydrv/testdata/gate-route.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var route struct{ Handle []json.RawMessage }
+	if err := json.Unmarshal(raw, &route); err != nil {
+		t.Fatal(err)
+	}
+	h := &Handler{scope: new(Scope)}
+	g := new(gate.Handler)
+	if err := json.Unmarshal(route.Handle[0], h); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(route.Handle[1], g); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Provision(caddy.Context{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, code := range []int{401, 400, 200} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest("GET", "/", nil)
+		if code == 200 {
+			r.SetBasicAuth("admin", "parola")
+		}
+		if code == 400 {
+			r.Header["Authorization"] = []string{"a", "b"}
+		}
+		err := h.ServeHTTP(w, r, caddyhttp.HandlerFunc(func(w http.ResponseWriter, r *http.Request) error {
+			err := g.ServeHTTP(w, r, caddyhttp.HandlerFunc(func(http.ResponseWriter, *http.Request) error {
+				if h.scope.active != 1 {
+					t.Error("izin verilen istek görünmüyor")
+				}
+				return nil
+			}))
+			if code != 200 && h.scope.active != 0 {
+				t.Errorf("%d etkin sayıldı", code)
+			}
+			return err
+		}))
+		if err != nil || w.Code != code || h.scope.active != 0 || (h.scope.last != 0) != (code == 200) {
+			t.Fatalf("kod %d, etkinlik %+v, hata %v", w.Code, h.scope.last, err)
+		}
+	}
+	var report Report
+	report.add(h.Key, h.scope, time.Now().Add(time.Second), false)
+	if report.Client != 2 || len(report.Codes) != 3 {
+		t.Fatalf("trafik eksik: %+v", report)
+	}
+}
 
 func TestOutcomeIsWhatTheVisitorSaw(t *testing.T) {
 	refused := caddyhttp.Error(http.StatusBadGateway, errors.New("connection refused"))

@@ -1,11 +1,41 @@
 package store
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/erkanrzgc/kadran/internal/vault/vaulttest"
 )
+
+func TestPreviewRejectsStaleParent(t *testing.T) {
+	s, ctx := newAppStore(t), t.Context()
+	if _, err := s.CreateApp(ctx, sampleApp("blog")); err != nil {
+		t.Fatal(err)
+	}
+	p := Previews{Branches: "*", Domain: "p.example.com", RepoID: 1}
+	parent, err := s.UpdateApp(ctx, "blog", AppUpdate{Previews: &p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := sampleApp(PreviewID(parent.ID, 0))
+	child.PreviewOf, child.PreviewBranch, child.GitBranch = parent.ID, "feat", "feat"
+	child.Env, child.Domain = nil, "blog-feat.p.example.com"
+	p.Branches = "trusted/*"
+	p, err = s.SealPreviews(parent.ID, p, map[string]string{"KEY": "new"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateApp(ctx, parent.ID, AppUpdate{Previews: &p}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreatePreview(ctx, child, 0, parent); err == nil {
+		t.Error("eski desenle seçilen dal yeni ortamı aldı")
+	}
+	if _, err := s.GetApp(ctx, child.ID); !errors.Is(err, ErrAppNotFound) {
+		t.Fatalf("yer açılmamalıydı: %v", err)
+	}
+}
 
 func TestPreviewCannotBypassSealing(t *testing.T) {
 	s := newAppStore(t)
@@ -27,17 +57,18 @@ func TestPreviewGateFollowsParent(t *testing.T) {
 	if _, err := s.CreateApp(ctx, parent); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.UpdateApp(ctx, "blog", AppUpdate{Previews: &Previews{Branches: "*", Domain: "p.example.com", RepoID: 1}}); err != nil {
+	parent, err := s.UpdateApp(ctx, "blog", AppUpdate{Previews: &Previews{Branches: "*", Domain: "p.example.com", RepoID: 1}})
+	if err != nil {
 		t.Fatal(err)
 	}
 	child := sampleApp(PreviewID("blog", 0))
 	child.PreviewOf, child.PreviewBranch, child.GitBranch = "blog", "feat/a", "feat/a"
 	child.Env = map[string]string{"LIVE": "plain"}
-	if _, err := s.CreatePreview(ctx, child, 0); err == nil {
+	if _, err := s.CreatePreview(ctx, child, 0, parent); err == nil {
 		t.Fatal("önizleme dışarıdan ortam aldı")
 	}
 	child.Env, child.Domain = nil, "blog-feat-a.p.example.com"
-	if _, err := s.CreatePreview(ctx, child, 0); err != nil {
+	if _, err := s.CreatePreview(ctx, child, 0, parent); err != nil {
 		t.Fatal(err)
 	}
 	rel := buildRelease(t, s, child.ID, strings.Repeat("a", 40))

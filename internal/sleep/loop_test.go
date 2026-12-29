@@ -18,7 +18,8 @@ type fixture struct {
 	reads                  []int64
 	active                 int64
 	log                    []string
-	gate, route            error
+	gate, route, stopErr   error
+	cancelStart            context.CancelFunc
 	broken, stale, stopped bool
 }
 
@@ -73,13 +74,19 @@ func (f *fixture) Reconcile(context.Context) (deploy.Result, error) {
 
 func (f *fixture) Ready(context.Context, store.App, string) bool { return !f.broken }
 
-func (f *fixture) Stop(context.Context, store.App, string) error {
+func (f *fixture) Stop(ctx context.Context, _ store.App, _ string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	f.log = append(f.log, "stop")
-	return nil
+	return f.stopErr
 }
 
 func (f *fixture) Start(context.Context, store.App, store.Release) error {
 	f.log = append(f.log, "start")
+	if f.cancelStart != nil {
+		f.cancelStart()
+	}
 	return f.gate
 }
 
@@ -143,21 +150,58 @@ func TestSleepRouteFailureKeepsRunning(t *testing.T) {
 	}
 }
 
-func TestWakeFailureReturnsToSupervisor(t *testing.T) {
+func TestWakeFailureKeepsSleepingAndRetries(t *testing.T) {
 	f, l := setup(999)
 	f.d.AsleepSince = 500
 	f.gate = errors.New("gate")
-	if err := l.Wake(t.Context(), "web"); !errors.Is(err, f.gate) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.cancelStart = cancel
+	if err := l.Wake(ctx, "web"); !errors.Is(err, f.gate) {
 		t.Fatal(err)
 	}
-	f.want(t, "start clear route")
-	if f.d.AsleepSince != 0 {
-		t.Fatal("gözetmen devralamaz")
+	f.want(t, "start stop")
+	if f.d.AsleepSince != 500 {
+		t.Fatal("hazır olmayan uygulama uyanık işaretlendi")
 	}
-	f.broken = true
-	f.clock += 400
+	f.gate = nil
+	f.cancelStart = nil
 	l.cycle(t.Context(), false)
-	f.want(t, "start clear route")
+	f.want(t, "start stop start clear route")
+}
+
+func TestWakeCleanupFailureKeepsStopPending(t *testing.T) {
+	f, l := setup(0)
+	f.d.AsleepSince = 500
+	f.gate, f.stopErr = errors.New("gate"), errors.New("stop")
+	err := l.Wake(t.Context(), "web")
+	if !errors.Is(err, f.gate) || !errors.Is(err, f.stopErr) {
+		t.Fatal(err)
+	}
+	f.stopErr = nil
+	l.cycle(t.Context(), false)
+	f.want(t, "start stop route stop")
+}
+
+type busyOnSwitch struct{ *fixture }
+
+func (r busyOnSwitch) Reconcile(ctx context.Context) (deploy.Result, error) {
+	r.active = 1
+	return r.fixture.Reconcile(ctx)
+}
+
+func TestSleepChecksActivityAfterSwitch(t *testing.T) {
+	for _, last := range []int64{1, 1000, -1, -2, 0} {
+		f, l := setup(1, 1, last)
+		if last == 1 {
+			l.routes = busyOnSwitch{f}
+		}
+		l.cycle(t.Context(), false)
+		f.want(t, "save route clear route")
+		if f.d.AsleepSince != 0 {
+			t.Fatal("uyku iptal edilmedi")
+		}
+	}
 }
 
 func TestSleepingAfterRestart(t *testing.T) {

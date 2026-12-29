@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/apprun"
 	"github.com/erkanrzgc/kadran/internal/catalog"
+	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -24,16 +26,21 @@ import (
 // fakeJobs, çalıştırılan işleri sırayla yazar; rollouts, o ana kadarki rollout
 // çağrılarının sayısını verir.
 type fakeJobs struct {
-	rollout *fakeRollout
-	fail    map[string]error
-	ran     []string
-	files   []apprun.File
-	data    []byte
-	err     error
+	rollout     *fakeRollout
+	fail        map[string]error
+	ran         []string
+	postBounded bool
+	files       []apprun.File
+	data        []byte
+	err         error
 }
 
-func (f *fakeJobs) Command(_ context.Context, app store.App, commit, command string, output execclient.LogSink) error {
+func (f *fakeJobs) Command(ctx context.Context, app store.App, commit, command string, output execclient.LogSink) error {
 	f.ran = append(f.ran, fmt.Sprintf("%s %s@%s after %d", command, app.ID, commit[:4], len(f.rollout.calls)))
+	if command == "sonra" {
+		deadline, ok := ctx.Deadline()
+		f.postBounded = ctx.Err() == nil && ok && time.Until(deadline) <= apprun.CommandTimeout
+	}
 	if err := output([]byte("çıktı "+command+"\n"), false); err != nil {
 		return err
 	}
@@ -85,6 +92,9 @@ func TestDeployCommandsRunAroundTheSwitch(t *testing.T) {
 
 func TestFailedPreDeployLeavesTheOldReleaseServing(t *testing.T) {
 	srv, db, jobs := newJobServer(t)
+	old := deployN(t, srv, 1)[0]
+	jobs.ran = nil
+	jobs.rollout.calls = nil
 	jobs.fail["once"] = apprun.ExitError{Code: 7}
 	st, err := deployBlog(srv)
 	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "was not started because its pre-deploy command failed") || !strings.Contains(err.Error(), "code 7") {
@@ -93,9 +103,87 @@ func TestFailedPreDeployLeavesTheOldReleaseServing(t *testing.T) {
 	if len(jobs.rollout.calls) != 0 || len(jobs.ran) != 1 || st.succeeded() != nil {
 		t.Errorf("dağıtım sürdü: %v %v", jobs.rollout.calls, jobs.ran)
 	}
-	rel, err := db.GetRelease(t.Context(), "blog", "r1")
+	if live, err := db.ActiveDeployment(t.Context(), "blog"); err != nil || live.ReleaseID != old {
+		t.Errorf("eski sürüm yayında kalmadı: %q %v", live.ReleaseID, err)
+	}
+	rel, err := db.GetRelease(t.Context(), "blog", "r2")
 	if err != nil || rel.Status != store.ReleaseBuilt || !strings.Contains(rel.Detail, "pre-deploy command failed") {
 		t.Errorf("sürüm kaydı %+v, %v", rel, err)
+	}
+}
+
+type afterActivation struct {
+	*fakeRollout
+	after func() error
+}
+
+func (r afterActivation) Run(ctx context.Context, app store.App, rel store.Release) error {
+	if err := r.fakeRollout.Run(ctx, app, rel); err != nil {
+		return err
+	}
+	return r.after()
+}
+
+func TestPostDeploySurvivesLiveFailures(t *testing.T) {
+	for _, reason := range []string{"drain", "retired", "disconnect", "output"} {
+		t.Run(reason, func(t *testing.T) {
+			s, db, jobs := newJobServer(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			stream := newDeployStream(ctx)
+			failure := errors.New("failure: " + reason)
+			if reason == "retired" {
+				if err := db.SetPartStates(ctx, "blog", map[string]store.PartState{"mysql": {CommitSHA: apiSHA, Hash: "old"}}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s.rollout = afterActivation{jobs.rollout, func() error {
+				switch reason {
+				case "drain":
+					return deploy.DrainError{AppID: "blog", Err: failure}
+				case "retired":
+					s.exec.(*fakeExec).listErr = failure
+				case "disconnect":
+					cancel()
+					stream.failFrom, stream.sendErr = len(stream.sent), failure
+				case "output":
+					stream.failFrom, stream.sendErr = len(stream.sent)+1, failure
+				}
+				return nil
+			}}
+			err := s.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: apiSHA}, stream)
+			if !errors.Is(err, failure) || stream.succeeded() != nil {
+				t.Errorf("asıl hata korunmadı: %v", err)
+			}
+			if !jobs.postBounded || !slices.Equal(jobs.ran, []string{"once blog@0123 after 0", "sonra blog@0123 after 1"}) {
+				t.Errorf("bağımsız ve süreli komut bekleniyordu: %q", jobs.ran)
+			}
+			if rel, err := db.GetRelease(t.Context(), "blog", "r1"); err != nil || rel.Detail != "" {
+				t.Errorf("komut hatası olmamalı: %q %v", rel.Detail, err)
+			}
+		})
+	}
+}
+
+func TestSkippedPostDeployIsRecorded(t *testing.T) {
+	for _, reason := range []string{"proxy", "jobs"} {
+		t.Run(reason, func(t *testing.T) {
+			s, db, jobs := newJobServer(t)
+			s.rollout = afterActivation{jobs.rollout, func() error {
+				if reason == "proxy" {
+					return deploy.ProxyError{Err: errors.New("proxy unavailable")}
+				}
+				s.jobs = nil
+				return nil
+			}}
+			if _, err := deployBlog(s); err == nil || len(jobs.ran) != 1 {
+				t.Fatal(err, jobs.ran)
+			}
+			rel, err := db.GetRelease(t.Context(), "blog", "r1")
+			if err != nil || !strings.Contains(rel.Detail, "post-deploy") {
+				t.Fatalf("atlanmış komut kayıtsız: %q %v", rel.Detail, err)
+			}
+		})
 	}
 }
 
@@ -153,6 +241,31 @@ func TestDeployCommandsAreSavedAndNeverAudited(t *testing.T) {
 	}
 }
 
+func TestDeployCommandEnvironmentBudget(t *testing.T) {
+	spec := testSpec()
+	spec.Env = map[string]string{}
+	for i := range maxEnvEntries {
+		spec.Env[fmt.Sprintf("KEY%d", i)] = "x"
+	}
+	if err := validateAppSpec(spec); err != nil {
+		t.Fatal(err)
+	}
+	for n := 200; n >= 197; n-- {
+		for _, c := range [][2]string{{"pre", ""}, {"", "post"}} {
+			spec.PreDeploy, spec.PostDeploy = c[0], c[1]
+			err := validateAppSpec(spec)
+			if n > 197 && (err == nil || !strings.Contains(err.Error(), "env")) || n == 197 && err != nil {
+				t.Errorf("%d değişken: %v", n, err)
+			}
+		}
+		delete(spec.Env, fmt.Sprintf("KEY%d", n-1))
+	}
+	spec.Env = map[string]string{"BIG": strings.Repeat("x", maxEnvBytes-5)}
+	if err := validateAppSpec(spec); err == nil || !strings.Contains(err.Error(), "env") {
+		t.Errorf("komutun bayt sınırı: %v", err)
+	}
+}
+
 func TestDeployCommandValidation(t *testing.T) {
 	for _, bad := range []string{"a\nb", "a\x00b", "a\xffb", "  ", strings.Repeat("a", maxDeployCommand+1)} {
 		spec := testSpec()
@@ -181,6 +294,63 @@ func (*fileStream) Context() context.Context { return context.Background() }
 func (s *fileStream) Send(m *kadranv1.ReadAppFileResponse) error {
 	s.sent = append(s.sent, m)
 	return nil
+}
+
+func TestAppFilesRefuseMovedTag(t *testing.T) {
+	srv, db, jobs := newJobServer(t)
+	if _, err := deployBlog(srv); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if _, err := db.StartRelease(ctx, "blog", strings.Repeat("a", 40)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.ListAppFiles(ctx, &kadranv1.ListAppFilesRequest{AppId: "blog"}); err != nil {
+		t.Fatalf("başka commit engel olmamalı: %v", err)
+	}
+	candidate, err := db.StartRelease(ctx, "blog", apiSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs.ran = nil
+	check := func(err error) {
+		t.Helper()
+		if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "live image") || len(jobs.ran) != 0 {
+			t.Errorf("aday imaj kullanıldı: %v, %v", jobs.ran, err)
+		}
+	}
+	_, err = srv.ListAppFiles(ctx, &kadranv1.ListAppFilesRequest{AppId: "blog"})
+	check(err)
+	if err := db.FinishRelease(ctx, "blog", candidate.ID, "sha256:candidate"); err != nil {
+		t.Fatal(err)
+	}
+	check(srv.ReadAppFile(&kadranv1.ReadAppFileRequest{AppId: "blog", Path: "/data"}, &fileStream{}))
+}
+
+func TestAppFilesRefuseAmbiguousPartTag(t *testing.T) {
+	srv, db, jobs := newJobServer(t)
+	if _, err := deployBlog(srv); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	p := partFromProto(partSpec().Parts.Items[0])
+	if _, err := db.UpdateApp(ctx, "blog", store.AppUpdate{AddPart: &p}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SetPartStates(ctx, "blog", map[string]store.PartState{p.Name: {CommitSHA: apiSHA}}); err != nil {
+		t.Fatal(err)
+	}
+	req := &kadranv1.ListAppFilesRequest{AppId: "blog", Part: p.Name}
+	if _, err := srv.ListAppFiles(ctx, req); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.StartRelease(ctx, "blog", apiSHA); err != nil {
+		t.Fatal(err)
+	}
+	jobs.ran = nil
+	if _, err := srv.ListAppFiles(ctx, req); status.Code(err) != codes.FailedPrecondition || len(jobs.ran) != 0 {
+		t.Errorf("servis etiketi belirsiz: %v, %v", jobs.ran, err)
+	}
 }
 
 func TestAppFiles(t *testing.T) {

@@ -3,6 +3,7 @@ package deploy
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"strconv"
 	"time"
@@ -33,10 +34,10 @@ func partOptions(appID string, p store.AppPart, state store.PartState) execclien
 
 func (m Parts) discard(ctx context.Context, appID, id string, i uint32) error {
 	if _, err := m.Exec.StopReplica(ctx, appID, id, i, DefaultDrain.Grace); err != nil {
-		return errors.New("cannot stop part")
+		return fmt.Errorf("could not stop %s: %w", id, err)
 	}
 	if err := m.Exec.RemoveReplica(ctx, appID, id, i); err != nil {
-		return errors.New("cannot remove part")
+		return fmt.Errorf("could not remove %s: %w", id, err)
 	}
 	return nil
 }
@@ -45,7 +46,7 @@ func (m Parts) discard(ctx context.Context, appID, id string, i uint32) error {
 func (m Parts) ensure(ctx context.Context, appID string, p store.AppPart, state store.PartState, replace bool) error {
 	reps, err := m.Exec.ListParts(ctx, appID)
 	if err != nil {
-		return errors.New("cannot list parts")
+		return fmt.Errorf("could not list the parts: %w", err)
 	}
 	id := appdb.PartPrefix + p.Name
 	found, running := false, false
@@ -59,7 +60,7 @@ func (m Parts) ensure(ctx context.Context, appID string, p store.AppPart, state 
 		case replace && r.Index != state.Index:
 			if r.Running() {
 				if _, err := m.Exec.StopReplica(ctx, appID, id, r.Index, DefaultDrain.Grace); err != nil {
-					return errors.New("cannot stop previous part")
+					return fmt.Errorf("could not stop the previous %s: %w", id, err)
 				}
 			}
 		default:
@@ -73,11 +74,11 @@ func (m Parts) ensure(ctx context.Context, appID string, p store.AppPart, state 
 	}
 	if !found {
 		if err := m.Exec.CreateReplica(ctx, partOptions(appID, p, state)); err != nil {
-			return errors.New("cannot create part")
+			return fmt.Errorf("could not create %s: %w", id, err)
 		}
 	}
 	if err := m.Exec.StartReplica(ctx, appID, id, state.Index); err != nil {
-		return errors.New("cannot start part")
+		return fmt.Errorf("could not start %s: %w", id, err)
 	}
 	return nil
 }
@@ -90,7 +91,7 @@ func (m Parts) await(parent context.Context, app store.App, p store.AppPart, ind
 	for {
 		reps, err := m.Exec.ListParts(ctx, app.ID)
 		if err != nil {
-			return errors.New("cannot inspect part")
+			return fmt.Errorf("could not inspect part %s: %w", p.Name, err)
 		}
 		for _, r := range reps {
 			if r.ReleaseID != appdb.PartPrefix+p.Name || r.Index != index {
@@ -132,7 +133,7 @@ func (m Parts) CheckPart(ctx context.Context, app store.App, p store.AppPart) (b
 	}
 	reps, err := m.Exec.ListParts(ctx, app.ID)
 	if err != nil {
-		return false, false, errors.New("cannot inspect parts")
+		return false, false, fmt.Errorf("could not inspect part %s: %w", p.Name, err)
 	}
 	var active execclient.Replica
 	for _, r := range reps {
@@ -153,7 +154,7 @@ func (m Parts) StartPart(ctx context.Context, app store.App, p store.AppPart) er
 		return errors.New("missing part state")
 	}
 	if _, err := m.Exec.EnsureNetwork(ctx, app.ID); err != nil {
-		return errors.New("cannot prepare part network")
+		return err
 	}
 	return m.ensure(ctx, app.ID, p, state, false)
 }

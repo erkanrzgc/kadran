@@ -3,7 +3,11 @@ package execclient
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
+
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/appdb"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -39,6 +43,30 @@ func releaseIDs(reps []Replica) []string {
 	}
 	slices.Sort(ids)
 	return ids
+}
+
+// networkExecutor, ağ açma çağrısını verilen iletiyle düşürür.
+type networkExecutor struct {
+	fakeExecutor
+	reason string
+}
+
+func (f *networkExecutor) NetworkEnsure(context.Context, *kadranv1.NetworkEnsureRequest) (*kadranv1.NetworkEnsureResponse, error) {
+	return nil, status.Error(codes.Internal, f.reason)
+}
+
+// Docker'ın kendi iletisi ne yapılacağını söylemiyor (K-205).
+func TestFullAddressRangeSaysWhatToDo(t *testing.T) {
+	for reason, helps := range map[string]bool{
+		"docker: HTTP 400: all predefined address pools have been fully subnetted": true,
+		"docker: HTTP 500: something else":                                         false,
+	} {
+		c := newFakeClient(t, &networkExecutor{reason: reason})
+		_, err := c.EnsureNetwork(t.Context(), "blog")
+		if err == nil || !strings.Contains(err.Error(), reason) || strings.Contains(err.Error(), "kadran bootstrap") != helps {
+			t.Errorf("%s: %v", reason, err)
+		}
+	}
 }
 
 // Dağıtım, budama, onarım ve silme, kaldıracağı konteyneri ListReplicas'tan

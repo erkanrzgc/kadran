@@ -50,7 +50,7 @@ func (m Parts) Apply(ctx context.Context, app store.App, sha string, images map[
 		return nil
 	}
 	if _, err := m.Exec.EnsureNetwork(ctx, app.ID); err != nil {
-		return errors.New("cannot prepare part network")
+		return err
 	}
 	states := make(map[string]store.PartState, len(app.Parts))
 	var changes []change
@@ -77,12 +77,12 @@ func (m Parts) Apply(ctx context.Context, app store.App, sha string, images map[
 		return nil
 	}
 	if err := m.Store.SetPartStates(ctx, app.ID, states); err != nil {
-		return errors.Join(errors.New("cannot save part state"), m.undo(ctx, app, changes))
+		return errors.Join(fmt.Errorf("could not save the part state: %w", err), m.undo(ctx, app, changes))
 	}
 	for _, c := range changes {
 		if c.before.Hash != "" {
 			if err := m.Exec.RemoveReplica(ctx, app.ID, appdb.PartPrefix+c.part.Name, c.before.Index); err != nil {
-				return fmt.Errorf("cannot remove previous container of part %s", c.part.Name)
+				return fmt.Errorf("could not remove the previous container of part %s: %w", c.part.Name, err)
 			}
 		}
 	}

@@ -33,7 +33,7 @@ func (f *partHost) CreateReplica(_ context.Context, o execclient.CreateReplicaOp
 func (f *partHost) StartReplica(_ context.Context, _, _ string, i uint32) error {
 	f.starts = append(f.starts, i)
 	if f.fail && i == 1 {
-		return errors.New(partSecret)
+		return errors.New("no space left on device")
 	}
 	for j, r := range f.replicas {
 		if r.Index == i {
@@ -87,8 +87,8 @@ func TestPartDeploy(t *testing.T) {
 	}
 	f.fail = true
 	image = "image2"
-	if err := run(); err == nil || strings.Contains(err.Error(), partSecret) || !slices.Equal(f.starts, []uint32{0, 1, 0}) || len(f.stopCalls) == 0 {
-		t.Fatalf("recovery failed: %v", f.starts)
+	if err := run(); err == nil || !strings.Contains(err.Error(), "no space left on device") || !slices.Equal(f.starts, []uint32{0, 1, 0}) || len(f.stopCalls) == 0 {
+		t.Fatalf("recovery failed: %v %v", f.starts, err)
 	}
 	if strings.Contains(fmt.Sprint(auditActions(t, db)), partSecret) {
 		t.Fatal("secret in audit")

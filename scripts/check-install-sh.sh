@@ -17,7 +17,7 @@ dene() {
 
 FN="$(mktemp)"
 trap 'rm -f "$FN"' EXIT
-FONKS=(calisan_ayni_mi vekil_parmak_izi istemci_olarak ak_yaz_istemci yonetici_satiri_yaz ssh_dizini_hazirla kisitsiz_satir_sayisi docker_havuzu_sabitle ikili_kur offsite_cozucu_kotu git_resolved_uyarisi git_onkosul_resolved git_onkosul_eski_kimlik git_kullanicisi)
+FONKS=(calisan_ayni_mi vekil_parmak_izi istemci_olarak ak_yaz_istemci yonetici_satiri_yaz ssh_dizini_hazirla kisitsiz_satir_sayisi docker_havuzu_metni docker_havuzu_sabitle ikili_kur offsite_cozucu_kotu git_resolved_uyarisi git_onkosul_resolved git_onkosul_eski_kimlik git_kullanicisi)
 for f in "${FONKS[@]}"; do
     sed -n "/^$f() {/,/^}/p" internal/bootstrap/install.sh >> "$FN"
 done
@@ -290,14 +290,21 @@ dene "dosya yoksa dizin dahil yazılıyor, sonuç 'yazildi'" \
     "$(ys "[ \"\$(docker_havuzu_sabitle '$H/yeni/daemon.json')\" = yazildi ]")"
 printf '{
   "default-address-pools": [
-    {"base": "172.16.0.0/12", "size": 16}
+    {"base": "172.16.0.0/12", "size": 24}
   ]
 }
 ' > "$H/beklenen.json"
-dene "yazılan dosya: 172.16.0.0/12, ağ başına /16 (bayt bayt)" "cmp -s '$H/yeni/daemon.json' '$H/beklenen.json'"
+mkdir -p "$H/eski" "$H/eskibag"
+sed "s/24/16/" "$H/beklenen.json" > "$H/eski/daemon.json"
+sed "s/24/16/" "$H/beklenen.json" > "$H/eskibag/hedef.json"; ln -s "$H/eskibag/hedef.json" "$H/eskibag/daemon.json"
+dene "yazılan dosya: 172.16.0.0/12, ağ başına /24 (bayt bayt)" "cmp -s '$H/yeni/daemon.json' '$H/beklenen.json'"
 dene "geçici dosya geride kalmıyor" "[ ! -e '$H/yeni/daemon.json.kadran-yeni' ]"
 dene "ikinci koşu 'var' der ve dosyaya dokunmaz" \
     "$(ys "cp '$H/yeni/daemon.json' '$H/yeni/once'; [ \"\$(docker_havuzu_sabitle '$H/yeni/daemon.json')\" = var ]; cmp -s '$H/yeni/daemon.json' '$H/yeni/once'")"
+dene "Kadran'ın eski /16 dosyası genişletiliyor (K-205)" \
+    "$(ys "[ \"\$(docker_havuzu_sabitle '$H/eski/daemon.json')\" = yazildi ]; cmp -s '$H/eski/daemon.json' '$H/beklenen.json'")"
+dene "aynı içeriğe giden bağ genişletilmiyor" \
+    "$(ys "[ \"\$(docker_havuzu_sabitle '$H/eskibag/daemon.json')\" = var ]; [ -L '$H/eskibag/daemon.json' ]; grep -q 16} '$H/eskibag/hedef.json'")"
 dene "operatörün havuzu 'var' ve DEĞİŞMİYOR" \
     "$(ys "[ \"\$(docker_havuzu_sabitle '$H/var/daemon.json')\" = var ]; cmp -s '$H/var/daemon.json' '$H/var/once'")"
 dene "havuzsuz daemon.json 'elle' ve DEĞİŞMİYOR" \

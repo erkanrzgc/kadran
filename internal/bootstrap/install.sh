@@ -325,27 +325,35 @@ kisitsiz_satir_sayisi() {
         { grep -cvE "^command=\"$2/kadran-connect( -deploy=[a-z0-9,-]+)?\",restrict " || true; }
 }
 
+# docker_havuzu_metni <ağ boyutu> — Kadran'ın yazdığı daemon.json.
+docker_havuzu_metni() {
+    printf '{\n  "default-address-pools": [\n    {"base": "172.16.0.0/12", "size": %s}\n  ]\n}\n' "$1"
+}
+
 # docker_havuzu_sabitle <daemon.json> — dockerd'nin yerel adres havuzunu
 # uygulama ağlarının aralığına sabitler (K-070'in yükümlülüğü, K-150).
 #
 # Docker'ın varsayılan havuzu 172.17–172.31'i tüketince (~15 ağ)
 # 192.168.0.0/16'ya geçer. kadrand yalnız 172.16.0.0/12'ye yoklama yapabiliyor
 # ve vekil aracısı yalnız oradan upstream kabul ediyor: o ağdaki uygulama
-# dağıtılamaz. /16 boyutu aracının ağ geçidi kuralıyla (K-143) aynı varsayım.
+# dağıtılamaz. Her uygulamanın kendi ağı var: ağ başına /24 ile aralığa 4096 ağ
+# sığar, eski /16 ile yalnız 16 sığıyordu (K-205).
 #
-# Dosya YOKSA yazar ve `yazildi` basar. VARSA dokunmaz: JSON'u kabukta
+# Dosya YOKSA ya da Kadran'ın eskiden yazdığının AYNISIYSA yazar ve `yazildi`
+# basar. Başka dosyaya dokunmaz: JSON'u kabukta
 # birleştirmek operatörün ayarını bozabilirdi. Anahtar varsa `var`, yoksa
 # `elle` basar; çağıran uyarır. Bağ (symlink) da var olan dosya sayılır:
 # hedefine yazılmaz.
 docker_havuzu_sabitle() {
     local f="$1"
-    if [ -e "$f" ] || [ -L "$f" ]; then
+    if [ ! -L "$f" ] && [ -f "$f" ] && [ "$(cat "$f")" = "$(docker_havuzu_metni 16)" ]; then
+        : # v0.30 ve öncesinin yazdığı dosya; genişletilir
+    elif [ -e "$f" ] || [ -L "$f" ]; then
         if grep -q '"default-address-pools"' "$f" 2>/dev/null; then echo var; else echo elle; fi
         return 0
     fi
     install -d -m 0755 "$(dirname "$f")"
-    printf '%s\n' '{' '  "default-address-pools": [' \
-        '    {"base": "172.16.0.0/12", "size": 16}' '  ]' '}' > "$f.kadran-yeni"
+    docker_havuzu_metni 24 > "$f.kadran-yeni"
     chmod 0644 "$f.kadran-yeni"
     mv -f "$f.kadran-yeni" "$f"
     echo yazildi
@@ -506,7 +514,7 @@ case "$DOCKER_HAVUZU" in
             docker version >/dev/null 2>&1 \
                 || die "Docker did not come back after pinning its address pool — systemctl status docker"
             DOCKER_HAVUZU=gecerli
-            say "pinned to 172.16.0.0/12, /16 per network; dockerd restarted (no containers yet)"
+            say "pinned to 172.16.0.0/12, /24 per network; dockerd restarted (no containers yet)"
         else
             say "pinned to 172.16.0.0/12 in /etc/docker/daemon.json; applies after dockerd restarts"
         fi ;;
@@ -1362,10 +1370,11 @@ if [ "$DOCKER_HAVUZU" = yazildi ]; then
     printf '\n⚠ /etc/docker/daemon.json now pins the address pool for app networks, but dockerd\n'
     printf '  reads it only on restart. A restart stops running containers briefly; do it in a\n'
     printf '  maintenance window: sudo systemctl restart docker\n'
+    printf '  Until then there may be room for only about 15 apps: each one has its own network.\n'
 elif [ "$DOCKER_HAVUZU" = elle ]; then
     printf '\n⚠ /etc/docker/daemon.json does not set default-address-pools. After ~15 app networks\n'
     printf '  Docker moves to 192.168.0.0/16 and those deploys stop. Add this key, then restart\n'
-    printf '  dockerd: "default-address-pools": [{"base": "172.16.0.0/12", "size": 16}]\n'
+    printf '  dockerd: "default-address-pools": [{"base": "172.16.0.0/12", "size": 24}]\n'
 fi
 
 printf '\nInstall complete.\n'

@@ -14269,6 +14269,8 @@ MySQL, MongoDB, arama sunucusu gibi ek bir konteyner isteyen uygulamalar tek tan
 - **`-start-seconds`** (30–900) açılışı 90 saniyeyi aşan uygulamalar, **`-stop-first`** aynı diske iki sürüm birden yazamayanlar içindir:
   kısa kesinti olur, yenisi açılmazsa eskisi geri gelir.
 
+- **Açılamayan parçanın hatası Docker'ın nedenini taşır** (yer kalmadı, ağ açılamadı), uygulamanın kendi konteynerinde olduğu gibi. Ortam değerleri
+  kadrand'ye mühürlü gelir, hataya giremez.
 - **Parçanın günlüğü** `kadran logs -part <ad>` ile okunur; uygulama yayında olmasa da, çünkü çoğu zaman tam da parçası açılmadığı için yayında
   değildir. Parçaları bilmeyen eski sunucu alanı atlayıp uygulamanın günlüğünü yollardı; istemci önce sunucudaki parça adlarına bakar.
 
@@ -14357,3 +14359,18 @@ imajı" seçimi vardır. Tasarım: `docs/specs/2026-12-29-kendi-imajin-design.md
 makinesindeki gerçek Kadran'da nginx 1.27 kuruldu, 1.28'e geçildi, geri alınca 1.27.5 çalıştı, `-digest` ile yeniden 1.28 açıldı; root imaj, adlı
 kullanıcı + disk, olmayan imaj ve commit istekleri durdu; `-user 1000` ile kurulan imaj bütün yetkileri düşürülmüş çalıştı. Masaüstü akışı pencere
 testinde. **Ölçülmeyen:** arm64 sunucu, `--allow-repo` listeli sunucuda imaj, eski sunucuya karşı gerçek deneme (sahte sunucuyla sınandı).
+
+## K-205 — Uygulama ağları için 4096 yer (2026-12-29)
+
+Bootstrap'ın yazdığı Docker adres havuzu (K-150) `172.16.0.0/12` içinden ağ başına `/16` veriyordu: 16 ağ. Her uygulamanın kendi ağı olduğu için
+sunucu yaklaşık 15 uygulamada doluyordu. Mağazanın bütün uygulamalarını gerçek Kadran'a kuran turda ortaya çıktı: kurulum, derleme bittikten sonra
+Docker'ın `all predefined address pools have been fully subnetted` iletisiyle düşüyordu.
+
+- **Ağ başına `/24`, 4096 ağ.** K-150 `/24`'ü aracının ağ geçidi kuralı `/16` varsaydığı için seçmemişti; kural genişledi.
+- **Aracı artık sonu `.0`, `.1` ve `.255` olan her adresi reddeder** (`isDockerNetworkInfrastructure`). Eski kuralın üst kümesidir, `/16` ağları da
+  kapsar. Bedeli: `/16` bir ağda 250'den çok konteyner olsaydı bazıları rota alamazdı.
+- **Kadran'ın kendi yazdığı eski dosya bayt bayt aynıysa genişletilir**, başka `daemon.json`'a ve bağa dokunulmaz. dockerd bunu yeniden başlayınca
+  okur; konteyner olan sunucuda yeniden başlatma operatöre bırakılır ve söylenir (K-150 ile aynı).
+- **Yer kalmadığında dağıtım çareyi yazar** (`internal/execclient`).
+- **Bilinen sınır:** silinen uygulamanın boş ağı Docker'da kalır. Silmek yürütücüye yeni bir çağrı ister ve yürütücünün satır sınırı dolu; aynı adla
+  kurulan uygulama eski ağını kullanır.

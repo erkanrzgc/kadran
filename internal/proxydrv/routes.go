@@ -116,22 +116,20 @@ func FixedConfig(set RouteSet) (*Config, error) {
 	return BuildConfig(BuildOptions{Admin: Admin{Listen: "fd/3", Origins: []string{"localhost"}}, Routes: routes})
 }
 
-// isDockerNetworkInfrastructure, Docker köprü ağının ağ adresini (x.y.0.0),
-// ağ geçidini (x.y.0.1 = HOST'un kendisi) ve yayın adresini (x.y.255.255)
-// tanır. Docker'ın varsayılan havuzu /16 bloklara bölünüyor; bu üç adres hiçbir
-// zaman konteynere verilmez, yani upstream olmaları yalnızca ele geçmiş bir
-// kadrand'ın Caddy'yi host'a yönlendirmesine yarar (B2/I6).
+// isDockerNetworkInfrastructure, Docker köprü ağının ağ adresini, ağ geçidini
+// (HOST'un kendisi) ve yayın adresini tanır: son sayısı 0, 1 ya da 255 olan
+// adres. Upstream olmaları yalnızca ele geçmiş bir kadrand'ın Caddy'yi host'a
+// yönlendirmesine yarar (B2/I6).
 //
-// Bilinçli sınır: yalnızca /16 granülünü bilir. Daha küçük özel havuzların
-// (ör. /24) ağ geçidi x.y.z.1 burada yakalanmaz; o, "hangi alt ağlar geçerli"
-// ürün kararına bağlı (bkz. SECURITY.md).
+// Kural hem Kadran'ın yazdığı /24 havuzunu hem eski /16 ağlarını kapsar
+// (K-205). /16'da x.y.0.255 ve x.y.1.0 gibi adresler konteynere verilebilir,
+// ama Docker en küçük boş adresi seçer: ağda 250'den çok konteyner gerekir.
 func isDockerNetworkInfrastructure(addr netip.Addr) bool {
 	if !addr.Is4() {
 		return false
 	}
-	b := addr.As4()
-	low := uint16(b[2])<<8 | uint16(b[3])
-	return low == 0 || low == 1 || low == 0xFFFF
+	last := addr.As4()[3]
+	return last == 0 || last == 1 || last == 255
 }
 
 // ValidDomain, vekilin kabul ettiği alan adı kuralının TEK tanımıdır.

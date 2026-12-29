@@ -36,7 +36,7 @@ Uygulama ağları `172.16.0.0/12` içinde olmalı: kadrand sağlık yoklamasın�
 ```json
 {
   "default-address-pools": [
-    {"base": "172.16.0.0/12", "size": 16}
+    {"base": "172.16.0.0/12", "size": 24}
   ]
 }
 ```
@@ -47,4 +47,4 @@ dockerd bu ayarı yalnız yeniden başlarken okur. Sunucuda hiç konteyner yoksa
 sudo systemctl restart docker
 ```
 
-`daemon.json` zaten varsa bootstrap onu değiştirmez. İçinde `default-address-pools` yoksa yukarıdaki anahtarı kendin ekle ve dockerd'yi yeniden başlat. Ayar yalnız yeni ağlara uygulanır; var olan ağların alt ağı değişmez. Ağ başına `/24` veren bir havuz da çalışır, ama aracının ağ geçidi kuralı `/16` varsayıyor ([SECURITY.md](../../SECURITY.md)).
+`daemon.json` zaten varsa bootstrap onu değiştirmez. İçinde `default-address-pools` yoksa yukarıdaki anahtarı kendin ekle ve dockerd'yi yeniden başlat. Ayar yalnız yeni ağlara uygulanır; var olan ağların alt ağı değişmez. Her uygulamanın kendi ağı var: ağ başına `/24` ile 4096 ağ sığar. v0.30 ve öncesi `/16` yazıyordu ve yer yaklaşık 15 uygulamada bitiyordu; bootstrap kendi yazdığı eski dosyayı genişletir, başkasına dokunmaz (K-205). `/24`'ten küçük ağ verme: aracı yalnız sonu `.0`, `.1` ve `.255` olan adresleri ağ geçidi sayar ([SECURITY.md](../../SECURITY.md)).

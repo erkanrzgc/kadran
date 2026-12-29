@@ -189,3 +189,16 @@ func TestEveryRecipeCanBeFound(t *testing.T) {
 		}
 	}
 }
+
+// Girişi olmayan, herkesin kaydolabildiği ya da parolası bilinen uygulama
+// Kadran'ın parolası arkasında kurulur.
+func TestOpenAppsAreProtected(t *testing.T) {
+	for kind, want := range map[string]bool{
+		LoginNone: true, LoginSignup: true, LoginDefault: true,
+		LoginSecret: false, LoginLogs: false, LoginPublic: false,
+	} {
+		if got := (App{Login: Login{Kind: kind}}).Protected(); got != want {
+			t.Errorf("%s: %v", kind, got)
+		}
+	}
+}

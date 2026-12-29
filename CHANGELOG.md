@@ -45,6 +45,9 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ### Changed
 
+- **Room for thousands of apps instead of about 15 (K-205).** Every app has its own Docker network, and `kadran bootstrap` used to give Docker a range
+  with room for 16 of them. It now writes `/24` per network and widens the file it wrote before; a `daemon.json` of your own is left as is. On a
+  server that already runs apps the new range starts after `sudo systemctl restart docker`, which stops running containers briefly.
 - **Changing a store app's domain also changes the address in the app's own settings (K-199).** Before, only the traffic moved, and apps such as
   n8n kept building links with the old name. Deploy once after the change: `kadran deploy` on a store app now builds the version that is already
   running, so a settings change never upgrades the app by surprise.

@@ -56,7 +56,9 @@ func TestPartValidation(t *testing.T) {
 		t.Error("volume collision")
 	}
 	s = partSpec()
-	s.Parts.Items = append(s.Parts.Items, partSpec().Parts.Items[0])
+	twin := partSpec().Parts.Items[0]
+	twin.Volumes = nil // disk adı çakışması yerine adın kendisi sınansın
+	s.Parts.Items = append(s.Parts.Items, twin)
 	if validateAppSpec(s) == nil {
 		t.Error("duplicate")
 	}

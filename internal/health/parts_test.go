@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -40,6 +41,11 @@ func TestPartsBeforeApplication(t *testing.T) {
 	h.sup.StartupCycle(t.Context())
 	if p.starts != 1 || h.healer.heals != 0 {
 		t.Fatal("started app before part")
+	}
+	// Çöken parça her turda değil, giderek seyrek başlatılır.
+	h.clock.now = h.clock.now.Add(time.Millisecond)
+	if h.cycles(1); p.starts != 1 {
+		t.Fatal("started again without waiting")
 	}
 	for range 4 {
 		h.clock.now = h.clock.now.Add(DefaultOptions.BackoffMax)

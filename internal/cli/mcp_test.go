@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/erkanrzgc/kadran/internal/client"
@@ -211,5 +213,20 @@ func TestMCPPrivateConnectionDetails(t *testing.T) {
 		if err == nil || strings.ContainsAny(err.Error(), "/0123456789") || strings.Contains(err.Error(), "ssh") || !strings.Contains(stderr.String(), detail) {
 			t.Errorf("%v: %v %s", dial, err, stderr)
 		}
+	}
+}
+
+// Bağlantı hatası sunucunun adresini ve yerel dosya yollarını taşıyabilir.
+func TestHelperSeesOnlyTheServersOwnReasons(t *testing.T) {
+	for code, shown := range map[codes.Code]bool{
+		codes.NotFound: true, codes.InvalidArgument: true, codes.FailedPrecondition: true, codes.Unauthenticated: true,
+		codes.Unavailable: false, codes.Internal: false, codes.Unknown: false,
+	} {
+		if got := publicReason(status.Error(code, "dial 192.0.2.7")); (got == "dial 192.0.2.7") != shown {
+			t.Errorf("%s: %q", code, got)
+		}
+	}
+	if got := publicReason(errors.New("ssh: key C:/keys/id")); strings.Contains(got, "ssh") {
+		t.Error(got)
 	}
 }

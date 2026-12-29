@@ -2,6 +2,7 @@ package health
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
@@ -92,7 +93,8 @@ func (s *Supervisor) visitPart(ctx context.Context, app store.App, p store.AppPa
 	st.starts++
 	st.next = now.Add(s.backoff(st.starts))
 	outcome := audit.OutcomeSuccess
-	if s.opts.Parts.StartPart(ctx, app, p) != nil {
+	if err := s.opts.Parts.StartPart(ctx, app, p); err != nil {
+		slog.Warn("part could not be started", "app", app.ID, "part", p.Name, "error", err)
 		outcome = audit.OutcomeFailure
 	}
 	s.record(ctx, "part.start", store.Deployment{AppID: app.ID, ReleaseID: appdb.PartPrefix + p.Name}, outcome, "{}")

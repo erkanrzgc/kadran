@@ -14472,8 +14472,8 @@ Ayrıcalıklı kod 2997 satır kaldı.
 - **Hata hiçbir şeyi silmez.** Boş, 100'den uzun ya da okunamayan liste atlanır; depo kimliği değişmişse önizleme dağıtılmaz.
 - **Asıl uygulamanın ortamı, diskleri, veritabanları, derleme argümanları ve dağıtım komutları önizlemeye geçmez.** `-preview-env` değeri geldiği anda üç
   yer için ayrı ayrı mühürlenir; `app show` eksik adları yazar.
-- **Parola geçer.** Korunan uygulamanın denenmemiş sürümü herkese açılmaz. Parola, port, sağlık yolu ya da sınır değişince önizleme silinip
-  yeni ayarla kurulur.
+- **Parola asıl uygulamadan okunur, kopyası tutulmaz.** Korunan uygulamanın denenmemiş sürümü herkese açılmaz; değişen parola süren derlemeyi
+  ve GitHub'ı beklemez. Port, sağlık yolu ya da sınır değişince önizleme silinip yeni ayarla kurulur.
 - **Asıl uygulama beklemez.** Döngü yalnız önizlemenin kilidini tutar. Asıl uygulamanın ayarı değişirken derlenen önizleme en çok 5 sn
   beklenir; kalanı döngü bitirir ve komut bunu söyler.
 - **Bozuk dal alarm üretmez**; sürümünde ve asıl uygulamanın `app show` çıktısında görünür.

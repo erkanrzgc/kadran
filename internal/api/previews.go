@@ -141,12 +141,13 @@ func (s *Server) deletePreviews(ctx context.Context, a store.App) error {
 }
 
 func (s *Server) cleanPreviews(ctx context.Context, a store.App) error {
+	var result error
 	for i := range a.Previews.Env {
 		if err := s.cleanSlot(ctx, a, i); err != nil {
-			return fmt.Errorf("could not clean preview %s: %w", store.PreviewID(a.ID, i), err)
+			result = errors.Join(result, fmt.Errorf("could not clean preview %s: %w", store.PreviewID(a.ID, i), err))
 		}
 	}
-	return nil
+	return result
 }
 
 func (s *Server) cleanSlot(ctx context.Context, a store.App, i int) error {

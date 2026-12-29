@@ -230,7 +230,7 @@ func (s *Store) ActiveDeployments(ctx context.Context) ([]Deployment, error) {
 // bağlardı. Filtreyi unutmayı mümkün kılmamak, hatırlamaktan güvenli.
 const deploymentSelect = `
 	SELECT d.app_id, d.release_id, d.activated_at, a.domain, a.container_port, a.replicas,
-	       a.www, a.redirects_json, a.gate, a.start_seconds, a.stop_first, a.created_at, a.sleep_after_minutes,a.asleep_since
+	       a.www, a.redirects_json, COALESCE((SELECT p.gate FROM apps p WHERE p.id = a.preview_of), a.gate), a.start_seconds, a.stop_first, a.created_at, a.sleep_after_minutes,a.asleep_since
 	FROM deployments d
 	JOIN apps a ON a.id = d.app_id
 	WHERE d.deactivated_at IS NULL`

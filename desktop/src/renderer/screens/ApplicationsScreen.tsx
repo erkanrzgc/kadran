@@ -11,7 +11,7 @@ import type { FleetCard } from "../lib/fleet.ts";
 import type { Inventory } from "../hooks/useApplications.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { tone, visibleRows, type Row } from "../lib/applications.ts";
+import { previewsOf, tone, visibleRows, type Row } from "../lib/applications.ts";
 import { relativeTime } from "../lib/format.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { ApplicationDetail } from "./ApplicationDetail.tsx";
@@ -76,6 +76,7 @@ function List({ rows, selected, site, select, cards }: {
         <AppIcon row={row} />
         <span className="sites-row-label"><strong title={row.name}>{row.name}</strong>
           <span className="meta"><PlaceLabel row={row} /></span>
+          {row.app?.previewOf && <span className="badge is-muted" title={row.app.branch}><LineIcon name="branch" size={13} />{row.app.branch}</span>}
           <AutoDeployMark mark={mark(row)} />
           {row.asleep && <span className="badge is-muted">{t("sites.asleep")}</span>}
           {row.seen && <span className="meta">{t("sites.seen", { age: relativeTime(row.seen, site.now, lang) })}</span>}
@@ -151,7 +152,7 @@ export function ApplicationsScreen(props: Props) {
           <LineIcon name="server" />{t("nav.servers")}</button>}
       </section>}
       {row && (!narrow || single) && <ApplicationDetail key={JSON.stringify([row.key, row.seen, row.locked])}
-        revision={`${data.version}:${server?.revisions?.get(row.key) ?? 0}`} {...props} {...data.site} row={row} result={data.site.checks.get(row.key)} busy={data.ops.busy.has(row.key)}
+        revision={`${data.version}:${server?.revisions?.get(row.key) ?? 0}`} {...props} {...data.site} row={row} previews={previewsOf(row, data.rows)} onPreview={r => select(r, true)} result={data.site.checks.get(row.key)} busy={data.ops.busy.has(row.key)}
         links={server?.links.filter(d => d.id === row.name) ?? []} />}
     </div>
   </div>;

@@ -57,8 +57,8 @@ PY
 echo "== Dal önizlemeleri (K-202) =="
 mutate internal/preview/loop.go 'if p.GetTruncated() || len(p.GetBranches()) == 0 ||' 'if' 'boş ya da eksik dal listesi önizlemeleri siliyor'
 mutate internal/preview/loop.go 'id <= 0 || id != a.Previews.RepoID' 'id <= 0' 'yerine geçen başka depo dağıtılıyor'
-mutate internal/preview/loop.go 'StopFirst: a.StopFirst, Gate: a.Gate,' 'StopFirst: a.StopFirst,' 'korunan uygulamanın önizlemesi herkese açık'
-mutate internal/preview/loop.go 's.ID != "" && !Keeps(a, s, i)' 'false && !Keeps(a, s, i)' 'önizleme eski ayarda kalıyor'
+mutate internal/store/deployments.go 'COALESCE((SELECT p.gate FROM apps p WHERE p.id = a.preview_of), a.gate)' 'a.gate' 'korunan uygulamanın önizlemesi herkese açık'
+mutate internal/preview/loop.go '|| Keeps(a, slot, i) {' '|| Keeps(a, slot, i) || true {' 'önizleme eski ayarda kalıyor'
 mutate internal/preview/loop.go 'releases[0].CommitSHA == t.SHA' 'false' 'aynı commit her dakika yeniden dağıtılıyor'
 mutate internal/preview/plan.go 'b.Name == parent.GitBranch || ' '' 'uygulamanın kendi dalı önizleme oluyor'
 mutate internal/preview/plan.go 'for n := 0; used[domain]; n++ {' 'for n := 0; false; n++ {' 'aynı ada inen iki dal aynı adresi alıyor'

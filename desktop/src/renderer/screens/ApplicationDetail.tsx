@@ -4,6 +4,7 @@ import { bridge } from "../bridge.ts";
 import { AppIcon, PlaceLabel } from "../components/AppIcon.tsx";
 import { AppFolders, DeployCommands } from "../components/AppJobs.tsx";
 import { AppSleep } from "../components/AppSleep.tsx";
+import { AppPreviews } from "../components/AppPreviews.tsx";
 import { AppTraffic } from "../components/AppTraffic.tsx";
 import { AutoDeployPanel } from "../components/AutoDeploy.tsx";
 import { BrandTile, SourceTile } from "../components/BrandTile.tsx";
@@ -18,6 +19,7 @@ import { useResources } from "../hooks/useResources.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { fromImage, fromStore, operationBasis, siteNote, type Link, type Release, type Row, type SiteResult } from "../lib/applications.ts";
 import { formatTime, humanBytes, percentNumber, relativeTime } from "../lib/format.ts";
+import { canPreview } from "../lib/previews.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
 import { AppLogs } from "./AppsScreen.tsx";
 
@@ -35,6 +37,9 @@ interface Props {
   onSettings: (target: string, app: string) => void;
   onTraffic: (target: string, app: string) => void;
   onPlatform: (platform: Platform) => void;
+  /** Bu uygulamanın dal önizlemeleri. */
+  previews: readonly Row[];
+  onPreview: (row: Row) => void;
 }
 
 function SiteStatus({ row, result, ready }: Pick<Props, "row" | "result" | "ready">) {
@@ -103,8 +108,8 @@ function Actions({ row, busy, onLogin, onSettings, onPlatform }: Props) {
         <button className="btn btn-ghost" data-testid="sites-logs" aria-expanded={logs} disabled={!row.locked && blocked}
           onClick={() => act(() => setLogs(!logs))}>
           <LineIcon name={row.locked ? "lock" : "list"} />{t("apps.tab_logs")}</button>
-        <button className="btn btn-ghost" data-testid="sites-settings" onClick={() => act(() => onSettings(row.profile!.target, row.name))}>
-          <LineIcon name={row.locked ? "lock" : "settings"} />{t("nav.settings")}</button>
+        {!row.app?.previewOf && <button className="btn btn-ghost" data-testid="sites-settings" onClick={() => act(() => onSettings(row.profile!.target, row.name))}>
+          <LineIcon name={row.locked ? "lock" : "settings"} />{t("nav.settings")}</button>}
       </>}
     </div>
     {failedAddress === row.domain && <p role="alert" className="is-bad" data-testid="sites-open-failed">{t("vc.openError")}</p>}
@@ -172,6 +177,8 @@ export function ApplicationDetail(props: Props) {
   const fresh = !row.locked && !row.seen && row.state !== "failed";
   const load = useCallback(async () => fresh ? readDetail(row) : null, [fresh, row.key, props.revision]);
   const { data, loading, error } = useManagementQuery(load);
+  // Önizlemenin ayarı asıl uygulamadadır; sunucu onu tek başına değiştirmez.
+  const preview = !!row.app?.previewOf;
   return <article className="kart sites-detail" data-testid="sites-detail" data-place={row.place} data-name={row.name} data-key={row.key}>
     <header className="sites-identity">
       <AppIcon row={row} />
@@ -179,15 +186,18 @@ export function ApplicationDetail(props: Props) {
       <SiteStatus {...props} />
     </header>
     <div className="mono sites-address">{row.domain || t(row.state === "failed" ? "sites.failed" : "sites.noDomain")}</div>
+    {preview && <p className="meta" data-testid="preview-of">{t("previews.of", { name: row.app!.previewOf!, branch: row.app!.branch })}</p>}
     <Actions {...props} />
     <Versions row={row} now={now} />
     {fresh && data?.app && <StoreUpdate spec={data.app.spec} live={data.live} prepare={line => props.prepare(row.label, line)} />}
-    {fresh && row.profile && data?.app && !data.app.spec.image && <AutoDeployPanel app={data.app} pending={props.busy}
+    {fresh && row.profile && data?.app && !data.app.spec.image && !preview && <AutoDeployPanel app={data.app} pending={props.busy}
+      prepare={line => props.prepare(row.label, line)} />}
+    {fresh && data?.app && canPreview(data.app.spec) && <AppPreviews key={"previews" + row.key} spec={data.app.spec} rows={props.previews} onOpen={props.onPreview}
       prepare={line => props.prepare(row.label, line)} />}
     {/* Mağaza uygulamasının tarifi sabittir, sunucu komutu reddeder. */}
-    {fresh && row.profile && data?.app && !fromStore(data.app.spec.git_repo, data.app.spec.git_branch)
+    {fresh && row.profile && data?.app && !preview && !fromStore(data.app.spec.git_repo, data.app.spec.git_branch)
       && <DeployCommands key={"jobs" + row.key} spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
-    {fresh && row.domain && data?.app && <AppSleep app={data.app} prepare={line => props.prepare(row.label, line)} />}
+    {fresh && row.domain && data?.app && !preview && <AppSleep app={data.app} prepare={line => props.prepare(row.label, line)} />}
     {fresh && row.live && data?.app && <AppFolders spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
     {row.app && <>
       <div className="sites-source"><SourceTile image={fromImage(row.app)} size="sm" />

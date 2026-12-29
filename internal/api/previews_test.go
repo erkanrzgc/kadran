@@ -289,30 +289,72 @@ func TestPreviewNoSettingsNoEnvironment(t *testing.T) {
 	}
 }
 
-// Parolayla korunan uygulamanın denenmemiş sürümü herkese açılmaz.
-func TestPreviewKeepsProtectionAndSettings(t *testing.T) {
-	s, _ := previewServer(t, okBuild(), "a")
+// Parolayla korunan uygulamanın denenmemiş sürümü herkese açılmaz: parola asıl
+// uygulamadan okunur, süren dağıtım ve ulaşılamayan GitHub onu geciktirmez.
+func TestPreviewFollowsParentPassword(t *testing.T) {
+	s, g := previewServer(t, okBuild(), "a")
 	ctx := t.Context()
 	l := s.PreviewLoop(s.AutoDeployLoop())
 	l.Pass(ctx)
-	gate, health, domain := strings.Repeat("a", 64), "/ready", "blog.example.com"
-	if _, err := s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", Domain: &domain, Gate: &gate}); err != nil {
+	unlock, err := s.acquireApp(ctx, store.PreviewID("blog", 0))
+	if err != nil {
 		t.Fatal(err)
 	}
-	children(t, s, 0)
-	l.Pass(ctx)
-	if got := children(t, s, 1)["a"]; got.Gate != gate || got.SleepAfterMinutes != 30 {
-		t.Fatalf("parola %q, uyku %d dk", got.Gate, got.SleepAfterMinutes)
+	defer unlock()
+	g.err = errors.New("GitHub is down")
+	domain := "blog.example.com"
+	for _, gate := range []string{strings.Repeat("a", 64), ""} {
+		if _, err := s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", Domain: &domain, Gate: &gate}); err != nil {
+			t.Fatal(err)
+		}
+		d, err := s.store.ActiveDeployment(ctx, store.PreviewID("blog", 0))
+		if err != nil || d.Gate != gate || children(t, s, 1)["a"].Gate != gate {
+			t.Fatalf("önizleme rotasının parolası %q, hata %v", d.Gate, err)
+		}
 	}
+}
+
+// Asıl uygulamanın değişen ayarı GitHub'a ulaşılamazken de önizlemede kalmaz.
+func TestPreviewDropsOldSettingsWithoutGitHub(t *testing.T) {
+	s, g := previewServer(t, okBuild(), "a")
+	ctx := t.Context()
+	l := s.PreviewLoop(s.AutoDeployLoop())
+	l.Pass(ctx)
+	if children(t, s, 1)["a"].SleepAfterMinutes != 30 {
+		t.Fatal("önizleme uyumuyor")
+	}
+	health := "/ready"
 	if _, err := s.store.UpdateApp(ctx, "blog", store.AppUpdate{HealthPath: &health}); err != nil {
 		t.Fatal(err)
 	}
+	g.err = errors.New("GitHub is down")
+	l.Pass(ctx)
+	children(t, s, 0)
+	g.err = nil
+	l = s.PreviewLoop(s.AutoDeployLoop())
 	l.Pass(ctx)
 	if a := children(t, s, 1)["a"]; a.HealthPath != health || a.ReleaseSeq != 1 {
 		t.Fatalf("eski ayar kaldı: %q, sürüm %d", a.HealthPath, a.ReleaseSeq)
 	}
 	// İlgisiz ayar önizlemeyi silmez.
 	if _, err := s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", Env: map[string]string{"X": "y"}}); err != nil {
+		t.Fatal(err)
+	}
+	children(t, s, 1)
+}
+
+// Dolu yer öbürlerinin temizliğini durdurmaz.
+func TestPreviewBusySlotDoesNotKeepOthers(t *testing.T) {
+	s, _ := previewServer(t, okBuild(), "a", "b", "c")
+	ctx := t.Context()
+	s.PreviewLoop(s.AutoDeployLoop()).Pass(ctx)
+	unlock, err := s.acquireApp(ctx, store.PreviewID("blog", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	_, err = s.UpdateApp(ctx, &pb.UpdateAppRequest{AppId: "blog", Previews: &pb.AppPreviews{}})
+	if err == nil || !strings.Contains(err.Error(), "blog-pre1") {
 		t.Fatal(err)
 	}
 	children(t, s, 1)
@@ -337,4 +379,17 @@ func TestPreviewBusySlotIsReported(t *testing.T) {
 	}
 	l.Pass(ctx)
 	children(t, s, 0)
+}
+
+// Derlenmeyen dal yoklamayı geciktirmez: düzelten commit hemen denenir.
+func TestPreviewBrokenBranchIsRetriedOnNextCommit(t *testing.T) {
+	s, g := previewServer(t, failBuild(), "a")
+	ctx := t.Context()
+	l := s.PreviewLoop(s.AutoDeployLoop())
+	l.Pass(ctx)
+	g.page.Branches[0].CommitSha = strings.Repeat("f", 40)
+	l.Pass(ctx)
+	if n := children(t, s, 1)["a"].ReleaseSeq; n != 2 {
+		t.Fatalf("%d sürüm denendi, 2 beklendi", n)
+	}
 }

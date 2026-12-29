@@ -118,6 +118,11 @@ func (l *Loop) check(ctx context.Context, a store.App, pages map[int64]page) err
 		}
 		return nil
 	}
+	// GitHub'dan önce: eski ayarla çalışan önizleme, dallar okunamasa da kalkar.
+	slots, err := l.keep(ctx, a)
+	if err != nil {
+		return err
+	}
 	if l.Git == nil || a.GitHost != "github.com" {
 		return nil
 	}
@@ -132,22 +137,6 @@ func (l *Loop) check(ctx context.Context, a store.App, pages map[int64]page) err
 	}
 	if p.err != nil || len(p.branches) == 0 {
 		return p.err
-	}
-	var slots [3]store.App
-	for i := range slots {
-		slot, err := l.slot(ctx, a.ID, i)
-		if err != nil {
-			return err
-		}
-		slots[i] = slot
-	}
-	for i, s := range slots {
-		if s.ID != "" && !Keeps(a, s, i) {
-			if err := l.apply(ctx, a, i, Target{}); err != nil {
-				return err
-			}
-			slots[i] = store.App{}
-		}
 	}
 	plan := Plan(a, p.branches, slots)
 	// Bir adres başka yere geçmeden önce eski rotasını kaldır.
@@ -165,6 +154,23 @@ func (l *Loop) check(ctx context.Context, a store.App, pages map[int64]page) err
 		}
 	}
 	return result
+}
+
+// keep, bugünkü ayara uymayan önizlemeleri siler ve kalan yerleri döner.
+func (l *Loop) keep(ctx context.Context, a store.App) (slots [3]store.App, result error) {
+	for i := range slots {
+		slot, err := l.slot(ctx, a.ID, i)
+		if err != nil {
+			result = errors.Join(result, err)
+			continue
+		}
+		if slot.ID == "" || Keeps(a, slot, i) {
+			slots[i] = slot
+			continue
+		}
+		result = errors.Join(result, l.apply(ctx, a, i, Target{}))
+	}
+	return slots, result
 }
 
 func (l *Loop) read(ctx context.Context, a store.App) ([]*pb.GitBranch, error) {
@@ -247,8 +253,8 @@ func (l *Loop) apply(ctx context.Context, a store.App, i int, t Target) error {
 	return l.Deploy(run, id, t.SHA)
 }
 
-// child, önizlemenin asıl uygulamadan aldıkları. Parola da geçer: korunan
-// uygulamanın denenmemiş sürümü herkese açılmaz. Ortam, derleme argümanları,
+// child, önizlemenin asıl uygulamadan aldıkları. Parola burada
+// yok: store onu asıl uygulamanın satırından okur. Ortam, derleme argümanları,
 // diskler, servisler ve dağıtım komutları geçmez.
 func child(a store.App, i int, t Target) store.App {
 	return store.App{
@@ -256,7 +262,7 @@ func child(a store.App, i int, t Target) store.App {
 		GitHost: a.GitHost, GitOwner: a.GitOwner, GitRepo: a.GitRepo, GitBranch: t.Name,
 		DockerfilePath: a.DockerfilePath, ContainerPort: a.ContainerPort, HealthPath: a.HealthPath,
 		Replicas: 1, MemoryBytes: a.MemoryBytes, CPUMillis: a.CPUMillis, BlkioWeight: a.BlkioWeight,
-		StartSeconds: a.StartSeconds, StopFirst: a.StopFirst, Gate: a.Gate, Domain: t.Domain,
+		StartSeconds: a.StartSeconds, StopFirst: a.StopFirst, Domain: t.Domain,
 		SleepAfterMinutes: sleepMinutes,
 	}
 }

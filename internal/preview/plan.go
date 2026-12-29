@@ -64,14 +64,14 @@ func Keeps(parent, slot store.App, i int) bool {
 }
 
 type settings struct {
-	host, owner, repo, dockerfile, health, gate string
-	port, cpu, blkio, start                     uint32
-	memory                                      uint64
-	stopFirst                                   bool
+	host, owner, repo, dockerfile, health string
+	port, cpu, blkio, start               uint32
+	memory                                uint64
+	stopFirst                             bool
 }
 
 func inherited(a store.App) settings {
-	return settings{a.GitHost, a.GitOwner, a.GitRepo, a.DockerfilePath, a.HealthPath, a.Gate, a.ContainerPort, a.CPUMillis, a.BlkioWeight, a.StartSeconds, a.MemoryBytes, a.StopFirst}
+	return settings{a.GitHost, a.GitOwner, a.GitRepo, a.DockerfilePath, a.HealthPath, a.ContainerPort, a.CPUMillis, a.BlkioWeight, a.StartSeconds, a.MemoryBytes, a.StopFirst}
 }
 
 type Target struct{ Name, SHA, Domain string }

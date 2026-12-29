@@ -301,13 +301,16 @@ func (s *Store) ListApps(ctx context.Context) ([]App, error) {
 // ayrışmasına açık olurdu: `git_owner` ve `git_repo` aynı tipte olduğu
 // için yer değiştirdiklerinde derleme geçer, testler de büyük ihtimalle
 // geçer, ve hata ancak yanlış depo derlendiğinde görülür.
+//
+// Önizlemenin parolası asıl uygulamanınkidir (K-202): kopyası tutulmaz, böylece
+// değişen parola önizlemede eski hâliyle kalamaz. deploymentSelect de öyle.
 const appSelect = `
 	SELECT id, git_host, git_owner, git_repo, git_branch,
 	       dockerfile_path, build_args_json, env_json, volumes_json,
 	       container_port, replicas, health_path, domain,
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
-	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json,
+	       www, redirects_json, COALESCE((SELECT p.gate FROM apps p WHERE p.id = apps.preview_of), gate), start_seconds, stop_first, parts_json, part_states_json,
 	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since, preview_of, preview_branch, previews_json
 	FROM apps`
 

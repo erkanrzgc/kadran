@@ -23,11 +23,14 @@ type overviewRow struct {
 	ReleaseCount uint32 `json:"releaseCount"`
 	// Uyutma süresi (dakika) ve şimdi uyuyor mu (K-204). Site denetimi uyuyabilen
 	// uygulamaya istek atmaz: her istek onu uyanık tutar.
-	SleepAfter uint32           `json:"sleepAfter,omitempty"`
-	Asleep     bool             `json:"asleep,omitempty"`
-	State      string           `json:"state"`
-	Live       *overviewRelease `json:"live,omitempty"`
-	Last       *overviewRelease `json:"last,omitempty"`
+	SleepAfter uint32 `json:"sleepAfter,omitempty"`
+	Asleep     bool   `json:"asleep,omitempty"`
+	// Dal önizlemesiyse asıl uygulama ve dalı (K-202).
+	PreviewOf     string           `json:"previewOf,omitempty"`
+	PreviewBranch string           `json:"previewBranch,omitempty"`
+	State         string           `json:"state"`
+	Live          *overviewRelease `json:"live,omitempty"`
+	Last          *overviewRelease `json:"last,omitempty"`
 }
 
 type overviewRelease struct {
@@ -87,7 +90,8 @@ func shortSource(v *pb.Release) string {
 func projectOverview(id string, r *pb.GetAppResponse) overviewRow {
 	s := r.App.Spec
 	a := overviewRow{Name: id, Domain: s.Domain, Branch: s.GitBranch, Repository: s.GitRepo, Replicas: s.Replicas, ReleaseCount: r.App.ReleaseCount, State: "failed",
-		SleepAfter: s.GetSleepAfterMinutes(), Asleep: r.App.GetAsleepSinceUnix() > 0}
+		SleepAfter: s.GetSleepAfterMinutes(), Asleep: r.App.GetAsleepSinceUnix() > 0,
+		PreviewOf: s.GetPreviewOf(), PreviewBranch: s.GetPreviewBranch()}
 	if s.GetImage() != "" {
 		a.Repository = s.GetImage()
 	}

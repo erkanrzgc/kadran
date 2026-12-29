@@ -1,6 +1,11 @@
 package store
 
-import "testing"
+import (
+	"strings"
+	"testing"
+
+	"github.com/erkanrzgc/kadran/internal/vault/vaulttest"
+)
 
 func TestPreviewCannotBypassSealing(t *testing.T) {
 	s := newAppStore(t)
@@ -10,5 +15,56 @@ func TestPreviewCannotBypassSealing(t *testing.T) {
 	a.Env = map[string]string{"BAD": "plain"}
 	if _, err := s.CreateApp(t.Context(), a); err == nil {
 		t.Fatal("accepted preview with arbitrary environment")
+	}
+}
+
+// Önizlemenin parolası asıl uygulamanın satırından okunur; kopya tutulsaydı
+// değişen parola önizlemede eski hâliyle kalabilirdi.
+func TestPreviewGateFollowsParent(t *testing.T) {
+	s, ctx := newAppStore(t), t.Context()
+	parent := sampleApp("blog")
+	parent.Previews = Previews{}
+	if _, err := s.CreateApp(ctx, parent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpdateApp(ctx, "blog", AppUpdate{Previews: &Previews{Branches: "*", Domain: "p.example.com", RepoID: 1}}); err != nil {
+		t.Fatal(err)
+	}
+	child := sampleApp(PreviewID("blog", 0))
+	child.PreviewOf, child.PreviewBranch, child.GitBranch = "blog", "feat/a", "feat/a"
+	child.Env = map[string]string{"LIVE": "plain"}
+	if _, err := s.CreatePreview(ctx, child, 0); err == nil {
+		t.Fatal("önizleme dışarıdan ortam aldı")
+	}
+	child.Env, child.Domain = nil, "blog-feat-a.p.example.com"
+	if _, err := s.CreatePreview(ctx, child, 0); err != nil {
+		t.Fatal(err)
+	}
+	rel := buildRelease(t, s, child.ID, strings.Repeat("a", 40))
+	if err := s.SetActiveRelease(ctx, child.ID, rel.ID); err != nil {
+		t.Fatal(err)
+	}
+	for _, gate := range []string{strings.Repeat("a", 64), strings.Repeat("b", 64), ""} {
+		if _, err := s.UpdateApp(ctx, "blog", AppUpdate{Gate: &gate}); err != nil {
+			t.Fatal(err)
+		}
+		d, err := s.ActiveDeployment(ctx, child.ID)
+		app, appErr := s.GetApp(ctx, child.ID)
+		if err != nil || appErr != nil || d.Gate != gate || app.Gate != gate {
+			t.Fatalf("rota %q, uygulama %q, beklenen %q (%v, %v)", d.Gate, app.Gate, gate, err, appErr)
+		}
+	}
+}
+
+// Mühür uygulama kimliğine bağlı: her yerin değeri kendi kimliğiyle açılır.
+func TestPreviewEnvIsSealedForItsSlot(t *testing.T) {
+	p, err := newAppStore(t).SealPreviews("blog", Previews{Branches: "*"}, map[string]string{"KEY": "test-only"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, env := range p.Env {
+		if id, _, v := vaulttest.Open(t, storeTestIdentity, env["KEY"]); id != PreviewID("blog", i) || v != "test-only" {
+			t.Fatalf("yer %d: %q kimliğiyle mühürlü", i, id)
+		}
 	}
 }

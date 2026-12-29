@@ -141,6 +141,52 @@ async function jobsAndFolders(win: Page) {
   await prepared(win, "app files hello /app/data", "fake");
 }
 
+/** Dal önizlemeleri (K-202): ayar kutusu, listede dalı ve önizlemenin kendi sayfası. */
+async function branchPreviews(win: Page) {
+  const panel = q(id("app-previews"));
+  await choose(win, test);
+  await click(win, id("previews-edit"));
+  await waitFor(win, `${q(id("previews-pattern"))}?.value === "*"`, "every branch by default");
+  await fill(win, id("previews-pattern"), "off");
+  await waitFor(win, `${q(id("previews-prepare"))}.disabled`, "a pattern that would turn previews off");
+  await fill(win, id("previews-pattern"), "feature/*");
+  await fill(win, id("previews-domain"), "https://preview.example.com/");
+  await screenshot(win, "previews-dialog");
+  await click(win, id("previews-prepare"));
+  await prepared(win, "app update -previews 'feature/*' -preview-domain preview.example.com hello", "fake");
+  await evaluate(win, `void (() => { const go = window.go.bridge.Bridge; const real = window.realPreviews = { AppGet: go.AppGet, AppsOverview: go.AppsOverview };
+    go.AppGet = async (target, name) => {
+      const value = await real.AppGet(target, "hello");
+      if (target !== "fake@test") return value;
+      if (name === "hello") value.app.spec.previews = { branches: "feature/*", domain: "preview.example.com", env_keys: ["MODE"] };
+      if (name === "hello-pre1") { Object.assign(value.app.spec, { app_id: name, git_branch: "feature/new-menu", preview_of: "hello", preview_branch: "feature/new-menu" }); value.releases.forEach(r => { r.app_id = name; }); }
+      return value;
+    };
+    go.AppsOverview = async (target) => {
+      const value = await real.AppsOverview(target);
+      if (target === "fake@test") value.apps.push({ ...value.apps[0], name: "hello-pre1", domain: "hello-feature-new-menu.preview.example.com", branch: "feature/new-menu", previewOf: "hello", previewBranch: "feature/new-menu", sleepAfter: 30 });
+      return value;
+    }; })()`);
+  try {
+    await click(win, id("sites-refresh"));
+    await waitFor(win, `${panel}?.querySelector('${id("preview-row")}')?.textContent.includes("feature/new-menu") && ${panel}.textContent.includes("Not given to previews: OLD")`, "the open preview and the missing variable");
+    await evaluate(win, `void ${panel}.scrollIntoView({ block: "center" })`);
+    await noHorizontalOverflow(win, "previews");
+    await screenshot(win, "previews");
+    await click(win, id("previews-off"));
+    await prepared(win, "app update -previews off hello", "fake");
+    await click(win, id("preview-open"));
+    await waitFor(win, `${detail}?.dataset.name === "hello-pre1" && ${q(id("preview-of"))}?.textContent.includes("feature/new-menu") && ${q(id("sites-history"))}?.textContent.includes("bbbbbbb")`, "the preview's own page");
+    expect(await evaluate<boolean>(win, `!${q(id("auto-deploy"))} && !${q(id("app-previews"))} && !${q(id("sites-settings"))}`), "a preview offers settings the server refuses");
+    await evaluate(win, `void ${detail}.scrollIntoView()`);
+    await screenshot(win, "preview-app");
+  } finally {
+    await evaluate(win, "void (Object.assign(window.go.bridge.Bridge, window.realPreviews), delete window.realPreviews)");
+  }
+  await click(win, id("sites-refresh"));
+  await choose(win, test);
+}
+
 /** Uyuyan uygulama (K-204): "Uyuyor" yazar ve denetim ona istek atmaz; istek onu uyandırırdı. */
 async function sleeping(win: Page) {
   const note = q(id("sites-note"));
@@ -202,6 +248,7 @@ async function serverActions(win: Page, theme: string) {
   await jobsAndFolders(win);
   await storeUpdate(win);
   await sleeping(win);
+  await branchPreviews(win);
   await click(win, id("sites-open"));
   await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await click(win, id("sites-logs"));

@@ -152,11 +152,11 @@ interface Input {
   now: number;
 }
 
-/** Bakılması gerekenler: kırmızılar önce, sonra siteler, sonra sunucular. */
+/** Bakılması gerekenler; dal önizlemesi bir denemedir, bozuk dal burada yer almaz (K-202): kırmızılar önce, sonra siteler, sonra sunucular. */
 export function attention({ rows, checks, cards, offline, now }: Input): Attention[] {
   const sites: Attention[] = offline
     ? [{ key: "offline", tone: "warn", text: "attention.offline", params: {}, go: null }]
-    : rows.flatMap((row) => {
+    : rows.filter((row) => !row.app?.previewOf).flatMap((row) => {
         const trouble = siteTrouble(row, checks.get(row.key), now);
         return trouble ? [{ ...trouble, key: `site:${row.key}`, go: { to: "app" as const, key: row.key } }] : [];
       });

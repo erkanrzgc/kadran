@@ -20,6 +20,8 @@ interface SavedApp {
   releaseCount: number;
   /** Bu kadar dakika istek gelmezse uygulama uyur (K-204). */
   sleepAfter?: number;
+  /** Dal önizlemesiyse asıl uygulama (K-202); dalı `branch`tir. */
+  previewOf?: string;
   last?: Release;
 }
 /** Uygulama hazır bir imajdan mı kurulu (K-200)? İmajın tam adında hep "/" vardır, depo adında hiç. */
@@ -183,6 +185,9 @@ export function visibleRows(rows: readonly Row[], checks: ReadonlyMap<string, Si
     [r.name, r.domain, r.label, r.app?.repository ?? ""].some(v => v.toLowerCase().includes(query)))
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || a.label.localeCompare(b.label));
 }
+
+/** Uygulamanın dal önizlemeleri: aynı sunucuda, ona bağlı satırlar. */
+export const previewsOf = (row: Row, rows: readonly Row[]): Row[] => rows.filter(r => r.place === row.place && r.app?.previewOf === row.name);
 
 /** Site denetimi bu satıra istek atar mı? */
 export const watched = (row: Row) => !!row.checkable && !row.sleeps;

@@ -14169,7 +14169,10 @@ K-185'in kalıbı: anahtarı yalnız root okur, komut yönetici SSH'ıyla gider,
 - 429 ve 5xx imleci ilerletmez: olay sonraki koşuda yeniden denenir, öbür kanala ikinci kez gitmez.
 
 **Ölçülen (deneme makinesi, Ubuntu 24.04; curl sahte, geri kalanı gerçek kod):** `scripts/check-notify-channels.sh` geçti,
-`mutate-notifychannels.sh` içindeki 36 mutantın hepsi yakalandı. **Ölçülmeyen:** gerçek Discord ya da Slack'e giden mesaj.
+`mutate-notifychannels.sh` içindeki 36 mutantın hepsi yakalandı. Aynı makinede gerçek komut, gerçek SSH ve sertleştirilmiş gerçek birim:
+uydurma adresle Slack 404 döndü, hiçbir şey kaydedilmedi; Python 3 yokken komut nedenini yazdı; sahte curl ile iki kanal bağlandı,
+zamanlayıcı açıldı, kapatınca durdu; günlükte adres yok. **Ölçülmeyen:** gerçek bir Discord ya da Slack kanalına düşen mesaj (deneme
+makinesinin ağından Discord'a hiç bağlanılamadı).
 
 ## K-191 — Sakin görünüm ve uygulamanın kendi ikonu (2026-12-29)
 

@@ -125,6 +125,9 @@ const (
 	NotifySlack    NotifyChannel = "slack"
 )
 
+// webhook, kanalın anahtarı bir gelen webhook adresi mi?
+func (ch NotifyChannel) webhook() bool { return ch == NotifyDiscord || ch == NotifySlack }
+
 // TelegramSettings, bir Telegram kanalı. ChatID boşsa sunucu bota yazan tek
 // sohbeti kendisi bulur.
 type TelegramSettings struct{ Token, ChatID string }
@@ -239,7 +242,7 @@ func runNotify(ctx context.Context, opts KeyOptions, verb string, ch NotifyChann
 	}
 	msg := strings.TrimSpace(stderr.String())
 	// Uzak uç girdiyi hataya geri yazsa bile adresi göstermeyelim.
-	if ch == NotifyDiscord || ch == NotifySlack {
+	if ch.webhook() {
 		if _, url, ok := strings.Cut(strings.TrimSpace(stdin), "="); ok && url != "" {
 			msg = strings.ReplaceAll(msg, url, "[hidden]")
 		}
@@ -280,6 +283,10 @@ func sendFailure(ch NotifyChannel, msg string) error {
 			"https://myaccount.google.com/apppasswords")
 	case ch == NotifyTelegram && (strings.Contains(msg, "http=401") || strings.Contains(msg, "http=404")):
 		return errBotToken
+	case ch.webhook() && (strings.Contains(msg, "http=401") || strings.Contains(msg, "http=403") || strings.Contains(msg, "http=404")):
+		return fmt.Errorf("%s refused this webhook URL: it was deleted or copied incompletely. Copy it again or create a new one", ch)
+	case ch.webhook() && strings.Contains(msg, "http=000"):
+		return fmt.Errorf("%s could not be reached from the server", ch)
 	default:
 		return fmt.Errorf("the test message could not be sent: %s", msg)
 	}

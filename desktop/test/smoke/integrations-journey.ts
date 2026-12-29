@@ -27,6 +27,11 @@ async function channels(win: Page) {
   expect((await evaluate<string>(win, `${row("gmail", `integration-connect-gmail-${CONNECTED}`)}.textContent`)).includes("Key refused"), "a refused key has no reason");
   await click(win, id(`integration-connect-gmail-${CONNECTED}`));
   await prepared(win, "notify gmail", name);
+  for (const service of ["discord", "slack"]) {
+    await click(win, id(`integration-connect-${service}-${CONNECTED}`));
+    await prepared(win, `notify ${service}`, name);
+    expect(await evaluate<boolean>(win, `${q(`${id(`integration-${service}`)} img`)}?.naturalWidth > 0`), `the ${service} card has no logo`);
+  }
 }
 
 const enter = (win: Page) => evaluate(win, `void ${q(INPUT)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);

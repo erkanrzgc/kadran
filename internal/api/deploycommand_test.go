@@ -40,13 +40,13 @@ func (f *fakeJobs) Command(_ context.Context, app store.App, commit, command str
 	return f.fail[command]
 }
 
-func (f *fakeJobs) List(_ context.Context, app store.App, commit, part, path string) ([]apprun.File, uint32, error) {
-	f.ran = append(f.ran, "list "+app.ID+"@"+commit[:4]+" "+part+path)
+func (f *fakeJobs) List(_ context.Context, app store.App, rel store.Release, part, path string) ([]apprun.File, uint32, error) {
+	f.ran = append(f.ran, "list "+app.ID+"@"+rel.CommitSHA[:4]+" "+part+path)
 	return f.files, 3, f.err
 }
 
-func (f *fakeJobs) Read(_ context.Context, app store.App, commit, part, path string) ([]byte, string, error) {
-	f.ran = append(f.ran, "read "+app.ID+"@"+commit[:4]+" "+part+path)
+func (f *fakeJobs) Read(_ context.Context, app store.App, rel store.Release, part, path string) ([]byte, string, error) {
+	f.ran = append(f.ran, "read "+app.ID+"@"+rel.CommitSHA[:4]+" "+part+path)
 	return f.data, "ozet", f.err
 }
 
@@ -87,7 +87,7 @@ func TestFailedPreDeployLeavesTheOldReleaseServing(t *testing.T) {
 	srv, db, jobs := newJobServer(t)
 	jobs.fail["once"] = apprun.ExitError{Code: 7}
 	st, err := deployBlog(srv)
-	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "was not started") || !strings.Contains(err.Error(), "code 7") {
+	if status.Code(err) != codes.FailedPrecondition || !strings.Contains(err.Error(), "was not started because its pre-deploy command failed") || !strings.Contains(err.Error(), "code 7") {
 		t.Errorf("hata %v", err)
 	}
 	if len(jobs.rollout.calls) != 0 || len(jobs.ran) != 1 || st.succeeded() != nil {

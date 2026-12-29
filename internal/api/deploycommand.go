@@ -25,8 +25,8 @@ const maxDeployCommand = 4096
 // karşılıyor. Çağıran uygulamanın sırasını tutmalıdır.
 type AppJobs interface {
 	Command(ctx context.Context, app store.App, commit, command string, output execclient.LogSink) error
-	List(ctx context.Context, app store.App, commit, part, path string) ([]apprun.File, uint32, error)
-	Read(ctx context.Context, app store.App, commit, part, path string) ([]byte, string, error)
+	List(ctx context.Context, app store.App, rel store.Release, part, path string) ([]apprun.File, uint32, error)
+	Read(ctx context.Context, app store.App, rel store.Release, part, path string) ([]byte, string, error)
 }
 
 var errNoAppJobs = status.Error(codes.Unimplemented, "app jobs are unavailable on this server")
@@ -35,18 +35,18 @@ var errNoAppJobs = status.Error(codes.Unimplemented, "app jobs are unavailable o
 type deployStage struct {
 	name    string
 	command func(store.App) string
-	// failed, komut düştüğünde uygulamanın durumunu söyler.
+	// failed, düşen komut iletisinin başı: uygulamanın durumunu söyler.
 	failed string
 }
 
 var (
 	preDeploy = deployStage{
 		name: "pre-deploy", command: func(a store.App) string { return a.PreDeploy },
-		failed: "the new release was not started",
+		failed: "the new release was not started because",
 	}
 	postDeploy = deployStage{
 		name: "post-deploy", command: func(a store.App) string { return a.PostDeploy },
-		failed: "the new release IS live",
+		failed: "the new release IS live, but",
 	}
 )
 
@@ -67,7 +67,7 @@ func (s *Server) deployCommand(ctx context.Context, app store.App, rel store.Rel
 	if err == nil {
 		return nil
 	}
-	err = fmt.Errorf("%s, but its %s command failed: %w", stage.failed, stage.name, err)
+	err = fmt.Errorf("%s its %s command failed: %w", stage.failed, stage.name, err)
 	s.noteRelease(ctx, rel, err.Error())
 	return status.Error(codes.FailedPrecondition, err.Error())
 }

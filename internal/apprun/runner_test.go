@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -26,14 +27,18 @@ import (
 var (
 	appSHA    = strings.Repeat("a", 40)
 	sourceSHA = strings.Repeat("b", 40)
+
+	liveRelease = store.Release{CommitSHA: appSHA, ImageID: "sha256:canli"}
 )
 
 // fakeHost, tek işlik bir yürütücüdür; output işin yazdıklarıdır ve değeri alır.
 type fakeHost struct {
-	open    func(string) string
-	output  func(token string) string
-	stderr  string
-	hang    bool
+	open   func(string) string
+	output func(token string) string
+	stderr string
+	hang   bool
+	// noImage: imaj budanmış, bir sonraki derlemeye kadar iş kurulamaz.
+	noImage bool
 	created []execclient.CreateReplicaOptions
 	built   []*kadranv1.ImageBuildRequest
 	calls   []string
@@ -43,13 +48,16 @@ type fakeHost struct {
 func (f *fakeHost) EnsureNetwork(context.Context, string) (string, error) { return "net", nil }
 
 func (f *fakeHost) ImageBuild(_ context.Context, r *kadranv1.ImageBuildRequest, _ execclient.BuildSink) (string, error) {
-	f.built = append(f.built, r)
+	f.built, f.noImage = append(f.built, r), false
 	return "sha256:is", nil
 }
 
 func (f *fakeHost) CreateReplica(_ context.Context, o execclient.CreateReplicaOptions) error {
 	f.calls = append(f.calls, "create")
 	f.created = append(f.created, o)
+	if f.noImage {
+		return errors.New("no such image")
+	}
 	return nil
 }
 
@@ -92,7 +100,7 @@ func newRunner(t *testing.T, output func(token string) string) (Runner, *fakeHos
 	t.Helper()
 	id := vaulttest.NewIdentity(t)
 	h := &fakeHost{output: output, open: func(s string) string { _, _, v := vaulttest.Open(t, id, s); return v }}
-	return Runner{Exec: h, Sealer: vaulttest.Sealer(t, id), SourceCommit: sourceSHA}, h
+	return Runner{Exec: h, Sealer: vaulttest.Sealer(t, id), SourceCommit: sourceSHA, Images: new(sync.Map)}, h
 }
 
 func testApp() store.App {
@@ -230,7 +238,7 @@ func TestListFiles(t *testing.T) {
 		return "81a4 12 1700000000\n41ed 4096 1700000001\na1ff 3 1700000002\n11a4 0 1700000003\n\n" +
 			encoded("b\nc\x00a\x00d\x00e\x00") + "\n" + token + " 0 7\n"
 	})
-	files, hidden, err := r.List(t.Context(), testApp(), appSHA, "", "/data")
+	files, hidden, err := r.List(t.Context(), testApp(), liveRelease, "", "/data")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +257,7 @@ func TestListFiles(t *testing.T) {
 		t.Errorf("ortam %v", o.Env)
 	}
 	// Yan servis: kendi imajı ve kendi diskleri.
-	if _, _, err := r.List(t.Context(), testApp(), appSHA, "cache", "/"); err != nil {
+	if _, _, err := r.List(t.Context(), testApp(), liveRelease, "cache", "/"); err != nil {
 		t.Fatal(err)
 	}
 	if want := []execclient.VolumeMount{{VolumeName: "cache-disk", MountPath: "/cache", ReadOnly: true}}; !slices.Equal(h.created[1].Volumes, want) {
@@ -259,21 +267,40 @@ func TestListFiles(t *testing.T) {
 		t.Errorf("servis imajı %s", got)
 	}
 	for part, code := range map[string]codes.Code{"yok": codes.NotFound, "yeni": codes.FailedPrecondition} {
-		if _, _, err := r.List(t.Context(), testApp(), appSHA, part, "/"); status.Code(err) != code {
+		if _, _, err := r.List(t.Context(), testApp(), liveRelease, part, "/"); status.Code(err) != code {
 			t.Errorf("servis %s: %v", part, err)
 		}
 	}
 }
 
+// İmajı her bakışta yeniden derletmek depoyu her seferinde GitHub'dan okutur.
+func TestListFilesReusesTheImageOfTheSameRelease(t *testing.T) {
+	r, h := newRunner(t, func(token string) string { return "\n\n" + token + " 0 0\n" })
+	list := func(rel store.Release, part string, builds int) {
+		t.Helper()
+		if _, _, err := r.List(t.Context(), testApp(), rel, part, "/"); err != nil || len(h.built) != builds {
+			t.Errorf("%d derleme, %d bekleniyordu; hata %v", len(h.built), builds, err)
+		}
+	}
+	list(liveRelease, "", 1)
+	list(liveRelease, "", 1)
+	// Aynı commit yeniden derlenmiş olabilir; yan servisin imajı da başkadır.
+	list(store.Release{CommitSHA: appSHA, ImageID: "sha256:yeni"}, "", 2)
+	list(liveRelease, "cache", 3)
+	list(liveRelease, "cache", 3)
+	h.noImage = true
+	list(liveRelease, "cache", 4)
+}
+
 func TestListEmptyAndChangedFolder(t *testing.T) {
 	r, h := newRunner(t, func(token string) string { return "\n" + token + " 0 0\n" })
-	if files, _, err := r.List(t.Context(), testApp(), appSHA, "", "/bos"); err != nil || len(files) != 0 {
+	if files, _, err := r.List(t.Context(), testApp(), liveRelease, "", "/bos"); err != nil || len(files) != 0 {
 		t.Errorf("boş dizin: %v %v", files, err)
 	}
 	h.output = func(token string) string {
 		return "81a4 12 1700000000\n\n" + encoded("a\x00b\x00") + "\n" + token + " 0 0\n"
 	}
-	if _, _, err := r.List(t.Context(), testApp(), appSHA, "", "/x"); status.Code(err) != codes.Aborted {
+	if _, _, err := r.List(t.Context(), testApp(), liveRelease, "", "/x"); status.Code(err) != codes.Aborted {
 		t.Errorf("adlar ve satırlar kayık: %v", err)
 	}
 }
@@ -284,23 +311,23 @@ func TestReadFile(t *testing.T) {
 	r, h := newRunner(t, func(token string) string {
 		return encoded(content) + "\n" + token + " 0 " + hex.EncodeToString(sum[:]) + "\n"
 	})
-	data, got, err := r.Read(t.Context(), testApp(), appSHA, "", "/data/a")
+	data, got, err := r.Read(t.Context(), testApp(), liveRelease, "", "/data/a")
 	if err != nil || !bytes.Equal(data, []byte(content)) || got != hex.EncodeToString(sum[:]) {
 		t.Fatalf("dosya bozuk geldi: %d bayt, %v", len(data), err)
 	}
 	h.output = func(token string) string {
 		return encoded(content[1:]) + "\n" + token + " 0 " + hex.EncodeToString(sum[:]) + "\n"
 	}
-	if _, _, err := r.Read(t.Context(), testApp(), appSHA, "", "/data/a"); err == nil || !strings.Contains(err.Error(), "did not arrive whole") {
+	if _, _, err := r.Read(t.Context(), testApp(), liveRelease, "", "/data/a"); err == nil || !strings.Contains(err.Error(), "did not arrive whole") {
 		t.Errorf("eksik dosya kabul edildi: %v", err)
 	}
 	h.output = func(token string) string { return strings.Repeat("A", maxJobOutput+1) + "\n" + token + " 0 x\n" }
-	if _, _, err := r.Read(t.Context(), testApp(), appSHA, "", "/data/a"); err == nil || !strings.Contains(err.Error(), "wrote too much") {
+	if _, _, err := r.Read(t.Context(), testApp(), liveRelease, "", "/data/a"); err == nil || !strings.Contains(err.Error(), "wrote too much") {
 		t.Errorf("sınırsız çıktı biriktirildi: %v", err)
 	}
 	for code, want := range fileErrors {
 		h.output = func(token string) string { return fmt.Sprintf("\n%s %d\n", token, code) }
-		if _, _, err := r.Read(t.Context(), testApp(), appSHA, "", "/data/a"); !errors.Is(err, want) {
+		if _, _, err := r.Read(t.Context(), testApp(), liveRelease, "", "/data/a"); !errors.Is(err, want) {
 			t.Errorf("kod %d: %v", code, err)
 		}
 	}
@@ -309,7 +336,7 @@ func TestReadFile(t *testing.T) {
 func TestCheckPath(t *testing.T) {
 	for _, bad := range []string{"", "data", "/data/../etc", "/..", "/a\x00b", "/" + strings.Repeat("a", maxPath)} {
 		r, h := newRunner(t, nil)
-		if _, _, err := r.List(t.Context(), testApp(), appSHA, "", bad); status.Code(err) != codes.InvalidArgument {
+		if _, _, err := r.List(t.Context(), testApp(), liveRelease, "", bad); status.Code(err) != codes.InvalidArgument {
 			t.Errorf("%.20q kabul edildi: %v", bad, err)
 		}
 		if len(h.built) != 0 {

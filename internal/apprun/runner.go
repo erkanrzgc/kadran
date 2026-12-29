@@ -14,6 +14,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/appdb"
@@ -60,10 +61,15 @@ type Runner struct {
 	Sealer *vault.Sealer
 	// SourceCommit, çalışan kadrand'ın commit'i; boşsa hiçbir iş çalışmaz.
 	SourceCommit string
+	// Images, son derlenen dosya işlerinin neyden türediği ("uygulama/iş" →
+	// job.from). Çağıran uygulamanın sırasını tutar.
+	Images *sync.Map
 }
 
 type job struct {
 	name, base string
+	// from, base'in içeriğini tanıtır; boş olan iş her seferinde derlenir.
+	from string
 	// env düz yazıdır ve mühürlenir; sealed kayıttan gelir, zaten mühürlüdür.
 	env, sealed map[string]string
 	volumes     []execclient.VolumeMount
@@ -82,7 +88,8 @@ func (r Runner) run(ctx context.Context, app store.App, j job) (result, error) {
 	if !fullSHA.MatchString(r.SourceCommit) {
 		return result{}, ErrNoSource
 	}
-	if err := r.build(ctx, app.ID, j); err != nil {
+	reused, err := r.prepare(ctx, app.ID, j)
+	if err != nil {
 		return result{}, err
 	}
 	token := newToken()
@@ -106,16 +113,44 @@ func (r Runner) run(ctx context.Context, app store.App, j job) (result, error) {
 		return result{}, err
 	}
 	defer r.clean(ctx, app.ID, j.name)
-	if err := r.Exec.CreateReplica(ctx, execclient.CreateReplicaOptions{
+	opts := execclient.CreateReplicaOptions{
 		AppID: app.ID, ReleaseID: j.name, CommitSHA: r.SourceCommit,
 		Env: env, ContainerPort: j.port, Limits: j.limits, Volumes: j.volumes,
-	}); err != nil {
+	}
+	err = r.Exec.CreateReplica(ctx, opts)
+	if err != nil && reused {
+		// Hatırlanan imaj budanmış olabilir.
+		if err := r.build(ctx, app.ID, j); err != nil {
+			return result{}, err
+		}
+		err = r.Exec.CreateReplica(ctx, opts)
+	}
+	if err != nil {
 		return result{}, err
 	}
 	if err := r.Exec.StartReplica(ctx, app.ID, j.name, 0); err != nil {
 		return result{}, err
 	}
 	return r.follow(ctx, app.ID, j, token)
+}
+
+// prepare, işin imajını derler; aynı kaynaktan derlenmişi yeniden kullanır.
+// Docker önbellekteki imaj için de depoyu GitHub'dan okuyor (~4 sn).
+func (r Runner) prepare(ctx context.Context, appID string, j job) (reused bool, err error) {
+	if j.from == "" {
+		return false, r.build(ctx, appID, j)
+	}
+	key := appID + "/" + j.name
+	if last, ok := r.Images.Load(key); ok && last == j.from {
+		return true, nil
+	}
+	// Etiket birazdan başka bir imajı gösterebilir.
+	r.Images.Delete(key)
+	if err := r.build(ctx, appID, j); err != nil {
+		return false, err
+	}
+	r.Images.Store(key, j.from)
+	return false, nil
 }
 
 func (r Runner) build(ctx context.Context, appID string, j job) error {

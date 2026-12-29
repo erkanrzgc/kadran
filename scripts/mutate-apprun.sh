@@ -64,6 +64,8 @@ mutate internal/apprun/files.go 'MountPath: v.MountPath, ReadOnly: true}' 'Mount
 mutate internal/apprun/files.go 'strings.Split(path, "/"), "..")' 'strings.Split(path, "/"), "...")' 'yol yukarı çıkıyor'
 mutate internal/apprun/files.go 'if len(names) != len(lines) {' 'if false {' 'değişen klasörde adlar kayıyor'
 mutate internal/apprun/files.go 'hex.EncodeToString(got[:]) != sum' 'false && hex.EncodeToString(got[:]) != sum' 'eksik dosya sunucudan geçiyor'
+mutate internal/apprun/runner.go 'ok && last == j.from' 'ok && last != nil' 'eski sürümün imajına bakılıyor'
+mutate internal/apprun/runner.go 'if err != nil && reused {' 'if false {' 'budanan iş imajı bir daha derlenmiyor'
 mutate internal/api/deploycommand.go 'case fromStore(spec):' 'case false:' 'mağaza uygulamasına komut ekleniyor'
 mutate internal/api/deploycommand.go 's.noteRelease(ctx, rel, err.Error())' '_ = s.noteRelease' 'komutun hatası sürüm satırında yok'
 mutate internal/api/deploy.go 'postErr := s.deployCommand(ctx, app, rel, postDeploy, output)' 'postErr := s.deployCommand(ctx, app, rel, postDeploy, output); postErr = nil' 'düşen dağıtım sonrası komut susuluyor'

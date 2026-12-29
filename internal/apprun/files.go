@@ -71,8 +71,8 @@ func CheckPath(path string) error {
 }
 
 // List, dizindeki adları döndürür; hidden, sınırı aştığı için gösterilmeyenler.
-func (r Runner) List(ctx context.Context, app store.App, commit, part, path string) (files []File, hidden uint32, err error) {
-	out, extra, err := r.files(ctx, app, commit, part, "list", path, MaxFiles)
+func (r Runner) List(ctx context.Context, app store.App, rel store.Release, part, path string) (files []File, hidden uint32, err error) {
+	out, extra, err := r.files(ctx, app, rel, part, "list", path, MaxFiles)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -85,8 +85,8 @@ func (r Runner) List(ctx context.Context, app store.App, commit, part, path stri
 }
 
 // Read, dosyanın içeriğini ve SHA-256'sını döndürür.
-func (r Runner) Read(ctx context.Context, app store.App, commit, part, path string) (data []byte, sum string, err error) {
-	out, sum, err := r.files(ctx, app, commit, part, "read", path, MaxFileBytes)
+func (r Runner) Read(ctx context.Context, app store.App, rel store.Release, part, path string) (data []byte, sum string, err error) {
+	out, sum, err := r.files(ctx, app, rel, part, "read", path, MaxFileBytes)
 	if err != nil {
 		return nil, "", err
 	}
@@ -102,11 +102,11 @@ func (r Runner) Read(ctx context.Context, app store.App, commit, part, path stri
 	return data, sum, nil
 }
 
-func (r Runner) files(ctx context.Context, app store.App, commit, part, mode, path string, limit int) (out []byte, extra string, err error) {
+func (r Runner) files(ctx context.Context, app store.App, rel store.Release, part, mode, path string, limit int) (out []byte, extra string, err error) {
 	if err := CheckPath(path); err != nil {
 		return nil, "", status.Error(codes.InvalidArgument, err.Error())
 	}
-	j, err := filesJobFor(app, commit, part)
+	j, err := filesJobFor(app, rel, part)
 	if err != nil {
 		return nil, "", err
 	}
@@ -138,11 +138,12 @@ func (r Runner) files(ctx context.Context, app store.App, commit, part, mode, pa
 
 // filesJobFor, uygulamanın ya da yan servisin disklerini kendi yerlerine SALT
 // OKUNUR bağlayan işi kurar. Uygulamanın ortamı işe verilmez.
-func filesJobFor(app store.App, commit, part string) (job, error) {
+func filesJobFor(app store.App, rel store.Release, part string) (job, error) {
 	j := job{name: filesJob, port: app.ContainerPort, limits: limits(filesMemory, filesCPU, filesBlkio)}
 	volumes, prefix := app.Volumes, ""
 	if part == "" {
-		j.base = imageTag(app.ID, commit)
+		j.base = imageTag(app.ID, rel.CommitSHA)
+		j.from = j.base + "@" + rel.ImageID
 	} else {
 		i := slices.IndexFunc(app.Parts, func(p store.AppPart) bool { return p.Name == part })
 		if i < 0 {
@@ -153,6 +154,7 @@ func filesJobFor(app store.App, commit, part string) (job, error) {
 			return job{}, status.Errorf(codes.FailedPrecondition, "%s has not been deployed with %s yet", app.ID, part)
 		}
 		j.base = imageTag(app.ID, appdb.PartPrefix+part+"-"+state.CommitSHA)
+		j.from = j.base + "@" + state.Hash
 		volumes, prefix = app.Parts[i].Volumes, part+"-"
 	}
 	for _, v := range volumes {

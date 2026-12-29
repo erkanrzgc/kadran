@@ -14470,6 +14470,8 @@ Ayrıcalıklı kod 2997 satır kaldı.
 - **Aynı iş imajı, diskler salt okunur.** Diskler uygulamadaki yerlerine bağlanır, uygulamanın kendi kullanıcısının okuyabildiği görülür.
   Uygulamanın ortam değişkenleri işe verilmez; `/proc`, `/sys` ve `/dev` okunmaz. Aygıt, boru ve yuva da okunmaz.
 - **Uygulamanın sırasında çalışır**: dağıtım sürerken bekler.
+- **İşin imajı aynı sürüm için yeniden kullanılır.** Docker önbellekteki imaj için de depoyu GitHub'dan okuyordu: her bakış 5 sn sürüyordu. Kadran
+  hangi imajdan türediğini bellekte tutar; sürüm değişince ya da imaj budanınca yeniden derler.
 - **Liste en çok 1000 ad**, gösterilmeyenlerin sayısı yazılır. Adlar base64 ile taşınır; denetim ve yön karakterleri ekranda kaçırılır.
 - **Dosya en çok 5 MB.** Konteyner günlüğünden base64 olarak geçer, günlük 3 × 10 MiB'ta dönüyor. SHA-256, gönderilen baytlardan hesaplanır,
   sunucuda ve istemcide doğrulanır; uymayan dosya diske yazılmaz. Var olan yerel dosyanın üstüne yazılmaz.

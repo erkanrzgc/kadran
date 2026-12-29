@@ -23,8 +23,8 @@ func (s *Server) ListAppFiles(ctx context.Context, req *kadranv1.ListAppFilesReq
 		path = "/"
 	}
 	resp := &kadranv1.ListAppFilesResponse{}
-	err := s.lookInside(ctx, "app.files.list", req.GetAppId(), req.GetPart(), path, func(app store.App, commit string) error {
-		files, hidden, err := s.jobs.List(ctx, app, commit, req.GetPart(), path)
+	err := s.lookInside(ctx, "app.files.list", req.GetAppId(), req.GetPart(), path, func(app store.App, rel store.Release) error {
+		files, hidden, err := s.jobs.List(ctx, app, rel, req.GetPart(), path)
 		resp.Hidden = hidden
 		for _, f := range files {
 			resp.Files = append(resp.Files, &kadranv1.AppFile{Name: f.Name, Kind: f.Kind, SizeBytes: f.Size, ModifiedUnix: f.Modified})
@@ -42,8 +42,8 @@ func (s *Server) ReadAppFile(req *kadranv1.ReadAppFileRequest, stream grpc.Serve
 	ctx := stream.Context()
 	var data []byte
 	var sum string
-	err := s.lookInside(ctx, "app.files.read", req.GetAppId(), req.GetPart(), req.GetPath(), func(app store.App, commit string) (err error) {
-		data, sum, err = s.jobs.Read(ctx, app, commit, req.GetPart(), req.GetPath())
+	err := s.lookInside(ctx, "app.files.read", req.GetAppId(), req.GetPart(), req.GetPath(), func(app store.App, rel store.Release) (err error) {
+		data, sum, err = s.jobs.Read(ctx, app, rel, req.GetPart(), req.GetPath())
 		return err
 	})
 	if err != nil {
@@ -60,7 +60,7 @@ func (s *Server) ReadAppFile(req *kadranv1.ReadAppFileRequest, stream grpc.Serve
 
 // lookInside, işi uygulamanın sırasında çalıştırır ve kaydeder. Günlük okumadan
 // farklı olarak zincire yazılır: dosyalar parola taşıyabilir.
-func (s *Server) lookInside(ctx context.Context, action, appID, part, path string, look func(store.App, string) error) error {
+func (s *Server) lookInside(ctx context.Context, action, appID, part, path string, look func(store.App, store.Release) error) error {
 	tgt := appTarget(appID)
 	params := map[string]string{"path": path}
 	if part != "" {
@@ -78,29 +78,29 @@ func (s *Server) lookInside(ctx context.Context, action, appID, part, path strin
 	}
 	defer release()
 
-	app, commit, err := s.liveCommit(ctx, appID)
+	app, rel, err := s.liveRelease(ctx, appID)
 	if err == nil {
-		err = look(app, commit)
+		err = look(app, rel)
 	}
 	return s.completed(ctx, action, tgt, params, err)
 }
 
-// liveCommit, uygulamayı ve yayındaki sürümünün commit'ini okur.
-func (s *Server) liveCommit(ctx context.Context, appID string) (store.App, string, error) {
+// liveRelease, uygulamayı ve yayındaki sürümünü okur.
+func (s *Server) liveRelease(ctx context.Context, appID string) (store.App, store.Release, error) {
 	app, err := s.store.GetApp(ctx, appID)
 	if err != nil {
-		return store.App{}, "", appError(err)
+		return store.App{}, store.Release{}, appError(err)
 	}
 	live, err := s.store.ActiveDeployment(ctx, appID)
 	if errors.Is(err, store.ErrNoDeployment) {
-		return store.App{}, "", status.Errorf(codes.FailedPrecondition, "%s has no live release yet — deploy it first", appID)
+		return store.App{}, store.Release{}, status.Errorf(codes.FailedPrecondition, "%s has no live release yet — deploy it first", appID)
 	}
 	if err != nil {
-		return store.App{}, "", appError(err)
+		return store.App{}, store.Release{}, appError(err)
 	}
 	rel, err := s.store.GetRelease(ctx, appID, live.ReleaseID)
 	if err != nil {
-		return store.App{}, "", appError(err)
+		return store.App{}, store.Release{}, appError(err)
 	}
-	return app, rel.CommitSHA, nil
+	return app, rel, nil
 }

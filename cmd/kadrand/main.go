@@ -16,6 +16,7 @@ import (
 	"os/signal"
 	"os/user"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
@@ -269,7 +270,7 @@ func run() error {
 	// kullanımı alarm üretir (K-155).
 	service, err := api.NewServer(api.ServerOptions{
 		AppBackups: appBackups,
-		AppJobs:    apprun.Runner{Exec: exec, Sealer: sealer, SourceCommit: sourceCommit},
+		AppJobs:    apprun.Runner{Exec: exec, Sealer: sealer, SourceCommit: sourceCommit, Images: new(sync.Map)},
 		Store:      db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
 		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
 		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath, ClosedPortsPath: closedPortsPath,

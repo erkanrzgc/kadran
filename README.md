@@ -334,6 +334,7 @@ variables, visible through `docker inspect` on the host.
 | `prune [-dry-run] <app>\|-all` | Remove old releases' containers |
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
+| `app backup\|backups\|restore\|upgrade <app>` | Back up or restore app and side-service disks and managed databases, or upgrade a store app. Backups stop the app. Enable nightly backups with `app update -daily-backup <app>` (03:00–05:00 UTC) |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
 | `redis create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |

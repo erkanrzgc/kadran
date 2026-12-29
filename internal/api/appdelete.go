@@ -92,6 +92,18 @@ func (s *Server) DeleteApp(
 	for _, state := range app.PartStates {
 		kept = append(kept, state.RetiredVolumes...)
 	}
+	backups, err := s.store.ListAppBackups(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
+	// Yedekler de uygulamadan sonra diskte kalır (K-197).
+	disks := map[string]bool{}
+	for _, b := range backups {
+		for name := range b.Digests {
+			disks[name] = true
+		}
+	}
+	kept = slices.AppendSeq(kept, maps.Keys(disks))
 	if len(kept) > 0 {
 		params["volumes_kept"] = strconv.Itoa(len(kept))
 	}
@@ -103,6 +115,7 @@ func (s *Server) DeleteApp(
 	// Gözetmen yalnız canlı uygulamalara bakıyor; silinenin açık alarmını kimse
 	// kapatmazdı. Alarm uygulamanın sırası tutulurken açılır: buradan sonra açılmaz.
 	if s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindAppBackup+":"+appID)
 		s.alarms.Clear(ctx, alarm.KindHealExhausted+":"+appID)
 		s.alarms.Clear(ctx, alarm.KindAppCrashing+":"+appID)
 		for _, p := range app.Parts {

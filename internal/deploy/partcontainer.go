@@ -148,6 +148,13 @@ func (m Parts) CheckPart(ctx context.Context, app store.App, p store.AppPart) (b
 	return tcpReady(ctx, active, p.Port), !active.Running(), nil
 }
 
+func (m Parts) Resume(ctx context.Context, app store.App, p store.AppPart) error {
+	if err := m.StartPart(ctx, app, p); err != nil {
+		return err
+	}
+	return m.await(ctx, app, p, app.PartStates[p.Name].Index)
+}
+
 func (m Parts) StartPart(ctx context.Context, app store.App, p store.AppPart) error {
 	state, ok := app.PartStates[p.Name]
 	if !ok {

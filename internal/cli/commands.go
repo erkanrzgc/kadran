@@ -96,7 +96,7 @@ func tree() []Command {
 	return []Command{
 		{Name: "status", Args: "[target]", Summary: "shows server and daemon status",
 			Class: ClassRead, run: (*cli).runStatus, flags: fsOnly((*cli).statusFlags)},
-		{Name: "app", Args: "<create|install|update|auto-deploy|list|show|delete> …", Summary: "manages app definitions",
+		{Name: "app", Args: "<create|install|update|auto-deploy|list|show|backup|backups|restore|upgrade|delete> …", Summary: "manages app definitions",
 			run: (*cli).runApp, Subs: []Command{
 				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).appCreateFlags)},
 				{Name: "install", Class: ClassChange, flags: fsOnly((*cli).appInstallFlags)},
@@ -104,6 +104,10 @@ func tree() []Command {
 				{Name: "update", Class: ClassChange, flags: fsOnly((*cli).appUpdateFlagSet)},
 				{Name: "list", Class: ClassRead, flags: fsOnly((*cli).appListFlags)},
 				{Name: "show", Class: ClassRead, flags: fsOnly((*cli).appShowFlags)},
+				{Name: "backup", Class: ClassChange, flags: plainFlags("app backup")},
+				{Name: "backups", Class: ClassRead, flags: plainFlags("app backups")},
+				{Name: "restore", Class: ClassDanger, flags: plainFlags("app restore")},
+				{Name: "upgrade", Class: ClassChange, flags: plainFlags("app upgrade")},
 				{Name: "delete", Class: ClassDanger, flags: fsOnly((*cli).appDeleteFlags)},
 			}},
 		{Name: "service", Args: "<list|add|remove> …", Summary: "manages ready-made services for an app",

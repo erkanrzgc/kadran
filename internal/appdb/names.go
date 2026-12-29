@@ -42,7 +42,7 @@ func IsDatabase(id string) bool {
 // IsRedis, ayrılmış adın Redis'e ait olduğunu söyler.
 func IsRedis(id string) bool { return id == RedisReleaseID || id == RedisJobReleaseID }
 
-// ReservedVolume, adın veritabanının ya da Redis'in disklerine ayrıldığını söyler.
+// ReservedVolume, adın yedek veya veritabanı disklerine ayrıldığını söyler.
 func ReservedVolume(name string) bool {
-	return name == DumpVolume || name == RedisDumpVolume || dataVolumePat.MatchString(name)
+	return name == "appbackup" || strings.HasSuffix(name, "-appbackup") || name == DumpVolume || name == RedisDumpVolume || dataVolumePat.MatchString(name)
 }

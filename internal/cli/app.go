@@ -19,7 +19,7 @@ import (
 // runApp, `app` alt komutlarını dağıtır.
 func (c *cli) runApp(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usageError("`app` needs a subcommand: create, install, update, auto-deploy, list, show or delete")
+		return c.usageError("`app` needs a subcommand: create, install, update, auto-deploy, list, show, backup, backups, restore, upgrade or delete")
 	}
 
 	switch args[0] {
@@ -27,6 +27,8 @@ func (c *cli) runApp(ctx context.Context, args []string) int {
 		return c.runAppCreate(ctx, args[1:])
 	case "install":
 		return c.runAppInstall(ctx, args[1:])
+	case "backup", "backups", "restore", "upgrade":
+		return c.runAppDisks(ctx, args[0], args[1:])
 	case "auto-deploy":
 		return c.runAutoDeploy(ctx, args[1:])
 	case "update":
@@ -39,7 +41,7 @@ func (c *cli) runApp(ctx context.Context, args []string) int {
 		return c.runAppDelete(ctx, args[1:])
 	default:
 		return c.usageError(
-			"unknown app subcommand %q — create, install, update, auto-deploy, list, show or delete", args[0])
+			"unknown app subcommand %q — create, install, update, auto-deploy, list, show, backup, backups, restore, upgrade or delete", args[0])
 	}
 }
 
@@ -401,6 +403,9 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	}
 	fmt.Fprintf(c.stdout, "  Port     : %d · replicas: %d · health: %s\n",
 		s.GetContainerPort(), s.GetReplicas(), s.GetHealthPath())
+	if s.DailyBackup != nil {
+		fmt.Fprintf(c.stdout, "  Daily backup: %t\n", s.GetDailyBackup())
+	}
 	if s.StartSeconds != nil && s.StopFirst != nil {
 		seconds := s.GetStartSeconds()
 		if seconds == 0 {

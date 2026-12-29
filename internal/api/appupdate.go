@@ -169,6 +169,9 @@ func (s *Server) UpdateApp(
 	if upd.RemovePart != "" && s.alarms != nil {
 		s.alarms.Clear(ctx, alarm.KindPartDown+":"+appID+":"+upd.RemovePart)
 	}
+	if upd.DailyBackup != nil && !app.DailyBackup && s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindAppBackup+":"+appID)
+	}
 	item, err := s.appWithAuto(ctx, app)
 	if err != nil {
 		return nil, appError(err)
@@ -428,6 +431,7 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 		part := partFromProto(req.AddPart)
 		upd.AddPart = &part
 	}
+	upd.DailyBackup = req.DailyBackup
 	if req.StartSeconds != nil {
 		v := req.GetStartSeconds()
 		upd.StartSeconds = &v
@@ -516,6 +520,9 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	for _, key := range req.UnsetEnv {
 		params["env_remove."+key] = "removed"
+	}
+	if req.DailyBackup != nil {
+		params["daily_backup"] = strconv.FormatBool(req.GetDailyBackup())
 	}
 	if req.StartSeconds != nil {
 		params["start_seconds"] = strconv.FormatUint(uint64(req.GetStartSeconds()), 10)

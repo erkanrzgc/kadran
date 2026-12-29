@@ -267,10 +267,14 @@ func (r *Rollout) Check(
 func (r *Rollout) Heal(
 	ctx context.Context, app store.App, rel store.Release,
 ) (recreated bool, err error) {
+	return r.resume(ctx, app, rel, false)
+}
+
+func (r *Rollout) resume(ctx context.Context, app store.App, rel store.Release, planned bool) (recreated bool, err error) {
 	if _, err := r.lifecycle.EnsureNetwork(ctx, app.ID); err != nil {
 		return false, err
 	}
-	recreated, err = r.startAndAwait(ctx, app, rel)
+	recreated, err = r.startAndAwait(ctx, app, rel, planned)
 	if err != nil {
 		return recreated, err
 	}
@@ -302,7 +306,7 @@ func (r *Rollout) Heal(
 // açılan uygulamayı rotaya vekil izleyicisi alıyor, kalıcı işaret onu
 // gizlerdi. Heal'ın kendi uzlaştırması işaret kalktıktan SONRA koşmalı.
 func (r *Rollout) startAndAwait(
-	ctx context.Context, app store.App, rel store.Release,
+	ctx context.Context, app store.App, rel store.Release, planned bool,
 ) (recreated bool, err error) {
 	defer r.rec.markStarting(app.ID)()
 	if app.StopFirst {
@@ -314,6 +318,9 @@ func (r *Rollout) startAndAwait(
 	recreated, err = r.ensureReplicas(ctx, app, rel)
 	if err != nil {
 		return recreated, err
+	}
+	if planned {
+		return recreated, r.awaitReady(ctx, app, rel.ID, r.startGate(app))
 	}
 	if err := r.awaitReady(ctx, app, rel.ID, r.healGate); err != nil {
 		return recreated, fmt.Errorf("stopped at the heal gate: %w", err)

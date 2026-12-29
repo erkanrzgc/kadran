@@ -62,9 +62,15 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string)
 	if err != nil {
 		return store.DatabaseBackup{}, err
 	}
+	env := map[string]string{envBackupName: name, envKeepBackup: keep}
+	if pinned, err := m.dbs.AppBackupDumps(ctx, db.AppID); err != nil {
+		return store.DatabaseBackup{}, err
+	} else if len(pinned) > 0 {
+		env["KADRAN_DB_APP_BACKUPS"] = strings.Join(pinned, " ")
+	}
 	out, err := m.runJob(ctx, db, job{
 		mode: modeBackup, secrets: []string{envAdminPassword}, timeout: backupTimeout,
-		env: map[string]string{envBackupName: name, envKeepBackup: keep},
+		env: env,
 	}, Progress{Output: func(data []byte, _ bool) error {
 		slog.Warn(m.engine.name+" backup output", "app", db.AppID, "output", string(data))
 		return nil
@@ -75,9 +81,13 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string)
 	if !out.done {
 		return store.DatabaseBackup{}, refuse("the backup of %s did not finish — the server log has the reason", db.AppID)
 	}
+	return m.recordBackup(ctx, db.AppID, name, out.lines)
+}
+
+func (m *Manager) recordBackup(ctx context.Context, appID, name string, lines []string) (store.DatabaseBackup, error) {
 	var taken store.DatabaseBackup
-	list := make([]store.DatabaseBackup, 0, len(out.lines))
-	for _, line := range out.lines {
+	list := make([]store.DatabaseBackup, 0, len(lines))
+	for _, line := range lines {
 		b, err := parseBackup(line)
 		if err != nil {
 			return store.DatabaseBackup{}, err
@@ -94,7 +104,7 @@ func (m *Manager) backup(ctx context.Context, db store.AppDatabase, keep string)
 	// Yedek diskte; bağlantı tam şu anda koparsa da kayda geçsin.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), finishTimeout)
 	defer cancel()
-	if err := m.dbs.ReplaceDatabaseBackups(ctx, db.AppID, list); err != nil {
+	if err := m.dbs.ReplaceDatabaseBackups(ctx, appID, list); err != nil {
 		return store.DatabaseBackup{}, err
 	}
 	return taken, nil

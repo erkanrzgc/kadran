@@ -12,6 +12,12 @@ import (
 // Starting, çalışan replikanın açılış süresi henüz dolmadı.
 const Starting = "starting"
 
+// Resume, planlı duruştan sonra uygulamanın tam açılış süresini tanır.
+func (r *Rollout) Resume(ctx context.Context, app store.App, rel store.Release) error {
+	_, err := r.resume(ctx, app, rel, true)
+	return err
+}
+
 func (r *Rollout) startGate(app store.App) GateOptions {
 	g := r.gate
 	if app.StartSeconds != 0 {

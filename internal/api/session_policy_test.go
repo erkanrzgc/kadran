@@ -261,6 +261,8 @@ func TestEveryMethodIsClassified(t *testing.T) {
 
 func TestDangerousMethods(t *testing.T) {
 	want := []string{
+		kadranv1.KadranService_BackupApp_FullMethodName,
+		kadranv1.KadranService_RestoreApp_FullMethodName,
 		kadranv1.KadranService_DeleteDatabase_FullMethodName,
 		kadranv1.KadranService_RestoreDatabase_FullMethodName,
 		kadranv1.KadranService_UpgradeDatabase_FullMethodName,

@@ -29,6 +29,9 @@ const msgNeedsFreshCode = "fresh code needed: this action needs a current code f
 // istek gövdesinde kendileri, her seçenekte istiyor.
 var freshCode = map[string]bool{
 	kadranv1.KadranService_DeleteDatabase_FullMethodName:   true,
+	kadranv1.KadranService_RestoreApp_FullMethodName:       true,
+	kadranv1.KadranService_BackupApp_FullMethodName:        true,
+	kadranv1.KadranService_ListAppBackups_FullMethodName:   false,
 	kadranv1.KadranService_RestoreDatabase_FullMethodName:  true,
 	kadranv1.KadranService_UpgradeDatabase_FullMethodName:  true,
 	kadranv1.KadranService_DeleteRedis_FullMethodName:      true,

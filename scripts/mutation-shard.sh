@@ -51,6 +51,7 @@ scripts/mutate-guard.sh 120
 scripts/mutate-heal.sh 35
 scripts/mutate-image.sh 120
 scripts/mutate-magaza.sh 250
+scripts/mutate-uygulama-yedegi.sh 120
 scripts/mutate-install.sh 69
 scripts/mutate-kasa.sh 55
 scripts/mutate-keys.sh 60

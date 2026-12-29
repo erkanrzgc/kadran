@@ -110,7 +110,7 @@ func (a Alarm) valid() bool {
 		return fingerprint.MatchString(a.Target)
 	case "auto_deploy_failed":
 		return validID(a.Target)
-	case "heal_exhausted", "app_crashing", "backup_failed", "proxy_unreconciled", "disk_low", "database_down", "database_backup", "redis_down", "redis_backup", "part_down":
+	case "heal_exhausted", "app_crashing", "backup_failed", "proxy_unreconciled", "disk_low", "database_down", "database_backup", "redis_down", "redis_backup", "app_backup", "part_down":
 		return validID(a.Target) || a.Target == "kadran.db"
 	}
 	return false

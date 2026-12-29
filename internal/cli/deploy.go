@@ -98,6 +98,13 @@ func (c *cli) consumeDeploy(stream kadranv1.KadranService_DeployClient) int {
 // consumeDeployOf, imajdan dağıtımda commit yerine label'ı gösterir: o sürümün
 // commit alanı depodaki bir commit değildir.
 func (c *cli) consumeDeployOf(stream kadranv1.KadranService_DeployClient, label string) int {
+	if err := c.readDeployment(stream, label); err != nil {
+		return c.fail(err)
+	}
+	return ExitOK
+}
+
+func (c *cli) readDeployment(stream kadranv1.KadranService_DeployClient, label string) error {
 	var (
 		releaseID string
 		succeeded *kadranv1.DeploySucceeded
@@ -112,7 +119,7 @@ func (c *cli) consumeDeployOf(stream kadranv1.KadranService_DeployClient, label 
 			if releaseID != "" {
 				fmt.Fprintf(c.stderr, "\nRelease %s failed.\n", releaseID)
 			}
-			return c.fail(fmt.Errorf("deploy failed: %w", err))
+			return fmt.Errorf("deploy failed: %w", err)
 		}
 
 		switch {
@@ -126,13 +133,8 @@ func (c *cli) consumeDeployOf(stream kadranv1.KadranService_DeployClient, label 
 			fmt.Fprintf(c.stderr, "Release %s · %s · build starting…\n\n", releaseID, what)
 
 		case msg.GetOutput() != nil:
-			// Derleyicinin İKİ akışı da stderr'e gider — stdout'a DEĞİL.
-			//
-			// Ayrım burada anlamlı değil: derleme çıktısının tamamı
-			// ilerleme bilgisidir ve stdout borulandığında
-			// (`kadran deploy … | jq`) makine okunabilir çıktıyı bozmamalı.
-			// is_stderr bayrağı yine de taşınıyor; sürüm günlüğünü saklayan
-			// bir tüketici (GUI) iki akışı ayrı renklendirebilsin.
+			// İki derleme akışı da ilerleme bilgisidir. stdout borulandığında
+			// makine okunabilir çıktıyı bozmamak için stderr'e gider.
 			_, _ = c.stderr.Write(msg.GetOutput().GetData())
 
 		case msg.GetSucceeded() != nil:
@@ -141,13 +143,13 @@ func (c *cli) consumeDeployOf(stream kadranv1.KadranService_DeployClient, label 
 	}
 
 	if succeeded == nil {
-		return c.fail(errors.New(
-			"the deploy ended without reporting success — there is NO PROOF an image was built"))
+		return errors.New(
+			"the deploy ended without reporting success — there is NO PROOF an image was built")
 	}
 
 	fmt.Fprintf(c.stdout, "\nRelease %s is live · image %s\n",
 		succeeded.GetReleaseId(), shortImage(succeeded.GetImageId()))
-	return ExitOK
+	return nil
 }
 
 // resolveCommit, dağıtılacak commit'i belirler; ilerleme satırı stderr'e

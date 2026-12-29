@@ -22,6 +22,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
+	"github.com/erkanrzgc/kadran/internal/appbackup"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -40,6 +41,7 @@ import (
 // UnimplementedKadranServiceServer kasıtlı olarak GÖMÜLMEZ; gerekçe için
 // docs/decisions.md K-011'e bakın.
 type Server struct {
+	appBackups  *appbackup.Manager
 	store       *store.Store
 	exec        Executor
 	rollout     Rollout
@@ -122,6 +124,7 @@ type Executor interface {
 
 // ServerOptions, API sunucusunu yapılandırır.
 type ServerOptions struct {
+	AppBackups *appbackup.Manager
 	// Coordinator must be shared with health supervision in the daemon.
 	// Nil creates an isolated coordinator for standalone API instances.
 	Coordinator *deploy.Coordinator
@@ -243,6 +246,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		traffic:     opts.Traffic,
 		store:       opts.Store,
 		exec:        opts.Executor,
+		appBackups:  opts.AppBackups,
 		rollout:     opts.Rollout,
 		reconciler:  opts.Reconciler,
 		coordinator: opts.Coordinator,

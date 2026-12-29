@@ -93,6 +93,7 @@ type App struct {
 	PartStates   map[string]PartState
 	StartSeconds uint32
 	StopFirst    bool
+	DailyBackup  bool
 
 	// Image, hazır bir imajdan kurulan uygulamanın imajı; git alanları o zaman
 	// sunucunun yazdığı yer tutuculardır (K-200).
@@ -187,8 +188,8 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
 			www, redirects_json, gate, start_seconds, stop_first, parts_json,
-			image, image_user
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?)`
+			image, image_user, daily_backup
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -197,7 +198,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
-		app.Image, app.ImageUser,
+		app.Image, app.ImageUser, app.DailyBackup,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -287,7 +288,7 @@ const appSelect = `
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
 	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json,
-	       image, image_user
+	       image, image_user, daily_backup
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -307,7 +308,7 @@ func scanApp(sc scanner) (App, error) {
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
 		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
-		&app.Image, &app.ImageUser,
+		&app.Image, &app.ImageUser, &app.DailyBackup,
 	)
 	if err != nil {
 		return App{}, err

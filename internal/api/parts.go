@@ -21,6 +21,16 @@ var partNamePattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,15}$`)
 
 func validateParts(spec *v1.AppSpec) error {
 	items := spec.GetParts().GetItems()
+	if spec.GetDailyBackup() {
+		if len(spec.GetVolumes()) >= maxVolumes {
+			return errors.New("daily backups need a free mount: at most 15 app volumes")
+		}
+		for _, p := range items {
+			if len(p.GetVolumes()) >= maxVolumes {
+				return errors.New("daily backups allow at most 15 volumes per part")
+			}
+		}
+	}
 	if len(items) > 8 {
 		return errors.New("at most 8 parts are allowed")
 	}
@@ -30,7 +40,7 @@ func validateParts(spec *v1.AppSpec) error {
 	}
 	for _, p := range items {
 		name := p.GetName()
-		if !partNamePattern.MatchString(name) || name == appdb.ReleaseID || name == appdb.RedisReleaseID || names[name] {
+		if !partNamePattern.MatchString(name) || name == "kadran-backup" || name == appdb.ReleaseID || name == appdb.RedisReleaseID || names[name] {
 			return errors.New("invalid, reserved or duplicate part name")
 		}
 		names[name] = true

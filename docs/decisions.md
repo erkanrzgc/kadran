@@ -14407,3 +14407,34 @@ uygulamada yalnız tanımı kaydeder. Hazır imajla kurulan uygulama parça alam
 **Ölçülen** 37 tarif sunucu doğrulamasından ve Dockerfile üretim testinden geçti. Sahte yürütücüyle iki farklı uygulama commit'inde
 servis bir kez başladı. Başarısız dağıtımda ve geri almada çalışmayı sürdürdü, sonraki başarılı dağıtımda kaldırıldı. Ayrıcalıklı kod
 2997 satır kaldı. **Ölçülmeyen** gerçek sunucuda ekleme, kaldırma, eski veriyle yeniden açma ve gerçek depo izinleri.
+
+## K-197 — Uygulama diski yedeği, geri yükleme ve mağaza güncellemesi (2026-12-29)
+
+`kadran app backup` uygulamanın ve yan servislerinin disklerini aynı duruşta yedekler. `app backups` listeyi, `app restore` seçilen
+yedeği getirir. Tasarım `docs/specs/2026-12-29-uygulama-yedegi-design.md` dosyasında.
+
+- **Tutarlılık için kısa da olsa kesinti var.** Çalışan SQLite veya MariaDB dosyalarını sırayla kopyalamak tutarlı bir görüntü vermez.
+  Dağıtım ve gözetmenle aynı kilit alınır. Disklerde kullanılan alanın toplamı (geri yüklemede iki katı) ve 512 MiB pay sığmadan uygulama
+  durdurulmaz. Arşiv en hızlı gzip düzeyiyle yazılır: küçük arşiv yerine kısa kesinti.
+  İstemci kopsa da parçalar ve uygulama yeniden başlatılır.
+- **Yürütücüye dosya okuma yetkisi eklenmedi.** Her iş canlı uygulamanın veya parçanın yerel imajından türetilir, aynı kullanıcıyla
+  çalışır. Hazır imajda da canlı sürümün etiketi kullanılır. `part-kadran-backup` ayrı etiket alır, Postgres imajını ezmez.
+  Yedek diski için 16 bağlama yerinden biri ayrılır. İşin başarı satırı o işe özel rastgele değeri taşır.
+- **Bağlar olduğu gibi saklanır, yuva ve borular atlanır.** MySQL diskinde mutlak, npm klasöründe `../` bağ durur. Bunları reddeden ilk sürüm o
+  uygulamaları hiç yedekleyemiyordu. Açarken `os.Root` bağ üzerinden disk dışına yazdırmaz. Bozuk UTF-8 taşıyan dosya adı da saklanır.
+- **Yarım arşiv yayımlanmaz.** İş dosyayı eşitledikten sonra adını değiştirir. Kesilen işin `.partial` artığını sonraki yedek siler. Aynı saniyedeki ikinci kayıt ilk boş saniyeyi alır.
+  Geri yükleme önce mevcut veriyi yedekler. İş özeti doğrular, yolları denetleyerek ayrı dizine açar. Sağlık denetimi başarısız
+  olursa eski dosyalar ve veritabanları geri getirilir.
+- **Son 7 elle, 7 gece ve 2 geri yükleme öncesi yedek** ayrı sayılır. Postgres ve Redis dökümlerinin adları da kayda girer.
+  Yeni veritabanı imajları bu kayıtların kullandığı dökümleri budamaz. Eski imajlarda bu koruma için veritabanı imajı güncellenmelidir.
+  Gece yedeği isteğe bağlıdır. Uygulama adına göre 03.00–05.00 UTC arasına dağıtılır. Son gece denemesi yedek bırakmadıysa ya da son
+  yedek 26 saati geçtiyse `app_backup` alarmı açılır. Süre, ayar yeni açıldıysa o andan sayılır: yoksa alarm ilk geceyi beklemeden çalardı.
+- **Mağaza güncellemesi ayrı komut.** `app upgrade` canlı commit ile istemcideki tarifi karşılaştırır. Fark varsa yedek alır,
+  eksik ortam adlarını ve diskleri ekler, sağlık adresini tarifinkine çeker ve tarifin commit'ini açıkça dağıtır. Dağıtım başarısızsa eski ayarlara, sürüme ve yedeğe dönmeyi dener.
+  Ayrı RPC çağrıları arasında istemci kapanırsa kurtarma otomatik tamamlanamaz.
+- **Vazgeçilenler** kesintisiz ve artımlı yedek ile dosya seçerek geri yükleme. Kopyalar aynı sunucuda kalır.
+
+**Ölçülen:** Windows testlerinde yarım yazma, bozuk özet, dizin dışına çıkma, aynı saniye, saklama sayıları, eksik yedek alarmı
+ve hata sonrası yeniden başlatma sınandı. Sağlıksız yükleme ve başarısız güncellemede geri dönüş sahte servislerle sınandı.
+Ayrıcalıklı kod 2997 satır. **Ölçülmeyen:** yeni iş imajının Docker'da çalışması, gerçek WordPress ve MariaDB verisinin geri dönüşü,
+canlı Postgres ve Redis ile birlikte geri yükleme, kesinti süresi ve çok sayıda uygulamanın gece penceresine sığması.

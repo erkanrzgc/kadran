@@ -21,6 +21,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/api"
+	"github.com/erkanrzgc/kadran/internal/appbackup"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
 	"github.com/erkanrzgc/kadran/internal/dbsetup"
@@ -261,10 +262,13 @@ func run() error {
 	}
 
 	coordinator := deploy.NewCoordinator()
+	appBackups := &appbackup.Manager{Store: db, Exec: exec, Sealer: sealer, SourceCommit: sourceCommit,
+		Coordinator: coordinator, Rollout: rollout, Postgres: databases, Redis: redis, Alarms: alarms}
 	// Alarm yöneticisi API'ye de veriliyor: TOTP kilidi ve kurtarma kodu
 	// kullanımı alarm üretir (K-155).
 	service, err := api.NewServer(api.ServerOptions{
-		Store: db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
+		AppBackups: appBackups,
+		Store:      db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
 		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
 		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath, ClosedPortsPath: closedPortsPath,
 	})
@@ -379,6 +383,16 @@ func run() error {
 
 	databases.CancelJobsOn(shutdown)
 	redis.CancelJobsOn(shutdown)
+	// Durdurulan uygulama yeniden başlamadan yürütücü bağlantısını kapatma.
+	backupDone := make(chan struct{})
+	go func() {
+		defer close(backupDone)
+		appBackups.Nightly(shutdown)
+	}()
+	defer func() {
+		stopSignals()
+		<-backupDone
+	}()
 	go dbsetup.RunNightly(shutdown,
 		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark,
 		dbsetup.NewNightly(databases, alarms), dbsetup.NewNightly(redis, alarms))

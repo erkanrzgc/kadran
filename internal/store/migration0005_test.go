@@ -111,6 +111,7 @@ func TestMigration0005CarriesExistingDeploymentsForward(t *testing.T) {
 	for _, m := range []string{
 		"0006_app_env.sql", "0007_app_volumes.sql", "0008_alarms.sql",
 		"0009_env_seal.sql", "0010_app_redirects.sql", "0017_app_gate.sql", "0018_app_start.sql",
+		"0021_app_backups.sql",
 		"0022_app_image.sql",
 	} {
 		if err := s.applyMigration(ctx, m); err != nil {

@@ -180,6 +180,17 @@ service KadranService {
   // onarır.
   rpc UpgradeDatabase(UpgradeDatabaseRequest) returns (stream UpgradeDatabaseResponse);
 
+  // BackupApp, uygulamanın ve yan servislerinin disklerini yedekler (K-197).
+  // Uygulama yedek süresince durur; her hata yolunda yeniden başlatılır.
+  rpc BackupApp(BackupAppRequest) returns (stream BackupAppResponse);
+
+  // ListAppBackups, yedekleri yeniden eskiye listeler.
+  rpc ListAppBackups(ListAppBackupsRequest) returns (ListAppBackupsResponse);
+
+  // RestoreApp, diskleri seçilen yedekteki haline döndürür. Önce bugünkü hal
+  // yedeklenir; uygulama açılmazsa eski içerik geri konur.
+  rpc RestoreApp(RestoreAppRequest) returns (stream RestoreAppResponse);
+
   // Redis'in çağrıları ayrı (K-172), *Database isteklerine "hangi servis"
   // alanı eklenmedi: onu bilmeyen eski bir sunucu alanı yok sayar ve Redis
   // silme isteği uygulamanın Postgres'ini silerdi.
@@ -332,7 +343,7 @@ message AlarmInfo {
   string id = 1;
 
   // Alarm türü: heal_exhausted, app_crashing, auto_deploy_failed, backup_failed, proxy_unreconciled,
-  // disk_low, database_down, database_backup, redis_down, redis_backup, part_down, login_lockout,
+  // disk_low, database_down, database_backup, redis_down, redis_backup, app_backup, part_down, login_lockout,
   // login_recovery.
   string kind = 2;
 
@@ -856,6 +867,8 @@ message AppSpec {
   // image_user, imajın kullanıcısını değiştirir: "1000" ya da "1000:1000".
   // Boşsa imajın kendi kullanıcısı. Root (0) kabul edilmez.
   string image_user = 23;
+  // Her gece yedeklenir (K-197). Yedek süresince uygulama durur.
+  optional bool daily_backup = 21;
 }
 
 message AppParts {
@@ -1119,6 +1132,8 @@ message UpdateAppRequest {
   string remove_part = 17;
   // Silinecek ortam değişkenlerinin adları.
   repeated string unset_env = 18;
+  // Bkz. AppSpec; belirtilmezse dokunulmaz.
+  optional bool daily_backup = 19;
 }
 
 message UpdateAppResponse {
@@ -1571,6 +1586,58 @@ message DatabaseBackup {
   uint64 size_bytes = 2;
   string sha256 = 3;
   google.protobuf.Timestamp taken_at = 4;
+}
+
+// AppBackup, bir uygulamanın bütün disklerinin tek andaki kopyasıdır.
+message AppBackup {
+  // Alındığı UTC an, YYYYAAGGTSSDDSSZ; geri yüklemede bununla seçilir.
+  string name = 1;
+  uint64 size_bytes = 2;
+  google.protobuf.Timestamp taken_at = 3;
+  // Yedek anında canlı olan commit.
+  string commit_sha = 4;
+  // "manual", "daily" ya da "before-restore".
+  string kind = 5;
+  // Yedeklenen diskler; parçanınki "<parça>-<ad>".
+  repeated string volumes = 6;
+  // Aynı çağrıda alınan veritabanı yedeklerinin adları; yoksa boş.
+  string database_backup = 7;
+  string redis_backup = 8;
+}
+
+message BackupAppRequest {
+  string app_id = 1;
+}
+
+// BackupAppResponse, akışın tek bir olayıdır: `backup` görmeden biten akış
+// BAŞARISIZDIR.
+message BackupAppResponse {
+  oneof event {
+    string step = 1;
+    AppBackup backup = 2;
+  }
+}
+
+message ListAppBackupsRequest {
+  string app_id = 1;
+}
+
+message ListAppBackupsResponse {
+  repeated AppBackup backups = 1;
+}
+
+message RestoreAppRequest {
+  string app_id = 1;
+  // ListAppBackups'taki ad.
+  string backup_name = 2;
+}
+
+// RestoreAppResponse: `restored` görmeden biten akış BAŞARISIZDIR.
+message RestoreAppResponse {
+  oneof event {
+    string step = 1;
+    AppBackup restored = 2;
+  }
 }
 
 message BackupDatabaseRequest {

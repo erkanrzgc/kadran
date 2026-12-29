@@ -119,6 +119,7 @@ type AppUpdate struct {
 	Gate         *string
 	StartSeconds *uint32
 	StopFirst    *bool
+	DailyBackup  *bool
 
 	Image     *string
 	ImageUser *string
@@ -132,7 +133,7 @@ func (u AppUpdate) IsEmpty() bool {
 		len(u.Volumes) == 0 && len(u.VolumeRemove) == 0 &&
 		u.WWW == nil && len(u.RedirectAdd) == 0 && len(u.RedirectRemove) == 0 &&
 		u.Gate == nil && u.StartSeconds == nil && u.StopFirst == nil &&
-		u.Image == nil && u.ImageUser == nil
+		u.DailyBackup == nil && u.Image == nil && u.ImageUser == nil
 }
 
 // ChangesNames, güncellemenin www değerini ya da sonuç ad listesini
@@ -212,6 +213,9 @@ func (u AppUpdate) applyTo(app *App) {
 	}
 	if u.StopFirst != nil {
 		app.StopFirst = *u.StopFirst
+	}
+	if u.DailyBackup != nil {
+		app.DailyBackup = *u.DailyBackup
 	}
 	if u.Image != nil {
 		app.Image = *u.Image
@@ -403,14 +407,14 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 			git_branch = ?, health_path = ?, domain = ?, replicas = ?,
 			env_json = ?, volumes_json = ?, updated_at = ?,
 			www = ?, redirects_json = ?, gate = ?, start_seconds = ?, stop_first = ?,
-			image = ?, image_user = ?
+			image = ?, image_user = ?, daily_backup = ?
 		WHERE id = ?`
 
 	if _, err := tx.ExecContext(ctx, q, string(parts), string(states),
 		app.GitBranch, app.HealthPath, app.Domain, app.Replicas,
 		string(env), string(vols), app.UpdatedAt.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst,
-		app.Image, app.ImageUser, app.ID,
+		app.Image, app.ImageUser, app.DailyBackup, app.ID,
 	); err != nil {
 		if isUniqueViolation(err) {
 			// Kimlik değişmiyor, dolayısıyla ihlal edilebilecek TEK kısıt

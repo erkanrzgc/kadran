@@ -38,6 +38,7 @@ func joinPath(p []string) string { return strings.Join(p, " ") }
 // güncellenmek zorunda; ağaç unutulursa test düşer.
 var dispatchedLeaves = []string{
 	"service list", "service add", "service remove",
+	"app backup", "app backups", "app restore", "app upgrade",
 	"status", "catalog", "app create", "app install", "app update", "app auto-deploy", "app list", "app show", "app delete",
 	"deploy", "rollback", "logs", "prune", "alarms",
 	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
@@ -105,6 +106,13 @@ func TestNoTargetFlags(t *testing.T) {
 	}
 	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "cloudflare": true, "help": true}
 	for _, cmd := range Commands() {
+		if cmd.Name == "app" {
+			for _, sub := range cmd.Subs {
+				if sub.NoTarget {
+					t.Errorf("app %s hedef almalı", sub.Name)
+				}
+			}
+		}
 		if cmd.NoTarget != want[cmd.Name] {
 			t.Errorf("%q NoTarget = %v, beklenen %v", cmd.Name, cmd.NoTarget, want[cmd.Name])
 		}
@@ -117,6 +125,10 @@ func TestClassTable(t *testing.T) {
 		want Class
 	}{
 		{[]string{"status"}, ClassRead},
+		{[]string{"app", "backup", "web"}, ClassChange},
+		{[]string{"app", "backups", "web"}, ClassRead},
+		{[]string{"app", "restore", "web", "backup"}, ClassDanger},
+		{[]string{"app", "upgrade", "web"}, ClassChange},
 		{[]string{"app", "list"}, ClassRead},
 		{[]string{"app", "show", "web"}, ClassRead},
 		{[]string{"logs", "web"}, ClassRead},

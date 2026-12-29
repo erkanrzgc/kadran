@@ -24,6 +24,10 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 - **Ask an AI assistant about your server (K-195).** `kadran mcp` lets Claude Code, Codex and other MCP clients read status, apps, logs, alarms
   and traffic. It is read-only and leaves out environment values and the visitor list. **Logs can contain secrets and addresses.**
   Kadran passes log text to the assistant without masking them.
+- **App backups and store upgrades (K-197).** `kadran app backup <app>` stops the app and its side services while it backs up their disks
+  and any managed Postgres or Redis data. Use `app backups` to list copies and `app restore <app> <backup>` to recover one.
+  `app update -daily-backup <app>` schedules the downtime between 03:00 and 05:00 UTC. `app upgrade <app>` backs up a store app before
+  deploying the bundled recipe and attempts to recover the previous version and data if deployment fails.
 - **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
   sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
   `@everyone` or `<!channel>` in an alarm text notifies nobody.

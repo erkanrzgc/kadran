@@ -103,6 +103,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 
 	req := buildUpdateRequest(fs.Arg(0), v, set)
+	if set["daily-backup"] {
+		req.DailyBackup = o.daily
+	}
 	req.StartSeconds, req.StopFirst = o.start.seconds, o.start.stop
 	password := ""
 	switch {
@@ -119,7 +122,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if isEmptyUpdate(req) {
 		return c.usageError("nothing to change — " +
-			"use -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
+			"use -daily-backup, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
 			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
 			"-protect or -no-protect")
 	}
@@ -147,6 +150,15 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
+	if req.DailyBackup != nil {
+		current, err := conn.RPC().GetApp(ctx, &kadranv1.GetAppRequest{AppId: req.AppId})
+		if err != nil {
+			return c.failUpdate(backupError(err))
+		}
+		if spec := current.GetApp().GetSpec(); spec == nil || spec.DailyBackup == nil {
+			return c.failUpdate(errBackupUnsupported)
+		}
+	}
 	if *o.protect {
 		current, err := conn.RPC().GetApp(ctx, &kadranv1.GetAppRequest{AppId: req.GetAppId()})
 		if err != nil {
@@ -207,6 +219,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 
 	fmt.Fprintf(c.stdout, "App updated: %s\n", s.GetAppId())
+	if req.DailyBackup != nil {
+		fmt.Fprintf(c.stdout, "Daily backup: %t\n", s.GetDailyBackup())
+	}
 	if req.Domain != nil {
 		fmt.Fprintf(c.stdout, "  Domain  : %s\n", orNone(s.GetDomain()))
 	}
@@ -303,6 +318,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 
 // appUpdateOpts, `app update` komutunun bayrak değerleri: v doğrudan bağlananlar, öbürleri yardımcıların işaretçileri.
 type appUpdateOpts struct {
+	daily          *bool
 	start          *startFlags
 	v              appUpdateFlags
 	env            *[]string
@@ -324,6 +340,7 @@ type appUpdateOpts struct {
 func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	fs := c.newFlagSet("app update")
 	o := &appUpdateOpts{start: bindStart(fs)}
+	o.daily = fs.Bool("daily-backup", false, "stop the app for a daily backup between 03:00 and 05:00 UTC (-daily-backup=false to disable)")
 	v := &o.v
 	fs.StringVar(&v.domain, "domain", "",
 		"domain to serve the app on; an empty value (-domain=\"\") REMOVES the app from the proxy")
@@ -462,7 +479,7 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		len(req.GetEnv()) == 0 && len(req.GetEnvRemove()) == 0 &&
 		len(req.GetVolumes()) == 0 && len(req.GetVolumeRemove()) == 0 &&
 		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
-		req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil &&
+		req.DailyBackup == nil && req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil &&
 		req.Image == nil && req.ImageUser == nil
 }
 

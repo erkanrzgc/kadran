@@ -48,6 +48,29 @@ func TestBackupsInTheSameSecondGetTheirOwnNames(t *testing.T) {
 	}
 }
 
+func TestAppBackupPinsDatabaseDumps(t *testing.T) {
+	f, now := backupFixture(t)
+	for i := 0; i < 2; i++ {
+		b, err := f.m.Backup(t.Context(), "blog")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.m.store.SaveAppBackup(t.Context(), "blog", store.AppBackup{Name: b.Name, Kind: "manual", Database: b.Name, Redis: "other"}, ""); err != nil {
+			t.Fatal(err)
+		}
+		*now = now.Add(time.Minute)
+	}
+	var c *fakeContainer
+	f.host.onJobLogs = func() { c = f.host.containers[appdb.JobReleaseID] }
+	if _, err := f.m.Backup(t.Context(), "blog"); err != nil {
+		t.Fatal(err)
+	}
+	key := "KADRAN_DB_APP_BACKUPS"
+	if c.opts.Env[key] == "" || f.host.open(c, key) != "20261225T223100Z 20261225T223000Z" {
+		t.Fatal("uygulama yedekleri budanabilir")
+	}
+}
+
 func TestBackupIsRecorded(t *testing.T) {
 	f, now := backupFixture(t)
 	var c *fakeContainer

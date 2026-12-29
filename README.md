@@ -125,7 +125,7 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Blue-green releases** | Traffic moves only after the new release answers its HTTP health check |
 | **Rollback** | Back to the previous release without rebuilding: ~18 s end to end, 55 of 55 probes returned `200` during the switch |
 | **Automatic HTTPS** | Let's Encrypt through a custom Caddy build with no file server compiled in. Atomic config reloads. A restarted or crashed proxy gets its routes back within 10 s (measured before the typed proxy broker of K-143: 3 s after a restart, 7 s after a crash; not yet re-measured with the broker) |
-| **Live logs** | `kadran logs -f <app>`; container logs are capped at 3 × 10 MiB |
+| **Live logs** | `kadran logs -f <app>`, `-part mysql` for a side service; container logs are capped at 3 × 10 MiB |
 | **Live traffic** | The desktop's Traffic page: requests per second, errors, answer time, most opened pages and visitors' IP addresses for the last minute. Counted in the proxy's memory (about 2 µs per request, measured), never written to disk; addresses are collected only while the page shows them and up to 30 s after |
 | **Health supervisor** | Restarts failed releases with backoff and works without a connected client. After a reboot the apps come back on their own (sites answer ~19 s after the kernel boots) |
 | **Hang detection** | If the daemon's loops stall or its database pool runs dry, it stops pinging systemd's watchdog (`WatchdogSec=60s`); systemd restarts it and a goroutine dump lands in the journal. Measured under real systemd in CI (K-115) |
@@ -311,7 +311,7 @@ variables, visible through `docker inspect` on the host.
 | `app auto-deploy on\|off <app> [target]` | Watch or stop watching the app’s GitHub branch. `app show <app>` reports the last attempt. |
 | `deploy <app>` | Build a commit and switch traffic to it; `-commit <sha>` pins one |
 | `rollback <app>` | Switch traffic back to the previous release |
-| `logs [-f] <app>` | Stream the live release's output |
+| `logs [-f] [-part name] <app>` | Stream the output of the live release, or of one of its side services |
 | `prune [-dry-run] <app>\|-all` | Remove old releases' containers |
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |

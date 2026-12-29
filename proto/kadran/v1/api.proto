@@ -1243,6 +1243,10 @@ message StreamLogsRequest {
   uint32 tail_lines = 2;
   // Akışı açık tut.
   bool follow = 3;
+  // Uygulamanın yan servislerinden biri; boşsa uygulamanın kendisi.
+  // Bu alanı bilmeyen sunucu uygulamanın günlüğünü yollar: istemci önce
+  // GetApp yanıtındaki parçalara bakar.
+  string part = 4;
 }
 
 message StreamLogsResponse {

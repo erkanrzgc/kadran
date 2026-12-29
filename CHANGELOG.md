@@ -15,6 +15,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   that start with a well-known password, stay behind it until you have set them up.
 - **Side services (K-194).** An app can bring the containers it needs, such as MySQL, MongoDB or a search server: `kadran app create -parts
   parts.json`. They are built from the same repository and commit, are reachable only from that app, and are restarted and watched like it.
+  `kadran logs -part mysql <app>` shows the output of one of them.
   `-start-seconds` gives slow apps up to 15 minutes to open, and `-stop-first` stops the old release before the new one starts, for apps that
   cannot share their disk.
 - **Ask an AI assistant about your server (K-195).** `kadran mcp` lets Claude Code, Codex and other MCP clients read status, apps, logs, alarms

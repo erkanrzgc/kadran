@@ -25,6 +25,7 @@ interface Props {
   prepare: (name: string, line: string) => void;
   onLogin: (name: string) => void;
   onServers: () => void;
+  onStore: () => void;
   onSettings: (target: string, app: string) => void;
   onTraffic: (target: string, app: string) => void;
   platforms: readonly Platform[];
@@ -136,6 +137,7 @@ export function ApplicationsScreen(props: Props) {
     <PageHead icon="layers" parents={single ? [{ label: t("nav.apps"), onOpen: back, testId: "sites-back" }] : []} title={single ? selected.name : t("nav.apps")} note={single ? undefined : String(rows.length)}>
       <div className="head-actions">
         <RefreshButton ref={data.ops.refresh} onClick={data.refresh} testId="sites-refresh" />
+        <button type="button" className="btn btn-primary" onClick={props.onStore} data-testid="sites-store"><LineIcon name="plus" />{t("store.open")}</button>
       </div>
     </PageHead>
     <Feedback data={data} onLogin={props.onLogin} />

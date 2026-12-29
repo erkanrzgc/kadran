@@ -48,6 +48,7 @@ type Translate = (key: string, params?: Record<string, string | number>) => stri
 export const SEARCH_PAGES = [
   { view: "overview", icon: "overview" },
   { view: "apps", icon: "layers" },
+  { view: "store", icon: "plus" },
   { view: "databases", icon: "database" },
   { view: "deployments", icon: "deploy" },
   { view: "domains", icon: "globe" },

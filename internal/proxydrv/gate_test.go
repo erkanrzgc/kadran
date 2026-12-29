@@ -123,3 +123,11 @@ func TestGateRouteMatchesTheSharedFile(t *testing.T) {
 		t.Fatalf("testdata/gate-route.json güncel değil:\n%s", raw)
 	}
 }
+
+func TestGateHashStaysOutOfErrors(t *testing.T) {
+	hash := GateHash("parola")
+	got := strings.Join(hideGate([]string{"10.0.0.2:3000", gatePrefix + hash}), " ")
+	if strings.Contains(got, hash) || !strings.Contains(got, "10.0.0.2:3000") || !strings.Contains(got, "gate (hidden)") {
+		t.Errorf("hata metni: %s", got)
+	}
+}

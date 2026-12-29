@@ -21,9 +21,6 @@ import (
 const (
 	installCPUMillis   = 1000
 	installBlkioWeight = 500
-	// unpackedRatio, imajın diskte indirme boyutunun kaç katı yer tuttuğu:
-	// sıkıştırılmış katmanlar ve açılmış hâlleri birlikte durur.
-	unpackedRatio = 4
 )
 
 type appInstallOpts struct {
@@ -134,6 +131,11 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 	signIn := func() {}
 	if existing {
 		fmt.Fprintf(c.stderr, "Continuing the unfinished install of %s. Any password was shown by the first run.\n", spec.GetAppId())
+		if recipe.Login.Kind == catalog.LoginNone {
+			if err := c.ensureGate(ctx, rpc, spec); err != nil {
+				return c.fail(fmt.Errorf("%s has no login of its own and was NOT opened: %w", recipe.Name, err))
+			}
+		}
 	} else {
 		if err := c.checkFits(ctx, rpc, recipe, spec.GetLimits().GetMemoryBytes()); err != nil {
 			return c.fail(err)
@@ -189,9 +191,6 @@ func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceC
 	spec := resp.GetApp().GetSpec()
 	from, ok := catalog.FromSource(spec.GetGitHost(), spec.GetGitOwner(), spec.GetGitRepo(), spec.GetGitBranch(), spec.GetDockerfilePath())
 	if ok && from.ID == recipe.ID && resp.GetActiveReleaseId() == "" {
-		if recipe.Login.Kind == catalog.LoginNone && !serverKnowsGate(spec) {
-			return false, fmt.Errorf("%s has no login of its own: %s", recipe.Name, gateUnsupported)
-		}
 		return true, nil
 	}
 	return false, fmt.Errorf("there is already an app named %s — choose another name with -name", name)
@@ -213,11 +212,11 @@ func (c *cli) checkFits(ctx context.Context, rpc kadranv1.KadranServiceClient, r
 			recipe.Name, formatMegabytes(memory), formatMegabytes(free))
 	}
 	usage, err := rpc.GetResourceUsage(ctx, &kadranv1.GetResourceUsageRequest{})
-	if err != nil || usage.GetHost().DiskAvailableBytes == nil {
+	if known := err == nil && usage.GetHost().DiskAvailableBytes != nil; !known {
 		fmt.Fprintln(c.stderr, progName+": warning: could not read the server's free disk space")
 		return nil
 	}
-	if free, need := usage.GetHost().GetDiskAvailableBytes(), unpackedRatio*recipe.Download<<20; need > free {
+	if free, need := usage.GetHost().GetDiskAvailableBytes(), recipe.UnpackedMB()<<20; need > free {
 		return fmt.Errorf("%s needs about %s of disk but the server has only %s free",
 			recipe.Name, formatMegabytes(need), formatMegabytes(free))
 	}

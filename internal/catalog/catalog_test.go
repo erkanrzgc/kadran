@@ -84,13 +84,16 @@ func validLogin(a App) bool {
 }
 
 func TestEnvironmentFillsTheDomainAndSecrets(t *testing.T) {
-	a := App{Env: map[string]string{"URL": "{{url}}/", "HOST": "{{host}}", "MODE": "prod"}, Secrets: map[string]int{"KEY": 16}}
+	a := App{Env: map[string]string{"URL": "{{url}}/", "HOST": "{{host}}", "MODE": "prod"}, Secrets: map[string]int{"KEY": 16, "ADMIN": 16}, Login: Login{Kind: LoginSecret, Secret: "ADMIN"}}
 	env := a.Environment("notes.example.org")
 	if env["URL"] != "https://notes.example.org/" || env["HOST"] != "notes.example.org" || env["MODE"] != "prod" {
 		t.Errorf("alan adı doldurulmadı: %v", env)
 	}
 	if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(env["KEY"]) || env["KEY"] == a.Environment("x")["KEY"] {
 		t.Errorf("parola üretilmedi ya da yinelendi: %q", env["KEY"])
+	}
+	if !regexp.MustCompile(`^[0-9a-f]{32}-Kd1$`).MatchString(env["ADMIN"]) {
+		t.Errorf("giriş parolası: %q", env["ADMIN"])
 	}
 }
 

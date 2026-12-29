@@ -61,6 +61,17 @@ func (r *installRPC) CreateApp(_ context.Context, req *kadranv1.CreateAppRequest
 	return &kadranv1.CreateAppResponse{App: &kadranv1.App{Spec: saved}}, nil
 }
 
+func (r *installRPC) UpdateApp(_ context.Context, req *kadranv1.UpdateAppRequest, _ ...grpc.CallOption) (*kadranv1.UpdateAppResponse, error) {
+	r.calls = append(r.calls, "update")
+	if r.oldGate {
+		return nil, oldServerEmptyUpdate
+	}
+	spec, _ := proto.Clone(r.app.GetApp().GetSpec()).(*kadranv1.AppSpec)
+	spec.Gate = req.Gate
+	r.spec = spec
+	return &kadranv1.UpdateAppResponse{App: &kadranv1.App{Spec: spec}}, nil
+}
+
 func (r *installRPC) GetDatabase(context.Context, *kadranv1.GetDatabaseRequest, ...grpc.CallOption) (*kadranv1.GetDatabaseResponse, error) {
 	if !r.ready {
 		return nil, status.Error(codes.NotFound, "no database")
@@ -140,7 +151,7 @@ func TestAppInstallRunsEveryStepInOrder(t *testing.T) {
 		t.Errorf("tanım: %v", s)
 	}
 	password := s.GetEnv()["ADMIN_PASSWORD"]
-	if s.GetEnv()["BASE"] != "https://notes.example.org" || s.GetEnv()["EXTRA"] != "1" || !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(password) {
+	if s.GetEnv()["BASE"] != "https://notes.example.org" || s.GetEnv()["EXTRA"] != "1" || !regexp.MustCompile(`^[0-9a-f]{32}-Kd1$`).MatchString(password) {
 		t.Errorf("ortam: %v", s.GetEnv())
 	}
 	for _, want := range []string{"https://notes.example.org", "User     : admin", "Password : " + password, "cannot show it again"} {
@@ -240,8 +251,25 @@ func TestAppInstallProtectsAnAppWithoutALogin(t *testing.T) {
 		AppId: "notes", GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo,
 		GitBranch: catalog.GitBranch, DockerfilePath: first.DockerfilePath(),
 	}}}
-	if code := c.install(t.Context(), rpc, recipe, notesSpec(t)); code != ExitError || len(rpc.calls) != 0 {
+	if code := c.install(t.Context(), rpc, recipe, notesSpec(t)); code != ExitError || slices.Contains(rpc.calls, "deploy") {
 		t.Errorf("eski sunucuda ikinci deneme uygulamayı açık kurdu: çıkış %d, çağrılar %v", code, rpc.calls)
+	}
+
+	// Sunucu arada yükseltildi: alan artık var ama boş.
+	rpc.oldGate, rpc.calls = false, nil
+	rpc.app.App.Spec.Gate = proto.String("")
+	c, out, _ = dbCLI()
+	if code := c.install(t.Context(), rpc, recipe, notesSpec(t)); code != ExitOK || !slices.Equal(rpc.calls, []string{"update", "deploy"}) {
+		t.Errorf("yükseltilmiş sunucu: çıkış %d, çağrılar %v", code, rpc.calls)
+	}
+	if m := regexp.MustCompile(`Password : ([a-z0-9]{26,})\n`).FindStringSubmatch(out.String()); m == nil || proxydrv.GateHash(m[1]) != rpc.spec.GetGate() {
+		t.Errorf("yarım kalan kurulum parolasını yazmadı:\n%s", out)
+	}
+
+	// Parolası olan yarım kurulum olduğu gibi sürer.
+	rpc.calls, rpc.app.App.Spec.Gate = nil, proto.String(proxydrv.GateHash("ilk"))
+	if code := c.install(t.Context(), rpc, recipe, notesSpec(t)); code != ExitOK || !slices.Equal(rpc.calls, []string{"deploy"}) {
+		t.Errorf("parolalı yarım kurulum: çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 }
 

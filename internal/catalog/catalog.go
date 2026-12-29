@@ -55,6 +55,10 @@ const (
 	LoginPublic  = "public"  // herkese açık olması beklenen araç
 )
 
+// loginSuffix, giriş parolasına eklenir: bazı uygulamalar büyük harf ve işaret
+// ister, onaltılık metinde ikisi de yoktur.
+const loginSuffix = "-Kd1"
+
 // Login, ilk girişin nasıl yapılacağıdır.
 type Login struct {
 	Kind string `json:"kind"`
@@ -180,9 +184,19 @@ func (a App) Environment(domain string) map[string]string {
 		secret := make([]byte, size)
 		_, _ = rand.Read(secret) // Hata döndürmez; rastgele değer yoksa süreci düşürür.
 		env[key] = hex.EncodeToString(secret)
+		if key == a.Login.Secret {
+			env[key] += loginSuffix
+		}
 	}
 	return env
 }
+
+// unpackedRatio, imajın diskte indirme boyutunun kaç katı yer tuttuğu:
+// sıkıştırılmış katmanlar ve açılmış hâlleri birlikte durur.
+const unpackedRatio = 4
+
+// UnpackedMB, kurulum için diskte aranan boş yer (MB).
+func (a App) UnpackedMB() uint64 { return unpackedRatio * a.Download }
 
 // LoginUser, ilk girişin kullanıcı adı; yoksa boş.
 func (a App) LoginUser(domain string) string {

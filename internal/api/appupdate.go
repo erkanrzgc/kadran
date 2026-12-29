@@ -102,6 +102,10 @@ func (s *Server) UpdateApp(
 	if err := validateAppSpec(merged); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
+	if upd.Gate != nil && *upd.Gate != "" && merged.GetDomain() == "" {
+		return nil, s.denied(ctx, action, tgt, params,
+			status.Error(codes.InvalidArgument, "gate: the app has no domain, so there is nothing to protect"))
+	}
 
 	// Alan adının ve replika sayısının GERÇEKTEN değişip değişmediği
 	// YAZMADAN ÖNCE saptanmalı: yazdıktan sonra eski değer okunamaz.
@@ -124,7 +128,10 @@ func (s *Server) UpdateApp(
 	// www ve yönlendirme adları da rota kümesinin parçası (appnames.Names):
 	// değişirse ters vekil yeniden uzlaştırılmalı.
 	namesChanged := upd.ChangesNames(current)
-	gateChanged := upd.Gate != nil && *upd.Gate != current.Gate
+	// Parola AYNI kalsa da vekil uzlaştırılır: kayıt yazılıp vekil yüklemesi
+	// düştüyse aynı isteğin yinelenmesi açık kalan rotayı onarmalı.
+	gateGiven := upd.Gate != nil
+	gateChanged := gateGiven && *upd.Gate != current.Gate
 
 	// Env, ters vekili İLGİLENDİRMİYOR — uzlaştırma tetiklemiyor.
 	// Konteynerin ortamı rota tablosundan değil, oluşturma anından
@@ -147,9 +154,9 @@ func (s *Server) UpdateApp(
 	// adlar yeni hedefe gider): ad varsa ya da vardıysa cevap onları anlatır,
 	// yoksa taşınırken atlanan bir eş sessiz kalırdı.
 	reportNames := namesChanged || (domainMoved && hasNames(current, app))
-	if domainMoved || replicasChanged || namesChanged || gateChanged {
+	if domainMoved || replicasChanged || namesChanged || gateGiven {
 		proxy, redirect, err := s.moveTraffic(ctx, appID, current, app,
-			domainMoved || replicasChanged, reportNames, gateChanged)
+			domainMoved || replicasChanged, reportNames, gateGiven)
 		if err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)
 		}
@@ -488,7 +495,7 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 		params["redirect_remove"] = strings.Join(req.GetRedirectRemove(), ",")
 	}
 	if req.Gate != nil {
-		params["password"] = map[bool]string{true: "on", false: "off"}[req.GetGate() != ""]
+		params["protection"] = map[bool]string{true: "on", false: "off"}[req.GetGate() != ""]
 	}
 	return params
 }

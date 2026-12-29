@@ -236,7 +236,7 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 		params["redirects"] = strings.Join(spec.GetRedirects(), ",")
 	}
 	if spec.GetGate() != "" {
-		params["password"] = "on"
+		params["protection"] = "on"
 	}
 	for k := range spec.GetBuildArgs() {
 		params["build_arg."+k] = "[REDACTED]"

@@ -92,6 +92,10 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		return c.usageError("-protect prints a password once and cannot be used with -json")
 	}
 
+	if *o.protect && set["domain"] && v.domain == "" {
+		return c.usageError(gateNeedsDomain)
+	}
+
 	req := buildUpdateRequest(fs.Arg(0), v, set)
 	password := ""
 	switch {
@@ -123,6 +127,16 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		return c.fail(err)
 	}
 	defer func() { _ = conn.Close() }()
+
+	if *o.protect && req.Domain == nil {
+		current, err := conn.RPC().GetApp(ctx, &kadranv1.GetAppRequest{AppId: req.GetAppId()})
+		if err != nil {
+			return c.fail(err)
+		}
+		if current.GetApp().GetSpec().GetDomain() == "" {
+			return c.failUpdate(errors.New(gateNeedsDomain))
+		}
+	}
 
 	resp, err := conn.RPC().UpdateApp(ctx, req)
 	if err != nil {
@@ -223,6 +237,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if password != "" {
 		c.printGate(s.GetDomain(), password)
+		fmt.Fprintln(c.stdout, "  If a CDN such as Cloudflare caches this site, clear its cache: old copies open without the password.")
 	}
 
 	// Env uyarısı da SUSULAMAZ ve ayrı basılıyor: env değişikliği

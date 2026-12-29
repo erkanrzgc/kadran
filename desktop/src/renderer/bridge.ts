@@ -8,6 +8,7 @@
  * yönetim yanıtlarının biçimini denetlemek (management-results).
  */
 
+import type { CatalogApp } from "./lib/catalog.ts";
 import type { Appearance, Material } from "../shared/appearance.ts";
 import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
 import { isCancelled, type Cancellable } from "../shared/management.ts";
@@ -87,6 +88,9 @@ export interface KadranBridge {
   latestRelease(): Promise<string>;
   testNotification(): Promise<void>;
   openRelease(): Promise<void>;
+  /** Hazır uygulamalar; sunucuya sormaz. */
+  catalog(): Promise<CatalogApp[]>;
+  openCatalogSite(id: string): Promise<void>;
   /** Yardım konusunu tarayıcıda açar; adres masaüstünün listesinden gelir. */
   openHelp(topic: string): Promise<void>;
   status(target: string): Promise<StatusPayload>;
@@ -171,6 +175,8 @@ interface GoBridge {
   LatestRelease(): Promise<string>;
   TestNotification(): Promise<void>;
   OpenRelease(): Promise<void>;
+  Catalog(): Promise<CatalogApp[]>;
+  OpenCatalogSite(id: string): Promise<void>;
   OpenHelp(topic: string): Promise<void>;
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
@@ -290,6 +296,8 @@ export const bridge: KadranBridge = {
   latestRelease: () => call((go) => go.LatestRelease()),
   testNotification: () => call((go) => go.TestNotification()),
   openRelease: () => call((go) => go.OpenRelease()),
+  catalog: () => call((go) => go.Catalog()),
+  openCatalogSite: (id) => call((go) => go.OpenCatalogSite(id)),
   openHelp: (topic) => call((go) => go.OpenHelp(topic)),
   status: (target) => call((go) => go.Status(target)),
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),

@@ -48,6 +48,7 @@ import { RailwayScreen } from "./screens/RailwayScreen.tsx";
 import { SecurityScreen } from "./screens/SecurityScreen.tsx";
 import { ServersScreen } from "./screens/ServersScreen.tsx";
 import { SettingsScreen } from "./screens/SettingsScreen.tsx";
+import { StoreScreen } from "./screens/StoreScreen.tsx";
 import { StatusScreen } from "./screens/StatusScreen.tsx";
 import { useToast } from "./toast/ToastProvider.tsx";
 
@@ -393,7 +394,9 @@ export function App() {
               ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} prepare={prepare} onSettings={requestApp} onTraffic={openTraffic} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
+                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} prepare={prepare} onSettings={requestApp} onTraffic={openTraffic} onStore={() => navigate("store")} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
+              ) : view === "store" ? (
+                <StoreScreen profiles={profiles} cards={cards} prepare={prepare} onApps={() => navigate("apps")} onServers={() => navigate("servers")} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (

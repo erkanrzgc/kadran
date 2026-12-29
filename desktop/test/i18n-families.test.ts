@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
 import { CONTACT, GUIDES, SHORTCUTS } from "../src/renderer/lib/help.ts";
+import { CATEGORIES } from "../src/renderer/lib/catalog.ts";
 import { CHANNELS } from "../src/renderer/lib/integrations.ts";
 import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
@@ -60,6 +61,10 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "sites.${}": ["open", "responds", "error", "certificate_problem", "no_answer", "ok", "warn", "bad", "muted",
       "never", "inactive", "unknown", "outside_history", "failed", "stored"],
     "domains.${}": ["server", "elsewhere", "missing"],
+    "store.category.${}": ["all", ...CATEGORIES],
+    "store.need.${}": ["postgres", "redis"],
+    "store.fit.${}": ["fits", "memory", "disk", "arch", "unknown"],
+    "store.login.${}": ["signup", "secret", "default", "logs", "none", "public"],
     "help.topic.${}": [...GUIDES, ...CONTACT].map((h) => h.topic),
     "help.about.${}": [...GUIDES, ...CONTACT].map((h) => h.topic),
     "help.key.${}": SHORTCUTS.map((s) => s.key),

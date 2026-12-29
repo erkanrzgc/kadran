@@ -144,3 +144,29 @@ func TestGateRefusesABrokenHash(t *testing.T) {
 		}
 	}
 }
+
+// Yalnız ilki denetlenirse ikincisindeki parola uygulamaya sızardı.
+func TestGateRefusesTwoAuthorizationHeaders(t *testing.T) {
+	resp, got := visit(t, request(func(r *http.Request) {
+		r.Header.Set("Cookie", cookieName+"="+password)
+		r.Header.Add("Authorization", "Bearer of-the-app")
+		r.SetBasicAuth("admin", password)
+		r.Header["Authorization"] = []string{"Bearer of-the-app", r.Header.Get("Authorization")}
+	}), nil)
+	if resp.StatusCode != http.StatusBadRequest || got != nil {
+		t.Errorf("durum %d, uygulamaya ulaştı %t", resp.StatusCode, got != nil)
+	}
+}
+
+// net/http adın sonundaki boşluğu kırpar; temizlik de aynı adı tanımalı.
+func TestGateHidesItsCookieHoweverItIsSpaced(t *testing.T) {
+	for _, cookie := range []string{cookieName + " =" + password, "  " + cookieName + "\t=" + password + " ; a=1", cookieName + `="` + password + `"`} {
+		_, got := visit(t, request(func(r *http.Request) {
+			r.SetBasicAuth("admin", password)
+			r.Header.Set("Cookie", cookie)
+		}), nil)
+		if got == nil || strings.Contains(strings.Join(got.Header.Values("Cookie"), ";"), password) {
+			t.Errorf("%q: uygulama parolayı gördü", cookie)
+		}
+	}
+}

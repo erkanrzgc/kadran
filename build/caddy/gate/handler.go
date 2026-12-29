@@ -54,6 +54,11 @@ func (h *Handler) Provision(caddy.Context) error {
 // gönderemeyen WebSocket bağlantıları da geçebilsin. İkisi de uygulamaya
 // iletilmez.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyhttp.Handler) error {
+	// Birden çok başlıkta yalnız ilki denetlenirdi; öbürü uygulamaya sızardı.
+	if len(r.Header.Values("Authorization")) > 1 {
+		http.Error(w, "More than one Authorization header.", http.StatusBadRequest)
+		return nil
+	}
 	known := false
 	for _, c := range r.CookiesNamed(cookieName) {
 		known = known || h.matches(c.Value)
@@ -89,8 +94,8 @@ func dropCookie(r *http.Request) {
 	var kept []string
 	for _, line := range r.Header.Values("Cookie") {
 		parts := slices.DeleteFunc(strings.Split(line, ";"), func(part string) bool {
-			name, _, _ := strings.Cut(strings.TrimSpace(part), "=")
-			return name == cookieName
+			name, _, _ := strings.Cut(part, "=")
+			return strings.TrimSpace(name) == cookieName
 		})
 		if rest := strings.TrimSpace(strings.Join(parts, ";")); rest != "" {
 			kept = append(kept, rest)

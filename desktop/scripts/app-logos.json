@@ -1,0 +1,230 @@
+{
+  "actual-budget": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/actual-budget.webp",
+    "sha256": "e0265b2145f29e9d7a034619b0a05d59132b8032c80876a301bb18b24deeca76"
+  },
+  "anythingllm": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/anything-llm.webp",
+    "sha256": "bf3a9e7d66505090c66c783eecdc639d468a7a7332690c696186df711f8130b7"
+  },
+  "audiobookshelf": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/audiobookshelf.webp",
+    "sha256": "066680ff6b843f94a813ed972705dd768320780abada2dd87cc046650e76fb14"
+  },
+  "bazarr": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/bazarr.webp",
+    "sha256": "bf285affd7f4dca5755ffad4c084bdfffca7839b518c564ed262046ee87de1a0"
+  },
+  "changedetection": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/changedetection.webp",
+    "sha256": "d764c1e82aef209cb78831ef4f06d9e14a80b3de874ae81f0338c3b73c60b222"
+  },
+  "collabora": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/collabora-online.webp",
+    "sha256": "e86a150aea19744775466b4f2cecb14068b3bddeaa3c08b475768f1cee90e7b7"
+  },
+  "commafeed": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/commafeed.webp",
+    "sha256": "72a49447f4bed1645f78d98e6a041d6f00393e64110f1fb384ff682ec0245586"
+  },
+  "dashy": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/dashy.webp",
+    "sha256": "449823d96e88b219b735fc5af6bad46170b001acccf3fc462fa9337a7184707d"
+  },
+  "directus": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/directus.webp",
+    "sha256": "1a66a19eae5764a4167da9968aae3b1aac0a7f194e73a89c0e014217086123ee"
+  },
+  "docmost": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/docmost.webp",
+    "sha256": "b1209f4ec0612ae0113e43a132cef5f64e73a05b9bdc0a4acef5cc7b6455ab98"
+  },
+  "docuseal": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/docuseal.webp",
+    "sha256": "ad7c110309342fdf6b7d6b95773e1d0b8fff0dcb4c6f4e4fe92fe7c7ba51934f"
+  },
+  "dokuwiki": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/dokuwiki.webp",
+    "sha256": "881c101ab5129132dbf3428005439b7d3929bd0ecdf7ab47957e0935b97e7cfa"
+  },
+  "drawio": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/draw-io.webp",
+    "sha256": "4b3a0df4e1465e5343e3f5c6f868db291956ad512543c60ddbbb0730ba184ca4"
+  },
+  "drupal": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/drupal.webp",
+    "sha256": "ab29ce47dda59e1886110ecb828324954cb7460105d55e3d0c750a9339db1c60"
+  },
+  "element": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/element.webp",
+    "sha256": "d297ac5d5facf35178c105243e9824fd72d467492164103089555b70eed8b992"
+  },
+  "esphome": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/esphome.webp",
+    "sha256": "3d148e8733af05aa2e0e6259fe6a56b76304ea72182be9cd0196bdb64b2d1eda"
+  },
+  "etherpad": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/etherpad.webp",
+    "sha256": "5e12317aa5bd1defb25864af627a9c42dea46e2719c59b3287d4c9b102a484bc"
+  },
+  "excalidraw": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/excalidraw.webp",
+    "sha256": "bd28beab08b9f99af84655fa8595c3b1fc4dad03a3e284918d86685d9113fbd7"
+  },
+  "filebrowser": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/filebrowser.webp",
+    "sha256": "9246b5539381bcb0f7080c2636cb105fb00af676b31686b3b7dfdb602deaf64d"
+  },
+  "flatnotes": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/flatnotes.webp",
+    "sha256": "df3b5e3464be2af57a40202ff41911554962f552eb135b6206a4cf959ed088c5"
+  },
+  "ghost": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/ghost.webp",
+    "sha256": "0099a5faf96439cc0fba16c46105df14189c7ecb496a151edf6d104d3ac0c9b6"
+  },
+  "ghostfolio": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/ghostfolio.webp",
+    "sha256": "b8874d4adac3310e75ab314d430876346e74637b46663a00e2e0277131766bde"
+  },
+  "gitea": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/gitea.webp",
+    "sha256": "9b5dcdda59a932a492a17e9729f7e8b65a0b5009568ad81902c3d9f2fea079d9"
+  },
+  "glance": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/glance.webp",
+    "sha256": "dbad055cc202bc895b0a1647db7aa13bfdbb0ffb0a98642a9134a70f69b454e0"
+  },
+  "goatcounter": {
+    "source": "https://raw.githubusercontent.com/arp242/goatcounter/c031008a8d28c85b36708824f23b28957e7ed262/public/favicon/apple-touch-icon.png",
+    "sha256": "02a26d5ccf3c2704d515e17e0486611644571e4a49a3af833a1ac7f3f2e88c05"
+  },
+  "gotify": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/gotify.webp",
+    "sha256": "60093fe53af7a8470c8fee8047148e0ea9ea095a367f3677d8424bb058ecf871"
+  },
+  "gotosocial": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/gotosocial.webp",
+    "sha256": "03472c6c5e226a48fccefc2c54180a97110e31d231d8a9235904fb29c09bab63"
+  },
+  "grafana": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/grafana.webp",
+    "sha256": "fb5ef37c063359562556900468d76a4270e22d1da246364cfafcf840b61b384c"
+  },
+  "grist": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/grist.webp",
+    "sha256": "fc947ff00c41bc9fbda2d275dbcbab48bd828f6e3b2cdb5195f1faa6b81c1e53"
+  },
+  "hedgedoc": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/hedgedoc.webp",
+    "sha256": "5110c30e32bbd139cd546c6d891e4358bf2816dc48ec2544d87d27203569b18f"
+  },
+  "homepage": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/homepage.webp",
+    "sha256": "dcbd009fa7138ca9bb170c549a3c405ab03c01b9e1e80aef97c3bad6c69e7fb0"
+  },
+  "it-tools": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/it-tools.webp",
+    "sha256": "c21d36d87afbc2ed91917ac57a7d670a6baf47d6e0b238d3b824f7582362292b"
+  },
+  "jellyfin": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/jellyfin.webp",
+    "sha256": "792ac309aced72cbfe3ef9974d5cbed52ec84886dfb1596f3fdcede1ecf13750"
+  },
+  "jellyseerr": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/jellyseerr.webp",
+    "sha256": "20e8ed0bf94d964864a7dec02f01cc758b3aba01ba1f283aaa280935e53f70c5"
+  },
+  "kitchenowl": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/kitchenowl.webp",
+    "sha256": "7587129dc70276ef14ee12d15753e562538343757e5b8bb5a792169a59a7ed65"
+  },
+  "komga": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/komga.webp",
+    "sha256": "25a8cb4378af28abb70abbc1b2862d6843c9999f9af37227b9ec49b8f3793e7c"
+  },
+  "kroki": {
+    "source": "https://raw.githubusercontent.com/yuzutech/kroki.io/9a6d5a534962f9dcfe60488bf5713222f2e2fd87/assets/favicon-196x196.png",
+    "sha256": "2891325c2df17ee9bf3f1ea52c67e7d3ffa9c1dd00063a0b7e76dc10b00314cf"
+  },
+  "kutt": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/kutt.webp",
+    "sha256": "eb99f734e2910d1d0aa00f671eeeb9a7f7bd00d6d4386e28c52b2757bf762b2e"
+  },
+  "libretranslate": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/libretranslate.webp",
+    "sha256": "87f0ce421295cb92b465635bf4ac967ba3e77bf6e5963a7e60a8c997823d129b"
+  },
+  "lidarr": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/lidarr.webp",
+    "sha256": "527dfedc68ce0ef3d7854f85d80ed46196c6e5f383e9cc003132d70fd68918c5"
+  },
+  "linkding": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/linkding.webp",
+    "sha256": "355bb062fb8b927af74729055e8ecd86728adfb12502c9538ab3331b4936bd9b"
+  },
+  "linkwarden": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/linkwarden.webp",
+    "sha256": "25e980230e1627a5b5e59d18e9720f1c570a53c302fb381a4ccec2436290f4dc"
+  },
+  "listmonk": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/listmonk.webp",
+    "sha256": "8da337194db9adf87efdece68f5cc770a5dd83cabc94b6e00e9867f90c3f9fbd"
+  },
+  "mealie": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mealie.webp",
+    "sha256": "3129f0382938fe72ec922dd33eaa0041ab8afd4d2f5595fc4dde3615667b3d05"
+  },
+  "mediawiki": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/mediawiki.webp",
+    "sha256": "58e53641bc28e5c3582346872bf964c4a8c444447df3bcadd81052a34fb1e8a7"
+  },
+  "memos": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/memos.webp",
+    "sha256": "4a82c978789f0882386bb09d2f631361c4072d1d3399108747e753f194a6df70"
+  },
+  "metube": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/metube.webp",
+    "sha256": "9f7888603d8090d45baab8f8e6c3f4857909ef1675a26735b78e2b180c396968"
+  },
+  "microbin": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/microbin.webp",
+    "sha256": "71c8e118d4c1902d80be4168ead6a5415cdad22a17207b7c23ee7a9fac5b04df"
+  },
+  "miniflux": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/miniflux.webp",
+    "sha256": "b6c3139fb51ac457ed0aca42029f1b32b3a3568578aea4b10757ab1803d1fbdf"
+  },
+  "n8n": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/n8n.webp",
+    "sha256": "733cbcfa704f81e714f6919c742cc11c7578a64cbc85a9ca609324ecfd3eae61"
+  },
+  "navidrome": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/navidrome.webp",
+    "sha256": "64d576762c0ead5c855c7da7ef5642bba2e2d71d83797ad66d517b3dbd21e16f"
+  },
+  "ntfy": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/ntfy.webp",
+    "sha256": "00b75095b93aa87e2b281ae5745393a5408a565d0b6f02a92584a698d8b691e2"
+  },
+  "opengist": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/opengist.webp",
+    "sha256": "0a7b41a7aa712b003679a015613646d5d28d11230b6cf590da4a0d7679deb51e"
+  },
+  "twofauth": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/2fauth.webp",
+    "sha256": "60eb5f5dab4686fc7835c4c7cbe7772ae57e9881adcd04fcd64f40b9336c7bef"
+  },
+  "umami": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/umami.webp",
+    "sha256": "823eb88b2fbcdcc3e3f0084fe50f0fc2ccccf455ca3b0c7a21a5e3a40a0c3791"
+  },
+  "uptime-kuma": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/uptime-kuma.webp",
+    "sha256": "19b051f3d3b274e9ef74ffec8928924c3e9651bd3b4455a95f524b100346f1ee"
+  },
+  "vaultwarden": {
+    "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/vaultwarden.webp",
+    "sha256": "bcd0e495cab46acf43b53d8226a24ecf92199ee1721f8fdcf5fa2d1817aeed41"
+  }
+}

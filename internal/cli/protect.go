@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -23,6 +25,31 @@ func newGate() (password string, gate *string) {
 func serverKnowsGate(spec *kadranv1.AppSpec) bool { return spec.Gate != nil }
 
 const gateUnsupported = "this server does not support app passwords, so NO password was set; upgrade kadrand"
+
+// ensureGate, yayına girmeden önce uygulamanın parolası olduğundan emin olur.
+// Kayıt parolayı bilmeyen eski bir sunucuda açılmış olabilir: sunucu
+// yükseltilince alan boş görünür ve kurulum parolasız sürerdi.
+func (c *cli) ensureGate(ctx context.Context, rpc kadranv1.KadranServiceClient, spec *kadranv1.AppSpec) error {
+	current, err := rpc.GetApp(ctx, &kadranv1.GetAppRequest{AppId: spec.GetAppId()})
+	if err != nil {
+		return err
+	}
+	if current.GetApp().GetSpec().GetGate() != "" {
+		return nil
+	}
+	password, gate := newGate()
+	resp, err := rpc.UpdateApp(ctx, &kadranv1.UpdateAppRequest{AppId: spec.GetAppId(), Gate: gate})
+	if err != nil && !oldServerRejected(&kadranv1.UpdateAppRequest{Gate: gate}, err) {
+		return err
+	}
+	if resp.GetApp().GetSpec().GetGate() != *gate {
+		return errors.New(gateUnsupported)
+	}
+	c.printGate(current.GetApp().GetSpec().GetDomain(), password)
+	return nil
+}
+
+const gateNeedsDomain = "-protect needs an app with a domain: nothing else is reachable from outside"
 
 func gateLine(spec *kadranv1.AppSpec) string {
 	if spec.GetGate() == "" {

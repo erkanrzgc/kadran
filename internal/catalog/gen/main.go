@@ -9,6 +9,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -45,7 +46,7 @@ func main() {
 
 // write, tarifin klasörünü baştan yazar: artık üretilmeyen bir dosya kalmaz.
 func write(app catalog.App, dir string) error {
-	if err := os.RemoveAll(filepath.Join(dir, app.ID)); err != nil {
+	if err := os.RemoveAll(filepath.Join(dir, app.ID)); err != nil { //nolint:gosec // kimlik katalog testinden geçti
 		return err
 	}
 	for name, body := range app.Files() {
@@ -102,7 +103,7 @@ func check(app catalog.App, dir string) error {
 }
 
 func git(dir string, args ...string) ([]byte, error) {
-	out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).Output() //nolint:gosec // elle çalışan araç
+	out, err := exec.CommandContext(context.Background(), "git", append([]string{"-C", dir}, args...)...).Output() //nolint:gosec // elle çalışan araç
 	if err != nil {
 		return nil, fmt.Errorf("git %s: %w", args[0], err)
 	}

@@ -7,7 +7,7 @@ K=$(mktemp -d)
 export K
 trap 'rm -rf "$K"' EXIT
 export STATE_DIRECTORY="$K/state" CGROUP_KOK="$K/cg" FAIL2BAN_LOG="$K/log"
-export FAIL2BAN_BIN="$K/bin/fail2ban-server" APT_GET="$K/bin/apt-get"
+export NFT_BIN="$K/bin/nft" FAIL2BAN_BIN="$K/bin/fail2ban-server" APT_GET="$K/bin/apt-get"
 export APT_LISTS="$K/lists" DPKG_STATUS="$K/dpkg" REBOOT_REQUIRED="$K/reboot"
 mkdir -p "$STATE_DIRECTORY" "$K/bin" "$CGROUP_KOK/fail2ban.service" "$APT_LISTS"
 export PATH="$K/bin:$PATH"
@@ -54,6 +54,7 @@ cat > "$K/ssh" <<'LOG'
 1699990003.2 h sshd-session[13]: Disconnected from authenticating user root 192.0.2.1 port 13 [preauth]
 1699990004.1 h sshd[14]: Connection reset by authenticating user root 192.0.2.1 port 14 [preauth]
 1699990005.1 h sshd[15]: Connection closed by 192.0.2.1 port 15 [preauth]
+1699999000.1 h sshd[12]: Accepted publickey for root from 192.0.2.1 port 12 ssh2: ED25519 SHA256:x
 1699990006.1 h sshd[16]: Accepted publickey for root from 192.0.2.1 port 14 ssh2: ED25519 SHA256:x
 1699990006.2 h sshd[16]: Disconnected from user root 192.0.2.1 port 14
 LOG
@@ -157,6 +158,9 @@ kos
 bekle 'fail2ban=unknown banned=-'
 # Haftalık döndürme başlangıç satırını düşürür; hapsin kendi satırı da çalıştığını kanıtlar.
 echo "2023-11-15 21:00:00,100 fail2ban.filter [2]: INFO [sshd] Found 192.0.2.4 - 2023-11-15 21:00:00" > "$FAIL2BAN_LOG"
+kos
+bekle 'fail2ban=unknown banned=- bans=-' # hiç yasak denenmedi ve nft yok: engellediği kanıtsız
+touch "$NFT_BIN"; chmod +x "$NFT_BIN"
 kos
 bekle 'fail2ban=running banned=0 bans=-'
 echo "2023-11-15 21:00:01,100 fail2ban.jail [2]: INFO Jail 'sshd' stopped" >> "$FAIL2BAN_LOG"

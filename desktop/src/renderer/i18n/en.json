@@ -969,6 +969,7 @@
   "security.subtitle": "Sign-in attempts, blocked addresses, updates and ports",
   "security.rejected": "Rejected sign-ins",
   "security.last_day": "last 24 hours, all servers",
+  "security.last_day_some": "last 24 hours, some servers not read",
   "security.rejected_note": "SSH connections in the last 24 hours that never got in",
   "security.per_hour_one": "about {n} an hour",
   "security.per_hour_other": "about {n} an hour",

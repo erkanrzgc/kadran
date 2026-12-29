@@ -48,11 +48,12 @@ func maskUnbanAddress(args []string, at []int, out []string) {
 	}
 	flags := true
 	for i += 2; i < len(args); i++ {
-		name, _, _ := strings.Cut(args[i], "=")
+		name, value, joined := strings.Cut(args[i], "=")
+		isSudo := (name == "-sudo" || name == "--sudo") && (!joined || value == "true" || value == "false")
 		switch {
 		case flags && args[i] == "--":
 			flags = false
-		case flags && (name == "-sudo" || name == "--sudo"), strings.Contains(args[i], "@"):
+		case flags && isSudo, strings.Contains(args[i], "@"):
 		default:
 			out[at[i]] = redacted
 		}

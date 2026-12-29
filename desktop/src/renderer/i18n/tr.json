@@ -969,6 +969,7 @@
   "security.subtitle": "Giriş denemeleri, engellenen adresler, güncellemeler ve portlar",
   "security.rejected": "Reddedilen girişler",
   "security.last_day": "son 24 saat, bütün sunucular",
+  "security.last_day_some": "son 24 saat, bazı sunucular okunamadı",
   "security.rejected_note": "Son 24 saatte içeri giremeyen SSH bağlantıları",
   "security.per_hour_one": "saatte yaklaşık {n}",
   "security.per_hour_other": "saatte yaklaşık {n}",

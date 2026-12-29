@@ -130,6 +130,9 @@ mutate desk desktop/internal/console/redact.go "app update satırına yazılan k
 mutate desk desktop/internal/console/redact.go "tiresiz kurtarma kodu geçmişte kalıyor" \
     "s=s.replace('{5}-?[A-Za','{5}-[A-Za',1)"
 
+mutate desk desktop/internal/console/redact.go "engeli kaldırılan adres geçmişte kalıyor" \
+    "s=s.replace('\tmaskUnbanAddress(rest, at, out)\n','\t_ = maskUnbanAddress\n',1)"
+
 echo "== Yazılı ad ve yönetici ayarı =="
 mutate desk desktop/internal/console/gate.go "yayındaki uygulamayı silme kutusu kesintiyi söylemiyor" \
     "s=s.replace('if key == \"app delete\" && flagOn(inv.Flags[\"live\"]) {','if false {',1)"

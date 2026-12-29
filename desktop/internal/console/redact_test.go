@@ -214,6 +214,7 @@ func TestRedactUnbanMisspelled(t *testing.T) {
 		"security unban -foo=192.0.2.7",
 		"security unban -sudo -foo 192.0.2.7 root@server",
 		"security unban nonsense 192.0.2.7",
+		"security unban -sudo=192.0.2.7",
 		"kadran security unban -- 192.0.2.7 192.0.2.7",
 	} {
 		words, err := ParseLine(line)

@@ -40,9 +40,9 @@ function Totals({ sum: { rejected, banned, securityUpdates: updates, blocking, c
   const covered = blocking.value === checked;
   return (
     <div className="ov-tiles sec-totals" data-testid="security-totals">
-      <Total icon="lock" label={t("security.rejected")} value={rejected.value} note={t("security.last_day")} />
+      <Total icon="lock" label={t("security.rejected")} value={rejected.value} note={t(rejected.complete ? "security.last_day" : "security.last_day_some")} />
       <Total icon="shield" label={t("security.blocking_servers")} value={blocking.value} unit={`/ ${checked}`} tone={blocking.value === null ? "muted" : !covered ? "warn" : blocking.complete ? "ok" : "muted"} note={t(blocking.value === null ? "security.unknown" : !covered ? "security.blocking_some" : blocking.complete ? "security.blocking_all" : "security.some_unread")} />
-      <Total icon="user" label={t("security.banned")} value={banned.value} note={t("security.banned_note")} />
+      <Total icon="user" label={t("security.banned")} value={banned.value} note={t(banned.complete ? "security.banned_note" : "security.some_unread")} />
       <Total icon="refresh" label={t("security.security_updates")} value={updates.value} tone={updates.value ? "warn" : updates.value === 0 && updates.complete ? "ok" : "muted"} note={t(updates.value === null ? "security.unknown" : updates.value > 0 ? "security.updates_waiting" : updates.complete ? "security.updates_none" : "security.some_unread")} />
     </div>
   );
@@ -112,7 +112,7 @@ function UpdatesCell({ view, prepare }: { view: SecurityView; prepare: Props["pr
     lists === null ? "" : t("security.lists_age", { age: age(lists, language) }),
   ].filter(Boolean).join(" · ");
   return (
-    <Cell icon="refresh" label={t("security.updates")} value={value} tone={updates === null ? "muted" : securityUpdates || reboot ? "warn" : "ok"} note={note || t("security.lists_unknown")}>
+    <Cell icon="refresh" label={t("security.updates")} value={value} tone={securityUpdates || reboot ? "warn" : updates === null || securityUpdates === null ? "muted" : "ok"} note={note || t("security.lists_unknown")}>
       <div className="sec-cell-actions">
         <Action view={view} action="updates" icon="list" label={t("security.action.updates")} prepare={prepare} />
         {updates === 0 ? null : <Action view={view} action="install" icon="play" label={t("security.action.install")} prepare={prepare} />}

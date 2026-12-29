@@ -6,6 +6,7 @@ export LC_ALL=C
 CGROUP_KOK=${CGROUP_KOK:-/sys/fs/cgroup/system.slice}
 FAIL2BAN_BIN=${FAIL2BAN_BIN:-/usr/bin/fail2ban-server}
 FAIL2BAN_LOG=${FAIL2BAN_LOG:-/var/log/fail2ban.log}
+NFT_BIN=${NFT_BIN:-/usr/sbin/nft}
 APT_GET=${APT_GET:-/usr/bin/apt-get}
 APT_LISTS=${APT_LISTS:-/var/lib/apt/lists}
 DPKG_STATUS=${DPKG_STATUS:-/var/lib/dpkg/status}
@@ -21,6 +22,7 @@ sinirli() { timeout -k 1s 10s "$@" 2>/dev/null; }
 # 0 "Failed", 1018 böyle kapanış.
 # Bağlantıyı süreç numarası tanır: satırdaki kullanıcı adını karşı taraf
 # seçiyor, adres ve port ondan okunmaz. Sonunda girilmişse deneme sayılmaz.
+# On dakika susan numara yeni bağlantıdır: çekirdek numaraları yeniden dağıtır.
 ssh_say() {
     local ilk
     # Günlük 24 saatten yeniyse sayı eksik olurdu.
@@ -33,7 +35,9 @@ ssh_say() {
         /^(No journal files|Failed to open|Hint: You are currently not seeing)/ { exit 1 }
         $3 !~ /^sshd(-session)?\[[0-9]+\]:$/ { next }
         {
-            k=$3
+            if ($1-gorulen[$3] > 600) nesil[$3]++
+            gorulen[$3]=$1
+            k=$3 SUBSEP nesil[$3]
             sub(/^[^ ]+ +[^ ]+ +[^ ]+ /,"")
             if (/^Accepted [^ ]+ for /) delete d[k]
             else if (/^(Invalid user|Failed [^ ]+ for|Connection (closed|reset) by (authenticating|invalid) user|Disconnected from (authenticating|invalid) user) /) d[k]=1
@@ -72,7 +76,7 @@ yasaklar() {
             etkin=1
             if ($(NF-1)=="Unban") delete adres[$NF]
             else if ($(NF-1)=="Ban") {
-                bozuk=0; yeni=$NF; adres[yeni]=1
+                bozuk=0; denendi=1; yeni=$NF; adres[yeni]=1
                 zaman=substr($0,1,19)
                 if ($(NF-2)!="Restore" && zaman>=bas && zaman<=son) n++
             }
@@ -85,12 +89,12 @@ yasaklar() {
                 for (k in adres) sayi++
             }
             # Günlüğün başı 24 saatten yeniyse önceki yasaklar eksik olabilir.
-            print durum, sayi, (tam ? n+0 : "-")
+            print durum, sayi, (tam ? n+0 : "-"), denendi+0
         }'
 }
 
 fail2ban_oku() {
-    local olay="$CGROUP_KOK/fail2ban.service/cgroup.events" dolu bas son sonuc durum sayi
+    local olay="$CGROUP_KOK/fail2ban.service/cgroup.events" dolu bas son sonuc durum sayi denendi
     if [[ ! -e $FAIL2BAN_BIN ]]; then f2b=none; return; fi
     if [[ -x $CGROUP_KOK && ! -d $CGROUP_KOK/fail2ban.service ]]; then
         dolu=0
@@ -103,7 +107,9 @@ fail2ban_oku() {
     bas=$(sinirli date -d "@$((now-86400))" '+%F %T') || return
     son=$(sinirli date -d "@$now" '+%F %T') || return
     sonuc=$(yasaklar "$bas" "$son") || return
-    read -r durum sayi bans <<< "$sonuc"
+    read -r durum sayi bans denendi <<< "$sonuc"
+    # Hiç yasak denenmemişse hata da görülmez; nft yoksa engellediği kanıtsızdır.
+    if [[ $durum == running && $denendi == 0 && ! -x $NFT_BIN ]]; then durum=unknown; sayi=-; fi
     if [[ $dolu == 1 ]]; then f2b=$durum; banned=$sayi; fi
 }
 

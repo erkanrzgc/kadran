@@ -14290,3 +14290,21 @@ parolayla WordPress'in kurulum sayfası; `logs -part mysql` MariaDB'nin çıktı
 
 **Ölçülen:** protokol, sınırlar ve sızıntı testleri sahte sunucuyla; deneme makinesindeki gerçek Kadran'a karşı sekiz aracın hepsi cevap
 verdi, cevaplarda ortam değeri yoktu. **Ölçülmeyen:** gerçek bir yardımcıyla (Claude Code, Codex) uçtan uca.
+
+## K-198 — Eksik DNS kaydını Kadran ekler: Cloudflare (2026-12-29)
+
+`kadran cloudflare connect` bir API anahtarı sorar. Bundan sonra uygulamaya Cloudflare'deki bir ad verildiğinde ve o adın kaydı yoksa Kadran kaydı
+ekler; `www` gibi yönlendirme adları da içindedir. Tasarım: `docs/specs/2026-12-29-cloudflare-design.md`.
+
+- **Anahtar kullanıcının bilgisayarındadır, sunucuya hiç gitmez.** `kadrand`ın ağı yok; sunucu ele geçse alan adları etkilenmez. Windows'ta DPAPI ile
+  mühürlenir, ötekilerde 0600 dosyadır (`internal/localsecret`). Hata iletisine, `-json` çıktısına ve MCP'ye girmez; yönlendirme izlenmez.
+- **Var olan kayda dokunulmaz.** Adda A, AAAA ya da CNAME varsa Kadran durur ve onu gösterir. Pakette kayıt değiştiren ya da silen işlev yoktur.
+- **Yalnız önkontrolün durduğu yerde çalışır** (K-128): ad sunucuları Cloudflare'in, sunucunun genel adresi biliniyor, `-skip-dns-check` yok.
+  `domain check` yalnız okur.
+- **Kayıt "DNS only" eklenir:** turuncu bulut Caddy'nin sertifikasını ve ziyaretçi adresini gizler.
+- **Eklendikten sonra yetkili ad sunucusunun cevabına bakılır** (K-151); bu bilgisayarın önbelleğindeki eski "kayıt yok" beklenmez.
+- **Vazgeçilen:** anahtarı sunucuda tutmak (sızarsa bütün alan adları gider), Wrangler'ın oturumunu kullanmak (DNS yazma yetkisi vermiyor).
+
+**Ölçülen:** sahte Cloudflare ve sahte DNS'le ekleme, var olan kayıt, joker, yetkisiz anahtar, eski önbellek; masaüstü kartı pencere testinde.
+Gerçek Cloudflare'e karşı yalnız ret yolu: bozuk biçimli anahtar 400 (kod 6003), bilinmeyen anahtar 403 (kod 9109) aldı ve kaydedilmedi.
+**Ölçülmeyen:** gerçek bir hesapla kayıt ekleme. "Edit zone DNS" şablonunun alan adlarını listelemeye yettiği certbot'un belgesinden alındı.

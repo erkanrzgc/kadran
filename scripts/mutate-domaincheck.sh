@@ -28,9 +28,11 @@ CF=internal/domaincheck/cloudflare.go
 AUTH=internal/domaincheck/authoritative.go
 RDAP=internal/domaincheck/rdap.go
 GUIDE=internal/cli/domainguide.go
-PKGS=(./internal/domaincheck/ ./internal/cli/)
-TESTS='TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
-FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE")
+CFCLI=internal/cli/cloudflare.go
+CFAPI=internal/cloudflare/cloudflare.go
+PKGS=(./internal/domaincheck/ ./internal/cli/ ./internal/cloudflare/)
+TESTS='Cloudflare|TestRedirectIsRefused|TestRecordsKeeps|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
+FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE" "$CFCLI" "$CFAPI")
 
 # ⚠ Yedek adı TAM YOLDAN türetiliyor: internal/domaincheck/domaincheck.go
 # ile internal/cli/domaincheck.go'nun dosya adı aynı. Betiğin ilk sürümü
@@ -280,6 +282,28 @@ mutate_in "$DOM" "kapalı port yalnızca uyarıyor" \
 # Yanlış DNS'te sonraki ✓ satırları başka sunucuyu ölçüyor; söylenmeli.
 mutate_in "$DOM" "başka sunucu ölçüldüğü söylenmiyor" \
     "s=s.replace('if rep.Verdict == domaincheck.Stop {','if rep.Verdict == domaincheck.Verdict(99) {',1)"
+
+echo "== Cloudflare'de kayıt ekleme (K-198) =="
+
+# Kullanıcının kaydını ezmek geri alınamaz.
+mutate_in "$CFCLI" "var olan kaydın yanına ekleniyor" \
+    "s=s.replace('if r.Type == \"A\" ||','if false && r.Type == \"A\" ||',1).replace('r.Type == \"AAAA\" || r.Type == \"CNAME\" {','r.Type == \"-\" {',1)"
+
+mutate_in "$CFCLI" "başka DNS firmasındaki ad için deneniyor" \
+    "s=s.replace('rep.Verdict != domaincheck.Stop || !rep.AtCloudflare() ||','rep.Verdict != domaincheck.Stop ||',1)"
+
+mutate_in "$CFCLI" "hiçbir alan adı görmeyen anahtar saklanıyor" \
+    "s=s.replace('if len(zones) == 0 {','if len(zones) < 0 {',1)"
+
+# Turuncu bulut açık kalırsa Caddy sertifika alamaz.
+mutate_in "$CFAPI" "kayıt vekil arkasında ekleniyor" \
+    "s=s.replace('\"proxied\": false','\"proxied\": true',1)"
+
+mutate_in "$CFAPI" "yönlendirme izleniyor" \
+    "s=s.replace('return errors.New(\"refusing a redirect\")','return nil',1)"
+
+mutate_in "$CFAPI" "başka adın kaydı bu adınki sayılıyor" \
+    "s=s.replace('if strings.EqualFold(r.Name, name) {','if r.Name != \"\" {',1)"
 
 restore
 # Geri yükleme kanıtlanıyor: her dosya kendi yedeğiyle bayt bayt aynı ve

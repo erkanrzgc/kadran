@@ -9,6 +9,7 @@
  */
 
 import type { CatalogApp } from "./lib/catalog.ts";
+import type { CloudflareState } from "./lib/integrations.ts";
 import type { Appearance, Material } from "../shared/appearance.ts";
 import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
 import { isCancelled, type Cancellable } from "../shared/management.ts";
@@ -90,6 +91,7 @@ export interface KadranBridge {
   openRelease(): Promise<void>;
   /** Hazır uygulamalar; sunucuya sormaz. */
   catalog(): Promise<CatalogApp[]>;
+  cloudflare(): Promise<CloudflareState>;
   openCatalogSite(id: string): Promise<void>;
   /** Yardım konusunu tarayıcıda açar; adres masaüstünün listesinden gelir. */
   openHelp(topic: string): Promise<void>;
@@ -176,6 +178,7 @@ interface GoBridge {
   TestNotification(): Promise<void>;
   OpenRelease(): Promise<void>;
   Catalog(): Promise<CatalogApp[]>;
+  Cloudflare(): Promise<CloudflareState>;
   OpenCatalogSite(id: string): Promise<void>;
   OpenHelp(topic: string): Promise<void>;
   Status(target: string): Promise<unknown>;
@@ -297,6 +300,7 @@ export const bridge: KadranBridge = {
   testNotification: () => call((go) => go.TestNotification()),
   openRelease: () => call((go) => go.OpenRelease()),
   catalog: () => call((go) => go.Catalog()),
+  cloudflare: () => call((go) => go.Cloudflare()),
   openCatalogSite: (id) => call((go) => go.OpenCatalogSite(id)),
   openHelp: (topic) => call((go) => go.OpenHelp(topic)),
   status: (target) => call((go) => go.Status(target)),

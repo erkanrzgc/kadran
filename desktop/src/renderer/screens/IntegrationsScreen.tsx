@@ -1,15 +1,16 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 
-import type { Profile } from "../bridge.ts";
+import { bridge, type Profile } from "../bridge.ts";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon, type LineIconName } from "../components/LineIcon.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { useFleetGitHub } from "../hooks/useFleetGitHub.ts";
+import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import type { FleetCard } from "../lib/fleet.ts";
 import { relativeTime } from "../lib/format.ts";
-import { channelActions, channelRow, CHANNELS, notifyLine, type Channel, type GitHubRow, type ServerRow } from "../lib/integrations.ts";
+import { channelActions, channelRow, CHANNELS, CLOUDFLARE_TEXT, notifyLine, type Channel, type CloudflareState, type GitHubRow, type ServerRow } from "../lib/integrations.ts";
 import { providerView } from "../lib/providers.ts";
 
 interface Props {
@@ -17,7 +18,7 @@ interface Props {
   cards: readonly FleetCard[];
   /** Kanalların durumu `status` ile gelir. */
   onRefresh: () => void;
-  /** Konsolda GitHub bağlantısını ya da oturumu değiştiren bir komut bitince artar. */
+  /** Konsolda GitHub ya da Cloudflare bağlantısını ya da oturumu değiştiren bir komut bitince artar. */
   revision: number;
   prepare: (name: string, line: string) => void;
   onGitHub: (target: string) => void;
@@ -30,6 +31,7 @@ const SERVICES = {
   gmail: { name: "Gmail", color: "#ea4335" },
   discord: { name: "Discord", color: "#5865f2" },
   slack: { name: "Slack", color: "#4a154b" },
+  cloudflare: { name: "Cloudflare", color: "#f6821f" },
 } as const;
 
 const ACTION_ICONS = { connect: "link", test: "play", off: "trash" } as const satisfies Record<string, LineIconName>;
@@ -113,20 +115,57 @@ function GitHubCard({ rows, loading, profiles, onGitHub, onLogin }: { rows: read
   );
 }
 
+const SHOWN_DOMAINS = 6;
+
+/** Anahtar bu bilgisayarda durduğu için tek satır: sunucu başına değil (K-198). */
+function CloudflareCard({ state, error, server, prepare }: { state: CloudflareState | null; error: string | null; server: string } & Pick<Props, "prepare">) {
+  const t = useT();
+  if (!state) return <ServiceCard service="cloudflare"><p className="meta" role="status">{error ?? t("resource.loading")}</p></ServiceCard>;
+  const { tone, text } = CLOUDFLARE_TEXT[state.state];
+  const rest = state.domains.length - SHOWN_DOMAINS;
+  return (
+    <ServiceCard service="cloudflare">
+      <div className="integration-row" data-state={state.state}>
+        <div className="integration-who">
+          <span className="integration-server">{t("integrations.this_computer")}</span>
+          <span className="integration-state"><span className={`dot is-${tone}`} aria-hidden="true" />{t(text)}</span>
+        </div>
+        <div className="integration-actions">
+          {state.state === "off" || state.state === "refused" ? (
+            <button type="button" className="btn btn-ghost" aria-label={`${t("integrations.action.connect")}: Cloudflare`} onClick={() => prepare(server, "cloudflare connect")} data-testid="integration-cloudflare-connect"><LineIcon name="link" />{t("integrations.action.connect")}</button>
+          ) : null}
+          {state.state === "off" ? null : (
+            <button type="button" className="icon-btn" title={t("integrations.action.off")} aria-label={`${t("integrations.action.off")}: Cloudflare`} onClick={() => prepare(server, "cloudflare disconnect")} data-testid="integration-cloudflare-off"><LineIcon name="trash" size={13} /></button>
+          )}
+        </div>
+      </div>
+      {state.domains.length > 0 ? (
+        <div className="integration-domains" data-testid="integration-cloudflare-domains">
+          {state.domains.slice(0, SHOWN_DOMAINS).map((name) => <span className="chip" key={name} title={name} dir="auto">{name}</span>)}
+          {rest > 0 ? <span className="chip" title={state.domains.slice(SHOWN_DOMAINS).join(", ")}>{`+${rest}`}</span> : null}
+        </div>
+      ) : null}
+      <p className="meta">{t(state.state === "ok" ? "integrations.cloudflare_on" : "integrations.cloudflare_how")}</p>
+    </ServiceCard>
+  );
+}
+
 /** Dış hizmetler: kart hizmetin, satır sunucunun. Bildirim düğmeleri komutu konsola yazar. */
 export function IntegrationsScreen({ profiles, cards, onRefresh, revision, prepare, onGitHub, onLogin }: Props) {
   const t = useT();
   const github = useFleetGitHub(profiles, String(revision));
+  const cloudflare = useManagementQuery(useMemo(() => () => bridge.cloudflare(), [revision]));
   return (
     <div className="screen" data-testid="screen-integrations">
       <PageHead icon="plug" title={t("nav.integrations")} note={t("integrations.subtitle")}>
         <div className="head-actions">
-          <RefreshButton disabled={github.loading} onClick={() => { onRefresh(); void github.reload(); }} testId="integrations-refresh" />
+          <RefreshButton disabled={github.loading} onClick={() => { onRefresh(); void github.reload(); void cloudflare.reload(); }} testId="integrations-refresh" />
         </div>
       </PageHead>
       {profiles.length === 0 ? <p className="meta">{t("settings.no_servers")}</p> : (
         <div className="integrations">
           <GitHubCard rows={github.data} loading={github.loading} profiles={profiles} onGitHub={onGitHub} onLogin={onLogin} />
+          <CloudflareCard state={cloudflare.data} error={cloudflare.error} server={profiles[0]!.name} prepare={prepare} />
           {CHANNELS.map((channel) => <ChannelCard key={channel} channel={channel} cards={cards} prepare={prepare} onLogin={onLogin} />)}
         </div>
       )}

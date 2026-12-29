@@ -24,6 +24,7 @@ Commands:
   sidecar                                                                stdio JSON-RPC server for the desktop app
   bootstrap root@server | -sudo user@server                              installs or upgrades the server
   github <connect|status|disconnect> [target]                            connects private GitHub repositories
+  cloudflare <connect|status|disconnect>                                 adds missing DNS records for your domains at Cloudflare
   key <list|add|remove> … root@server                                    manages deploy-only keys
   notify <telegram|gmail|discord|slack|test|off> … root@server           sends alarms to Telegram, Gmail, Discord or Slack
   security <ports|close|open|bans|unban|fail2ban|updates> … root@server  manages ports, SSH bans and server updates

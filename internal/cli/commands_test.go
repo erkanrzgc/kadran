@@ -45,6 +45,7 @@ var dispatchedLeaves = []string{
 	"server add", "server list", "server rm", "server rename",
 	"mcp", "sidecar", "bootstrap",
 	"github connect", "github status", "github disconnect",
+	"cloudflare connect", "cloudflare status", "cloudflare disconnect",
 	"key list", "key add", "key remove",
 	"notify telegram", "notify gmail", "notify discord", "notify slack", "notify test", "notify off",
 	"security bans", "security unban", "security fail2ban", "security updates",
@@ -98,7 +99,7 @@ func TestCommandsMatchUsageTable(t *testing.T) {
 }
 
 func TestNoTargetFlags(t *testing.T) {
-	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "help": true}
+	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "cloudflare": true, "help": true}
 	for _, cmd := range Commands() {
 		if cmd.NoTarget != want[cmd.Name] {
 			t.Errorf("%q NoTarget = %v, beklenen %v", cmd.Name, cmd.NoTarget, want[cmd.Name])

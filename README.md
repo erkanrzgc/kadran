@@ -280,7 +280,9 @@ Without `-domain` an app is reachable only from the server's internal network.
 `app create` and `app update` check the domain's DNS before they contact the server
 (K-128): they stop if the A/AAAA records point elsewhere or don't exist, and warn when they
 can't tell (a private or Tailscale address, a failed query). Behind a proxy such as
-Cloudflare, pass `-skip-dns-check`. If a certificate still doesn't arrive,
+Cloudflare, pass `-skip-dns-check`. If your domain's DNS is at Cloudflare, run
+`kadran cloudflare connect` once and Kadran adds missing records itself
+([guide](docs/guides/domains.md#let-kadran-add-the-record-cloudflare), K-198). If a certificate still doesn't arrive,
 `kadran domain check site.example.com kadran-client@your-server` checks DNS, ports 80/443,
 the redirect and the certificate from your machine. Right after changing a record, add
 `-wait 10m` (`kadran domain check -wait 10m site.example.com kadran-client@your-server`) to
@@ -318,6 +320,7 @@ variables, visible through `docker inspect` on the host.
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
 | `redis create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
+| `cloudflare connect\|status\|disconnect` | Let Kadran add missing DNS records at Cloudflare; the token stays on this computer |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
 | `key add\|list\|remove root@server` | Manage deploy-only keys for CI |

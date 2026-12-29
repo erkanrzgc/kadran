@@ -171,6 +171,12 @@ func tree() []Command {
 				{Name: "status", Class: ClassRead, flags: githubLeaf("github status")},
 				{Name: "disconnect", Class: ClassDanger, flags: githubLeaf("github disconnect")},
 			}},
+		{Name: "cloudflare", Args: "<connect|status|disconnect>", Summary: "adds missing DNS records for your domains at Cloudflare",
+			NoTarget: true, run: (*cli).runCloudflare, Subs: []Command{
+				{Name: "connect", Class: ClassChange, flags: plainFlags("cloudflare connect")},
+				{Name: "status", Class: ClassRead, flags: plainFlags("cloudflare status")},
+				{Name: "disconnect", Class: ClassChange, flags: plainFlags("cloudflare disconnect")},
+			}},
 		{Name: "key", Args: "<list|add|remove> … root@server", Summary: "manages deploy-only keys",
 			run: (*cli).runKey, Subs: []Command{
 				{Name: "list", Class: ClassRoot, flags: fsOnly((*cli).keyListFlags)},

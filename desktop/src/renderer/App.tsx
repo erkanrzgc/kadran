@@ -16,7 +16,7 @@ import { useT } from "./i18n/I18nProvider.tsx";
 import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
-import { bump, isLoginLine, isGitHubLine, isSecurityLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { bump, isLoginLine, isConnectionLine, isSecurityLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useApplications } from "./hooks/useApplications.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
@@ -264,7 +264,7 @@ export function App() {
       if (prepared) setConsoleRevisions((all) => bump(all, name));
       if (isSignInLine(line)) setSignInRevisions((all) => bump(all, name));
       if (isSessionLine(line)) setSessionRevisions((all) => bump(all, name));
-      if (isGitHubLine(line) || isSessionLine(line)) setGitHubRevision((n) => n + 1);
+      if (isConnectionLine(line) || isSessionLine(line)) setGitHubRevision((n) => n + 1);
       if (isSecurityLine(line)) refreshCards();
       if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevisions((all) => bump(all, name));
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.

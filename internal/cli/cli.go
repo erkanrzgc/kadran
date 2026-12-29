@@ -23,6 +23,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/bootstrap"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/domaincheck"
+	"github.com/erkanrzgc/kadran/internal/localsecret"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/servers"
 	"github.com/erkanrzgc/kadran/internal/version"
@@ -97,6 +98,10 @@ type cli struct {
 	sessions client.SessionStore
 	// Kayıtlı sunucu listesi (Path boş: kullanıcının yapılandırma dizini).
 	servers servers.Store
+	// `cloudflare`: anahtarın deposu (Dir boş: kullanıcının yapılandırma
+	// dizini) ve API adresi (boş: gerçeği).
+	secrets       localsecret.Store
+	cloudflareAPI string
 	// `totp reset`: root yolundan sıfırlama (nil: gerçek ssh).
 	totpReset func(ctx context.Context, opts bootstrap.KeyOptions, out io.Writer) error
 

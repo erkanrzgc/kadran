@@ -26,6 +26,9 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   `@everyone` or `<!channel>` in an alarm text notifies nobody.
 - **An alert when an app keeps crashing.** Kadran already starts a stopped app again, so nobody noticed one that kept falling over. Three
   crashes within an hour now open an alarm, which also reaches Telegram, Gmail, Discord and Slack. It closes after an hour without a crash.
+- **Kadran adds missing DNS records at Cloudflare (K-198).** After `kadran cloudflare connect`, give an app a name in one of your Cloudflare
+  domains and Kadran adds the record itself, `www` included. It never changes or deletes a record that is already there. The token stays on your
+  computer (encrypted for your Windows account on Windows) and no server gets it. The Integrations page has a Cloudflare card.
 - **Port controls over admin SSH (K-189).** `kadran security ports` lists listeners and Docker
   publications. Use `close 3306/tcp` to block new external traffic and `open 3306/tcp` to remove
   that block. Closing a port requires confirmation over a second SSH connection.

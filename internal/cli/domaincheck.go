@@ -146,7 +146,7 @@ func (c *cli) checkDomain(ctx context.Context, domain, rawTarget string, skip bo
 		return nil
 	}
 
-	rep := c.dnsChecker().Check(ctx, domain, server)
+	rep := c.fixAtCloudflare(ctx, c.dnsChecker().Check(ctx, domain, server), server)
 	switch rep.Verdict {
 	case domaincheck.OK:
 		return nil

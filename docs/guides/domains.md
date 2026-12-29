@@ -69,6 +69,23 @@ You only need to change nameservers if you want to manage DNS somewhere else (fo
 move it to Cloudflare). To just point the domain at your server, edit the record where the DNS
 already is.
 
+## Let Kadran add the record (Cloudflare)
+
+If the domain's nameservers are Cloudflare's, Kadran can add the record for you.
+
+1. Open <https://dash.cloudflare.com/profile/api-tokens>, choose **Create Token**, then the **Edit zone DNS** template.
+   Under **Zone Resources** pick the domains Kadran may add records to.
+2. Run `kadran cloudflare connect` and paste the token at the hidden prompt. Kadran lists the domains the token can see and saves it.
+3. Create or update an app with one of those names, for example `-domain blog.example.com`. When the name has no record yet,
+   Kadran adds an `A` record (and `AAAA` if the server has a public IPv6 address), set to DNS only, and goes on.
+
+Kadran stops and shows the record if the name already has an `A`, `AAAA` or `CNAME` record; it never changes or deletes one.
+A wildcard (`*`) record is left alone too, because a record for the exact name takes priority over it. `-skip-dns-check` also
+turns adding off, and `kadran domain check` only reads.
+
+The token is kept on your computer, not on a server. On Windows it is encrypted for your Windows account; elsewhere it is a file only you
+can read. `kadran cloudflare disconnect` deletes it from your computer; delete the token itself on the same Cloudflare page.
+
 ## What Kadran checks
 
 - **Authoritative first.** Kadran finds the zone's nameservers and asks them directly, so a

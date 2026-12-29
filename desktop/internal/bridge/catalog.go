@@ -19,8 +19,12 @@ type CatalogApp struct {
 	DiskMB     uint64       `json:"disk_mb"`
 	Arch       []string     `json:"arch"`
 	Needs      []string     `json:"needs"`
-	KeepsData  bool         `json:"keeps_data"`
-	Login      string       `json:"login"`
+	// Parts, birlikte kurulan servislerin görünen adları.
+	Parts     []string `json:"parts"`
+	KeepsData bool     `json:"keeps_data"`
+	Login     string   `json:"login"`
+	// Protected: Kadran parolası arkasında kurulur.
+	Protected bool `json:"protected"`
 }
 
 // Catalog, bu sürümün kurabildiği uygulamalar; sunucuya sormaz.
@@ -28,11 +32,16 @@ func (b *Bridge) Catalog() []CatalogApp {
 	apps := catalog.All()
 	out := make([]CatalogApp, 0, len(apps))
 	for _, a := range apps {
+		parts := make([]string, 0, len(a.Parts))
+		for _, p := range a.Parts {
+			parts = append(parts, p.Title)
+		}
 		out = append(out, CatalogApp{
-			ID: a.ID, Name: a.Name, About: a.About, Category: a.Category, Version: a.Pin.Version,
-			MemoryMB: a.Memory, DownloadMB: a.Download, DiskMB: a.UnpackedMB(),
-			Arch: append([]string{}, a.Pin.Arch...), Needs: append([]string{}, a.Needs...),
-			KeepsData: len(a.Volumes) > 0 || len(a.Needs) > 0, Login: a.Login.Kind,
+			Parts: parts,
+			ID:    a.ID, Name: a.Name, About: a.About, Category: a.Category, Version: a.Pin.Version,
+			MemoryMB: a.TotalMemory(), DownloadMB: a.TotalDownload(), DiskMB: a.UnpackedMB(),
+			Arch: append([]string{}, a.Architectures()...), Needs: append([]string{}, a.Needs...),
+			KeepsData: len(a.Volumes) > 0 || len(a.Needs) > 0 || len(a.Parts) > 0, Login: a.Login.Kind, Protected: a.Protected(),
 		})
 	}
 	return out

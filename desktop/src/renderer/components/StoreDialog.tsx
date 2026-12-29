@@ -57,7 +57,7 @@ export function StoreDialog({ app, profiles, cards, prepare, onServers, onClose 
   const facts: [string, string][] = [
     [t("store.memory"), sizeText(app.memory_mb)],
     [t("store.download"), sizeText(app.download_mb)],
-    [t("store.database"), app.needs.length ? app.needs.map((need) => t(`store.need.${need}`)).join(", ") : t("store.database_none")],
+    [t("store.database"), [...app.needs.map((need) => t(`store.need.${need}`)), ...app.parts].join(", ") || t("store.database_none")],
     [t("store.version"), app.version || "—"],
   ];
   return (

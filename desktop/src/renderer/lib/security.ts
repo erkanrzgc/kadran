@@ -122,8 +122,10 @@ export function securityView(card: FleetCard): SecurityView {
   const raw = card.status?.security;
   if (raw === undefined) return plain("old");
   if (!isRecord(raw)) return plain("unknown");
-  if (raw.report === "SECURITY_REPORT_MISSING") return plain("missing");
-  if (raw.report !== "SECURITY_REPORT_FRESH") return plain("unknown");
+  // Kapatılan portların kendi kaydı var: güvenlik raporu eskiyken de geçerlidir.
+  const partial = (state: SecurityState): SecurityView => ({ ...plain(state), closedPorts: readClosedPorts(raw) });
+  if (raw.report === "SECURITY_REPORT_MISSING") return partial("missing");
+  if (raw.report !== "SECURITY_REPORT_FRESH") return partial("unknown");
   const measures = readMeasures(raw);
   return { target, name, state: "ready", ...measures, ...verdict(measures) };
 }
@@ -174,7 +176,7 @@ export const portService = ({ protocol, number }: ListeningPort): string => SERV
 export interface PortList {
   /** SSH ve web portları: kapatma düğmesi yok, kapatmak siteyi ya da girişi keser. */
   basic: readonly ListeningPort[];
-  others: readonly (ListeningPort & { closed: boolean })[];
+  others: readonly (ListeningPort & { closed: boolean | null })[];
 }
 
 /** Kapatılan port dinleyicisi görünmese de listede kalır: yoksa açma düğmesi kaybolurdu. */
@@ -184,7 +186,7 @@ export function portList({ ports, closedPorts }: Pick<SecurityView, "ports" | "c
   const listening = ports ?? [];
   const seen = new Set(listening.map(key));
   const all = [...listening, ...(closedPorts ?? []).filter((port) => !seen.has(key(port)))];
-  const others = all.filter((port) => portService(port) === "" || closed.has(key(port))).map((port) => ({ ...port, closed: closed.has(key(port)) }));
+  const others = all.filter((port) => portService(port) === "" || closed.has(key(port))).map((port) => ({ ...port, closed: closedPorts === null ? null : closed.has(key(port)) }));
   return { basic: listening.filter((port) => portService(port) !== "" && !closed.has(key(port))), others: others.sort((a, b) => a.number - b.number) };
 }
 

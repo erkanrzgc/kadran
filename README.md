@@ -738,8 +738,9 @@ A server that limits its Git sources with `--allow-repo` also has to allow `erka
 claude mcp add kadran -- kadran mcp -s my-server
 ```
 
-It cannot change anything. Values of environment variables and visitor addresses are never sent, but log lines are, and whoever can write to
-your app's log can write text the assistant will read.
+It cannot change anything, and it leaves out the values of environment variables, build errors and Kadran's list of visitor addresses. Logs are
+different: `app_logs` passes them on exactly as the app wrote them, so a password or an address the app prints reaches the assistant, and whoever
+can write to that log can write text it will read.
 
 ## Security checks
 

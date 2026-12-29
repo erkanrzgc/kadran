@@ -22,7 +22,7 @@ func newGate() (password string, gate *string) {
 
 // serverKnowsGate: sunucu cevabında Gate HER ZAMAN doludur. Eski sunucu alanı
 // sessizce düşürür; uygulama parolasız kalırken "parola kondu" denmemeli.
-func serverKnowsGate(spec *kadranv1.AppSpec) bool { return spec.Gate != nil }
+func serverKnowsGate(spec *kadranv1.AppSpec) bool { return spec != nil && spec.Gate != nil }
 
 const gateUnsupported = "this server does not support app passwords, so NO password was set; upgrade kadrand"
 

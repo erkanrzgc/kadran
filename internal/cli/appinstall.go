@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"maps"
 	"strings"
 	"time"
 
@@ -79,7 +78,7 @@ func (c *cli) runAppInstall(ctx context.Context, args []string) int {
 		return c.fail(err)
 	}
 	defer func() { _ = conn.Close() }()
-	return c.install(ctx, conn.RPC(), recipe, spec)
+	return c.install(ctx, conn.RPC(), recipe, spec, fs.Arg(1))
 }
 
 // recipeSpec, tariften uygulama tanımını kurar.
@@ -96,8 +95,7 @@ func (c *cli) recipeSpec(recipe catalog.App, o *appInstallOpts) (*kadranv1.AppSp
 	if err != nil {
 		return nil, err
 	}
-	env := recipe.Environment(*o.domain)
-	maps.Copy(env, overrides)
+	settings := recipe.Settings(*o.domain, overrides)
 	name := *o.name
 	if name == "" {
 		name = recipe.ID
@@ -106,43 +104,65 @@ func (c *cli) recipeSpec(recipe catalog.App, o *appInstallOpts) (*kadranv1.AppSp
 		AppId:   name,
 		GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo, GitBranch: catalog.GitBranch,
 		DockerfilePath: recipe.DockerfilePath(),
-		Env:            env,
+		Env:            settings.App,
 		ContainerPort:  recipe.Port,
 		Replicas:       1,
 		HealthPath:     recipe.Health,
 		Domain:         *o.domain,
 		// Uygulama kendini tek adresle tanıtıyor; www eşi oturumu bölerdi.
-		Www: proto.Bool(false),
+		Www:          proto.Bool(false),
+		StartSeconds: proto.Uint32(recipe.StartSeconds),
+		StopFirst:    proto.Bool(recipe.StopFirst()),
 		Limits: &kadranv1.ResourceLimits{
 			MemoryBytes: memory, CpuMillis: installCPUMillis, BlkioWeight: installBlkioWeight,
 		},
 	}
-	for _, v := range recipe.Volumes {
-		spec.Volumes = append(spec.Volumes, &kadranv1.AppVolume{Name: v.Name, MountPath: v.Path})
+	spec.Volumes = recipeVolumes(recipe.Volumes)
+	if len(recipe.Parts) > 0 {
+		spec.Parts = &kadranv1.AppParts{}
+	}
+	for i, p := range recipe.Parts {
+		spec.Parts.Items = append(spec.Parts.Items, &kadranv1.AppPart{
+			Name: p.Name, DockerfilePath: recipe.PartDockerfile(p), Port: p.Port,
+			Env: settings.Parts[i], Volumes: recipeVolumes(p.Volumes),
+			Limits: &kadranv1.ResourceLimits{MemoryBytes: p.Memory << 20, CpuMillis: installCPUMillis, BlkioWeight: installBlkioWeight},
+		})
 	}
 	return spec, nil
 }
 
-func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, spec *kadranv1.AppSpec) int {
+func recipeVolumes(volumes []catalog.Volume) []*kadranv1.AppVolume {
+	out := make([]*kadranv1.AppVolume, 0, len(volumes))
+	for _, v := range volumes {
+		out = append(out, &kadranv1.AppVolume{Name: v.Name, MountPath: v.Path})
+	}
+	return out
+}
+
+func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, spec *kadranv1.AppSpec, target string) int {
 	spec = proto.CloneOf(spec)
-	existing, err := c.unfinishedInstall(ctx, rpc, recipe, spec)
+	stored, err := c.unfinishedInstall(ctx, rpc, recipe, spec)
 	if err != nil {
 		return c.fail(err)
 	}
-	signIn := func() {}
-	if existing {
+	var signIn func()
+	if stored != nil {
 		fmt.Fprintf(c.stderr, "Continuing the unfinished install of %s. Any password was shown by the first run.\n", spec.GetAppId())
-		if recipe.Login.Kind == catalog.LoginNone {
+		if recipe.Protected() {
 			if err := c.ensureGate(ctx, rpc, spec); err != nil {
-				return c.fail(fmt.Errorf("%s has no login of its own and was NOT opened: %w", recipe.Name, err))
+				return c.fail(fmt.Errorf("%s needs a password in front of it and was NOT opened: %w", recipe.Name, err))
 			}
 		}
+		if err := ensureStart(ctx, rpc, spec, stored); err != nil {
+			return c.fail(err)
+		}
+		signIn = func() { c.printSetup(recipe, spec, target) }
 	} else {
-		if err := c.checkFits(ctx, rpc, recipe, spec.GetLimits().GetMemoryBytes()); err != nil {
+		if err := c.checkFits(ctx, rpc, recipe, totalMemory(spec)); err != nil {
 			return c.fail(err)
 		}
 		gatePassword := ""
-		if recipe.Login.Kind == catalog.LoginNone {
+		if recipe.Protected() {
 			gatePassword, spec.Gate = newGate()
 		}
 		created, err := rpc.CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
@@ -153,9 +173,15 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 			return c.fail(err)
 		}
 		if gatePassword != "" && !serverKnowsGate(created.GetApp().GetSpec()) {
-			return c.fail(fmt.Errorf("%s has no login of its own and was saved but NOT opened: %s", recipe.Name, gateUnsupported))
+			return c.fail(fmt.Errorf("%s needs a password in front of it and was saved but NOT opened: %s", recipe.Name, gateUnsupported))
 		}
-		signIn = func() { c.printSignIn(recipe, spec, gatePassword) }
+		if !serverKnowsStart(created.GetApp().GetSpec()) {
+			return c.fail(errors.New(startUnsupported))
+		}
+		signIn = func() {
+			c.printSignIn(recipe, spec, gatePassword)
+			c.printSetup(recipe, spec, target)
+		}
 		// Hemen yazılır: kurulum sonra yarıda kalsa da parola okunmuş olur.
 		signIn()
 	}
@@ -183,25 +209,29 @@ func (c *cli) installStopped(recipe catalog.App, code int) int {
 }
 
 // unfinishedInstall, aynı tariften kaydedilmiş ama hiç yayına girmemiş bir
-// uygulama olup olmadığına bakar. Başka bir uygulamanın adı alınmaz.
-func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, wanted *kadranv1.AppSpec) (bool, error) {
+// uygulamanın tanımını döndürür; yoksa nil. Başka bir uygulamanın adı alınmaz.
+func (c *cli) unfinishedInstall(ctx context.Context, rpc kadranv1.KadranServiceClient, recipe catalog.App, wanted *kadranv1.AppSpec) (*kadranv1.AppSpec, error) {
 	name := wanted.GetAppId()
 	resp, err := rpc.GetApp(ctx, &kadranv1.GetAppRequest{AppId: name})
 	if status.Code(err) == codes.NotFound {
-		return false, nil
+		return nil, nil
 	}
 	if err != nil {
-		return false, fmt.Errorf("could not check for an app named %s: %w", name, err)
+		return nil, fmt.Errorf("could not check for an app named %s: %w", name, err)
 	}
 	spec := resp.GetApp().GetSpec()
 	from, ok := catalog.FromSource(spec.GetGitHost(), spec.GetGitOwner(), spec.GetGitRepo(), spec.GetGitBranch(), spec.GetDockerfilePath())
 	if ok && from.ID == recipe.ID && resp.GetActiveReleaseId() == "" {
 		if err := checkParts(wanted, spec); err != nil {
-			return false, err
+			return nil, err
 		}
-		return true, nil
+		if spec.GetDomain() != wanted.GetDomain() {
+			return nil, fmt.Errorf("the unfinished install of %s uses the address %s — run the command again with -domain %s, or change it first: kadran app update -domain %s %s",
+				name, spec.GetDomain(), spec.GetDomain(), wanted.GetDomain(), name)
+		}
+		return spec, nil
 	}
-	return false, fmt.Errorf("there is already an app named %s — choose another name with -name", name)
+	return nil, fmt.Errorf("there is already an app named %s — choose another name with -name", name)
 }
 
 // checkFits, sunucunun uygulamayı kaldıracağını kurmadan ÖNCE denetler.
@@ -220,7 +250,7 @@ func (c *cli) checkFits(ctx context.Context, rpc kadranv1.KadranServiceClient, r
 			recipe.Name, formatMegabytes(memory), formatMegabytes(free))
 	}
 	usage, err := rpc.GetResourceUsage(ctx, &kadranv1.GetResourceUsageRequest{})
-	if known := err == nil && usage.GetHost().DiskAvailableBytes != nil; !known {
+	if known := err == nil && usage.GetHost() != nil && usage.GetHost().DiskAvailableBytes != nil; !known {
 		fmt.Fprintln(c.stderr, progName+": warning: could not read the server's free disk space")
 		return nil
 	}
@@ -229,6 +259,14 @@ func (c *cli) checkFits(ctx context.Context, rpc kadranv1.KadranServiceClient, r
 			recipe.Name, formatMegabytes(need), formatMegabytes(free))
 	}
 	return nil
+}
+
+func totalMemory(spec *kadranv1.AppSpec) uint64 {
+	total := spec.GetLimits().GetMemoryBytes()
+	for _, p := range spec.GetParts().GetItems() {
+		total += p.GetLimits().GetMemoryBytes()
+	}
+	return total
 }
 
 func formatMegabytes(n uint64) string { return fmt.Sprintf("%d MB", n>>20) }
@@ -264,7 +302,7 @@ func (c *cli) installService(ctx context.Context, rpc kadranv1.KadranServiceClie
 // printSignIn, ilk girişi anlatır. Üretilen parola sunucuda mühürlüdür,
 // sonradan okunamaz.
 func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePassword string) {
-	login, app, address := recipe.Login, spec.GetAppId(), "https://"+spec.GetDomain()
+	login, app := recipe.Login, spec.GetAppId()
 	if user := recipe.LoginUser(spec.GetDomain()); user != "" {
 		fmt.Fprintf(c.stdout, "  User     : %s\n", user)
 	}
@@ -275,13 +313,27 @@ func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePasswo
 		fmt.Fprintf(c.stdout, "  Password : %s\n  Everyone knows this password: change it right after you sign in.\n", login.Password)
 	case catalog.LoginLogs:
 		fmt.Fprintf(c.stdout, "  %s writes its first password to its log: kadran logs %s\n", recipe.Name, app)
-	case catalog.LoginNone:
-		c.printGate(spec.GetDomain(), gatePassword)
 	case catalog.LoginPublic:
 		fmt.Fprintf(c.stdout, "  It has no login: anyone who knows the address can use it. To ask for a password: kadran app update -protect %s\n", app)
-	default:
-		fmt.Fprintf(c.stdout, "  Open %s as soon as it is ready and create your account: the first visitor can.\n", address)
+	case catalog.LoginSignup:
+		fmt.Fprintf(c.stdout, "  Create your account on its first page: https://%s\n", spec.GetDomain())
 	}
+	if gatePassword != "" {
+		c.printGate(spec.GetDomain(), gatePassword)
+	}
+}
+
+// printSetup, ilk ayarı bitene kadar kapalı duran uygulamanın nasıl açılacağını söyler.
+func (c *cli) printSetup(recipe catalog.App, spec *kadranv1.AppSpec, target string) {
+	first := map[string]string{
+		catalog.LoginSignup:  "create your account",
+		catalog.LoginDefault: "change the default password",
+	}[recipe.Login.Kind]
+	if first == "" {
+		return
+	}
+	command := strings.TrimSpace("kadran app update -no-protect " + spec.GetAppId() + " " + target)
+	fmt.Fprintf(c.stdout, "  It stays behind the Kadran password so nobody gets there before you: %s, then open it to everyone with\n    %s\n", first, command)
 }
 
 type catalogOpts struct{ asJSON *bool }

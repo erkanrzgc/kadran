@@ -26,7 +26,7 @@ func TestReadClosed(t *testing.T) {
 		"v1 1700000000 blocked=-\n":               {CheckedUnix: 1700000000},
 		"v1 1699997600 blocked=tcp/3306,udp/53\n": {1699997600, []Port{{"tcp", 3306}, {"udp", 53}}},
 		full + "\n":                                                 {1700000000, many},
-		full + " more=1\n":                                          {1700000000, many},
+		full + " more=1\n":                                          {},
 		"v1 1699997599 blocked=tcp/3306\n":                          {},
 		"v1 1700000031 blocked=tcp/3306\n":                          {},
 		"v2 1700000000 blocked=tcp/3306\n":                          {},

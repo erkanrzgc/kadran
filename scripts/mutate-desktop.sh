@@ -902,7 +902,7 @@ mutate_go internal/bridge/bridge.go "gizliyken de adres isteniyor" \
 
 echo "== Güvenlik sayfası (K-188) =="
 mutate_in src/renderer/lib/security.ts "eski kayıttan güvenlik sayısı çıkıyor" \
-    "s=s.replace('if (raw.report !== \"SECURITY_REPORT_FRESH\") return plain(\"unknown\");','',1)"
+    "s=s.replace('if (raw.report !== \"SECURITY_REPORT_FRESH\") return partial(\"unknown\");','',1)"
 mutate_in src/renderer/lib/security.ts "okunamayan ölçümle yapılacak bir şey yok deniyor" \
     "s=s.replace('tone: read ? \"ok\" : \"muted\"','tone: \"ok\"',1)"
 mutate_in src/renderer/lib/security.ts "eksik toplam tam görünüyor" \

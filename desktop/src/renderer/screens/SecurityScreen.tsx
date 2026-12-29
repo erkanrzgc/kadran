@@ -132,7 +132,7 @@ function PortItem({ port, view, prepare }: { port: PortRow; view: SecurityView; 
     <li data-state={port.closed ? "closed" : "listening"}>
       <span className="mono">{name}</span>
       {port.closed ? <span className="sec-port-state"><LineIcon name="lock" />{t("security.port_closed")}</span> : null}
-      <button type="button" className="btn btn-ghost" aria-label={`${label}: ${name}, ${view.name}`} onClick={() => prepare(view.name, `${securityLine[verb]}${name}`)} data-testid={`security-port-${view.target}-${port.protocol}-${port.number}`}><LineIcon name={port.closed ? "globe" : "lock"} />{label}</button>
+      {port.closed === null ? null : <button type="button" className="btn btn-ghost" aria-label={`${label}: ${name}, ${view.name}`} onClick={() => prepare(view.name, `${securityLine[verb]}${name}`)} data-testid={`security-port-${view.target}-${port.protocol}-${port.number}`}><LineIcon name={port.closed ? "globe" : "lock"} />{label}</button>}
     </li>
   );
 }
@@ -184,6 +184,8 @@ function ServerCard({ view, provider, prepare, onLogin }: { view: SecurityView; 
           <UpdatesCell view={view} prepare={prepare} />
           <PortsCell view={view} prepare={prepare} />
         </div>
+      ) : view.closedPorts?.length ? (
+        <div className="kart-ic sec-cells"><PortsCell view={view} prepare={prepare} /></div>
       ) : null}
     </article>
   );

@@ -11,7 +11,7 @@ import (
 const maxClosed = 64
 
 // Closed, Kadran'ın kapattığı portlar (K-189). CheckedUnix sıfırsa kayıt yok,
-// eski ya da okunamadı.
+// eski, eksik ya da okunamadı.
 type Closed struct {
 	CheckedUnix int64
 	Ports       []Port
@@ -24,8 +24,8 @@ func ReadClosed(path string, now time.Time) Closed {
 		return Closed{}
 	}
 	fields := strings.Split(line, " ")
-	more := len(fields) == 4 && fields[3] == "more=1"
-	if fields[0] != "v1" || (len(fields) != 3 && !more) {
+	// more=1 varsa listede görünmeyen bir port da kapalı olabilir.
+	if len(fields) != 3 || fields[0] != "v1" {
 		return Closed{}
 	}
 	checked, ok := timestamp(fields[1], now.Add(30*time.Second).Unix())
@@ -37,7 +37,7 @@ func ReadClosed(path string, now time.Time) Closed {
 		return Closed{}
 	}
 	ports, ok := portList(value, maxClosed)
-	if !ok || more && len(ports) != maxClosed {
+	if !ok {
 		return Closed{}
 	}
 	return Closed{CheckedUnix: checked, Ports: ports}

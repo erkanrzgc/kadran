@@ -18,6 +18,7 @@ import (
 type gateRPC struct {
 	fakeRedirectRPC
 	omitGate bool
+	updates  int
 }
 
 func (f *gateRPC) CreateApp(ctx context.Context, req *kadranv1.CreateAppRequest, opts ...grpc.CallOption) (*kadranv1.CreateAppResponse, error) {
@@ -29,6 +30,7 @@ func (f *gateRPC) CreateApp(ctx context.Context, req *kadranv1.CreateAppRequest,
 }
 
 func (f *gateRPC) UpdateApp(ctx context.Context, req *kadranv1.UpdateAppRequest, opts ...grpc.CallOption) (*kadranv1.UpdateAppResponse, error) {
+	f.updates++
 	resp, err := f.fakeRedirectRPC.UpdateApp(ctx, req, opts...)
 	if err != nil {
 		return nil, err
@@ -62,7 +64,7 @@ func TestAppProtectOnce(t *testing.T) {
 	} {
 		t.Run(args[0], func(t *testing.T) {
 			rpc := &gateRPC{}
-			rpc.show = &kadranv1.AppSpec{AppId: "web", Domain: "example.com"}
+			rpc.show = &kadranv1.AppSpec{AppId: "web", Domain: "example.com", Gate: proto.String("")}
 			code, out, stderr := rpc.run(t, args...)
 			m := printedGate.FindStringSubmatch(out)
 			if code != ExitOK || m == nil || strings.Count(out+stderr, m[1]) != 1 {
@@ -127,6 +129,7 @@ func TestAppProtectOldServer(t *testing.T) {
 		err  error
 	}{
 		{[]string{"create", "-repo", "github.com/u/r", "-domain", "example.com", "-protect"}, nil},
+		{[]string{"update", "-protect", "-domain", "example.com"}, nil},
 		{[]string{"update", "-protect", "-branch", "dev"}, nil},
 		{[]string{"update", "-no-protect"}, nil},
 		{[]string{"update", "-protect"}, oldServerEmptyUpdate},
@@ -136,6 +139,9 @@ func TestAppProtectOldServer(t *testing.T) {
 		rpc.updateErr = tc.err
 		rpc.show = &kadranv1.AppSpec{AppId: "web", Domain: "example.com"}
 		code, out, stderr := rpc.run(t, tc.args...)
+		if tc.args[0] == "update" && tc.args[1] == "-protect" && rpc.updates != 0 {
+			t.Errorf("%v: eski sunucuya %d güncelleme gitti", tc.args, rpc.updates)
+		}
 		if code != ExitError || !strings.Contains(stderr, "NO password was set") ||
 			!strings.Contains(stderr, "upgrade kadrand") || strings.Contains(stderr, "no field given") ||
 			out != "" || printedGate.MatchString(stderr) {

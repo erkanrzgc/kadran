@@ -58,11 +58,59 @@ func TestRecipesAreComplete(t *testing.T) {
 				}
 			}
 			for key, value := range a.Env {
-				if rest := strings.NewReplacer("{{url}}", "", "{{host}}", "").Replace(value); strings.Contains(rest, "{{") {
+				if !fillable(a, value) {
 					t.Errorf("%s doldurulmayan bir yer taşıyor: %q", key, value)
 				}
 			}
+			if a.StartSeconds != 0 && (a.StartSeconds < 30 || a.StartSeconds > 900) {
+				t.Errorf("açılış süresi geçersiz: %d", a.StartSeconds)
+			}
+			checkParts(t, a)
 		})
+	}
+}
+
+var place = regexp.MustCompile(`\{\{(\w+)\}\}`)
+
+// fillable: doldurulmayan bir yer, uygulamaya "{{AD}}" diye gider.
+func fillable(a App, value string) bool {
+	for _, m := range place.FindAllStringSubmatch(value, -1) {
+		if _, isSecret := a.Secrets[m[1]]; !isSecret && m[1] != "url" && m[1] != "host" {
+			return false
+		}
+	}
+	return !strings.Contains(place.ReplaceAllString(value, ""), "{{")
+}
+
+// Sunucu geçersiz parçayı kurulumda reddeder; burada yakalanmalı.
+func checkParts(t *testing.T, a App) {
+	t.Helper()
+	name := regexp.MustCompile(`^[a-z][a-z0-9-]{0,15}$`)
+	names, volumes := map[string]bool{"db": true, "redis": true}, map[string]bool{}
+	for _, v := range a.Volumes {
+		volumes[v.Name] = true
+	}
+	for _, p := range a.Parts {
+		if !name.MatchString(p.Name) || names[p.Name] || p.Title == "" || p.Port == 0 || p.User <= 0 ||
+			p.Memory < 64 || p.Download == 0 || len(p.Pin.Arch) == 0 || !strings.HasPrefix(p.Pin.Digest, "sha256:") {
+			t.Errorf("parça geçersiz: %+v", p)
+		}
+		names[p.Name] = true
+		for _, v := range p.Volumes {
+			full := p.Name + "-" + v.Name
+			if volumes[full] || !strings.HasPrefix(v.Path, "/") {
+				t.Errorf("parçanın diski geçersiz: %s", full)
+			}
+			volumes[full] = true
+		}
+		for key, value := range p.Env {
+			if !fillable(a, value) {
+				t.Errorf("%s/%s doldurulmayan bir yer taşıyor: %q", p.Name, key, value)
+			}
+		}
+	}
+	if len(a.Parts) > 8 {
+		t.Errorf("%d parça", len(a.Parts))
 	}
 }
 
@@ -85,11 +133,11 @@ func validLogin(a App) bool {
 
 func TestEnvironmentFillsTheDomainAndSecrets(t *testing.T) {
 	a := App{Env: map[string]string{"URL": "{{url}}/", "HOST": "{{host}}", "MODE": "prod"}, Secrets: map[string]int{"KEY": 16, "ADMIN": 16}, Login: Login{Kind: LoginSecret, Secret: "ADMIN"}}
-	env := a.Environment("notes.example.org")
+	env := a.Settings("notes.example.org", nil).App
 	if env["URL"] != "https://notes.example.org/" || env["HOST"] != "notes.example.org" || env["MODE"] != "prod" {
 		t.Errorf("alan adı doldurulmadı: %v", env)
 	}
-	if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(env["KEY"]) || env["KEY"] == a.Environment("x")["KEY"] {
+	if !regexp.MustCompile(`^[0-9a-f]{32}$`).MatchString(env["KEY"]) || env["KEY"] == a.Settings("x", nil).App["KEY"] {
 		t.Errorf("parola üretilmedi ya da yinelendi: %q", env["KEY"])
 	}
 	if !regexp.MustCompile(`^[0-9a-f]{32}-Kd1$`).MatchString(env["ADMIN"]) {
@@ -116,6 +164,17 @@ func TestFindAndFromSource(t *testing.T) {
 	} {
 		if got, ok := FromSource(src[0], src[1], src[2], src[3], src[4]); ok {
 			t.Errorf("%v tarif sayıldı: %s", src, got.ID)
+		}
+	}
+}
+
+func TestLinuxArchitectures(t *testing.T) {
+	for host, arch := range map[string]string{"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64", "": "", "ppc64": "ppc64"} {
+		for _, image := range []string{"amd64", "arm64"} {
+			app := App{Pin: Pin{Arch: []string{image}}}
+			if app.Supports(host) != (image == arch) {
+				t.Errorf("%q: %s", host, image)
+			}
 		}
 	}
 }

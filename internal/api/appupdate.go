@@ -257,7 +257,7 @@ func envNeedsRedeploy(appID string) string {
 // (reportNames) redirect cevabı döner. Yalnız adlar değiştiyse proxy cevabı
 // BOŞ kalır.
 func (s *Server) moveTraffic(
-	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateChanged bool,
+	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateGiven bool,
 ) (proxy, redirect string, err error) {
 	from, to := before.Domain, after.Domain
 	res, err := s.reconciler.Reconcile(ctx)
@@ -269,7 +269,12 @@ func (s *Server) moveTraffic(
 		if !routeChanged {
 			what = "redirect names"
 		}
-		if gateChanged {
+		if gateGiven {
+			if after.Gate != "" {
+				return "", "", status.Errorf(codes.Unavailable,
+					"the password is saved but NOT active yet. The site is still open. "+
+						"Run the same command again to apply protection. Reverse proxy reload failed: %v", err)
+			}
 			what = "password setting"
 		}
 		return "", "", status.Errorf(codes.Unavailable,

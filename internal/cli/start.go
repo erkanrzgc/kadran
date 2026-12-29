@@ -1,9 +1,15 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"strconv"
+
+	"google.golang.org/protobuf/proto"
+
+	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
 type startFlags struct {
@@ -39,4 +45,29 @@ func bindStart(fs *flag.FlagSet) *startFlags {
 	bind("stop-first", "stop the old release before starting the new one", true)
 	bind("no-stop-first", "keep the old release running until the new one is ready", false)
 	return o
+}
+
+const startUnsupported = "the server runs an older Kadran that cannot install apps from the store; the app was saved but NOT opened. " +
+	"Upgrade the server with kadran bootstrap, then run this command again"
+
+// serverKnowsStart: sunucu cevabında iki alan HER ZAMAN doludur (K-194).
+func serverKnowsStart(spec *kadranv1.AppSpec) bool {
+	return spec.StartSeconds != nil && spec.StopFirst != nil
+}
+
+// ensureStart, kaydı eski sunucuda açılmış bir kurulumun düşen ayarlarını tamamlar.
+func ensureStart(ctx context.Context, rpc kadranv1.KadranServiceClient, wanted, stored *kadranv1.AppSpec) error {
+	if !serverKnowsStart(stored) {
+		return errors.New(startUnsupported)
+	}
+	if stored.GetStartSeconds() == wanted.GetStartSeconds() && stored.GetStopFirst() == wanted.GetStopFirst() {
+		return nil
+	}
+	_, err := rpc.UpdateApp(ctx, &kadranv1.UpdateAppRequest{
+		AppId: wanted.GetAppId(), StartSeconds: proto.Uint32(wanted.GetStartSeconds()), StopFirst: proto.Bool(wanted.GetStopFirst()),
+	})
+	if err != nil {
+		return fmt.Errorf("could not save the start settings: %w", err)
+	}
+	return nil
 }

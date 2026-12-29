@@ -99,6 +99,11 @@ test("kapatılan port: kaydın anı yoksa bilinmiyor, dinleyicisi görünmese de
   const tcp = (number: number) => ({ protocol: "tcp" as const, number });
   const closed = { closed_checked_unix: "1800000000", closed_ports: [tcp(3306)] };
   assert.deepEqual(view(closed).closedPorts, [tcp(3306)]);
+  for (const report of ["SECURITY_REPORT_STALE", "SECURITY_REPORT_MISSING"]) {
+    const stale = view({ ...closed, report });
+    assert.equal(stale.ports, null);
+    assert.deepEqual(portList(stale).others, [{ ...tcp(3306), closed: true }]);
+  }
   assert.deepEqual(view({ ...closed, closed_ports: [] }).closedPorts, []);
   for (const bad of [{ closed_ports: [tcp(3306)] }, { closed_checked_unix: "1800000000" }, { ...closed, closed_ports: [tcp(3306), tcp(0)] }]) {
     assert.equal(view(bad).closedPorts, null);
@@ -108,5 +113,6 @@ test("kapatılan port: kaydın anı yoksa bilinmiyor, dinleyicisi görünmese de
   assert.deepEqual(listed.others, [{ ...tcp(3306), closed: true }, { ...tcp(8080), closed: false }]);
   // Kapatılan web portu açılabilir; SSH ve web portuna kapatma düğmesi çıkmaz.
   assert.deepEqual(portList({ ports: [tcp(80)], closedPorts: [tcp(80)] }), { basic: [], others: [{ ...tcp(80), closed: true }] });
+  assert.deepEqual(portList(view({ ports: [tcp(8080)] })).others, [{ ...tcp(8080), closed: null }]);
   assert.deepEqual(portList({ ports: null, closedPorts: null }), { basic: [], others: [] });
 });

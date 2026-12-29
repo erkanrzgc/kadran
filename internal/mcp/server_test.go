@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -39,10 +40,21 @@ func testServer() *Server {
 	}}}
 }
 
+const hello = `{"jsonrpc":"2.0","id":"start","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`
+
+func initialized(t *testing.T, lines ...string) []map[string]any {
+	t.Helper()
+	got := talk(t, testServer(), append([]string{hello, `{"jsonrpc":"2.0","method":"notifications/initialized"}`}, lines...)...)
+	if len(got) == 0 || got[0]["result"] == nil {
+		t.Fatalf("başlatma: %v", got)
+	}
+	return got[1:]
+}
+
 func TestHandshakeAnswersInTheAskedVersion(t *testing.T) {
-	for asked, want := range map[string]string{"2025-03-26": "2025-03-26", "1999-01-01": versions[0], "": versions[0]} {
+	for asked, want := range map[string]string{"2025-11-25": "2025-11-25", "2025-06-18": "2025-06-18", "2025-03-26": "2025-03-26", "1999-01-01": versions[0], "": versions[0]} {
 		got := talk(t, testServer(),
-			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"`+asked+`","capabilities":{}}}`,
+			strings.Replace(hello, "2025-11-25", asked, 1),
 			`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
 			`{"jsonrpc":"2.0","id":"iki","method":"ping"}`)
 		if len(got) != 2 {
@@ -56,7 +68,7 @@ func TestHandshakeAnswersInTheAskedVersion(t *testing.T) {
 }
 
 func TestToolsAreAnnouncedReadOnlyAndClosed(t *testing.T) {
-	raw, _ := json.Marshal(talk(t, testServer(), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	raw, _ := json.Marshal(initialized(t, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 	for _, want := range []string{`"readOnlyHint":true`, `"destructiveHint":false`, `"additionalProperties":false`, `"required":["app"]`, `"lines":{"description":"","type":"integer"}`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("%s yok: %s", want, raw)
@@ -72,7 +84,7 @@ func TestCallChecksArgumentsBeforeTheTool(t *testing.T) {
 		{`{"name":"logs","arguments":{"app":"blog","lines":2}}`, "blog<&>blog<&>", false},
 		{`{"name":"logs","arguments":{"app":"yok"}}`, "app not found: yok", true},
 	} {
-		got := talk(t, testServer(), `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":`+tc.args+`}`)
+		got := initialized(t, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":`+tc.args+`}`)
 		result, _ := got[0]["result"].(map[string]any)
 		content, _ := result["content"].([]any)
 		if len(content) != 1 || !reflect.DeepEqual(content[0], map[string]any{"type": "text", "text": tc.want}) || result["isError"] != tc.failed {
@@ -80,10 +92,10 @@ func TestCallChecksArgumentsBeforeTheTool(t *testing.T) {
 		}
 	}
 	for _, args := range []string{
-		`{"name":"delete","arguments":{}}`, `{"name":"logs","arguments":{}}`, `{"name":"logs","arguments":{"app":5}}`,
+		`{"name":"logs","arguments":{"app":null}}`, `{"name":"delete","arguments":{}}`, `{"name":"logs","arguments":{}}`, `{"name":"logs","arguments":{"app":5}}`,
 		`{"name":"logs","arguments":{"app":"blog","lines":"iki"}}`, `{"name":"logs","arguments":{"app":"blog","server":"x"}}`, `[]`,
 	} {
-		got := talk(t, testServer(), `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":`+args+`}`)
+		got := initialized(t, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":`+args+`}`)
 		if e, _ := got[0]["error"].(map[string]any); e == nil || e["code"] != float64(codeInvalidParams) {
 			t.Errorf("%s kabul edildi: %v", args, got)
 		}
@@ -91,7 +103,7 @@ func TestCallChecksArgumentsBeforeTheTool(t *testing.T) {
 }
 
 func TestBrokenMessagesDoNotStopTheServer(t *testing.T) {
-	got := talk(t, testServer(), `{bozuk`, ``, `{"id":1,"method":"ping"}`, `{"jsonrpc":"2.0","id":2,"method":"yok"}`, `{"jsonrpc":"2.0","id":3,"method":"ping"}`)
+	got := initialized(t, `{bozuk`, ``, `{"id":1,"method":"ping"}`, `{"jsonrpc":"2.0","id":2,"method":"yok"}`, `{"jsonrpc":"2.0","id":3,"method":"ping"}`)
 	if len(got) != 4 || got[3]["error"] != nil {
 		t.Fatalf("yanıtlar: %v", got)
 	}
@@ -109,5 +121,42 @@ func TestOversizedMessageEndsTheConversation(t *testing.T) {
 	var out strings.Builder
 	if err := testServer().Serve(t.Context(), strings.NewReader(strings.Repeat("a", maxMessage+1)), &out); err == nil || out.Len() != 0 {
 		t.Errorf("sınırı aşan ileti: %v, %q", err, out.String())
+	}
+}
+
+func TestInitializeOncePerConnection(t *testing.T) {
+	s := testServer()
+	for range 2 {
+		got := talk(t, s, `{"jsonrpc":"2.0","id":1,"method":"ping"}`,
+			`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+			`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"logs","arguments":{"app":"blog"}}}`,
+			`{"jsonrpc":"2.0","id":4,"method":"initialize","params":{"protocolVersion":7}}`,
+			hello, strings.Replace(hello, "start", "again", 1), `{"jsonrpc":"2.0","id":5,"method":"tools/list"}`)
+		if len(got) != 7 {
+			t.Fatal(got)
+		}
+		for i, want := range []int{0, -32600, -32600, -32602, 0, -32600, 0} {
+			e, _ := got[i]["error"].(map[string]any)
+			if want == 0 && got[i]["result"] == nil || want != 0 && e["code"] != float64(want) {
+				t.Errorf("%d: %v", i, got[i])
+			}
+		}
+	}
+}
+
+func TestInvalidRequests(t *testing.T) {
+	lines := []string{`[]`, `{"jsonrpc":"2.0","method":5}`}
+	for _, id := range []string{"null", "true", "2.5", "{}", "[]"} {
+		lines = append(lines, fmt.Sprintf(`{"jsonrpc":"2.0","id":%s,"method":"ping"}`, id))
+	}
+	got := initialized(t, lines...)
+	if len(got) != len(lines) {
+		t.Fatal(got)
+	}
+	for i, r := range got {
+		e, _ := r["error"].(map[string]any)
+		if id, ok := r["id"]; !ok || id != nil || e["code"] != float64(codeInvalidRequest) {
+			t.Errorf("%s: %v", lines[i], r)
+		}
 	}
 }

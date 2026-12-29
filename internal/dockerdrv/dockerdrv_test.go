@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -1007,5 +1008,18 @@ func TestContainerNamesCannotCollide(t *testing.T) {
 	b := containerName("a", "b-c", 0)
 	if a == b {
 		t.Errorf("iki farklı üçlü aynı ada çözüldü: %q", a)
+	}
+}
+
+func TestBuildTransportErrorHidesArguments(t *testing.T) {
+	c := newFakeDocker(t).client("")
+	if _, err := c.negotiate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := c.ImageBuild(ctx, BuildSpec{AppID: "blog", CommitSHA: strings.Repeat("a", 40), BuildArgs: map[string]string{"TOKEN": "private-build-value"}}, nil)
+	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "private-build-value") || strings.Contains(err.Error(), "buildargs") {
+		t.Errorf("derleme hatası: %v", err)
 	}
 }

@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,6 +16,13 @@ func TestCatalogListsEveryRecipe(t *testing.T) {
 		t.Fatalf("%d uygulama, katalogda %d", len(apps), len(catalog.All()))
 	}
 	for _, app := range apps {
+		recipe, _ := catalog.Find(app.ID)
+		for host, arch := range map[string]string{"x86_64": "amd64", "aarch64": "arm64"} {
+			if slices.Contains(app.Arch, host) != slices.Contains(recipe.Pin.Arch, arch) {
+				t.Errorf("%s: %s", app.ID, host)
+				break
+			}
+		}
 		if app.ID == "" || app.Name == "" || app.MemoryMB == 0 || app.DiskMB < app.DownloadMB || len(app.Arch) == 0 || app.Login == "" {
 			t.Errorf("eksik: %+v", app)
 		}
@@ -23,6 +31,19 @@ func TestCatalogListsEveryRecipe(t *testing.T) {
 	raw, err := json.Marshal(apps)
 	if err != nil {
 		t.Fatal(err)
+	}
+	var rows []struct {
+		Login     string
+		Protected *bool
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		want := row.Login == "none" || row.Login == "signup" || row.Login == "default"
+		if row.Protected == nil || *row.Protected != want {
+			t.Fatalf("%s: koruma bilgisi yanlış", row.Login)
+		}
 	}
 	for _, bad := range []string{"null", "sha256:", "PASSWORD", "docker"} {
 		if strings.Contains(string(raw), `"`+bad) || bad == "null" && strings.Contains(string(raw), ":null") {

@@ -15,6 +15,8 @@ export interface CatalogApp {
   disk_mb: number;
   arch: string[];
   needs: string[];
+  /** Birlikte kurulan servislerin adları (MariaDB, MongoDB). */
+  parts: string[];
   keeps_data: boolean;
   login: CatalogLogin;
 }
@@ -57,20 +59,16 @@ export type Fit = "fits" | "memory" | "disk" | "arch" | "unknown";
 
 const MB = 1024 ** 2;
 
-function goArch(name: string): string {
-  return name === "x86_64" ? "amd64" : name === "aarch64" ? "arm64" : name;
-}
-
 /** Kurulumun sunucuya sığıp sığmadığı; komut aynı denetimi güncel sayılarla yineler. */
 export function fitOf(app: CatalogApp, card: FleetCard | undefined): Fit {
   const host = card?.status?.host;
   if (!host) return "unknown";
-  if (host.architecture && !app.arch.includes(goArch(host.architecture))) return "arch";
+  if (host.architecture && !app.arch.includes(host.architecture)) return "arch";
   const memory = Number(host.memory_available_bytes);
   const disk = Number(host.disk_available_bytes);
   if (memory > 0 && memory < app.memory_mb * MB) return "memory";
   if (disk > 0 && disk < app.disk_mb * MB) return "disk";
-  return memory > 0 && disk > 0 ? "fits" : "unknown";
+  return host.architecture && memory > 0 && disk > 0 ? "fits" : "unknown";
 }
 
 /** Tarifin yuvarlak sayıları: "512 MB", "1.5 GB". */

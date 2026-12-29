@@ -134,8 +134,8 @@ func TestAppGateReconcileFailure(t *testing.T) {
 	mustCreateApp(t, srv, spec)
 	hash := strings.Repeat("f", 64)
 	_, err := srv.UpdateApp(t.Context(), &kadranv1.UpdateAppRequest{AppId: spec.AppId, Gate: &hash})
-	if status.Code(err) != codes.Unavailable || !strings.Contains(err.Error(), "password setting SAVED") ||
-		!strings.Contains(err.Error(), "old route") || strings.Contains(err.Error(), hash) {
+	if status.Code(err) != codes.Unavailable || !strings.Contains(err.Error(), "password is saved but NOT active yet") ||
+		!strings.Contains(err.Error(), "site is still open") || !strings.Contains(err.Error(), "same command") || strings.Contains(err.Error(), hash) {
 		t.Fatalf("uzlaştırma hatası yanlış bildirildi: %v", err)
 	}
 	saved, err := db.GetApp(t.Context(), spec.AppId)

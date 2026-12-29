@@ -6,9 +6,7 @@
 package catalog
 
 import (
-	"crypto/rand"
 	"embed"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -100,12 +98,17 @@ type App struct {
 	Download uint64 `json:"download"`
 
 	Volumes []Volume `json:"volumes,omitempty"`
-	// Env değerlerinde {{url}} ve {{host}} alan adıyla doldurulur.
+	// Env değerlerinde {{url}} ve {{host}} alan adıyla, {{AD}} Secrets'taki
+	// parolayla doldurulur.
 	Env map[string]string `json:"env,omitempty"`
 	// Secrets, üretilecek parolaların adı ve bayt sayısı; onaltılık yazılır.
 	Secrets map[string]int `json:"secrets,omitempty"`
 	Needs   []string       `json:"needs,omitempty"`
 	Login   Login          `json:"login"`
+	// Parts, uygulamanın yanında çalışan servisler.
+	Parts []Part `json:"parts,omitempty"`
+	// StartSeconds, yavaş açılan uygulamaya tanınan süre; 0 varsayılan süredir.
+	StartSeconds uint32 `json:"start_seconds,omitempty"`
 
 	// Connect, servis adresinin parçalarını uygulamanın beklediği adlara yazar.
 	Connect    map[string]string `json:"connect,omitempty"`
@@ -172,36 +175,43 @@ func FromSource(host, owner, repo, branch, dockerfile string) (App, bool) {
 	return Find(id)
 }
 
-// Environment, uygulamanın ortam değişkenlerini hazırlar; parolalar her
-// çağrıda yeniden üretilir.
-func (a App) Environment(domain string) map[string]string {
-	fill := strings.NewReplacer("{{url}}", "https://"+domain, "{{host}}", domain)
-	env := make(map[string]string, len(a.Env)+len(a.Secrets))
-	for key, value := range a.Env {
-		env[key] = fill.Replace(value)
-	}
-	for key, size := range a.Secrets {
-		secret := make([]byte, size)
-		_, _ = rand.Read(secret) // Hata döndürmez; rastgele değer yoksa süreci düşürür.
-		env[key] = hex.EncodeToString(secret)
-		if key == a.Login.Secret {
-			env[key] += loginSuffix
-		}
-	}
-	return env
-}
-
 // unpackedRatio, imajın diskte indirme boyutunun kaç katı yer tuttuğu:
 // sıkıştırılmış katmanlar ve açılmış hâlleri birlikte durur.
 const unpackedRatio = 4
 
 // UnpackedMB, kurulum için diskte aranan boş yer (MB).
-func (a App) UnpackedMB() uint64 { return unpackedRatio * a.Download }
+func (a App) UnpackedMB() uint64 { return unpackedRatio * a.TotalDownload() }
 
 // LoginUser, ilk girişin kullanıcı adı; yoksa boş.
 func (a App) LoginUser(domain string) string {
 	return strings.ReplaceAll(a.Login.User, "{{host}}", domain)
 }
 
-// Supports, imajın bu işlemci türünde yayınlandığını söyler.
-func (a App) Supports(arch string) bool { return slices.Contains(a.Pin.Arch, arch) }
+// linuxNames, imaj işlemci adının Linux'taki karşılığı (`uname -m`).
+var linuxNames = map[string]string{"amd64": "x86_64", "arm64": "aarch64"}
+
+// Architectures, uygulamanın VE bütün parçalarının yayınlandığı işlemciler; hem
+// imajın hem Linux'un adıyla. Sunucu Linux'un adını bildirir.
+func (a App) Architectures() []string {
+	var out []string
+	for _, arch := range a.Pin.Arch {
+		if slices.ContainsFunc(a.Parts, func(p Part) bool { return !slices.Contains(p.Pin.Arch, arch) }) {
+			continue
+		}
+		out = append(out, arch)
+		if name, ok := linuxNames[arch]; ok {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// Supports, bu işlemcide kurulabildiğini söyler; iki adlandırmayı da tanır.
+func (a App) Supports(arch string) bool { return slices.Contains(a.Architectures(), arch) }
+
+// Protected, uygulamanın Kadran parolası arkasında kurulup kurulmayacağıdır
+// (K-193): girişi olmayanlar hep, hesabını ilk gelenin açtığı ya da parolası
+// herkesçe bilinenler ilk ayar bitene kadar.
+func (a App) Protected() bool {
+	return a.Login.Kind == LoginNone || a.Login.Kind == LoginSignup || a.Login.Kind == LoginDefault
+}

@@ -26,11 +26,7 @@ rest=${%[1]s_url#*://}
 // Komut satırları yalnız değiştiklerinde yazılır: ENTRYPOINT yazmak taban
 // imajın CMD satırını sıfırlar, ikisi birlikte yeniden verilir.
 func (a App) Files() map[string]string {
-	repository, _, _ := cutLast(a.Image, ":")
-	lines := []string{"FROM " + repository + "@" + a.Pin.Digest}
-	if len(a.Dockerfile) > 0 {
-		lines = append(append(lines, "USER 0"), a.Dockerfile...)
-	}
+	lines := base(a.Image, a.Pin.Digest, a.Dockerfile)
 	entrypoint, command := a.Pin.Entrypoint, a.Pin.Cmd
 	if a.Entrypoint != nil {
 		entrypoint, command = a.Entrypoint, nil
@@ -53,7 +49,30 @@ func (a App) Files() map[string]string {
 		lines = append(lines, "CMD "+execForm(command))
 	}
 	out[a.DockerfilePath()] = strings.Join(lines, "\n") + "\n"
+	for _, p := range a.Parts {
+		out[a.PartDockerfile(p)] = p.dockerfile()
+	}
 	return out
+}
+
+func base(image, digest string, steps []string) []string {
+	repository, _, _ := cutLast(image, ":")
+	lines := []string{"FROM " + repository + "@" + digest}
+	if len(steps) > 0 {
+		lines = append(append(lines, "USER 0"), steps...)
+	}
+	return lines
+}
+
+func (p Part) dockerfile() string {
+	lines := append(base(p.Image, p.Pin.Digest, p.Dockerfile), fmt.Sprintf("USER %d", p.User))
+	if p.Entrypoint != nil {
+		lines = append(lines, "ENTRYPOINT "+execForm(p.Entrypoint))
+	}
+	if p.Entrypoint != nil || p.Command != nil {
+		lines = append(lines, "CMD "+execForm(p.Command))
+	}
+	return strings.Join(lines, "\n") + "\n"
 }
 
 // startScript, servis adresini uygulamanın beklediği değişkenlere yazan giriş

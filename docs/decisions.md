@@ -14226,7 +14226,8 @@ henüz denenmedi.
 ## K-193 — Uygulamanın önünde Kadran parolası (2026-12-29)
 
 Kendi girişi olmayan uygulama (Adminer, Prometheus…) internete parolasız açılmasın. `app create -protect`, `app update -protect` ve
-`-no-protect`; katalogdaki girişsiz uygulamalarda kendiliğinden açık.
+`-no-protect`; katalogdaki girişsiz uygulamalarda kendiliğinden açık. Hesabını ilk gelenin açtığı ve parolası herkesçe bilinen uygulamalar da
+parola arkasında kurulur: kullanıcı ilk ayarını bitirip `-no-protect` yazana kadar kimse ondan önce giremez.
 
 - **Parola sunucuya gitmez.** İstemci rastgele 26 karakter üretir, SHA-256'sını yollar. Düz SHA-256 yeterli, çünkü parolayı insan seçmez.
 - **Kapı ters vekildedir** (`build/caddy/gate`). Basic ile bir kez sorar, sonra `__Host-` önekli, yalnız HTTPS çerezi verir: uygulamanın kendi
@@ -14263,7 +14264,9 @@ MySQL, MongoDB, arama sunucusu gibi ek bir konteyner isteyen uygulamalar tek tan
 `kadran mcp [hedef]` stdio üzerinde Model Context Protocol konuşur; Claude Code, Codex gibi araçlar sunucuyu okur.
 
 - **Yalnız okur:** durum, uygulamalar, günlük, alarm, trafik, yedek listesi, mağaza. Değiştiren araç yok; sonraki sürümün ayrı kararı.
-- **Verilmeyenler:** ortam değişkenlerinin ve derleme argümanlarının değerleri (adları kalır), parolanın özeti, ziyaretçi adresleri.
+- **Verilmeyenler:** ortam değişkenlerinin ve derleme argümanlarının değerleri (adları kalır), parolanın özeti, sürümlerin hata ayrıntısı, sağlık
+  yolunun `?` sonrası, yedeklerin klasörü, Kadran'ın ziyaretçi listesi.
+- **Günlük olduğu gibi gider:** uygulamanın yazdığı parola ve adres içindeyse yardımcıya ulaşır. Ayıklamaya çalışılmaz, araç açıklaması söyler.
 - **Günlük güvenilmeyen metindir:** uygulama ve ziyaretçi yazar. Araç açıklaması bunu söyler, denetim karakterleri ve görünmez yön işaretleri
   atılır, 500 satır ve 64 KB sınırı var. Bu, yardımcının kandırılamayacağı anlamına gelmez; zararı, değiştiren araç olmaması sınırlar.
 - **Yeni kütüphane yok:** protokolün araç kısmı küçük (`internal/mcp`); resmî SDK'nın getirdiği bağımlılıklara değmedi.

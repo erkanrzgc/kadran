@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -27,7 +28,7 @@ type mcpRPC struct {
 }
 
 func secretApp() *kadranv1.App {
-	return &kadranv1.App{Spec: &kadranv1.AppSpec{AppId: "blog", Env: map[string]string{"API_KEY": "cok-gizli"},
+	return &kadranv1.App{Spec: &kadranv1.AppSpec{AppId: "blog", HealthPath: "/health?token=private-health", Env: map[string]string{"API_KEY": "cok-gizli"},
 		Parts:     &kadranv1.AppParts{Items: []*kadranv1.AppPart{{Name: "mysql", Env: map[string]string{"PASS": "cok-gizli"}}}},
 		BuildArgs: map[string]string{"ARG": "cok-gizli"}, Gate: proto.String("cok-gizli")}}
 }
@@ -37,12 +38,12 @@ func (r *mcpRPC) ListApps(context.Context, *kadranv1.ListAppsRequest, ...grpc.Ca
 }
 
 func (r *mcpRPC) GetApp(context.Context, *kadranv1.GetAppRequest, ...grpc.CallOption) (*kadranv1.GetAppResponse, error) {
-	return &kadranv1.GetAppResponse{App: secretApp()}, nil
+	return &kadranv1.GetAppResponse{App: secretApp(), Releases: []*kadranv1.Release{{ReleaseId: "r1", Detail: "private-build"}, {ReleaseId: "r2", Detail: "private-detail"}}}, nil
 }
 
 func (r *mcpRPC) GetTraffic(_ context.Context, req *kadranv1.GetTrafficRequest, _ ...grpc.CallOption) (*kadranv1.GetTrafficResponse, error) {
 	r.visitors = req.GetIncludeVisitors()
-	return &kadranv1.GetTrafficResponse{AtUnixMs: 1}, nil
+	return &kadranv1.GetTrafficResponse{AtUnixMs: 1, Visitors: []*kadranv1.TrafficVisitor{{Ip: "203.0.113.99"}}}, nil
 }
 
 func (r *mcpRPC) GetSystemInfo(context.Context, *kadranv1.GetSystemInfoRequest, ...grpc.CallOption) (*kadranv1.GetSystemInfoResponse, error) {
@@ -58,7 +59,7 @@ func (r *mcpRPC) ListAlarms(context.Context, *kadranv1.ListAlarmsRequest, ...grp
 }
 
 func (r *mcpRPC) ListBackups(context.Context, *kadranv1.ListBackupsRequest, ...grpc.CallOption) (*kadranv1.ListBackupsResponse, error) {
-	return &kadranv1.ListBackupsResponse{}, nil
+	return &kadranv1.ListBackupsResponse{Backups: []*kadranv1.BackupInfo{{Path: "/home/private-dir/archive.db"}}}, nil
 }
 
 type logStream struct {
@@ -87,8 +88,10 @@ func (r *mcpRPC) StreamLogs(_ context.Context, req *kadranv1.StreamLogsRequest, 
 func askMCP(t *testing.T, rpc *mcpRPC, calls ...string) (answers []string, failed []bool, dials int) {
 	t.Helper()
 	var in, out, errOut bytes.Buffer
-	for _, call := range calls {
-		in.WriteString(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":` + call + "}\n")
+	in.WriteString(`{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","clientInfo":{"name":"test","version":"1"},"capabilities":{}}}` + "\n")
+	in.WriteString(`{"jsonrpc":"2.0","method":"notifications/initialized"}` + "\n")
+	for i, call := range calls {
+		fmt.Fprintf(&in, `{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":%s}`+"\n", i+1, call)
 	}
 	c := &cli{stdin: &in, stdout: &out, stderr: &errOut}
 	c.dial = func(context.Context, string) (*client.Client, *kadranv1.PingResponse, error) {
@@ -98,7 +101,11 @@ func askMCP(t *testing.T, rpc *mcpRPC, calls ...string) (answers []string, faile
 	if code := c.runMCP(t.Context(), []string{"kimse@203.0.113.10"}); code != ExitOK {
 		t.Fatalf("çıkış %d: %s", code, errOut.String())
 	}
-	for line := range strings.Lines(out.String()) {
+	hello, rest, _ := strings.Cut(out.String(), "\n")
+	if !strings.Contains(hello, "2025-11-25") {
+		t.Fatalf("başlatma: %s", hello)
+	}
+	for line := range strings.Lines(rest) {
 		var reply struct {
 			Result struct {
 				Content []struct{ Text string }
@@ -122,6 +129,14 @@ func TestMCPNeverShowsSecretsOrVisitors(t *testing.T) {
 	if strings.Contains(all, "cok-gizli") || !strings.Contains(all, "API_KEY") {
 		t.Errorf("değer sızdı ya da ad kayboldu:\n%s", all)
 	}
+	for _, leak := range []string{"private-health", "private-build", "private-detail", "203.0.113.99", "private-dir"} {
+		if strings.Contains(all, leak) {
+			t.Errorf("%q sızdı", leak)
+		}
+	}
+	if !strings.Contains(answers[0], "/health") || !strings.Contains(answers[1], "/health") || !strings.Contains(answers[1], "r2") || !strings.Contains(answers[5], "archive.db") {
+		t.Errorf("gerekli alanlar kayboldu: %s", all)
+	}
 	if rpc.visitors {
 		t.Error("ziyaretçi adresleri istendi")
 	}
@@ -135,6 +150,19 @@ func TestMCPNeverShowsSecretsOrVisitors(t *testing.T) {
 	}
 	if dials != 1 {
 		t.Errorf("%d kez bağlanıldı", dials)
+	}
+}
+
+func TestMCPLogWarning(t *testing.T) {
+	for _, tool := range (&mcpSession{}).tools() {
+		if tool.Name == "app_logs" && (!strings.Contains(tool.Description, "secrets") || !strings.Contains(tool.Description, "addresses")) {
+			t.Error(tool.Description)
+		}
+	}
+	const line = "password=initial address=203.0.113.99"
+	answers, _, _ := askMCP(t, &mcpRPC{logs: []string{line}}, `{"name":"app_logs","arguments":{"app":"blog"}}`)
+	if answers[0] != line {
+		t.Errorf("günlük değişti: %s", answers[0])
 	}
 }
 

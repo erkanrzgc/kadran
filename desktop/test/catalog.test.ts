@@ -12,7 +12,7 @@ const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const app = (id: string, name: string, over: Partial<CatalogApp> = {}): CatalogApp => ({
   id, name, about: { en: `${name} in English`, tr: `${name} Türkçe` }, category: "tools", version: "1", memory_mb: 512, download_mb: 100, disk_mb: 400,
-  arch: ["amd64"], needs: [], keeps_data: false, login: "signup", ...over,
+  arch: ["amd64", "x86_64"], needs: [], parts: [], keeps_data: false, login: "signup", ...over,
 });
 const ids = (list: readonly CatalogApp[]) => list.map((a) => a.id);
 
@@ -42,6 +42,8 @@ const GB = 1024 ** 3;
 test("sığma denetimi yetmeyen kaynağı söyler, okunamayanı sığıyor saymaz", () => {
   const host = { architecture: "amd64", memory_available_bytes: String(GB), disk_available_bytes: String(GB) };
   assert.equal(fitOf(list[0]!, card(host)), "fits");
+  assert.equal(fitOf(list[0]!, card({ ...host, architecture: "" })), "unknown");
+  assert.equal(fitOf(app("arm", "Arm", { arch: ["arm64", "aarch64"] }), card({ ...host, architecture: "aarch64" })), "fits");
   assert.equal(fitOf(list[0]!, card({ ...host, architecture: "x86_64" })), "fits");
   assert.equal(fitOf(list[0]!, card({ ...host, architecture: "arm64" })), "arch");
   assert.equal(fitOf(list[0]!, card({ ...host, memory_available_bytes: String(511 * 1024 ** 2) })), "memory");

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 )
 
 // maxMessage, tek iletinin üst sınırı.
@@ -102,12 +103,13 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	lines.Buffer(make([]byte, 0, 64<<10), maxMessage)
 	enc := json.NewEncoder(out)
 	enc.SetEscapeHTML(false)
+	c := &connection{Server: s}
 	for ctx.Err() == nil && lines.Scan() {
 		line := bytes.TrimSpace(lines.Bytes())
 		if len(line) == 0 {
 			continue
 		}
-		if reply := s.handle(ctx, line); reply != nil {
+		if reply := c.handle(ctx, line); reply != nil {
 			if err := enc.Encode(reply); err != nil {
 				return fmt.Errorf("could not answer: %w", err)
 			}
@@ -119,11 +121,20 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 	return nil
 }
 
+// connection, tek istemcinin durumudur: araçlar ancak `initialize` sonrası açılır.
+type connection struct {
+	*Server
+	ready bool
+}
+
 // handle, bildirimlere nil döner: onlara yanıt verilmez.
-func (s *Server) handle(ctx context.Context, line []byte) *response {
+func (c *connection) handle(ctx context.Context, line []byte) *response {
+	if !json.Valid(line) {
+		return failed(nil, &rpcError{codeParse, "the message is not JSON"})
+	}
 	var req request
-	if err := json.Unmarshal(line, &req); err != nil {
-		return failed(nil, &rpcError{codeParse, "the message is not a JSON-RPC request"})
+	if err := json.Unmarshal(line, &req); err != nil || len(req.ID) > 0 && !validID(req.ID) {
+		return failed(nil, &rpcError{codeInvalidRequest, "the message is not a JSON-RPC 2.0 request"})
 	}
 	if req.Version != "2.0" || req.Method == "" {
 		return failed(req.ID, &rpcError{codeInvalidRequest, "the message is not a JSON-RPC 2.0 request"})
@@ -131,11 +142,20 @@ func (s *Server) handle(ctx context.Context, line []byte) *response {
 	if len(req.ID) == 0 {
 		return nil
 	}
-	result, err := s.dispatch(ctx, req)
+	result, err := c.dispatch(ctx, req)
 	if err != nil {
 		return failed(req.ID, err)
 	}
 	return &response{Version: "2.0", ID: req.ID, Result: result}
+}
+
+// validID: protokol yalnız metin ve tam sayı kimlik kabul eder.
+func validID(id json.RawMessage) bool {
+	if id[0] == '"' {
+		return true
+	}
+	_, err := strconv.ParseInt(string(id), 10, 64)
+	return err == nil
 }
 
 func failed(id json.RawMessage, err *rpcError) *response {
@@ -145,27 +165,39 @@ func failed(id json.RawMessage, err *rpcError) *response {
 	return &response{Version: "2.0", ID: id, Error: err}
 }
 
-func (s *Server) dispatch(ctx context.Context, req request) (any, *rpcError) {
+func (c *connection) dispatch(ctx context.Context, req request) (any, *rpcError) {
 	switch req.Method {
-	case "initialize":
-		return s.initialize(req.Params), nil
 	case "ping":
 		return struct{}{}, nil
+	case "initialize":
+		if c.ready {
+			return nil, &rpcError{codeInvalidRequest, "this connection is already initialized"}
+		}
+		result, err := c.initialize(req.Params)
+		c.ready = err == nil
+		return result, err
+	}
+	if !c.ready {
+		return nil, &rpcError{codeInvalidRequest, "send initialize first"}
+	}
+	switch req.Method {
 	case "tools/list":
-		return map[string]any{"tools": s.describe()}, nil
+		return map[string]any{"tools": c.describe()}, nil
 	case "tools/call":
-		return s.call(ctx, req.Params)
+		return c.call(ctx, req.Params)
 	default:
 		return nil, &rpcError{codeNoMethod, "unknown method: " + req.Method}
 	}
 }
 
-func (s *Server) initialize(params json.RawMessage) any {
+func (s *Server) initialize(params json.RawMessage) (any, *rpcError) {
 	var asked struct {
 		Version string `json:"protocolVersion"`
 	}
-	// Okunamayan sürüm bilinmeyen sürüm gibidir: en yenisi önerilir.
-	_ = json.Unmarshal(params, &asked)
+	if err := json.Unmarshal(params, &asked); err != nil {
+		return nil, &rpcError{codeInvalidParams, "initialize needs a protocolVersion"}
+	}
+	// Bilinmeyen sürüme en yenisi önerilir; kabul edip etmemek istemcinindir.
 	version := versions[0]
 	if slices.Contains(versions, asked.Version) {
 		version = asked.Version
@@ -175,7 +207,7 @@ func (s *Server) initialize(params json.RawMessage) any {
 		"capabilities":    map[string]any{"tools": struct{}{}},
 		"serverInfo":      map[string]string{"name": s.Name, "version": s.Version},
 		"instructions":    s.Instructions,
-	}
+	}, nil
 }
 
 func (s *Server) describe() []any {
@@ -237,6 +269,9 @@ func (t Tool) parse(raw map[string]json.RawMessage) (Args, error) {
 		i := slices.IndexFunc(t.Params, func(p Param) bool { return p.Name == name })
 		if i < 0 {
 			return Args{}, fmt.Errorf("%s does not take %q", t.Name, name)
+		}
+		if string(value) == "null" {
+			return Args{}, fmt.Errorf("%q must not be null", name)
 		}
 		if t.Params[i].Integer {
 			var n int

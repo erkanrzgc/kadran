@@ -129,12 +129,16 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	if *o.protect && req.Domain == nil {
+	if *o.protect {
 		current, err := conn.RPC().GetApp(ctx, &kadranv1.GetAppRequest{AppId: req.GetAppId()})
 		if err != nil {
 			return c.fail(err)
 		}
-		if current.GetApp().GetSpec().GetDomain() == "" {
+		spec := current.GetApp().GetSpec()
+		if !serverKnowsGate(spec) {
+			return c.failUpdate(errors.New(gateUnsupported))
+		}
+		if req.Domain == nil && spec.GetDomain() == "" {
 			return c.failUpdate(errors.New(gateNeedsDomain))
 		}
 	}

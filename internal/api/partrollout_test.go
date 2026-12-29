@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	v1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/vault"
@@ -161,5 +162,28 @@ func TestPartBuildFailureIsExplained(t *testing.T) {
 	}
 	if !strings.Contains(fmt.Sprint(stream.sent), "FROM mariadb") {
 		t.Error("parçanın derleme çıktısı istemciye gitmedi")
+	}
+}
+
+// Açılamayan uygulamanın günlüğü `kadran logs` ile okunamaz: yayında değildir.
+func TestFailedStartShowsTheLastOutput(t *testing.T) {
+	const line = "FATAL: APP_KEY is missing"
+	srv, db := newDeployServerWith(t, okBuild(), &fakeRollout{err: deploy.GateError{
+		Err: errors.New("stopped at the health gate"), Output: []byte(line)}})
+	mustCreateApp(t, srv, testSpec())
+	stream := newDeployStream(t.Context())
+	err := srv.Deploy(&v1.DeployRequest{AppId: testSpec().GetAppId(), CommitSha: apiSHA}, stream)
+	if err == nil || strings.Contains(err.Error(), "APP_KEY") {
+		t.Errorf("error text: %v", err)
+	}
+	var shown []byte
+	for _, m := range stream.sent {
+		shown = append(shown, m.GetOutput().GetData()...)
+	}
+	if !strings.HasSuffix(string(shown), "Last output before it was stopped:\n"+line) {
+		t.Errorf("shown: %q", shown)
+	}
+	if strings.Contains(fmt.Sprint(auditActions(t, db)), "APP_KEY") {
+		t.Error("the app's output is in the audit log")
 	}
 }

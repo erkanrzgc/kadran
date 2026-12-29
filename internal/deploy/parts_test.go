@@ -24,6 +24,8 @@ type partHost struct {
 	steps    []string
 	volumes  []string
 	fail     map[string]error
+
+	stopsAtOnce bool
 }
 
 func (h *partHost) step(name, id string, i uint32) error {
@@ -62,6 +64,10 @@ func (h *partHost) CreateReplica(_ context.Context, o execclient.CreateReplicaOp
 func (h *partHost) StartReplica(_ context.Context, _, id string, i uint32) error {
 	if err := h.step("start", id, i); err != nil {
 		return err
+	}
+	if h.stopsAtOnce {
+		h.set(id, i, kadranv1.ContainerState_CONTAINER_STATE_EXITED, "")
+		return nil
 	}
 	h.set(id, i, kadranv1.ContainerState_CONTAINER_STATE_RUNNING, "127.0.0.1")
 	return nil
@@ -189,5 +195,53 @@ func TestPartErrorsKeepTheReason(t *testing.T) {
 		if err := m.StartPart(t.Context(), app, app.Parts[0]); err == nil || !strings.Contains(err.Error(), "no space left on device") {
 			t.Errorf("start, %s: %v", step, err)
 		}
+	}
+}
+
+func (h *partHost) ContainerLogs(_ context.Context, o execclient.LogOptions, sink execclient.LogSink) error {
+	return sink([]byte(fmt.Sprintf("%s/%d last %d", o.ReleaseID, o.Replica, o.TailLines)), true)
+}
+
+// Açılamayan yan servis kaldırılıyor; neden durduğu yalnız burada görülebilir.
+func TestFailedPartCarriesItsLastOutput(t *testing.T) {
+	m, h := newParts(t)
+	h.stopsAtOnce = true
+	_, err := apply(t, m, h, "one")
+	var gate GateError
+	if !errors.As(err, &gate) || string(gate.Output) != "part-sql/0 last 40" {
+		t.Errorf("%q %v", gate.Output, err)
+	}
+	if strings.Contains(err.Error(), "last 40") {
+		t.Error("container output leaked into the error text")
+	}
+}
+
+// loggedLife, son satırlarını veren sahte yaşam döngüsü.
+type loggedLife struct{ *fakeLifecycle }
+
+func (loggedLife) ContainerLogs(_ context.Context, o execclient.LogOptions, sink execclient.LogSink) error {
+	_ = sink([]byte(strings.Repeat("x", lastOutputBytes)), false)
+	_ = sink([]byte(o.ReleaseID+": missing APP_KEY"), true)
+	return errors.New("stream broken")
+}
+
+func TestLastOutputIsBoundedAndSurvivesABrokenStream(t *testing.T) {
+	out := lastOutput(t.Context(), loggedLife{}, "blog", "r2", 0)
+	if len(out) != lastOutputBytes || !strings.HasSuffix(string(out), "r2: missing APP_KEY") {
+		t.Errorf("%d bytes, ends with %q", len(out), out[max(0, len(out)-30):])
+	}
+	if lastOutput(t.Context(), struct{}{}, "blog", "r2", 0) != nil {
+		t.Error("output without a log source")
+	}
+}
+
+func TestFailedGateCarriesTheLastOutput(t *testing.T) {
+	life := &fakeLifecycle{}
+	h := newHarness(t, life, true)
+	h.rollout.lifecycle = loggedLife{life}
+	err := h.rollout.Run(t.Context(), testApplication(), store.Release{ID: relNew, CommitSHA: strings.Repeat("a", 40)})
+	var gate GateError
+	if !errors.As(err, &gate) || !strings.HasSuffix(string(gate.Output), "missing APP_KEY") || strings.Contains(err.Error(), "APP_KEY") {
+		t.Errorf("%v", err)
 	}
 }

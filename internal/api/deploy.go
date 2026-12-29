@@ -191,10 +191,12 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 	// kalır ve istemci hata alır.
 	parts := deploy.Parts{Exec: s.exec, Store: s.store}
 	if err := parts.Apply(ctx, app, sha, images); err != nil {
+		sendLastOutput(err, output)
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 	rel.CommitSHA = sha
 	if err := s.rollout.Run(ctx, app, rel); err != nil {
+		sendLastOutput(err, output)
 		skipped, warningOnly := unrelatedSkippedRoutes(err, app.ID)
 		if !warningOnly {
 			var drain deploy.DrainError
@@ -228,6 +230,18 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 	return result, s.completedAs(ctx, actor, action, tgt, params, nil)
+}
+
+// sendLastOutput, açılamayan konteynerin son satırlarını derleme çıktısının
+// ardına ekler. Yalnız dağıtımı isteyene gider, kayda yazılmaz.
+func sendLastOutput(err error, output func([]byte, bool) error) {
+	var gate deploy.GateError
+	if !errors.As(err, &gate) || len(gate.Output) == 0 {
+		return
+	}
+	if output([]byte("\nLast output before it was stopped:\n"), true) == nil {
+		_ = output(gate.Output, true)
+	}
 }
 
 // refuseDatabaseCommit, uygulamanın veritabanı imajıyla aynı commit'i reddeder

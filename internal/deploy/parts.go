@@ -93,7 +93,10 @@ func (m Parts) prepare(ctx context.Context, app store.App, p store.AppPart, stat
 	if err := m.ensure(ctx, app.ID, p, state, changed); err != nil {
 		return err
 	}
-	return m.await(ctx, app, p, state.Index)
+	if err := m.await(ctx, app, p, state.Index); err != nil {
+		return GateError{Err: err, Output: lastOutput(ctx, m.Exec, app.ID, appdb.PartPrefix+p.Name, state.Index)}
+	}
+	return nil
 }
 
 func (m Parts) undo(parent context.Context, app store.App, changes []change) error {

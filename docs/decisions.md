@@ -14271,6 +14271,8 @@ MySQL, MongoDB, arama sunucusu gibi ek bir konteyner isteyen uygulamalar tek tan
 
 - **Açılamayan parçanın hatası Docker'ın nedenini taşır** (yer kalmadı, ağ açılamadı), uygulamanın kendi konteynerinde olduğu gibi. Ortam değerleri
   kadrand'ye mühürlü gelir, hataya giremez.
+- **Açılamayan uygulamanın ve parçanın son 40 satırı** (en çok 16 KB) dağıtım akışının sonunda gösterilir (`deploy.GateError`): uygulama yayında
+  olmadığı için `kadran logs` onu veremiyordu. Yalnız dağıtımı isteyene gider; hata metnine ve denetim kaydına girmez.
 - **Parçanın günlüğü** `kadran logs -part <ad>` ile okunur; uygulama yayında olmasa da, çünkü çoğu zaman tam da parçası açılmadığı için yayında
   değildir. Parçaları bilmeyen eski sunucu alanı atlayıp uygulamanın günlüğünü yollardı; istemci önce sunucudaki parça adlarına bakar.
 

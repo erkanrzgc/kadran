@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-testler='Part|Gate|Password|Cookie|Header|MCP|Serve|Tool|Recipe|Source|Protected|Secret|Reason|Plain|Logs|Cache|Initialize|Env|Fit|Arch|Helper'
+testler='Part|Gate|Password|Cookie|Header|MCP|Serve|Tool|Recipe|Source|Protected|Secret|Reason|Plain|Logs|Cache|Initialize|Env|Fit|Arch|Helper|Output'
 
 # deneme <paket> — kapı ayrı bir Go modülünde durur.
 deneme() {
@@ -87,6 +87,9 @@ mutate "$kopya" 'if !r.Running() {
 				return errors.New(' 'if false {
 				return errors.New(' 'duran servis hazır bekleniyor'
 mutate "$kopya" 'VolumeName = p.Name + "-" + v.VolumeName' 'VolumeName = v.VolumeName' 'yan servisin diski uygulamanınkiyle karışıyor'
+mutate internal/deploy/gateerror.go 'return out[max(0, len(out)-lastOutputBytes):]' 'return out' 'son satırlar sınırsız taşınıyor'
+mutate internal/deploy/gateerror.go 'return e.Err.Error()' 'return e.Err.Error() + string(e.Output)' 'uygulamanın çıktısı denetim kaydına yazılıyor'
+mutate internal/api/deploy.go '		_ = output(gate.Output, true)' '' 'açılamayan uygulamanın çıktısı gösterilmiyor'
 mutate "$nobet" '>= grace' '>= 1000*grace' 'açılmayan yan servis uygulamayı sonsuza dek durduruyor'
 mutate "$nobet" 'now.Before(st.next)' 'false' 'çöken yan servis beklemeden yeniden başlatılıyor'
 mutate "$kural" 'name == appdb.ReleaseID || ' '' 'yan servis veritabanının adını alabiliyor'

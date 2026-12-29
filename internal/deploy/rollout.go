@@ -497,7 +497,10 @@ func (r *Rollout) createReplica(
 func (r *Rollout) switchTraffic(ctx context.Context, app store.App, releaseID string) error {
 	if err := r.awaitReady(ctx, app, releaseID, r.startGate(app)); err != nil {
 		// Aday henüz etkinleşmedi.
-		return fmt.Errorf("stopped at the health gate, TRAFFIC NOT MOVED: %w", err)
+		return GateError{
+			Err:    fmt.Errorf("stopped at the health gate, TRAFFIC NOT MOVED: %w", err),
+			Output: lastOutput(ctx, r.lifecycle, app.ID, releaseID, 0),
+		}
 	}
 
 	if err := r.store.SetActiveRelease(ctx, app.ID, releaseID); err != nil {

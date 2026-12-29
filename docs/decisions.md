@@ -14476,7 +14476,13 @@ Ayrıcalıklı kod 2997 satır kaldı.
   ve GitHub'ı beklemez. Port, sağlık yolu ya da sınır değişince önizleme silinip yeni ayarla kurulur.
 - **Asıl uygulama beklemez.** Döngü yalnız önizlemenin kilidini tutar. Asıl uygulamanın ayarı değişirken derlenen önizleme en çok 5 sn
   beklenir; kalanı döngü bitirir ve komut bunu söyler.
-- **Bozuk dal alarm üretmez**; sürümünde ve asıl uygulamanın `app show` çıktısında görünür.
+- **Bozuk dal alarm üretmez**; sürümünde ve asıl uygulamanın `app show` çıktısında görünür. Masaüstünde Overview'un sayılarına girmez,
+  servis ve veritabanı eklenecek uygulamalar arasında gösterilmez.
+
+**Ölçülen (WSL, Docker 29.1.3):** GitHub bağlı değilken `-previews` hiçbir şey açmadan `kadran github status`'a yönlendirdi; imajdan kurulan
+uygulamada, joker DNS kaydı ya da genel IPv4 yokken reddedildi; `-previews off` kapalıyken de hatasız geçti. Dal sorgusu gerçek GitHub'da altı dalı
+kimlikleri ve tarihleriyle döndürdü. **Ölçülmeyen:** GitHub'a bağlı gerçek sunucuda bir dalın önizlemeye dönüşüp dal silinince kalkması; bu yol
+yalnız sahte GitHub ve sahte yürütücüyle sınandı.
 
 ## K-203 — Uygulama dosyalarına bakma (2026-12-29)
 
@@ -14527,4 +14533,8 @@ istek gelmeyince uygulama ve yan servisleri durur. İlk istek onları uyandırı
 
 **Ölçülen:** Yerel gerçek Caddy testinde parolasız istek 401 aldı ve sayılmadı. Parolalı istek 503, `Retry-After: 5` ve `no-store` aldı.
 Sahte saatle 5 dakikalık eşikte 299. saniyede uygulama çalışıyordu, 300. saniyede uyudu. Ayrıcalıklı yüzey 2997 satır kaldı.
-**Ölçülmeyen:** Gerçek sunucuda bellek kazancı, ilk istekten uygulamanın yanıtına kadar geçen süre ve Docker ile yeniden başlatma.
+
+**Ölçülen (WSL, Docker 29.1.3, 5 dakikalık eşik):** Uygulama son istekten 5 dk 28 sn sonra durdu; Postgres ve Redis çalışmaya devam etti, alarm
+açılmadı. İlk istek 503 ve bekleme sayfası aldı, uygulama 4,7 sn sonra yanıt verdi. Yanına MySQL eklenince makinenin kullandığı bellek uyurken
+1464 MB'tan 1021 MB'a indi, uyanma 7,8 sn sürdü. Parolalı uygulamada yarım dakikada bir gelen parolasız istekler (401) uyumayı geciktirmedi,
+uyuyanı da uyandırmadı. **Ölçülmeyen:** uyurken sunucunun yeniden başlaması ve daha küçük gerçek sunucudaki uyanma süresi.

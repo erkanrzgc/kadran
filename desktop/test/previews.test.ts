@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { previewsOf, serverRows, type OverviewApp } from "../src/renderer/lib/applications.ts";
-import { attention } from "../src/renderer/lib/overview.ts";
+import { attention, siteSummary } from "../src/renderer/lib/overview.ts";
 import { canPreview, missingEnv, previewLine, previewsOffLine, validPattern } from "../src/renderer/lib/previews.ts";
 import type { AppSpec } from "../src/renderer/lib/types.ts";
 
@@ -34,4 +34,6 @@ test("önizleme asıl uygulamasına bağlanır ve bozuk dal dikkat listesine gir
   assert.deepEqual(previewsOf(rows[1]!, rows), []);
   const names = attention({ rows, checks: new Map(), cards: [], offline: false, now: Date.parse(last.time) }).map((a) => a.params.name);
   assert.deepEqual(names, ["blog", "blog"]);
+  const { total, problems } = siteSummary(rows, new Map());
+  assert.deepEqual([total, problems], [2, 2]);
 });

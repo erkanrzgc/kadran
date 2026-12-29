@@ -28,6 +28,7 @@
   "user": 1000,
   "memory": 256,
   "download": 23,
+  "open": "/setup",
   "volumes": [
     {
       "name": "data",

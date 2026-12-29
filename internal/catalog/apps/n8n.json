@@ -23,7 +23,7 @@
   },
   "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
   "port": 5678,
-  "health": "/healthz",
+  "health": "/healthz/readiness",
   "user": 1000,
   "memory": 1024,
   "download": 297,

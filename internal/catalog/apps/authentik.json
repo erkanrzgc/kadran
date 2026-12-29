@@ -23,7 +23,7 @@
   },
   "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
   "port": 9000,
-  "health": "/-/health/live/",
+  "health": "/if/flow/default-authentication-flow/",
   "user": 1000,
   "memory": 2048,
   "download": 349,

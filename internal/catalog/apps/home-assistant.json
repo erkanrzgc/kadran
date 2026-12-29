@@ -19,7 +19,7 @@
     "cmd": [],
     "version": "2026.12.4"
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "8ef6c4c174f27d41a38e4b3e46d3f8cbac26e32a",
   "port": 8123,
   "health": "/",
   "user": 1000,
@@ -38,6 +38,10 @@
     "kind": "signup"
   },
   "start_seconds": 150,
+  "start": [
+    "[ -e /config/configuration.yaml ] || python3 -m homeassistant --script ensure_config --config /config >/dev/null",
+    "grep -q '^http:' /config/configuration.yaml || printf '\\nhttp:\\n  use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 172.16.0.0/12\\n    - 10.0.0.0/8\\n    - 192.168.0.0/16\\n' >> /config/configuration.yaml"
+  ],
   "entrypoint": [
     "python3",
     "-m",

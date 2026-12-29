@@ -14271,6 +14271,10 @@ MySQL, MongoDB, arama sunucusu gibi ek bir konteyner isteyen uygulamalar tek tan
 
 - **Açılamayan parçanın hatası Docker'ın nedenini taşır** (yer kalmadı, ağ açılamadı), uygulamanın kendi konteynerinde olduğu gibi. Ortam değerleri
   kadrand'ye mühürlü gelir, hataya giremez.
+- **Mağazanın son turu (29 Aralık, deneme makinesi, x86-64).** 332 tarifin hepsi gerçek `kadran app install` ile kuruldu ve HTTPS adresinden
+  parolasıyla açıldı; sertifikalar makinenin kendi ürettikleriydi. Bulunan ortak sebepler: imajın VOLUME ilan ettiği dizine yapılan `chown` atılıyor (Kanboard), uygulama vekilin başlıklarını
+  kabul etmiyor (Home Assistant 400, Weblate sonsuz yönlendirme), açılırken de 200 dönen sağlık adresi (n8n, Authentik), sorgusu bozulan sağlık adresi (OpenBao,
+  Vault; `deploy.HTTPProber` düzeltildi). arm64'te kurulum denenmedi.
 - **Gerçek kurulum turunun bulduğu tarif hataları (29 Aralık).** Kadran noktalı değişken adı almıyor (K-082), Elasticsearch ve OpenSearch tarifleri
   `discovery.type` istiyordu: her tarif artık sunucunun kendi doğrulayıcısından geçiriliyor (`internal/api/storeapps_test.go`). Continuwuity 32 çekirdekte
   1036 iş parçacığı açıp 512 sınırına takılıyordu; disk kuyruğu başına sınırı 8'e indi, aynı makinede 268.

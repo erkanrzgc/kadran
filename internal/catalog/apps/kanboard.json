@@ -19,7 +19,7 @@
     "cmd": [],
     "version": ""
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "8ef6c4c174f27d41a38e4b3e46d3f8cbac26e32a",
   "port": 80,
   "health": "/",
   "user": 100,
@@ -44,6 +44,11 @@
     "password": "admin"
   },
   "dockerfile": [
-    "RUN printf '#!/bin/sh\\nwhile sleep 86400; do cd /var/www/app && ./cli cronjob; done\\n' > /etc/services.d/cron/run && mkdir -p /etc/nginx/ssl && chown -R 100:101 /etc/services.d /etc/nginx/ssl /var/lib/nginx /var/log /run"
-  ]
+    "RUN printf '#!/bin/sh\\nwhile sleep 86400; do cd /var/www/app && ./cli cronjob; done\\n' > /etc/services.d/cron/run && mkdir -p /etc/nginx/ssl && chown -R 100:101 /etc/services.d /etc/nginx/ssl /var/lib/nginx /var/log /run && sed -i '/443 ssl/d;/ssl_/d' /etc/nginx/nginx.conf"
+  ],
+  "entrypoint": [
+    "/usr/bin/s6-svscan",
+    "/etc/services.d"
+  ],
+  "cmd": []
 }

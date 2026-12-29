@@ -101,7 +101,7 @@ mutate "rota sayısı sınırı yok" "$RTS" \
     "s=s.replace('\tif len(set.Routes) > MaxRoutes {','\tif false {',1)"
 
 mutate "upstream sayısı sınırı ve boş küme denetimi yok" "$RTS" \
-    "s=s.replace('\t\tif len(r.Upstreams) == 0 || len(r.Upstreams) > MaxRouteUpstreams {','\t\tif false {',1)"
+    "s=s.replace('\t\tif (!r.Asleep && len(r.Upstreams) == 0) || len(r.Upstreams) > MaxRouteUpstreams {','\t\tif false {',1)"
 
 mutate "yinelenen upstream kabul ediliyor" "$RTS" \
     "s=s.replace('\t\t\tif seen[dial.Dial] {','\t\t\tif false {',1)"

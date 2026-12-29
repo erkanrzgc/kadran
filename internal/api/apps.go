@@ -122,6 +122,9 @@ func (s *Server) GetApp(
 	if err != nil {
 		return nil, err
 	}
+	if err := advertiseServices(ctx); err != nil {
+		return nil, err
+	}
 	return &kadranv1.GetAppResponse{
 		App: item, Releases: out, ActiveReleaseId: &active, Parts: s.partStatus(ctx, app),
 	}, nil

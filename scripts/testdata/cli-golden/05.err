@@ -8,6 +8,7 @@ Usage:
 Commands:
   status [target]                                                        shows server and daemon status
   app <create|install|update|auto-deploy|list|show|delete> …             manages app definitions
+  service <list|add|remove> …                                            manages ready-made services for an app
   catalog [word]                                                         lists the apps Kadran can install
   deploy <app> [target]                                                  builds a commit and switches traffic to it
   rollback <app> [target]                                                switches traffic back to the previous release

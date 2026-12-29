@@ -1,0 +1,44 @@
+{
+  "name": "pulsar",
+  "title": "Apache Pulsar",
+  "about": {
+    "en": "Messaging and streaming platform with long-term storage.",
+    "tr": "Uzun süreli saklamalı mesajlaşma ve akış platformu."
+  },
+  "image": "apachepulsar/pulsar:4.0.7",
+  "pin": {
+    "digest": "sha256:4614ddfddb711796314911fd1447d33523f2f2b498e56620dfdcdd627f94aeec",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "cmd": [
+      "/bin/sh"
+    ],
+    "version": "4.0.7"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 6650,
+  "user": 10000,
+  "memory": 2048,
+  "download": 299,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/pulsar/data"
+    }
+  ],
+  "env": {
+    "PULSAR_MEM": "-Xms512m -Xmx512m -XX:MaxDirectMemorySize=512m",
+    "PULSAR_STANDALONE_USE_ZOOKEEPER": "0"
+  },
+  "connect": {
+    "PULSAR_URL": "pulsar://pulsar:6650"
+  },
+  "cmd": [
+    "bin/pulsar",
+    "standalone",
+    "-nfw",
+    "-nss"
+  ]
+}

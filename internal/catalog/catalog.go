@@ -28,7 +28,7 @@ const (
 	Redis    = "redis"
 )
 
-//go:embed apps
+//go:embed apps services
 var files embed.FS
 
 // Text, arayüzün iki dilindeki metindir.

@@ -33,7 +33,11 @@ func main() {
 		os.Exit(2)
 	}
 	failed := false
-	for _, app := range catalog.All() {
+	apps := catalog.All()
+	for _, s := range catalog.Services() {
+		apps = append(apps, s.Recipe())
+	}
+	for _, app := range apps {
 		if err := step(app, os.Args[2]); err != nil {
 			fmt.Fprintf(os.Stderr, "catalog: %s: %v\n", app.ID, err)
 			failed = true
@@ -69,6 +73,9 @@ func pin(app catalog.App, dir string) error {
 		return err
 	}
 	path := filepath.Join(recipes, app.ID+".json")
+	if strings.HasPrefix(app.ID, "services/") {
+		path = filepath.Join("internal/catalog", app.ID+".json")
+	}
 	raw, err := os.ReadFile(path) //nolint:gosec // deponun kendi dosyası
 	if err != nil {
 		return err

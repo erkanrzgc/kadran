@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ import (
 // partHost, yan servis konteynerlerini bellekte tutan sahte yürütücü.
 // `fail`, "create part-sql/1" gibi bir adımı düşürür.
 type partHost struct {
+	commit   string // son kurulan konteynerin imaj etiketi
 	replicas []execclient.Replica
 	steps    []string
 	volumes  []string
@@ -57,6 +59,7 @@ func (h *partHost) CreateReplica(_ context.Context, o execclient.CreateReplicaOp
 	for _, v := range o.Volumes {
 		h.volumes = append(h.volumes, v.VolumeName)
 	}
+	h.commit = o.CommitSHA
 	h.replicas = append(h.replicas, execclient.Replica{AppID: o.AppID, ReleaseID: o.ReleaseID, Index: o.Index})
 	return nil
 }
@@ -161,7 +164,7 @@ func TestFailedPartUpdateBringsTheOldOneBack(t *testing.T) {
 		}
 		h.fail[step] = errors.New("port in use")
 		after, err := apply(t, m, h, "two")
-		if err == nil || after != before {
+		if err == nil || !reflect.DeepEqual(after, before) {
 			t.Errorf("%s: %+v %v", step, after, err)
 		}
 		if len(h.replicas) != 1 || h.replicas[0].Index != 0 || !h.replicas[0].Running() {
@@ -243,5 +246,71 @@ func TestFailedGateCarriesTheLastOutput(t *testing.T) {
 	var gate GateError
 	if !errors.As(err, &gate) || !strings.HasSuffix(string(gate.Output), "missing APP_KEY") || strings.Contains(err.Error(), "APP_KEY") {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestServiceRemovalRetriesWithCause(t *testing.T) {
+	m, h := newParts(t)
+	if _, err := apply(t, m, h, "one"); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	app, err := m.Store.UpdateApp(ctx, "blog", store.AppUpdate{RemovePart: "sql"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cause := errors.New("socket closed")
+	h.fail["list"] = cause
+	if err := m.RemoveRetired(ctx, app); !errors.Is(err, cause) {
+		t.Fatalf("neden kayıp: %v", err)
+	}
+	delete(h.fail, "list")
+	app, err = m.Store.GetApp(ctx, "blog")
+	if err != nil || len(app.PartStates) != 1 {
+		t.Fatalf("yeniden deneme: %v", err)
+	}
+	if err := m.RemoveRetired(ctx, app); err != nil || len(h.replicas) != 0 {
+		t.Fatalf("kaldırma: %v", err)
+	}
+	app, err = m.Store.GetApp(ctx, "blog")
+	if err != nil || len(app.PartStates) != 0 {
+		t.Fatalf("durum: %v", err)
+	}
+}
+
+func TestServiceHashUsesPinnedCommit(t *testing.T) {
+	p := store.AppPart{Name: "sql", Source: &store.PartSource{CommitSHA: strings.Repeat("a", 40)}}
+	hash := func(image string) string {
+		h, err := partHash(p, image)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return h
+	}
+	first := hash("one")
+	if first != hash("two") {
+		t.Fatal("aynı commit yeniden başlatılıyor")
+	}
+	p.Source.CommitSHA = strings.Repeat("b", 40)
+	if first == hash("one") {
+		t.Fatal("servisin değişimi görülmedi")
+	}
+}
+
+// Servis kendi commit'inin etiketini taşır. Uygulamanınkini alsaydı her
+// dağıtım ve yedek var olmayan bir imajı arardı.
+func TestServiceRunsItsOwnImage(t *testing.T) {
+	m, h := newParts(t)
+	app, err := m.Store.GetApp(t.Context(), "blog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := strings.Repeat("c", 40)
+	app.Parts[0].Source = &store.PartSource{GitOwner: "ben", GitRepo: "servis", CommitSHA: own}
+	if err := m.Apply(t.Context(), app, strings.Repeat("a", 40), map[string]string{"sql": "one"}); err != nil {
+		t.Fatal(err)
+	}
+	if app, err = m.Store.GetApp(t.Context(), "blog"); err != nil || h.commit != own || app.PartStates["sql"].CommitSHA != own {
+		t.Fatalf("konteyner %q, kayıt %q, hata %v", h.commit, app.PartStates["sql"].CommitSHA, err)
 	}
 }

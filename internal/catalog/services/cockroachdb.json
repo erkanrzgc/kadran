@@ -1,0 +1,43 @@
+{
+  "name": "cockroachdb",
+  "title": "CockroachDB",
+  "about": {
+    "en": "SQL database that speaks the Postgres protocol.",
+    "tr": "Postgres protokolünü konuşan SQL veritabanı."
+  },
+  "image": "cockroachdb/cockroach:latest-v25.4",
+  "pin": {
+    "digest": "sha256:8c9855c1309f65b588ba12c7cc20323f3f34d53a7048763da4d27efc20ffb32d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/cockroach/cockroach.sh"
+    ]
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 26257,
+  "user": 1000,
+  "memory": 1024,
+  "download": 181,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/cockroach/cockroach-data"
+    }
+  ],
+  "connect": {
+    "COCKROACHDB_URL": "postgresql://root@cockroachdb:26257/defaultdb?sslmode=disable"
+  },
+  "entrypoint": [
+    "/cockroach/cockroach"
+  ],
+  "cmd": [
+    "start-single-node",
+    "--insecure",
+    "--store=/cockroach/cockroach-data",
+    "--cache=128MiB",
+    "--max-sql-memory=256MiB"
+  ]
+}

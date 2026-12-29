@@ -44,3 +44,27 @@ func TestEveryStoreAppIsAcceptedByTheServer(t *testing.T) {
 		}
 	}
 }
+
+// Hazır servis var olan uygulamaya parça olarak eklenir: aynı kurallar.
+func TestEveryStoreServiceIsAcceptedByTheServer(t *testing.T) {
+	for _, s := range catalog.Services() {
+		env := map[string]string{}
+		for k := range s.Env {
+			env[k] = "x"
+		}
+		spec := &kadranv1.AppSpec{
+			AppId: "blog", GitHost: "github.com", GitOwner: "octo", GitRepo: "blog", GitBranch: "main",
+			ContainerPort: 8080, Replicas: 1, Limits: &kadranv1.ResourceLimits{MemoryBytes: 256 << 20, CpuMillis: 1000, BlkioWeight: 500},
+			Parts: &kadranv1.AppParts{Items: []*kadranv1.AppPart{{
+				Name: s.Name, DockerfilePath: "services/" + s.Name + "/Dockerfile", Port: s.Port, Env: env,
+				Limits: &kadranv1.ResourceLimits{MemoryBytes: s.Memory << 20, CpuMillis: 1000, BlkioWeight: 500},
+			}}},
+		}
+		for _, v := range s.Volumes {
+			spec.Parts.Items[0].Volumes = append(spec.Parts.Items[0].Volumes, &kadranv1.AppVolume{Name: v.Name, MountPath: v.Path})
+		}
+		if err := validateAppSpec(spec); err != nil {
+			t.Errorf("%s: %v", s.Name, err)
+		}
+	}
+}

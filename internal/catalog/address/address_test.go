@@ -57,6 +57,7 @@ func TestMove(t *testing.T) {
 		"alan adı değişmiyor": {store, &kadranv1.UpdateAppRequest{}, 0},
 		"mağazadan değil":     {other, &kadranv1.UpdateAppRequest{Domain: proto.String("new.example.com")}, 0},
 		"önceden silinmiş":    {removed, &kadranv1.UpdateAppRequest{Domain: proto.String("new.example.com")}, 0},
+		"unset_env":           {store, &kadranv1.UpdateAppRequest{Domain: proto.String("new.example.com"), UnsetEnv: []string{key}}, len(want) - 1},
 		"kullanıcı siliyor":   {store, &kadranv1.UpdateAppRequest{Domain: proto.String("new.example.com"), EnvRemove: []string{key}}, len(want) - 1},
 	} {
 		moved, err := Move(t.Context(), fakeRPC{spec: tc.spec}, tc.req)

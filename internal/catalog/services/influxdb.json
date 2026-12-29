@@ -1,0 +1,55 @@
+{
+  "name": "influxdb",
+  "title": "InfluxDB",
+  "about": {
+    "en": "Time series database for metrics and sensor data.",
+    "tr": "Ölçüm ve sensör verileri için zaman serisi veritabanı."
+  },
+  "image": "influxdb:2.7",
+  "pin": {
+    "digest": "sha256:b8d940ca9376f85118260f5b6bd236b8a00b1749c3350c5578d4cde8e27f31f2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "influxd"
+    ],
+    "version": "2.7"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 8086,
+  "user": 1000,
+  "memory": 512,
+  "download": 150,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/influxdb2"
+    },
+    {
+      "name": "config",
+      "path": "/etc/influxdb2"
+    }
+  ],
+  "env": {
+    "DOCKER_INFLUXDB_INIT_MODE": "setup",
+    "DOCKER_INFLUXDB_INIT_USERNAME": "app",
+    "DOCKER_INFLUXDB_INIT_PASSWORD": "{{INFLUXDB_TOKEN}}",
+    "DOCKER_INFLUXDB_INIT_ADMIN_TOKEN": "{{INFLUXDB_TOKEN}}",
+    "DOCKER_INFLUXDB_INIT_ORG": "app",
+    "DOCKER_INFLUXDB_INIT_BUCKET": "app"
+  },
+  "secrets": {
+    "INFLUXDB_TOKEN": 24
+  },
+  "connect": {
+    "INFLUXDB_URL": "http://influxdb:8086",
+    "INFLUXDB_TOKEN": "{{INFLUXDB_TOKEN}}",
+    "INFLUXDB_ORG": "app",
+    "INFLUXDB_BUCKET": "app"
+  }
+}

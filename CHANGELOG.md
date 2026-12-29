@@ -18,6 +18,9 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   `kadran logs -part mysql <app>` shows the output of one of them.
   `-start-seconds` gives slow apps up to 15 minutes to open, and `-stop-first` stops the old release before the new one starts, for apps that
   cannot share their disk.
+- **Ready-made services (K-196).** Run `kadran service list` to browse 37 services. `kadran service add blog mysql` adds a private MySQL
+  server and sets the connection variables for your app. Deploying a new app version keeps the service running.
+  `kadran service remove blog mysql` keeps the data on disk. Use `-reuse-data` with the original credentials to reconnect it.
 - **Ask an AI assistant about your server (K-195).** `kadran mcp` lets Claude Code, Codex and other MCP clients read status, apps, logs, alarms
   and traffic. It is read-only and leaves out environment values and the visitor list. **Logs can contain secrets and addresses.**
   Kadran passes log text to the assistant without masking them.

@@ -1,0 +1,54 @@
+{
+  "name": "redpanda",
+  "title": "Redpanda",
+  "about": {
+    "en": "Kafka-compatible streaming without the JVM.",
+    "tr": "Java gerektirmeyen, Kafka uyumlu akış platformu."
+  },
+  "image": "redpandadata/redpanda:latest",
+  "pin": {
+    "digest": "sha256:ba4172f2ca0b196344b96a41e0ce557ddd3fab46523b0724df313ab87886ecdd",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "redpanda",
+      "start",
+      "--overprovisioned"
+    ]
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 9092,
+  "user": 101,
+  "memory": 1024,
+  "download": 135,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/redpanda/data"
+    }
+  ],
+  "connect": {
+    "KAFKA_BROKERS": "redpanda:9092"
+  },
+  "cmd": [
+    "redpanda",
+    "start",
+    "--mode",
+    "dev-container",
+    "--smp",
+    "1",
+    "--memory",
+    "700M",
+    "--reserve-memory",
+    "0M",
+    "--kafka-addr",
+    "0.0.0.0:9092",
+    "--advertise-kafka-addr",
+    "redpanda:9092"
+  ]
+}

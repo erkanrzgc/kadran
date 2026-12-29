@@ -151,7 +151,7 @@ func (r *Runner) prepare(srv servers.Server, words []string) (plan, error) {
 // withoutInjected, Normalize'ın sona eklediği "-s <sunucu>" çiftini atar:
 // Inspect -s'siz argüman ister, kutu ve kayıt da sunucuyu ayrıca gösterir.
 func withoutInjected(full []string, server string) []string {
-	if server == "" || len(full) < 2 || !takesTarget(full[0]) {
+	if server == "" || len(full) < 2 || !takesTarget(full) {
 		return full
 	}
 	return full[:len(full)-2]

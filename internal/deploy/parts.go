@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"strings"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/appdb"
@@ -27,14 +29,19 @@ type Parts struct {
 	Store *store.Store
 }
 
-// İmaj etiketi değişse de içerik aynıysa çalışan kopyayı koruruz.
+// Uygulamanın deposundaki parçada imaj içeriğini karşılaştırırız.
+// Ayrı kaynağın yeniden derlenmesi farklı bir imaj kimliği üretebilir.
+// O durumda servisin kendi etiketi ve tanımı belirleyicidir.
 func partHash(p store.AppPart, image string) (string, error) {
+	if p.Source != nil {
+		image = p.Source.CommitSHA
+	}
 	b, err := json.Marshal(struct {
 		Image string
 		Spec  store.AppPart
 	}{image, p})
 	if err != nil {
-		return "", errors.New("could not hash part")
+		return "", fmt.Errorf("could not hash part: %w", err)
 	}
 	return fmt.Sprintf("%x", sha256.Sum256(b)), nil
 }
@@ -53,6 +60,7 @@ func (m Parts) Apply(ctx context.Context, app store.App, sha string, images map[
 		return err
 	}
 	states := make(map[string]store.PartState, len(app.Parts))
+	maps.Copy(states, app.PartStates)
 	var changes []change
 	for _, p := range app.Parts {
 		hash, err := partHash(p, images[p.Name])
@@ -63,6 +71,9 @@ func (m Parts) Apply(ctx context.Context, app store.App, sha string, images map[
 		state := old
 		if old.Hash != hash {
 			state = store.PartState{CommitSHA: sha, Hash: hash}
+			if p.Source != nil {
+				state.CommitSHA = p.Source.CommitSHA
+			}
 			if old.Hash != "" {
 				state.Index = 1 - old.Index
 			}
@@ -119,4 +130,36 @@ func (m Parts) putBack(ctx context.Context, app store.App, c change) error {
 	}
 	id := appdb.PartPrefix + c.part.Name
 	return m.discard(ctx, app.ID, id, c.after.Index)
+}
+
+// Yalnız başarılı dağıtımdan sonra çalışır. Hata olursa kalan iş bir sonraki
+// dağıtımda bulunabilsin diye durum en son silinir.
+func (m Parts) RemoveRetired(ctx context.Context, app store.App) error {
+	retired := maps.Clone(app.PartStates)
+	for _, p := range app.Parts {
+		delete(retired, p.Name)
+	}
+	if len(retired) == 0 {
+		return nil
+	}
+	reps, err := m.Exec.ListParts(ctx, app.ID)
+	if err != nil {
+		return fmt.Errorf("could not list parts: %w", err)
+	}
+	for _, r := range reps {
+		name, ok := strings.CutPrefix(r.ReleaseID, appdb.PartPrefix)
+		if _, remove := retired[name]; ok && remove {
+			if err := m.discard(ctx, app.ID, r.ReleaseID, r.Index); err != nil {
+				return fmt.Errorf("part %s: %w", name, err)
+			}
+		}
+	}
+	current, err := m.Store.GetApp(ctx, app.ID)
+	if err != nil {
+		return err
+	}
+	for name := range retired {
+		delete(current.PartStates, name)
+	}
+	return m.Store.SetPartStates(ctx, app.ID, current.PartStates)
 }

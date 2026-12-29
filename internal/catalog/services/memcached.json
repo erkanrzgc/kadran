@@ -1,0 +1,36 @@
+{
+  "name": "memcached",
+  "title": "Memcached",
+  "about": {
+    "en": "Simple in-memory cache.",
+    "tr": "Sade bir bellek içi önbellek."
+  },
+  "image": "memcached:1.6-alpine",
+  "pin": {
+    "digest": "sha256:6cddaa7796e9322de7ca2778b48ed7878c51b6514acaa68773f3282a75c76f32",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "memcached"
+    ],
+    "version": "1.6-alpine"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 11211,
+  "user": 11211,
+  "memory": 192,
+  "download": 6,
+  "connect": {
+    "MEMCACHED_URL": "memcached:11211"
+  },
+  "cmd": [
+    "memcached",
+    "-m",
+    "128"
+  ]
+}

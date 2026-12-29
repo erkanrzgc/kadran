@@ -25,7 +25,7 @@ func Normalize(words []string, server string) ([]string, error) {
 	if len(words) == 0 {
 		return nil, nil
 	}
-	if server == "" || !takesTarget(words[0]) {
+	if server == "" || !takesTarget(words) {
 		return append([]string(nil), words...), nil
 	}
 	rest, requested, err := stripServerFlags(words)
@@ -64,11 +64,18 @@ func stripServerFlags(words []string) (rest, requested []string, err error) {
 	return rest, requested, nil
 }
 
-// takesTarget, ilk sözcüğün hedef alan bilinen bir üst düzey komut olduğunu
+// takesTarget, komut yolunun hedef alan bir komut olduğunu
 // söyler; bilinmeyen komutta false döner.
-func takesTarget(first string) bool {
+func takesTarget(words []string) bool {
 	for _, c := range cli.Commands() {
-		if c.Name == first {
+		if c.Name == words[0] {
+			if len(words) > 1 {
+				for _, sub := range c.Subs {
+					if sub.Name == words[1] && sub.NoTarget {
+						return false
+					}
+				}
+			}
 			return !c.NoTarget
 		}
 	}

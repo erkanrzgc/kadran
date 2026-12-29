@@ -1,0 +1,46 @@
+{
+  "name": "couchdb",
+  "title": "CouchDB",
+  "about": {
+    "en": "JSON document database with an HTTP API and sync.",
+    "tr": "HTTP arayüzlü ve eşitlemeli JSON belge veritabanı."
+  },
+  "image": "couchdb:3",
+  "pin": {
+    "digest": "sha256:5f8a06dd9abc87a90bebd86aee882d402314d68ebc3149b916f82677d63ade8e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/opt/couchdb/bin/couchdb"
+    ],
+    "version": "3"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 5984,
+  "user": 5984,
+  "memory": 256,
+  "download": 107,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opt/couchdb/data"
+    }
+  ],
+  "env": {
+    "COUCHDB_USER": "app",
+    "COUCHDB_PASSWORD": "{{COUCHDB_PASSWORD}}"
+  },
+  "secrets": {
+    "COUCHDB_PASSWORD": 24
+  },
+  "connect": {
+    "COUCHDB_URL": "http://app:{{COUCHDB_PASSWORD}}@couchdb:5984"
+  }
+}

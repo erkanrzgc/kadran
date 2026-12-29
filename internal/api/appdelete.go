@@ -88,14 +88,9 @@ func (s *Server) DeleteApp(
 
 	// Hacim adlari SILMEDEN ONCE okunuyor: kayit gidince hangi hacimlerin
 	// diskte kaldigini soyleyebilecek kimse kalmaz.
-	kept := make([]string, 0, len(app.Volumes))
-	for _, v := range app.Volumes {
-		kept = append(kept, v.Name)
-	}
-	for _, p := range app.Parts {
-		for _, v := range p.Volumes {
-			kept = append(kept, p.Name+"-"+v.Name)
-		}
+	kept := app.VolumeNames()
+	for _, state := range app.PartStates {
+		kept = append(kept, state.RetiredVolumes...)
 	}
 	if len(kept) > 0 {
 		params["volumes_kept"] = strconv.Itoa(len(kept))
@@ -244,7 +239,7 @@ func (s *Server) removeContainers(ctx context.Context, appID string) (uint32, er
 
 	parts, err := s.exec.ListParts(ctx, appID)
 	if err != nil {
-		return 0, errors.New("could not list parts")
+		return 0, fmt.Errorf("could not list parts: %w", err)
 	}
 	replicas := map[string][]uint32{}
 	for _, r := range slices.Concat(reps, parts) {

@@ -279,8 +279,13 @@ func (c *cli) checkFits(ctx context.Context, rpc kadranv1.KadranServiceClient, r
 			recipe.Name, formatMegabytes(memory), formatMegabytes(free))
 	}
 	usage, err := rpc.GetResourceUsage(ctx, &kadranv1.GetResourceUsageRequest{})
-	if known := err == nil && usage.GetHost() != nil && usage.GetHost().DiskAvailableBytes != nil; !known {
-		fmt.Fprintln(c.stderr, progName+": warning: could not read the server's free disk space")
+	const diskWarning = progName + ": warning: could not read the server's free disk space"
+	if err != nil {
+		fmt.Fprintln(c.stderr, fmt.Errorf("%s: %w", diskWarning, err))
+		return nil
+	}
+	if usage.GetHost() == nil || usage.GetHost().DiskAvailableBytes == nil {
+		fmt.Fprintln(c.stderr, diskWarning)
 		return nil
 	}
 	if free, need := usage.GetHost().GetDiskAvailableBytes(), recipe.UnpackedMB()<<20; need > free {

@@ -53,6 +53,8 @@ var ErrDomainTaken = errors.New("domain belongs to another app")
 // Git kaynağı (host/owner/repo) da yok: deponun değişmesi güncelleme değil,
 // başka bir uygulamadır.
 type AppUpdate struct {
+	AddPart    *AppPart
+	RemovePart string
 	Domain     *string
 	GitBranch  *string
 	HealthPath *string
@@ -124,7 +126,7 @@ type AppUpdate struct {
 
 // IsEmpty, hiçbir alanın belirtilmediğini söyler.
 func (u AppUpdate) IsEmpty() bool {
-	return u.Domain == nil && u.GitBranch == nil &&
+	return u.AddPart == nil && u.RemovePart == "" && u.Domain == nil && u.GitBranch == nil &&
 		u.HealthPath == nil && u.Replicas == nil &&
 		len(u.Env) == 0 && len(u.EnvRemove) == 0 &&
 		len(u.Volumes) == 0 && len(u.VolumeRemove) == 0 &&
@@ -198,6 +200,7 @@ func (u AppUpdate) applyTo(app *App) {
 	if u.Replicas != nil {
 		app.Replicas = *u.Replicas
 	}
+	u.applyParts(app)
 	applyEnv(app, u.Env, u.EnvRemove)
 	applyVolumes(app, u.Volumes, u.VolumeRemove)
 	if u.WWW != nil {
@@ -333,11 +336,9 @@ func applyVolumes(app *App, set []VolumeMount, remove []string) {
 func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, error) {
 	// Yeni değerler birleştirmeden ÖNCE mühürleniyor: birleşik haritada
 	// hangisinin düz olduğu artık bilinmezdi (K-123).
-	sealed, err := s.sealEnv(id, upd.Env)
-	if err != nil {
+	if err := s.sealUpdate(id, &upd); err != nil {
 		return App{}, err
 	}
-	upd.Env = sealed
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -386,15 +387,26 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 		return App{}, fmt.Errorf("could not serialize volumes: %w", err)
 	}
 
+	parts, err := json.Marshal(app.Parts)
+	if err != nil {
+		return App{}, err
+	}
+
+	states, err := json.Marshal(app.PartStates)
+	if err != nil {
+		return App{}, err
+	}
+
 	const q = `
 		UPDATE apps SET
+			parts_json = ?, part_states_json = ?,
 			git_branch = ?, health_path = ?, domain = ?, replicas = ?,
 			env_json = ?, volumes_json = ?, updated_at = ?,
 			www = ?, redirects_json = ?, gate = ?, start_seconds = ?, stop_first = ?,
 			image = ?, image_user = ?
 		WHERE id = ?`
 
-	if _, err := tx.ExecContext(ctx, q,
+	if _, err := tx.ExecContext(ctx, q, string(parts), string(states),
 		app.GitBranch, app.HealthPath, app.Domain, app.Replicas,
 		string(env), string(vols), app.UpdatedAt.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst,
@@ -445,4 +457,21 @@ func domainConflict(ctx context.Context, q rowQuerier, domain, selfID string, ca
 			"could not write the app (uniqueness violation, cause unknown): %w", cause)
 	}
 	return fmt.Errorf("%w: %q is already on app %q", ErrDomainTaken, domain, owner)
+}
+
+// Yalnız yeni parça mühürlenir. Diğerleri veritabanından mühürlü gelir.
+func (s *Store) sealUpdate(id string, upd *AppUpdate) error {
+	sealed, err := s.sealEnv(id, upd.Env)
+	if err != nil {
+		return err
+	}
+	upd.Env = sealed
+	if upd.AddPart != nil {
+		parts, _, err := s.sealParts(id, []AppPart{*upd.AddPart})
+		if err != nil {
+			return err
+		}
+		upd.AddPart = &parts[0]
+	}
+	return nil
 }

@@ -1,0 +1,32 @@
+{
+  "name": "gotenberg",
+  "title": "Gotenberg",
+  "about": {
+    "en": "Turns HTML, Markdown and Office files into PDFs.",
+    "tr": "HTML, Markdown ve Office dosyalarını PDF'e çevirir."
+  },
+  "image": "gotenberg/gotenberg:8",
+  "pin": {
+    "digest": "sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/tini",
+      "--"
+    ],
+    "cmd": [
+      "gotenberg"
+    ],
+    "version": "8"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 3000,
+  "user": 1001,
+  "memory": 768,
+  "download": 665,
+  "connect": {
+    "GOTENBERG_URL": "http://gotenberg:3000"
+  }
+}

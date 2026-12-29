@@ -1,0 +1,46 @@
+{
+  "name": "pgvector",
+  "title": "Postgres with pgvector",
+  "about": {
+    "en": "Postgres 17 with vector search for AI apps.",
+    "tr": "Yapay zekâ uygulamaları için vektör aramalı Postgres 17."
+  },
+  "image": "pgvector/pgvector:pg17",
+  "pin": {
+    "digest": "sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "postgres"
+    ],
+    "version": "17.12-1.pgdg13+1"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 5432,
+  "user": 999,
+  "memory": 512,
+  "download": 164,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/postgresql/data"
+    }
+  ],
+  "env": {
+    "POSTGRES_DB": "app",
+    "POSTGRES_USER": "app",
+    "POSTGRES_PASSWORD": "{{PGVECTOR_PASSWORD}}",
+    "PGDATA": "/var/lib/postgresql/data/db"
+  },
+  "secrets": {
+    "PGVECTOR_PASSWORD": 24
+  },
+  "connect": {
+    "PGVECTOR_URL": "postgresql://app:{{PGVECTOR_PASSWORD}}@pgvector:5432/app"
+  }
+}

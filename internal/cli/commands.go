@@ -106,6 +106,12 @@ func tree() []Command {
 				{Name: "show", Class: ClassRead, flags: fsOnly((*cli).appShowFlags)},
 				{Name: "delete", Class: ClassDanger, flags: fsOnly((*cli).appDeleteFlags)},
 			}},
+		{Name: "service", Args: "<list|add|remove> …", Summary: "manages ready-made services for an app",
+			run: (*cli).runService, Subs: []Command{
+				{Name: "list", Args: "[word]", Class: ClassRead, NoTarget: true, flags: plainFlags("service list")},
+				{Name: "add", Args: "<app> <service> [target]", Class: ClassChange, flags: fsOnly((*cli).serviceAddFlags)},
+				{Name: "remove", Args: "<app> <service> [target]", Class: ClassDanger, flags: fsOnly((*cli).serviceRemoveFlags)},
+			}},
 		{Name: "catalog", Args: "[word]", Summary: "lists the apps Kadran can install",
 			Class: ClassRead, NoTarget: true, run: (*cli).runCatalog, flags: fsOnly((*cli).catalogFlags)},
 		{Name: "deploy", Args: "<app> [target]", Summary: "builds a commit and switches traffic to it",
@@ -264,6 +270,9 @@ func lastBool(values []string) bool {
 
 // isNoTarget, üst düzey komutun hedef almadığını söyler (-s orada hata).
 func isNoTarget(name string) bool {
+	if leaf, _, _, err := resolveLeaf(strings.Fields(name)); err == nil && leaf.NoTarget {
+		return true
+	}
 	for _, cmd := range tree() {
 		if cmd.Name == name {
 			return cmd.NoTarget

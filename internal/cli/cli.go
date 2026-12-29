@@ -220,6 +220,9 @@ func (c *cli) newFlagSet(name string) *flag.FlagSet {
 	fs.Usage = func() {
 		fmt.Fprintf(fs.Output(), "Usage of %s:\n", name)
 		fs.PrintDefaults()
+		if isNoTarget(name) {
+			return
+		}
 		if !isNoTarget(command) {
 			fmt.Fprintln(fs.Output(), "  -s name\n    \ta server saved with `kadran server add`, instead of the target")
 		}

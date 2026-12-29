@@ -5,9 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 )
 
+type PartSource struct {
+	GitOwner, GitRepo, CommitSHA string
+}
+
 type AppPart struct {
+	Source                 *PartSource `json:",omitempty"`
 	Name                   string
 	DockerfilePath         string
 	Port                   uint32
@@ -18,9 +24,11 @@ type AppPart struct {
 }
 
 type PartState struct {
-	Index     uint32
-	CommitSHA string
-	Hash      string
+	// Kaldırma kaydedildiğinde eski konteyner hâlâ bu disklere yazabilir.
+	RetiredVolumes []string `json:",omitempty"`
+	Index          uint32
+	CommitSHA      string
+	Hash           string
 }
 
 func (s *Store) sealParts(id string, parts []AppPart) ([]AppPart, string, error) {
@@ -53,4 +61,24 @@ func (s *Store) SetPartStates(ctx context.Context, id string, states map[string]
 		return errors.New("part state not saved")
 	}
 	return err
+}
+
+func (u AppUpdate) applyParts(app *App) {
+	if u.RemovePart != "" {
+		for i, p := range app.Parts {
+			if p.Name != u.RemovePart {
+				continue
+			}
+			if st, ok := app.PartStates[p.Name]; ok {
+				st.RetiredVolumes = p.VolumeNames()
+				app.PartStates = maps.Clone(app.PartStates)
+				app.PartStates[p.Name] = st
+			}
+			app.Parts = slices.Delete(slices.Clone(app.Parts), i, i+1)
+			break
+		}
+	}
+	if u.AddPart != nil {
+		app.Parts = append(slices.Clip(app.Parts), *u.AddPart)
+	}
 }

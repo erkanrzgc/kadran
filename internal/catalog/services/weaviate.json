@@ -1,0 +1,56 @@
+{
+  "name": "weaviate",
+  "title": "Weaviate",
+  "about": {
+    "en": "Vector database with built-in filters and hybrid search.",
+    "tr": "Süzgeçli ve karma aramalı vektör veritabanı."
+  },
+  "image": "semitechnologies/weaviate:1.34.0",
+  "pin": {
+    "digest": "sha256:bf9d96a281c074c39edb4b3a81de54546f3dc843db350114683d9c517fd72196",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/weaviate"
+    ],
+    "cmd": [
+      "--host",
+      "0.0.0.0",
+      "--port",
+      "8080",
+      "--scheme",
+      "http"
+    ],
+    "version": "1.34.0"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 8080,
+  "user": 1000,
+  "memory": 512,
+  "download": 79,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/weaviate"
+    }
+  ],
+  "env": {
+    "PERSISTENCE_DATA_PATH": "/var/lib/weaviate",
+    "CLUSTER_HOSTNAME": "node1",
+    "DEFAULT_VECTORIZER_MODULE": "none",
+    "AUTHENTICATION_APIKEY_ENABLED": "true",
+    "AUTHENTICATION_APIKEY_USERS": "app",
+    "AUTHENTICATION_APIKEY_ALLOWED_KEYS": "{{WEAVIATE_API_KEY}}",
+    "AUTHORIZATION_ADMINLIST_ENABLED": "true",
+    "AUTHORIZATION_ADMINLIST_USERS": "app"
+  },
+  "secrets": {
+    "WEAVIATE_API_KEY": 24
+  },
+  "connect": {
+    "WEAVIATE_URL": "http://weaviate:8080",
+    "WEAVIATE_API_KEY": "{{WEAVIATE_API_KEY}}"
+  }
+}

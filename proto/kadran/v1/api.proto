@@ -863,8 +863,8 @@ message AppParts {
   repeated AppPart items = 1;
 }
 
-// AppPart, uygulamanın kendi ağında duran ek konteyner. İmajı uygulamanın AYNI
-// deposundan ve commit'inden derlenir; dışarıya port açmaz, alan adı almaz.
+// AppPart, uygulamanın kendi ağında duran ek konteyner. Dışarıya port açmaz,
+// alan adı almaz. Kaynak verilmezse uygulamanın deposu ve commit'i kullanılır.
 message AppPart {
   // ^[a-z][a-z0-9-]{0,15}$ — uygulama ona bu adla bağlanır ("mysql:3306").
   // "db" ve "redis" Kadran'ın kendi veritabanlarına ayrılmıştır.
@@ -878,6 +878,17 @@ message AppPart {
   repeated AppVolume volumes = 5;
   // Bu TCP portu bağlantı kabul edince parça hazır sayılır.
   uint32 port = 6;
+  // Parçanın imajının derlendiği yer; boşsa uygulamanın deposu ve commit'i
+  // (K-196). İmaj etiketi bu commit'i taşır: uygulamanın dağıtımı servisi
+  // yeniden başlatmaz.
+  AppPartSource source = 7;
+}
+
+message AppPartSource {
+  string git_owner = 1;
+  string git_repo = 2;
+  // Tam 40 haneli küçük harf onaltılık.
+  string commit_sha = 3;
 }
 
 // AppPartStatus, `app show` için parçanın şu anki durumu.
@@ -1100,6 +1111,14 @@ message UpdateAppRequest {
   // Yalnız imajdan kurulmuş uygulamada (K-200); sonraki dağıtımda geçerli olur.
   optional string image = 20;
   optional string image_user = 21;
+  // Uygulamaya eklenecek yan servis; var olan ad reddedilir. Parçaların
+  // tamamını değiştiren alan yok: istemci mühürlü ortam değerlerini geri
+  // gönderemez (K-196).
+  AppPart add_part = 16;
+  // Kaldırılacak yan servis; diski yerinde kalır.
+  string remove_part = 17;
+  // Silinecek ortam değişkenlerinin adları.
+  repeated string unset_env = 18;
 }
 
 message UpdateAppResponse {

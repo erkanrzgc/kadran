@@ -68,6 +68,7 @@ scripts/mutate-proxywatch.sh 352
 scripts/mutate-prune.sh 29
 scripts/mutate-redirects.sh 69
 scripts/mutate-redis.sh 111
+scripts/mutate-servis.sh 120
 scripts/mutate-release.sh 85
 scripts/mutate-resources.sh 39
 scripts/mutate-restore.sh 29

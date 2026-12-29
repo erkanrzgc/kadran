@@ -32,7 +32,7 @@ func Move(ctx context.Context, rpc kadranv1.KadranServiceClient, req *kadranv1.U
 	moved := false
 	for key, value := range recipe.AddressEnv(req.GetDomain()) {
 		_, present := spec.GetEnv()[key]
-		if _, given := req.GetEnv()[key]; given || !present || slices.Contains(req.GetEnvRemove(), key) {
+		if _, given := req.GetEnv()[key]; given || !present || slices.Contains(req.GetEnvRemove(), key) || slices.Contains(req.GetUnsetEnv(), key) {
 			continue
 		}
 		if req.Env == nil {

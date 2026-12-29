@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/appnames"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/deploy"
@@ -53,7 +54,7 @@ func (s *Server) UpdateApp(
 	// belirlemiş durumda (önce yaz, sonra sil), yani çelişki buraya
 	// ulaşırsa sessizce silme kazanırdı. Kullanıcının iki zıt niyetinden
 	// birini sessizce seçmek, seçimi ondan gizlemek demektir.
-	if err := validateEnvRemove(req.GetEnv(), req.GetEnvRemove()); err != nil {
+	if err := validateEnvRemove(upd.Env, upd.EnvRemove); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
 	if err := validateVolumeRemove(req.GetVolumes(), req.GetVolumeRemove()); err != nil {
@@ -101,12 +102,24 @@ func (s *Server) UpdateApp(
 			}
 		}
 	}
-	merged := appToProto(upd.Apply(current)).GetSpec()
+	if err := s.checkPartChange(ctx, current, upd); err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
+	next := upd.Apply(current)
+	if err := validateRetiredVolumes(next); err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
+	merged := appToProto(next).GetSpec()
 	view, err := envForValidation(appID, current.Env, upd)
 	if err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
 	merged.Env = view
+	// Dönüşüm değerleri gizler. Yeni parçanın gerçek boyutunu da doğrula.
+	if req.AddPart != nil {
+		items := merged.Parts.Items
+		items[len(items)-1].Env = req.AddPart.Env
+	}
 	if err := validateAppSpec(merged); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
@@ -153,6 +166,9 @@ func (s *Server) UpdateApp(
 		return nil, appError(s.completed(ctx, action, tgt, params, opErr))
 	}
 
+	if upd.RemovePart != "" && s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindPartDown+":"+appID+":"+upd.RemovePart)
+	}
 	item, err := s.appWithAuto(ctx, app)
 	if err != nil {
 		return nil, appError(err)
@@ -407,6 +423,11 @@ func namesNotIn(a, b []string) []string {
 // çağrı bittikten sonra gRPC tarafından yeniden kullanılabilir.
 func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	var upd store.AppUpdate
+	upd.RemovePart = req.GetRemovePart()
+	if req.AddPart != nil {
+		part := partFromProto(req.AddPart)
+		upd.AddPart = &part
+	}
 	if req.StartSeconds != nil {
 		v := req.GetStartSeconds()
 		upd.StartSeconds = &v
@@ -453,6 +474,7 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	if len(req.GetEnvRemove()) > 0 {
 		upd.EnvRemove = append([]string(nil), req.GetEnvRemove()...)
 	}
+	upd.EnvRemove = append(upd.EnvRemove, req.GetUnsetEnv()...)
 	if len(req.GetVolumes()) > 0 {
 		upd.Volumes = volumesFromProto(req.GetVolumes())
 	}
@@ -483,6 +505,18 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 // Zincir ekle-sadece: bir kez yazılan yanlış bilgi düzeltilemez.
 func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	params := map[string]string{}
+	if p := req.GetAddPart(); p != nil {
+		params["add_part"] = p.Name
+		for key := range p.Env {
+			params["part.env."+key] = "[REDACTED]"
+		}
+	}
+	if req.RemovePart != "" {
+		params["remove_part"] = req.RemovePart
+	}
+	for _, key := range req.UnsetEnv {
+		params["env_remove."+key] = "removed"
+	}
 	if req.StartSeconds != nil {
 		params["start_seconds"] = strconv.FormatUint(uint64(req.GetStartSeconds()), 10)
 	}

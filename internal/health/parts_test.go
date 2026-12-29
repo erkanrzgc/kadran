@@ -76,3 +76,22 @@ func TestBrokenPartDoesNotBlockHealingForever(t *testing.T) {
 		t.Fatal("süresi dolan parça uygulamanın iyileştirilmesini durdurdu")
 	}
 }
+
+type pendingPartStore struct{ *fakeStore }
+
+func (p pendingPartStore) GetApp(ctx context.Context, id string) (store.App, error) {
+	app, err := p.fakeStore.GetApp(ctx, id)
+	app.Parts = []store.AppPart{{Name: "mysql", Port: 3306}}
+	return app, err
+}
+
+func TestSavedPartWaitsForDeploy(t *testing.T) {
+	h := newHarness(t, &fakeHealer{})
+	h.sup.store = pendingPartStore{h.store}
+	p := &watchedParts{}
+	h.sup.opts.Parts = p
+	h.sup.StartupCycle(t.Context())
+	if p.starts != 0 || h.healer.heals == 0 {
+		t.Fatal("dağıtılmamış servis gözetimi engelledi")
+	}
+}

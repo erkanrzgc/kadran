@@ -1,0 +1,57 @@
+{
+  "name": "dragonfly",
+  "title": "Dragonfly",
+  "about": {
+    "en": "Redis-compatible in-memory store that uses less memory.",
+    "tr": "Redis uyumlu, daha az bellek kullanan bellek içi depo."
+  },
+  "image": "docker.dragonflydb.io/dragonflydb/dragonfly:latest",
+  "pin": {
+    "digest": "sha256:5fb33b152ccf54d304e1914cb6b94e0a18f06a70140762f50ed51a63de49c858",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/tini",
+      "--",
+      "entrypoint.sh"
+    ],
+    "cmd": [
+      "dragonfly",
+      "--logtostderr"
+    ],
+    "version": "v2.2.1"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 6379,
+  "user": 999,
+  "memory": 512,
+  "download": 50,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "DFLY_requirepass": "{{DRAGONFLY_PASSWORD}}"
+  },
+  "secrets": {
+    "DRAGONFLY_PASSWORD": 24
+  },
+  "connect": {
+    "DRAGONFLY_URL": "redis://:{{DRAGONFLY_PASSWORD}}@dragonfly:6379/0"
+  },
+  "entrypoint": [
+    "dragonfly"
+  ],
+  "cmd": [
+    "--dir=/data",
+    "--dbfilename=dump",
+    "--maxmemory=384mb",
+    "--proactor_threads=1",
+    "--force_epoll",
+    "--snapshot_cron=*/5 * * * *"
+  ]
+}

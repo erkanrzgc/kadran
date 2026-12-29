@@ -6,8 +6,13 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 
 	"github.com/erkanrzgc/kadran/internal/appdb"
+	"github.com/erkanrzgc/kadran/internal/imageref"
 	v1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -37,6 +42,14 @@ func validateParts(spec *v1.AppSpec) error {
 }
 
 func validatePart(p *v1.AppPart, volumes map[string]bool) error {
+	if src := p.Source; src != nil {
+		if !pathSegPattern.MatchString(src.GitOwner) || !pathSegPattern.MatchString(src.GitRepo) || src.GitOwner == imageref.Owner {
+			return errors.New("invalid part repository")
+		}
+		if err := validateCommitSHA(src.CommitSha); err != nil {
+			return err
+		}
+	}
 	if p.Port == 0 || p.Port > 65535 {
 		return errors.New("port must be between 1 and 65535")
 	}
@@ -74,18 +87,30 @@ func validatePart(p *v1.AppPart, volumes map[string]bool) error {
 func partsFromProto(in *v1.AppParts) []store.AppPart {
 	var out []store.AppPart
 	for _, p := range in.GetItems() {
-		l := p.GetLimits()
-		out = append(out, store.AppPart{Name: p.GetName(), DockerfilePath: p.GetDockerfilePath(), Port: p.GetPort(),
-			MemoryBytes: l.GetMemoryBytes(), CPUMillis: l.GetCpuMillis(), BlkioWeight: l.GetBlkioWeight(),
-			Env: maps.Clone(p.GetEnv()), Volumes: volumesFromProto(p.GetVolumes())})
+		out = append(out, partFromProto(p))
 	}
 	return out
+}
+
+func partFromProto(p *v1.AppPart) store.AppPart {
+	l := p.GetLimits()
+	var source *store.PartSource
+	if src := p.GetSource(); src != nil {
+		source = &store.PartSource{GitOwner: src.GitOwner, GitRepo: src.GitRepo, CommitSHA: src.CommitSha}
+	}
+	return store.AppPart{Source: source, Name: p.GetName(), DockerfilePath: p.GetDockerfilePath(), Port: p.GetPort(),
+		MemoryBytes: l.GetMemoryBytes(), CPUMillis: l.GetCpuMillis(), BlkioWeight: l.GetBlkioWeight(),
+		Env: maps.Clone(p.GetEnv()), Volumes: volumesFromProto(p.GetVolumes())}
 }
 
 func partsToProto(in []store.AppPart) *v1.AppParts {
 	out := &v1.AppParts{}
 	for _, p := range in {
-		out.Items = append(out.Items, &v1.AppPart{Name: p.Name, DockerfilePath: p.DockerfilePath, Port: p.Port,
+		var source *v1.AppPartSource
+		if src := p.Source; src != nil {
+			source = &v1.AppPartSource{GitOwner: src.GitOwner, GitRepo: src.GitRepo, CommitSha: src.CommitSHA}
+		}
+		out.Items = append(out.Items, &v1.AppPart{Source: source, Name: p.Name, DockerfilePath: p.DockerfilePath, Port: p.Port,
 			Limits: &v1.ResourceLimits{MemoryBytes: p.MemoryBytes, CpuMillis: p.CPUMillis, BlkioWeight: p.BlkioWeight},
 			Env:    envNamesOnly(p.Env), Volumes: volumesToProto(p.Volumes)})
 	}
@@ -114,4 +139,67 @@ func (s *Server) partStatus(ctx context.Context, app store.App) []*v1.AppPartSta
 		out = append(out, st)
 	}
 	return out
+}
+
+// Uygulama kilidi altında, birleştirilmiş tanımın göremediği çakışmaları yakalar.
+func (s *Server) checkPartChange(ctx context.Context, app store.App, u store.AppUpdate) error {
+	if u.RemovePart != "" {
+		if u.AddPart != nil {
+			return errors.New("add and remove parts separately")
+		}
+		if !slices.ContainsFunc(app.Parts, func(p store.AppPart) bool { return p.Name == u.RemovePart }) {
+			return errors.New("part not found")
+		}
+	}
+	p := u.AddPart
+	if p == nil {
+		return nil
+	}
+	if _, ok := app.PartStates[p.Name]; ok {
+		return fmt.Errorf("part %s already has a container; deploy any pending removal first", p.Name)
+	}
+	for key := range u.Env {
+		if _, ok := app.Env[key]; ok {
+			return fmt.Errorf("environment variable %s already exists", key)
+		}
+	}
+	if p.Source == nil {
+		return nil
+	}
+	md, _ := metadata.FromIncomingContext(ctx)
+	if single(md, "kadran-reuse-data") == p.Name {
+		return nil
+	}
+	for _, name := range p.VolumeNames() {
+		used, err := s.store.VolumeUsed(ctx, app.ID, name)
+		if err != nil {
+			return fmt.Errorf("could not check previous service data: %w", err)
+		}
+		if used {
+			return fmt.Errorf("volume %s may contain data; use kadran service add -reuse-data %s %s with the original password", name, app.ID, p.Name)
+		}
+	}
+	return nil
+}
+
+// Önceki dağıtımın veritabanı kapanmadan aynı diske ikinci bir yazıcı başlatma.
+func validateRetiredVolumes(app store.App) error {
+	names := app.VolumeNames()
+	for _, state := range app.PartStates {
+		for _, name := range state.RetiredVolumes {
+			if slices.Contains(names, name) {
+				return fmt.Errorf("volume %s is in use; deploy the pending removal first", name)
+			}
+		}
+	}
+	return nil
+}
+
+// Eski sunucu add_part alanını atlayıp yalnız env yazabilir. İstemci
+// değişiklikten önce desteği salt okunur GetApp çağrısında doğrular.
+func advertiseServices(ctx context.Context) error {
+	if grpc.ServerTransportStreamFromContext(ctx) == nil {
+		return nil
+	}
+	return grpc.SetHeader(ctx, metadata.Pairs("kadran-services", "1"))
 }

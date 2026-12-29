@@ -1,0 +1,42 @@
+{
+  "name": "chroma",
+  "title": "Chroma",
+  "about": {
+    "en": "Vector database for AI search and retrieval.",
+    "tr": "Yapay zekâ araması için vektör veritabanı."
+  },
+  "image": "chromadb/chroma:latest",
+  "pin": {
+    "digest": "sha256:1e0b73a187a28757c572acba508c46f48c9e8b0acaf5c20e6d95cdedce1acdf6",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "dumb-init",
+      "--",
+      "chroma"
+    ],
+    "cmd": [
+      "run",
+      "/config.yaml"
+    ]
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 8000,
+  "user": 1000,
+  "memory": 512,
+  "download": 168,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "ANONYMIZED_TELEMETRY": "False"
+  },
+  "connect": {
+    "CHROMA_URL": "http://chroma:8000"
+  }
+}

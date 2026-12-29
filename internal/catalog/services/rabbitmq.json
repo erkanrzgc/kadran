@@ -1,0 +1,45 @@
+{
+  "name": "rabbitmq",
+  "title": "RabbitMQ",
+  "about": {
+    "en": "Reliable message broker for background jobs.",
+    "tr": "Arka plan işleri için güvenilir mesaj aracısı."
+  },
+  "image": "rabbitmq:4",
+  "pin": {
+    "digest": "sha256:af3a0072cf55bac9745554d5655efd2fe88ee796757977040f09b85f5f2bbf62",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "rabbitmq-server"
+    ],
+    "version": "4"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 5672,
+  "user": 999,
+  "memory": 512,
+  "download": 128,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/rabbitmq"
+    }
+  ],
+  "env": {
+    "RABBITMQ_NODENAME": "rabbit@localhost",
+    "RABBITMQ_DEFAULT_USER": "app",
+    "RABBITMQ_DEFAULT_PASS": "{{RABBITMQ_PASSWORD}}"
+  },
+  "secrets": {
+    "RABBITMQ_PASSWORD": 24
+  },
+  "connect": {
+    "RABBITMQ_URL": "amqp://app:{{RABBITMQ_PASSWORD}}@rabbitmq:5672"
+  }
+}

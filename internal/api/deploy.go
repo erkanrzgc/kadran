@@ -189,6 +189,9 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 	// üretildi ve bu, dağıtımın devamı başarısız olsa bile doğru.
 	// Başarısızlık hâlinde değişmeyen şey TRAFİK — eski sürüm canlıda
 	// kalır ve istemci hata alır.
+	if err := s.store.RememberVolumes(ctx, app); err != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+	}
 	parts := deploy.Parts{Exec: s.exec, Store: s.store}
 	if err := parts.Apply(ctx, app, sha, images); err != nil {
 		sendLastOutput(err, output)
@@ -217,6 +220,9 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 		params["skipped_routes"] = skipped.Error()
 	}
 
+	if err := parts.RemoveRetired(ctx, app); err != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, fmt.Errorf("app is live but part removal failed; deploy again: %w", err))
+	}
 	result = autodeploy.Success
 	s.clearAutoAlarm(ctx, appID)
 	if err := send(&kadranv1.DeployResponse{
@@ -331,12 +337,15 @@ func releaseTarget(appID, releaseID string) string {
 	return "app/" + appID + "/release/" + releaseID
 }
 
-// buildParts, parçaların imajlarını uygulamanınkiyle aynı commit'ten derler.
+// buildParts, kaynağı belirtilmeyen parçaları uygulamanın commit'inden derler.
 // Uygulamanın derleme argümanları parçaya VERİLMEZ.
 func (s *Server) buildParts(ctx context.Context, app store.App, sha string, output execclient.BuildSink) (map[string]string, error) {
 	images := make(map[string]string, len(app.Parts))
 	for _, p := range app.Parts {
 		req := buildRequest(app, store.Release{ID: appdb.PartPrefix + p.Name}, sha)
+		if src := p.Source; src != nil {
+			req.Source = &kadranv1.GitSource{Host: "github.com", Owner: src.GitOwner, Repo: src.GitRepo, CommitSha: src.CommitSHA}
+		}
 		req.DockerfilePath = p.DockerfilePath
 		req.BuildArgs = nil
 		image, err := s.exec.ImageBuild(ctx, req, output)

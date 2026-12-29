@@ -52,6 +52,10 @@ func (s *Supervisor) partsReady(ctx context.Context, d store.Deployment, st *app
 	}
 	ready := true
 	for _, p := range app.Parts {
+		// Yalnız kaydedilen parça ilk dağıtımını bekler.
+		if _, ok := app.PartStates[p.Name]; !ok {
+			continue
+		}
 		if st.parts[p.Name] == nil {
 			st.parts[p.Name] = &partState{}
 		}

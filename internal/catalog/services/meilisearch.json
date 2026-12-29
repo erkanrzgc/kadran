@@ -1,0 +1,49 @@
+{
+  "name": "meilisearch",
+  "title": "Meilisearch",
+  "about": {
+    "en": "Fast, typo-tolerant search for sites and apps.",
+    "tr": "Siteler ve uygulamalar için hızlı, yazım hatasını hoş gören arama."
+  },
+  "image": "getmeili/meilisearch:latest",
+  "pin": {
+    "digest": "sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--"
+    ],
+    "cmd": [
+      "/bin/sh",
+      "-c",
+      "/bin/meilisearch"
+    ],
+    "version": "v1.60.2"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 7700,
+  "user": 1000,
+  "memory": 512,
+  "download": 103,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/meili_data"
+    }
+  ],
+  "env": {
+    "MEILI_ENV": "production",
+    "MEILI_NO_ANALYTICS": "true",
+    "MEILI_MASTER_KEY": "{{MEILISEARCH_KEY}}"
+  },
+  "secrets": {
+    "MEILISEARCH_KEY": 24
+  },
+  "connect": {
+    "MEILISEARCH_URL": "http://meilisearch:7700",
+    "MEILISEARCH_KEY": "{{MEILISEARCH_KEY}}"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "browserless",
+  "title": "Browserless Chromium",
+  "about": {
+    "en": "A headless Chrome your app can drive for screenshots, PDFs and scraping.",
+    "tr": "Uygulamanızın ekran görüntüsü, PDF ve veri çekme için kullanacağı görünmez Chrome."
+  },
+  "image": "ghcr.io/browserless/chromium:latest",
+  "pin": {
+    "digest": "sha256:0c6474fddeec5cfbe449c0d243bdc071442c1fd09e684bd3b074fdbb99b9a4a0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "cmd": [
+      "./scripts/start.sh"
+    ],
+    "version": "26.04"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 3000,
+  "user": 999,
+  "memory": 1024,
+  "download": 1016,
+  "env": {
+    "TOKEN": "{{BROWSERLESS_TOKEN}}",
+    "CONCURRENT": "5"
+  },
+  "secrets": {
+    "BROWSERLESS_TOKEN": 24
+  },
+  "connect": {
+    "BROWSERLESS_URL": "ws://browserless:3000?token={{BROWSERLESS_TOKEN}}"
+  }
+}

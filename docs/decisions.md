@@ -14383,3 +14383,27 @@ Docker'ın `all predefined address pools have been fully subnetted` iletisiyle d
 - **Yer kalmadığında dağıtım çareyi yazar** (`internal/execclient`).
 - **Bilinen sınır:** silinen uygulamanın boş ağı Docker'da kalır. Silmek yürütücüye yeni bir çağrı ister ve yürütücünün satır sınırı dolu; aynı adla
   kurulan uygulama eski ağını kullanır.
+
+## K-196 — Uygulamaya hazır servis ekleme (2026-12-29)
+
+`kadran service list` gömülü tarifleri sunucuya bağlanmadan gösterir. `kadran service add blog mysql` servisi uygulamanın özel ağına ekler.
+Bağlantı değişkenleri zaten varsa durur. Uygulama yayındaysa çalışan commit'i yeniden dağıtır. `-no-deploy` ile veya henüz yayına çıkmamış
+uygulamada yalnız tanımı kaydeder. Hazır imajla kurulan uygulama parça alamaz.
+
+- **Parçanın kendi kaynağı olabilir.** Ayrı uygulamalar birbirinin ağına ulaşamaz. Bu yüzden K-194'ün parçasını kullanıyoruz.
+  Yürütücü servis deposunu da izin listesinden geçirir. Servisin etiketi kendi commit'ini taşır. Tanımı ve commit'i aynı kaldıkça
+  yeniden derleme farklı bir imaj kimliği üretse bile çalışan konteyner korunur.
+- **Tek güncelleme.** İstemci önce `GetApp` yanıtında `kadran-services: 1` başlığını arar. Eski sunucu parçayı atlayıp yalnız ortamı
+  yazabilirdi. Parça ve bağlantı değişkenleri tek işlemde değişir. Yalnız yeni değerler mühürlenir. Yarım kalan ekleme aynı ayarlarla
+  sürer. Servis komutları açılmayan konteynerin parolasını gösterebilecek ham çıktıyı atlar, hata nedenini bildirir.
+- **Kaldırma iki adımlıdır.** `service remove` parçayı ve bağlantı değişkenlerini tanımdan çıkarır. Sonraki başarılı dağıtım konteyneri
+  kaldırana kadar diski başka parçaya vermez. Geri alma servise dokunmaz. Veri diskte kalır.
+- **Disk geçmişi.** kadrand hacim dizinlerini okuyamaz. Göç 0020 mevcut tanımlardaki hacim adlarını alır, dağıtım bağlamadan önce adları
+  kaydeder. Uygulama silinse de geçmiş kalır. Boş bir disk için de `-reuse-data` gerekebilir. Göçten önce tanımdan çıkarılan veya elle
+  oluşturulan dizinler görülemez. `-reuse-data` gereken eski parolayı gizli sorar. `kadran-reuse-data` başlığı yalnız servis adını taşır.
+- **Vazgeçilen** seçenekler her servis için ayrı yürütücü çağrısı ve uygulama ağlarını birleştirmekti. İlki ayrıcalıklı kodu büyütür,
+  ikincisi uygulamalar arasındaki ayrımı kaldırır.
+
+**Ölçülen** 37 tarif sunucu doğrulamasından ve Dockerfile üretim testinden geçti. Sahte yürütücüyle iki farklı uygulama commit'inde
+servis bir kez başladı. Başarısız dağıtımda ve geri almada çalışmayı sürdürdü, sonraki başarılı dağıtımda kaldırıldı. Ayrıcalıklı kod
+2997 satır kaldı. **Ölçülmeyen** gerçek sunucuda ekleme, kaldırma, eski veriyle yeniden açma ve gerçek depo izinleri.

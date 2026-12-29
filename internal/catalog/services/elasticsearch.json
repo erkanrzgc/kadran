@@ -1,0 +1,48 @@
+{
+  "name": "elasticsearch",
+  "title": "Elasticsearch",
+  "about": {
+    "en": "Full-text search and analytics engine.",
+    "tr": "Tam metin arama ve analiz motoru."
+  },
+  "image": "docker.elastic.co/elasticsearch/elasticsearch:9.2.0",
+  "pin": {
+    "digest": "sha256:5dde04a980faf9105d6380c39469c645579684f1eab571f224989c22253c13e3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/tini",
+      "--",
+      "/usr/local/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "eswrapper"
+    ],
+    "version": "9.2.0"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 9200,
+  "user": 1000,
+  "memory": 1536,
+  "download": 726,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/usr/share/elasticsearch/data"
+    }
+  ],
+  "env": {
+    "ES_SETTING_DISCOVERY_TYPE": "single-node",
+    "ES_SETTING_XPACK_SECURITY_HTTP_SSL_ENABLED": "false",
+    "ES_JAVA_OPTS": "-Xms512m -Xmx512m",
+    "ELASTIC_PASSWORD": "{{ELASTICSEARCH_PASSWORD}}"
+  },
+  "secrets": {
+    "ELASTICSEARCH_PASSWORD": 24
+  },
+  "connect": {
+    "ELASTICSEARCH_URL": "http://elastic:{{ELASTICSEARCH_PASSWORD}}@elasticsearch:9200"
+  }
+}

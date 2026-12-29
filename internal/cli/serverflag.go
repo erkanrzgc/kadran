@@ -68,8 +68,12 @@ func expandServerFlag(args []string, load func() ([]servers.Server, error)) ([]s
 	if err != nil || !found {
 		return args, "", err
 	}
-	if isNoTarget(args[0]) {
-		return nil, "", &serverFlagError{usage: true, msg: fmt.Sprintf("`%s` does not take -s", args[0])}
+	command := args[0]
+	if leaf, path, _, err := resolveLeaf(rest); err == nil && leaf.NoTarget {
+		command = strings.Join(path, " ")
+	}
+	if isNoTarget(command) {
+		return nil, "", &serverFlagError{usage: true, msg: fmt.Sprintf("`%s` does not take -s", command)}
 	}
 	list, err := load()
 	if err != nil {

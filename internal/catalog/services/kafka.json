@@ -1,0 +1,51 @@
+{
+  "name": "kafka",
+  "title": "Apache Kafka",
+  "about": {
+    "en": "Event streaming platform for high message volumes.",
+    "tr": "Yoğun mesaj akışı için olay platformu."
+  },
+  "image": "apache/kafka:4.1.0",
+  "pin": {
+    "digest": "sha256:bff074a5d0051dbc0bbbcd25b045bb1fe84833ec0d3c7c965d1797dd289ec88f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/__cacert_entrypoint.sh"
+    ],
+    "cmd": [
+      "/etc/kafka/docker/run"
+    ],
+    "version": "4.1.0"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 9092,
+  "user": 1000,
+  "memory": 1024,
+  "download": 225,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/kafka/data"
+    }
+  ],
+  "env": {
+    "KAFKA_NODE_ID": "1",
+    "KAFKA_PROCESS_ROLES": "broker,controller",
+    "KAFKA_LISTENERS": "PLAINTEXT://:9092,CONTROLLER://:9093",
+    "KAFKA_ADVERTISED_LISTENERS": "PLAINTEXT://kafka:9092",
+    "KAFKA_CONTROLLER_LISTENER_NAMES": "CONTROLLER",
+    "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": "CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT",
+    "KAFKA_CONTROLLER_QUORUM_VOTERS": "1@localhost:9093",
+    "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR": "1",
+    "KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR": "1",
+    "KAFKA_TRANSACTION_STATE_LOG_MIN_ISR": "1",
+    "KAFKA_LOG_DIRS": "/var/lib/kafka/data",
+    "KAFKA_HEAP_OPTS": "-Xms256m -Xmx512m"
+  },
+  "connect": {
+    "KAFKA_BROKERS": "kafka:9092"
+  }
+}

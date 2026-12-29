@@ -1,0 +1,39 @@
+{
+  "name": "nsq",
+  "title": "NSQ",
+  "about": {
+    "en": "Simple message queue that needs almost no setup.",
+    "tr": "Neredeyse hiç ayar istemeyen sade mesaj kuyruğu."
+  },
+  "image": "nsqio/nsq:latest",
+  "pin": {
+    "digest": "sha256:1cea3d6837a3dd9a4e2c735178d30e3e7a284f70c4f310a0c5c4145a4ca02f8f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "cmd": [
+      "/bin/sh"
+    ]
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 4150,
+  "user": 1000,
+  "memory": 256,
+  "download": 26,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "connect": {
+    "NSQD_ADDRESS": "nsq:4150"
+  },
+  "entrypoint": [
+    "/nsqd"
+  ],
+  "cmd": [
+    "--data-path=/data"
+  ]
+}

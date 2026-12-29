@@ -1,0 +1,50 @@
+{
+  "name": "mosquitto",
+  "title": "Mosquitto",
+  "about": {
+    "en": "Lightweight MQTT broker for devices and home automation.",
+    "tr": "Cihazlar ve ev otomasyonu için hafif MQTT aracısı."
+  },
+  "image": "eclipse-mosquitto:2",
+  "pin": {
+    "digest": "sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/usr/sbin/mosquitto",
+      "-c",
+      "/mosquitto/config/mosquitto.conf"
+    ],
+    "version": "2"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 1883,
+  "user": 1883,
+  "memory": 128,
+  "download": 13,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/mosquitto/data"
+    }
+  ],
+  "env": {
+    "MQTT_PASSWORD": "{{MQTT_PASSWORD}}"
+  },
+  "secrets": {
+    "MQTT_PASSWORD": 24
+  },
+  "connect": {
+    "MQTT_URL": "mqtt://app:{{MQTT_PASSWORD}}@mosquitto:1883"
+  },
+  "entrypoint": [
+    "/bin/sh",
+    "-c",
+    "cd /mosquitto/data && rm -f passwd && mosquitto_passwd -b -c passwd app \"$MQTT_PASSWORD\" && chmod 600 passwd && printf 'listener 1883\\npassword_file /mosquitto/data/passwd\\npersistence true\\npersistence_location /mosquitto/data/\\nautosave_interval 60\\n' > conf && exec mosquitto -c conf"
+  ]
+}

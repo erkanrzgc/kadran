@@ -5,6 +5,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.30.0 — 2026-12-29
+
 A Security page: who is trying to get in, whether they are blocked, and which updates wait. Upgrade the servers to fill it.
 
 ### Added

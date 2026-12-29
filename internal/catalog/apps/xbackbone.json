@@ -19,7 +19,7 @@
     "cmd": [],
     "version": "3.8.2-ls256"
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
   "port": 80,
   "health": "/",
   "user": 1000,
@@ -35,6 +35,6 @@
     "kind": "signup"
   },
   "dockerfile": [
-    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && for d in /run /app /config /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && chmod 755 /command/s6-setuidgid"
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
   ]
 }

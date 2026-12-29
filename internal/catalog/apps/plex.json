@@ -27,6 +27,7 @@
   "user": 65534,
   "memory": 1024,
   "download": 144,
+  "open": "/web/index.html",
   "volumes": [
     {
       "name": "config",

@@ -19,7 +19,7 @@
     ],
     "version": ""
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
   "port": 8080,
   "health": "/healthz/",
   "user": 1000,
@@ -27,16 +27,20 @@
   "download": 743,
   "env": {
     "ALLOWED_HOSTS": "*",
-    "CSRF_TRUSTED_ORIGINS": "{{url}}"
+    "CSRF_TRUSTED_ORIGINS": "{{url}}",
+    "ADMIN_EMAIL": "admin@{{host}}"
   },
   "secrets": {
-    "DJANGO_SECRET_KEY": 32
+    "DJANGO_SECRET_KEY": 32,
+    "ADMIN_PASSWORD": 16
   },
   "needs": [
     "postgres"
   ],
   "login": {
-    "kind": "public"
+    "kind": "secret",
+    "user": "admin@{{host}}",
+    "secret": "ADMIN_PASSWORD"
   },
   "connect": {
     "DB_HOST": "${db_host}",
@@ -44,5 +48,8 @@
     "DB_USER": "${db_user}",
     "DB_PASSWORD": "${db_password}",
     "DB_NAME": "${db_name}"
-  }
+  },
+  "start": [
+    "( until python manage.py shell -c \"import os, uuid; from core.models import User; User.objects.exists() or User.objects.create_superuser(str(uuid.uuid4()), email=os.environ['ADMIN_EMAIL'], password=os.environ['ADMIN_PASSWORD'])\"; do sleep 3; done ) &"
+  ]
 }

@@ -25,6 +25,7 @@
   "user": 999,
   "memory": 2048,
   "download": 1016,
+  "open": "/docs",
   "env": {
     "CONCURRENT": "5",
     "EXTERNAL": "{{url}}"

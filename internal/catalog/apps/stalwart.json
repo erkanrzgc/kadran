@@ -1,0 +1,45 @@
+{
+  "name": "Stalwart",
+  "about": {
+    "en": "Mail and calendar server",
+    "tr": "E-posta ve takvim sunucusu"
+  },
+  "category": "communication",
+  "site": "https://stalw.art",
+  "image": "stalwartlabs/stalwart:latest",
+  "pin": {
+    "digest": "sha256:268bd7156574885e3ef61bda9875a3cf264210461a006930543af978854c1353",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/stalwart"
+    ],
+    "cmd": [
+      "--config",
+      "/etc/stalwart/config.json"
+    ],
+    "version": "v1.4"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8080,
+  "health": "/login",
+  "user": 1000,
+  "memory": 512,
+  "download": 220,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opt/stalwart"
+    }
+  ],
+  "login": {
+    "kind": "logs",
+    "user": "admin"
+  },
+  "dockerfile": [
+    "RUN cat /usr/local/bin/stalwart > /usr/local/bin/s && chmod 755 /usr/local/bin/s && mv /usr/local/bin/s /usr/local/bin/stalwart",
+    "RUN mkdir -p /opt/stalwart /etc/stalwart /var/lib/stalwart && chown -R 1000:1000 /opt/stalwart /etc/stalwart /var/lib/stalwart"
+  ]
+}

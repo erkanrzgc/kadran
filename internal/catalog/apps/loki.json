@@ -27,6 +27,7 @@
   "user": 10001,
   "memory": 512,
   "download": 47,
+  "open": "/ready",
   "volumes": [
     {
       "name": "data",

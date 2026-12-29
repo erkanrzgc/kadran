@@ -21,9 +21,9 @@
     "cmd": [],
     "version": "0.22.6"
   },
-  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
   "port": 8080,
-  "health": "/livez",
+  "health": "/readyz",
   "user": 1000,
   "memory": 512,
   "download": 40,
@@ -41,7 +41,25 @@
     "GTS_TRUSTED_PROXIES": "172.16.0.0/12",
     "GTS_WAZERO_COMPILATION_CACHE": "/gotosocial/storage/.cache"
   },
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
   "login": {
-    "kind": "public"
-  }
+    "kind": "secret",
+    "user": "admin@{{host}}",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "start": [
+    "if [ ! -e storage/.kadran-admin ]; then",
+    "  GTS_BIND_ADDRESS=127.0.0.1 /gotosocial/gotosocial server start & first=$!",
+    "  tries=0",
+    "  until wget -q -O /dev/null http://127.0.0.1:8080/readyz; do",
+    "    tries=$((tries+1)); [ $tries -lt 150 ] || exit 1; sleep 2",
+    "  done",
+    "  /gotosocial/gotosocial admin account create --username admin --email \"admin@$GTS_HOST\" --password \"$ADMIN_PASSWORD\"",
+    "  /gotosocial/gotosocial admin account promote --username admin",
+    "  kill $first; wait $first || true",
+    "  touch storage/.kadran-admin",
+    "fi"
+  ]
 }

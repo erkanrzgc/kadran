@@ -25,6 +25,7 @@
   "user": 1000,
   "memory": 256,
   "download": 15,
+  "open": "/_/",
   "volumes": [
     {
       "name": "data",

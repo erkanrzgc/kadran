@@ -22,13 +22,17 @@
     ],
     "version": "2.43"
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
   "port": 8080,
   "health": "/ui/login.html",
   "user": 1000,
   "memory": 2048,
   "download": 1071,
+  "open": "/ui/login.html",
   "login": {
     "kind": "none"
-  }
+  },
+  "dockerfile": [
+    "RUN echo http-server.process-forwarded=true >> /etc/trino/config.properties"
+  ]
 }

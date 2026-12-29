@@ -1,0 +1,40 @@
+{
+  "name": "LibreOffice",
+  "about": {
+    "en": "Writer, Calc and Impress in the browser",
+    "tr": "Writer, Calc ve Impress tarayıcıda"
+  },
+  "category": "productivity",
+  "site": "https://www.libreoffice.org",
+  "image": "lscr.io/linuxserver/libreoffice:latest",
+  "pin": {
+    "digest": "sha256:a3e02547e8946c06e89d18e9ca64d17c6fd628b7f3240eddc67b7acced04686e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "25.8.7.3-r5-ls18"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 1536,
+  "download": 839,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
+  ]
+}

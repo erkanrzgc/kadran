@@ -27,6 +27,7 @@
   "user": 33,
   "memory": 256,
   "download": 179,
+  "open": "/admin/",
   "volumes": [
     {
       "name": "data",

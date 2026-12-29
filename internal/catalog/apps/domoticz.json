@@ -1,0 +1,42 @@
+{
+  "name": "Domoticz",
+  "about": {
+    "en": "Home automation for many devices",
+    "tr": "Birçok cihaz için ev otomasyonu"
+  },
+  "category": "home",
+  "site": "https://www.domoticz.com",
+  "image": "lscr.io/linuxserver/domoticz:latest",
+  "pin": {
+    "digest": "sha256:db5939da7ee7979a2a29ac455f5bee6646d59ef32f3ea20a3be0d77667ef8428",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "2023.2-ls143"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 84,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "domoticz"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
+  ]
+}

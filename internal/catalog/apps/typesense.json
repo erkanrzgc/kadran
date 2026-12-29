@@ -25,6 +25,7 @@
   "user": 1000,
   "memory": 512,
   "download": 327,
+  "open": "/health",
   "volumes": [
     {
       "name": "data",

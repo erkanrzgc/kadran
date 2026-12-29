@@ -22,7 +22,7 @@
     "cmd": [],
     "version": "22.04"
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
   "port": 3000,
   "health": "/version",
   "user": 1000,
@@ -34,16 +34,12 @@
       "path": "/home/workspace"
     }
   ],
-  "secrets": {
-    "CONNECTION_TOKEN": 24
-  },
   "login": {
-    "kind": "secret",
-    "secret": "CONNECTION_TOKEN"
+    "kind": "none"
   },
   "entrypoint": [
     "/bin/sh",
     "-c",
-    "exec ${OPENVSCODE_SERVER_ROOT}/bin/openvscode-server --host 0.0.0.0 --connection-token \"$CONNECTION_TOKEN\""
+    "exec ${OPENVSCODE_SERVER_ROOT}/bin/openvscode-server --host 0.0.0.0 --without-connection-token"
   ]
 }

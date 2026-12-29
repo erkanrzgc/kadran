@@ -23,6 +23,7 @@ func TestRecipesAreComplete(t *testing.T) {
 	}
 	id := regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 	digest := regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	startPath := regexp.MustCompile(`^/[a-z_][a-z0-9_./-]*$`)
 	commit := regexp.MustCompile(`^[0-9a-f]{40}$`)
 	volume := regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	for _, a := range apps {
@@ -38,6 +39,7 @@ func TestRecipesAreComplete(t *testing.T) {
 				"commit":    commit.MatchString(a.Commit),
 				"port":      a.Port > 0 && a.Port < 65536,
 				"sağlık":    strings.HasPrefix(a.Health, "/"),
+				"sayfa":     a.Open == "" || startPath.MatchString(a.Open),
 				"kullanıcı": a.User > 0,
 				"bellek":    a.Memory >= 64 && a.Memory <= 8192,
 				"indirme":   a.Download > 0,

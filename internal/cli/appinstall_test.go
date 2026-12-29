@@ -407,3 +407,19 @@ func TestResumeSavesTheStartSettings(t *testing.T) {
 		t.Errorf("eski sunucu: çıkış %d, çağrılar %v", code, rpc.calls)
 	}
 }
+
+// Kök adresi sayfa vermeyen uygulamada (PocketBase, YOURLS) kullanıcı hata
+// sayfasına gönderilmez.
+func TestAppInstallShowsThePageThatOpens(t *testing.T) {
+	recipe := notesRecipe
+	recipe.Open, recipe.Login = "/admin/", catalog.Login{Kind: catalog.LoginSignup}
+	c, out, _ := dbCLI()
+	if code := c.install(t.Context(), roomyServer(), recipe, notesSpec(t), ""); code != ExitOK {
+		t.Fatalf("çıkış %d", code)
+	}
+	for _, want := range []string{"is installed: https://notes.example.org/admin/\n", "first page: https://notes.example.org/admin/\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("%q yok:\n%s", want, out)
+		}
+	}
+}

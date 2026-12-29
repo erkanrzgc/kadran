@@ -201,7 +201,7 @@ func (c *cli) install(ctx context.Context, rpc kadranv1.KadranServiceClient, rec
 	if code := c.consumeDeploy(stream); code != ExitOK {
 		return c.installStopped(recipe, code)
 	}
-	fmt.Fprintf(c.stdout, "%s is installed: https://%s\n", recipe.Name, spec.GetDomain())
+	fmt.Fprintf(c.stdout, "%s is installed: %s\n", recipe.Name, recipe.StartPage(spec.GetDomain()))
 	signIn()
 	return ExitOK
 }
@@ -319,7 +319,7 @@ func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePasswo
 	case catalog.LoginPublic:
 		fmt.Fprintf(c.stdout, "  It has no login: anyone who knows the address can use it. To ask for a password: %s\n", strings.TrimSpace("kadran app update -protect "+app+" "+target))
 	case catalog.LoginSignup:
-		fmt.Fprintf(c.stdout, "  Create your account on its first page: https://%s\n", spec.GetDomain())
+		fmt.Fprintf(c.stdout, "  Create your account on its first page: %s\n", recipe.StartPage(spec.GetDomain()))
 	}
 	if gatePassword != "" {
 		c.printGate(spec.GetDomain(), gatePassword)

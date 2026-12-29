@@ -90,6 +90,8 @@ type App struct {
 
 	Port   uint32 `json:"port"`
 	Health string `json:"health"`
+	// Open, kök adresi sayfa vermeyen uygulamanın açılacak yolu.
+	Open string `json:"open,omitempty"`
 	// User sayısaldır (yürütücü diskin sahibini imajın USER satırından okur) ve
 	// hiçbir zaman root değildir.
 	User int `json:"user"`
@@ -117,6 +119,9 @@ type App struct {
 	Entrypoint []string          `json:"entrypoint,omitempty"`
 	Command    []string          `json:"cmd,omitempty"`
 }
+
+// StartPage, kurulan uygulamanın açılacağı adres.
+func (a App) StartPage(domain string) string { return "https://" + domain + a.Open }
 
 // DockerfilePath, tarifin `catalog` dalındaki Dockerfile'ıdır.
 func (a App) DockerfilePath() string { return a.ID + "/Dockerfile" }

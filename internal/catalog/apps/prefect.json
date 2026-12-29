@@ -38,7 +38,8 @@
     "PREFECT_HOME": "/data",
     "PREFECT_SERVER_API_HOST": "0.0.0.0",
     "PREFECT_UI_API_URL": "{{url}}/api",
-    "HOME": "/data"
+    "HOME": "/data",
+    "PREFECT_UI_STATIC_DIRECTORY": "/tmp/prefect-ui"
   },
   "login": {
     "kind": "none"

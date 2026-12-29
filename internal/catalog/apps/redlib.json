@@ -25,6 +25,7 @@
   "user": 1000,
   "memory": 128,
   "download": 11,
+  "open": "/settings",
   "login": {
     "kind": "public"
   }

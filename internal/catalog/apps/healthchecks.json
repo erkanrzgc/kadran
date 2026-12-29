@@ -1,0 +1,54 @@
+{
+  "name": "Healthchecks",
+  "about": {
+    "en": "Tells you when a scheduled job did not run",
+    "tr": "Zamanlanmış iş çalışmayınca haber verir"
+  },
+  "category": "monitoring",
+  "site": "https://healthchecks.io",
+  "image": "lscr.io/linuxserver/healthchecks:latest",
+  "pin": {
+    "digest": "sha256:9a66cd963fec8abdb2bbdc9ec429bd06d70578e4e1387f640801d6741c377a28",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "v5.1-ls378"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8000,
+  "health": "/accounts/login/",
+  "user": 1000,
+  "memory": 512,
+  "download": 105,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "env": {
+    "SITE_ROOT": "{{url}}",
+    "SITE_NAME": "Healthchecks",
+    "SUPERUSER_EMAIL": "admin@{{host}}",
+    "ALLOWED_HOSTS": "*",
+    "REGENERATE_SETTINGS": "True"
+  },
+  "secrets": {
+    "SUPERUSER_PASSWORD": 16,
+    "SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin@{{host}}",
+    "secret": "SUPERUSER_PASSWORD"
+  },
+  "start_seconds": 120,
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
+  ]
+}

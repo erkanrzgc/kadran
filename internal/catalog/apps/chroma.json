@@ -30,6 +30,7 @@
   "user": 1000,
   "memory": 512,
   "download": 168,
+  "open": "/docs",
   "volumes": [
     {
       "name": "data",

@@ -36,6 +36,6 @@
     }
   ],
   "login": {
-    "kind": "public"
+    "kind": "none"
   }
 }

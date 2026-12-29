@@ -44,6 +44,7 @@
     "CONTINUWUITY_REGISTRATION_TOKEN": 16
   },
   "login": {
-    "kind": "public"
+    "kind": "secret",
+    "secret": "CONTINUWUITY_REGISTRATION_TOKEN"
   }
 }

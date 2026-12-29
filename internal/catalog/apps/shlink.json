@@ -26,6 +26,7 @@
   "user": 1001,
   "memory": 512,
   "download": 98,
+  "open": "/rest/health",
   "env": {
     "DEFAULT_DOMAIN": "{{host}}",
     "IS_HTTPS_ENABLED": "true",

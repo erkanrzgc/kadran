@@ -25,6 +25,7 @@
   "user": 1000,
   "memory": 512,
   "download": 148,
+  "open": "/zipkin/",
   "login": {
     "kind": "none"
   }

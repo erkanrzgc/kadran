@@ -27,6 +27,7 @@
   "user": 1000,
   "memory": 1536,
   "download": 235,
+  "open": "/login",
   "volumes": [
     {
       "name": "home",
@@ -39,6 +40,5 @@
   "login": {
     "kind": "logs",
     "user": "admin"
-  },
-  "start_seconds": 120
+  }
 }

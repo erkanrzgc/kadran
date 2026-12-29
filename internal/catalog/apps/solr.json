@@ -27,6 +27,7 @@
   "user": 8983,
   "memory": 1024,
   "download": 429,
+  "open": "/solr/",
   "volumes": [
     {
       "name": "data",

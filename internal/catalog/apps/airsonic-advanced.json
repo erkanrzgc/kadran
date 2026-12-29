@@ -25,6 +25,7 @@
   "user": 1000,
   "memory": 1024,
   "download": 246,
+  "open": "/login",
   "volumes": [
     {
       "name": "config",

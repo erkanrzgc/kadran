@@ -21,7 +21,7 @@
     "cmd": [],
     "version": "5.2.0"
   },
-  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
   "port": 8080,
   "health": "/",
   "user": 65534,
@@ -37,7 +37,13 @@
       "path": "/media"
     }
   ],
+  "env": {
+    "KADRAN_HOST": "{{host}}"
+  },
   "login": {
     "kind": "none"
-  }
+  },
+  "start": [
+    "[ -f /config/sabnzbd.ini ] || printf '[misc]\\nhost_whitelist = %s,\\n' \"$KADRAN_HOST\" > /config/sabnzbd.ini"
+  ]
 }

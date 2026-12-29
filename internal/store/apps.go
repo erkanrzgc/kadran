@@ -95,6 +95,11 @@ type App struct {
 	StopFirst    bool
 	DailyBackup  bool
 
+	// PreDeploy ve PostDeploy, dağıtımda bir kez çalışan kabuk komutları; boşsa
+	// yok (K-201).
+	PreDeploy  string
+	PostDeploy string
+
 	// Image, hazır bir imajdan kurulan uygulamanın imajı; git alanları o zaman
 	// sunucunun yazdığı yer tutuculardır (K-200).
 	Image     string
@@ -188,8 +193,8 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
 			www, redirects_json, gate, start_seconds, stop_first, parts_json,
-			image, image_user, daily_backup
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?)`
+			image, image_user, daily_backup, pre_deploy, post_deploy
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -198,7 +203,7 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
-		app.Image, app.ImageUser, app.DailyBackup,
+		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -288,7 +293,7 @@ const appSelect = `
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
 	       www, redirects_json, gate, start_seconds, stop_first, parts_json, part_states_json,
-	       image, image_user, daily_backup
+	       image, image_user, daily_backup, pre_deploy, post_deploy
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -308,7 +313,7 @@ func scanApp(sc scanner) (App, error) {
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
 		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
-		&app.Image, &app.ImageUser, &app.DailyBackup,
+		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy,
 	)
 	if err != nil {
 		return App{}, err

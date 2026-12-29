@@ -8,10 +8,14 @@ import (
 
 const redacted = "***"
 
-// maskedFlags, değeri arıtılan bayraklar: ikisi de KEY=değer biçiminde sır
-// taşır. Geçmişten geri çağrılan *** değerini reddeden denetim (R9) de bu
+// maskedFlags, değeri arıtılan bayraklar: env ve build-arg KEY=değer
+// biçiminde sır taşır, dağıtım komutları her biçimde. Geçmişten geri çağrılan *** değerini reddeden denetim (R9) de bu
 // listeye bakar.
-var maskedFlags = []string{"env", "build-arg"}
+var maskedFlags = []string{"env", "build-arg", "pre-deploy", "post-deploy"}
+
+// wholeFlags, değeri "=" içerse de tümü gizlenen bayraklar: kabuk komutunda sır
+// "="ten önce de olabilir. Boş değer (komutu kaldırır) görünür kalır.
+var wholeFlags = []string{"pre-deploy", "post-deploy"}
 
 // Redact, argümanları insanın göreceği tek satıra çevirir (geçmiş ve onay
 // kutusu): maskedFlags değerleri, Go'nun flag paketinin kabul ettiği her
@@ -81,9 +85,9 @@ func maskWords(args []string) []string {
 		switch {
 		case isMaskedFlag(a) && i+1 < len(args):
 			i++
-			out[i] = maskEnv(args[i])
+			out[i] = maskFlagValue(a, args[i])
 		case joined && isMaskedFlag(name):
-			out[i] = name + "=" + maskEnv(value)
+			out[i] = name + "=" + maskFlagValue(name, value)
 		}
 	}
 	return out
@@ -136,7 +140,7 @@ var commonValue = regexp.MustCompile(`^--?(s|timeout)$`)
 
 // updateValue: `app update`in değer alan bayrakları. Değerleri (dal adı, sayı)
 // koda benzeyebilir ama kod değildir; konum değeri de sayılmaz.
-var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|redirect|redirect-rm|replicas|user|volume|volume-rm)$`)
+var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|user|volume|volume-rm)$`)
 
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {
@@ -247,6 +251,16 @@ func isMaskedFlag(a string) bool {
 		}
 	}
 	return false
+}
+
+func maskFlagValue(flag, value string) string {
+	if !slices.Contains(wholeFlags, strings.TrimLeft(flag, "-")) {
+		return maskEnv(value)
+	}
+	if value == "" {
+		return ""
+	}
+	return redacted
 }
 
 // maskEnv, "KEY=değer" için KEY=***, "="sız değer için *** döner.

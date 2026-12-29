@@ -28,7 +28,7 @@ export function validAutoDeploy(value: unknown): value is AutoDeploy | null | un
   return a.outcome === "" ? a.attempt_sha === "" && a.attempted_at === null : sha(a.attempt_sha) && a.attempted_at !== null;
 }
 
-const issues = ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted", "timed_out"] as const;
+const issues = ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted", "timed_out", "pre_deploy_failed", "post_deploy_failed"] as const;
 export const outcomes = ["running", "success", ...issues, "unknown"] as const;
 export const outcomeKey = (word: string) => outcomes.find((key) => key === word) ?? "unknown";
 
@@ -77,6 +77,8 @@ const details = new Map<string, typeof issues[number]>([
   ["Live, but old containers could not be stopped. Check the previous release.", "drain_failed"],
   ["Auto-deploy interrupted. Check the live release and deploy manually.", "interrupted"],
   ["Stopped after 45 minutes. Check the release and deploy manually.", "timed_out"],
+  ["The pre-deploy command failed. The previous release is still live.", "pre_deploy_failed"],
+  ["Live, but the post-deploy command failed. Check the release.", "post_deploy_failed"],
 ]);
 const REPLACED = "This name now points to another repository. Turn auto-deploy off and on again to trust it.";
 

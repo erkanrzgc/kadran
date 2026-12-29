@@ -115,6 +115,11 @@ func (c *cli) readDeployment(stream kadranv1.KadranService_DeployClient, label s
 		if errors.Is(err, io.EOF) {
 			break
 		}
+		if err != nil && succeeded != nil {
+			// Sürüm yayında; ardından düşen dağıtım sonrası komut ya da kayıttır.
+			c.printLive(succeeded)
+			return err
+		}
 		if err != nil {
 			if releaseID != "" {
 				fmt.Fprintf(c.stderr, "\nRelease %s failed.\n", releaseID)
@@ -147,9 +152,30 @@ func (c *cli) readDeployment(stream kadranv1.KadranService_DeployClient, label s
 			"the deploy ended without reporting success — there is NO PROOF an image was built")
 	}
 
-	fmt.Fprintf(c.stdout, "\nRelease %s is live · image %s\n",
-		succeeded.GetReleaseId(), shortImage(succeeded.GetImageId()))
+	c.printLive(succeeded)
 	return nil
+}
+
+func (c *cli) printLive(done *kadranv1.DeploySucceeded) {
+	fmt.Fprintf(c.stdout, "\nRelease %s is live · image %s\n", done.GetReleaseId(), shortImage(done.GetImageId()))
+}
+
+// printDeployCommands, istenen dağıtım komutlarını gösterir (K-201).
+func (c *cli) printDeployCommands(s *kadranv1.AppSpec, pre, post bool) {
+	if pre {
+		fmt.Fprintf(c.stdout, "  Before deploy: %s\n", orNone(s.GetPreDeploy()))
+	}
+	if post {
+		fmt.Fprintf(c.stdout, "  After deploy : %s\n", orNone(s.GetPostDeploy()))
+	}
+}
+
+// wanted, istekte verilen değeri, verilmediyse now'ı döndürür.
+func wanted(asked *string, now string) string {
+	if asked == nil {
+		return now
+	}
+	return *asked
 }
 
 // resolveCommit, dağıtılacak commit'i belirler; ilerleme satırı stderr'e

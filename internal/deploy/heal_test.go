@@ -3,6 +3,7 @@ package deploy
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,20 @@ type healWorld struct {
 	// bozuk, port dolu) ve iyileştirmenin bunu başarı sayması, çökmüş
 	// bir uygulamayı iyileşti diye kaydettirirdi.
 	startFails bool
+
+	// lostNetwork, silinmiş ağa bağlı konteynerler: silinip yeniden
+	// kurulmadan hiçbir başlatma tutmaz (Docker 29.1.3'te ölçüldü).
+	lostNetwork map[uint32]bool
+	removed     []replicaKey
+}
+
+var errNetworkGone = errors.New("docker: HTTP 404: failed to set up container networking: network " + strings.Repeat("5e", 32) + " not found")
+
+func (w *healWorld) RemoveReplica(_ context.Context, _, rel string, idx uint32) error {
+	w.removed = append(w.removed, replicaKey{rel, idx})
+	delete(w.lostNetwork, idx)
+	w.replicas = slices.DeleteFunc(w.replicas, func(r execclient.Replica) bool { return r.ReleaseID == rel && r.Index == idx })
+	return nil
 }
 
 func (w *healWorld) EnsureNetwork(context.Context, string) (string, error) {
@@ -59,6 +74,9 @@ func (w *healWorld) CreateReplica(_ context.Context, o execclient.CreateReplicaO
 
 func (w *healWorld) StartReplica(_ context.Context, app, rel string, idx uint32) error {
 	w.started = append(w.started, app+"/"+rel)
+	if w.lostNetwork[idx] {
+		return errNetworkGone
+	}
 	if w.startFails {
 		return nil
 	}
@@ -384,4 +402,28 @@ type failingNetworkWorld struct{ healWorld }
 
 func (w *failingNetworkWorld) EnsureNetwork(context.Context, string) (string, error) {
 	return "", errors.New("ağ kurulamadı")
+}
+
+// Uygulama dururken ağı silinirse (ör. `docker network prune`) konteyner eski
+// ağın kimliğine bağlı kalır; aynı adla açılan yeni ağ onu kurtarmaz.
+func TestHealRebuildsAReplicaWhoseNetworkIsGone(t *testing.T) {
+	w := &healWorld{
+		replicas:    []execclient.Replica{stoppedReplica(relNew, 0), stoppedReplica(relNew, 1)},
+		lostNetwork: map[uint32]bool{1: true},
+	}
+	h := newHealHarness(t, w)
+	h.app.Replicas = 2
+	recreated, err := h.rollout.Heal(t.Context(), h.app, h.rel)
+	if err != nil || !recreated {
+		t.Fatalf("yeniden kuruldu=%v, hata %v", recreated, err)
+	}
+	// Ağı duran kopyaya dokunulmaz: silmek onun günlüğünü götürürdü.
+	if !slices.Equal(w.removed, []replicaKey{{relNew, 1}}) || len(w.createdAt) != 1 || w.createdAt[0].Index != 1 || w.createdAt[0].CommitSHA != h.rel.CommitSHA {
+		t.Errorf("silinen %v, kurulan %+v", w.removed, w.createdAt)
+	}
+	for _, r := range w.replicas {
+		if !r.Running() {
+			t.Errorf("kopya #%d durmuş", r.Index)
+		}
+	}
 }

@@ -38,7 +38,7 @@ func joinPath(p []string) string { return strings.Join(p, " ") }
 // güncellenmek zorunda; ağaç unutulursa test düşer.
 var dispatchedLeaves = []string{
 	"service list", "service add", "service remove",
-	"app backup", "app backups", "app restore", "app upgrade",
+	"app files", "app backup", "app backups", "app restore", "app upgrade",
 	"status", "catalog", "app create", "app install", "app update", "app auto-deploy", "app list", "app show", "app delete",
 	"deploy", "rollback", "logs", "prune", "alarms",
 	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
@@ -127,6 +127,7 @@ func TestClassTable(t *testing.T) {
 		{[]string{"status"}, ClassRead},
 		{[]string{"app", "backup", "web"}, ClassChange},
 		{[]string{"app", "backups", "web"}, ClassRead},
+		{[]string{"app", "files", "web"}, ClassChange},
 		{[]string{"app", "restore", "web", "backup"}, ClassDanger},
 		{[]string{"app", "upgrade", "web"}, ClassChange},
 		{[]string{"app", "list"}, ClassRead},

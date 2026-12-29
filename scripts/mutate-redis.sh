@@ -102,6 +102,10 @@ mutate "yeniden kurulan Redis parolasiz" internal/dbsetup/revive.go ./internal/d
     "TestRedisKeepsItsPasswords" \
     "s=s.replace('env[key] = db.Secrets[key]','_ = db.Secrets[key]',1)"
 
+mutate "agi silinen sunucu bir daha acilmiyor" internal/dbsetup/revive.go ./internal/dbsetup/ \
+    "TestReviveRebuildsAContainerWhoseNetworkIsGone" \
+    "s=s.replace('if execclient.NetworkGone(err) {','if false && execclient.NetworkGone(err) {',1)"
+
 mutate "Redis motoru parolalarini bildirmiyor" internal/dbsetup/redis.go ./internal/dbsetup/ \
     "TestRedisKeepsItsPasswords" \
     "s=s.replace('[]string{envAdminPassword, envAppPassword}','[]string{envAppPassword}',1)"

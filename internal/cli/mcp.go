@@ -161,6 +161,12 @@ func hideSpec(app *kadranv1.App) {
 	spec.HealthPath, _, _ = strings.Cut(spec.GetHealthPath(), "?")
 	redactApp(spec)
 	hideEnvValues(spec.GetBuildArgs())
+	// Komut sır taşıyabilir (curl başlığı gibi).
+	for _, command := range []*string{&spec.PreDeploy, &spec.PostDeploy} {
+		if *command != "" {
+			*command = "set"
+		}
+	}
 	if spec.GetGate() != "" {
 		spec.Gate = proto.String("set")
 	}

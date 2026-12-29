@@ -126,6 +126,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if err := validateParts(spec); err != nil {
 		return err
 	}
+	if err := validateDeployCommands(spec); err != nil {
+		return err
+	}
 	return validateLimits(spec.GetLimits())
 }
 

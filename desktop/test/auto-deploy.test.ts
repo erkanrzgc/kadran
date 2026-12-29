@@ -55,7 +55,7 @@ test("durum, komut ve küçük işaret birbirinden ayrılır", () => {
   assert.equal(view({ ...on, branch: "staging" }).branch, "staging");
   assert.deepEqual(view({ ...on, paused: true, branch: "old" }), { state: "paused", action: "again", mark: "paused", branch: "main" });
   assert.equal(view({ ...on, check_error: "quota" }).mark, "failed");
-  for (const outcome of ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted", "timed_out"]) {
+  for (const outcome of ["failed", "build_failed", "proxy_pending", "drain_failed", "interrupted", "timed_out", "pre_deploy_failed", "post_deploy_failed"]) {
     assert.equal(view({ ...failed, outcome }).mark, "failed");
   }
 });

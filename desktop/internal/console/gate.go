@@ -190,6 +190,9 @@ func checkInvocation(inv cli.Invocation) error {
 	if err := RejectTarget(inv); err != nil {
 		return lineErr(err)
 	}
+	if len(inv.Flags["get"]) > 0 && strings.Join(inv.Path, " ") == "app files" {
+		return lineErr(errors.New("app files -get saves a file on this computer: run it in the CLI"))
+	}
 	for _, name := range maskedFlags {
 		if hasMaskedValue(inv.Flags[name]) {
 			return lineErr(ErrHiddenValues)

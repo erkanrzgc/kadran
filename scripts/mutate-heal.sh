@@ -140,6 +140,13 @@ mutate "dagitim kapisi ardisik sayaci sifirlamiyor" "TestReadyStreakResetsOnAnyF
     "s=s.replace('''			// SIFIRLANIYOR: aralıklı bir başarı, sağlıklı sayılmaz.
 			streak = 0''','''			// SIFIRLANIYOR: aralıklı bir başarı, sağlıklı sayılmaz.''',1)"
 
+# ── Ağı silinmiş konteyner yeniden kurulur (K-206) ───────────────────
+mutate "agi silinen kopya onarilmiyor" "TestHealRebuildsAReplicaWhoseNetworkIsGone" \
+    "s=s.replace('if execclient.NetworkGone(err) {','if false && execclient.NetworkGone(err) {',1)"
+
+mutate "agi silinen kopya silinmeden kuruluyor" "TestHealRebuildsAReplicaWhoseNetworkIsGone" \
+    "s=s.replace('if err := r.lifecycle.RemoveReplica(ctx, app.ID, rel.ID, i); err != nil {','if err := ctx.Err(); err != nil {',1)"
+
 # ── Başlayan uygulama rotaya erken girmez (K-169) ────────────────────
 mutate "baslayan uygulama isaretlenmiyor" "TestNeighbourDoesNotRouteAppThatIsStillStarting" \
     "s=s.replace('defer r.rec.markStarting(app.ID)()','_ = r.rec.markStarting',1)"

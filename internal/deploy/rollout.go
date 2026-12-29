@@ -21,6 +21,7 @@ type Lifecycle interface {
 	ListReplicas(ctx context.Context, appID string) ([]execclient.Replica, error)
 	StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error)
 	StopReplica(ctx context.Context, appID, releaseID string, index uint32, grace time.Duration) (uint32, error)
+	RemoveReplica(ctx context.Context, appID, releaseID string, index uint32) error
 }
 
 // Activations, trafiğin hangi sürüme gittiğini yazar.
@@ -362,7 +363,12 @@ func (r *Rollout) ensureReplicas(
 			}
 			recreated = true
 		}
-		if err := r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i); err != nil {
+		err := r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i)
+		if execclient.NetworkGone(err) {
+			recreated = true
+			err = r.rebuildReplica(ctx, app, rel, i)
+		}
+		if err != nil {
 			return recreated, fmt.Errorf("could not start replica #%d: %w", i, err)
 		}
 		if !present[i] {
@@ -407,6 +413,18 @@ func (r *Rollout) ensureReplicas(
 		}
 	}
 	return recreated, nil
+}
+
+// rebuildReplica, ağı silinmiş kopyayı imajdan yeniden kurup başlatır.
+// Diskler ada bağlıdır, konteynerle silinmez.
+func (r *Rollout) rebuildReplica(ctx context.Context, app store.App, rel store.Release, i uint32) error {
+	if err := r.lifecycle.RemoveReplica(ctx, app.ID, rel.ID, i); err != nil {
+		return err
+	}
+	if err := r.createReplica(ctx, app, rel, i); err != nil {
+		return err
+	}
+	return r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i)
 }
 
 // copyEnv, ortam haritasının KOPYASINI verir.

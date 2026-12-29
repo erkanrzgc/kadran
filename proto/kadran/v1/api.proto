@@ -187,6 +187,13 @@ service KadranService {
   // ListAppBackups, yedekleri yeniden eskiye listeler.
   rpc ListAppBackups(ListAppBackupsRequest) returns (ListAppBackupsResponse);
 
+  // ListAppFiles, çalışan sürümün dosya sisteminde bir dizini listeler;
+  // diskler salt okunur bağlanır (K-203).
+  rpc ListAppFiles(ListAppFilesRequest) returns (ListAppFilesResponse);
+
+  // ReadAppFile, tek bir dosyayı parça parça gönderir (K-203).
+  rpc ReadAppFile(ReadAppFileRequest) returns (stream ReadAppFileResponse);
+
   // RestoreApp, diskleri seçilen yedekteki haline döndürür. Önce bugünkü hal
   // yedeklenir; uygulama açılmazsa eski içerik geri konur.
   rpc RestoreApp(RestoreAppRequest) returns (stream RestoreAppResponse);
@@ -869,6 +876,14 @@ message AppSpec {
   string image_user = 23;
   // Her gece yedeklenir (K-197). Yedek süresince uygulama durur.
   optional bool daily_backup = 21;
+
+  // pre_deploy, yeni sürüm başlamadan önce yeni imajla bir kez çalışan kabuk
+  // komutu; düşerse dağıtım durur. Boş: yok (K-201).
+  string pre_deploy = 24;
+
+  // post_deploy, trafik yeni sürüme geçtikten sonra bir kez çalışır; düşerse
+  // sürüm geri alınmaz, dağıtım bunu bildirir. Boş: yok (K-201).
+  string post_deploy = 25;
 }
 
 message AppParts {
@@ -1134,6 +1149,10 @@ message UpdateAppRequest {
   repeated string unset_env = 18;
   // Bkz. AppSpec; belirtilmezse dokunulmaz.
   optional bool daily_backup = 19;
+
+  // Verilmediyse değişmez, boş metin siler (K-201).
+  optional string pre_deploy = 22;
+  optional string post_deploy = 23;
 }
 
 message UpdateAppResponse {
@@ -1806,4 +1825,43 @@ message UpgradeRedisResponse {
     // Son mesaj, YALNIZCA başarıda.
     Database upgraded = 3;
   }
+}
+
+message ListAppFilesRequest {
+  string app_id = 1;
+
+  // path, mutlak yol; boş "/" demektir.
+  string path = 2;
+
+  // part, yan servisin adı; boşsa uygulamanın kendisi.
+  string part = 3;
+}
+
+message ListAppFilesResponse {
+  repeated AppFile files = 1;
+
+  // hidden, sınır aşıldığı için gösterilmeyen satır sayısı.
+  uint32 hidden = 2;
+}
+
+message AppFile {
+  string name = 1;
+
+  // kind: "file", "dir", "link" ya da "other".
+  string kind = 2;
+  uint64 size_bytes = 3;
+  int64 modified_unix = 4;
+}
+
+message ReadAppFileRequest {
+  string app_id = 1;
+  string path = 2;
+  string part = 3;
+}
+
+message ReadAppFileResponse {
+  bytes data = 1;
+
+  // sha256, bütün dosyanın özeti (onaltılık); yalnız son parçada doludur.
+  string sha256 = 2;
 }

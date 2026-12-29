@@ -106,6 +106,12 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if set["daily-backup"] {
 		req.DailyBackup = o.daily
 	}
+	if set["pre-deploy"] {
+		req.PreDeploy = o.pre
+	}
+	if set["post-deploy"] {
+		req.PostDeploy = o.post
+	}
 	req.StartSeconds, req.StopFirst = o.start.seconds, o.start.stop
 	password := ""
 	switch {
@@ -122,7 +128,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if isEmptyUpdate(req) {
 		return c.usageError("nothing to change — " +
-			"use -daily-backup, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
+			"use -daily-backup, -pre-deploy, -post-deploy, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
 			"-env-rm, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
 			"-protect or -no-protect")
 	}
@@ -204,6 +210,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if req.Gate != nil && !serverKnowsGate(s) {
 		return c.failUpdate(errors.New(gateUnsupported))
 	}
+	if s.GetPreDeploy() != wanted(req.PreDeploy, s.GetPreDeploy()) || s.GetPostDeploy() != wanted(req.PostDeploy, s.GetPostDeploy()) {
+		return c.failUpdate(errors.New("the server does not support deploy commands and they were NOT saved — upgrade the server"))
+	}
 	touchesNames := req.Domain != nil || req.Www != nil || len(req.GetRedirectAdd()) > 0
 	known := c.afterRedirectReply(ctx, s, req.GetWww() || len(req.GetRedirectAdd()) > 0,
 		touchesNames, fs.Arg(1), *o.skipDNS)
@@ -221,6 +230,10 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	fmt.Fprintf(c.stdout, "App updated: %s\n", s.GetAppId())
 	if req.DailyBackup != nil {
 		fmt.Fprintf(c.stdout, "Daily backup: %t\n", s.GetDailyBackup())
+	}
+	c.printDeployCommands(s, req.PreDeploy != nil, req.PostDeploy != nil)
+	if (req.GetPreDeploy() != "" || req.GetPostDeploy() != "") && len(s.GetVolumes()) > 0 {
+		fmt.Fprintln(c.stdout, "  note: deploy commands cannot see the app's disks — an app with SQLite must migrate when it starts")
 	}
 	if req.Domain != nil {
 		fmt.Fprintf(c.stdout, "  Domain  : %s\n", orNone(s.GetDomain()))
@@ -318,6 +331,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 
 // appUpdateOpts, `app update` komutunun bayrak değerleri: v doğrudan bağlananlar, öbürleri yardımcıların işaretçileri.
 type appUpdateOpts struct {
+	pre, post      *string
 	daily          *bool
 	start          *startFlags
 	v              appUpdateFlags
@@ -340,6 +354,8 @@ type appUpdateOpts struct {
 func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	fs := c.newFlagSet("app update")
 	o := &appUpdateOpts{start: bindStart(fs)}
+	o.pre = fs.String("pre-deploy", "", "command to run with the new image before it takes over, e.g. 'npm run migrate'; an empty value removes it")
+	o.post = fs.String("post-deploy", "", "command to run once the new release is live; an empty value removes it")
 	o.daily = fs.Bool("daily-backup", false, "stop the app for a daily backup between 03:00 and 05:00 UTC (-daily-backup=false to disable)")
 	v := &o.v
 	fs.StringVar(&v.domain, "domain", "",
@@ -480,7 +496,8 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		len(req.GetVolumes()) == 0 && len(req.GetVolumeRemove()) == 0 &&
 		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
 		req.DailyBackup == nil && req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil &&
-		req.Image == nil && req.ImageUser == nil
+		req.Image == nil && req.ImageUser == nil &&
+		req.PreDeploy == nil && req.PostDeploy == nil
 }
 
 // orNone, boş değeri görünür kılar.

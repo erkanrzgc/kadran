@@ -22,6 +22,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/api"
 	"github.com/erkanrzgc/kadran/internal/appbackup"
+	"github.com/erkanrzgc/kadran/internal/apprun"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
 	"github.com/erkanrzgc/kadran/internal/dbsetup"
@@ -268,6 +269,7 @@ func run() error {
 	// kullanımı alarm üretir (K-155).
 	service, err := api.NewServer(api.ServerOptions{
 		AppBackups: appBackups,
+		AppJobs:    apprun.Runner{Exec: exec, Sealer: sealer, SourceCommit: sourceCommit},
 		Store:      db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
 		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
 		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath, ClosedPortsPath: closedPortsPath,

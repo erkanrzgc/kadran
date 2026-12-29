@@ -602,3 +602,5 @@ func (f *flappingLifecycle) ListReplicas(context.Context, string) ([]execclient.
 		State: kadranv1.ContainerState_CONTAINER_STATE_EXITED,
 	}}, nil
 }
+
+func (f *fakeLifecycle) RemoveReplica(context.Context, string, string, uint32) error { return nil }

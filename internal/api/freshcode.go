@@ -32,6 +32,8 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_RestoreApp_FullMethodName:       true,
 	kadranv1.KadranService_BackupApp_FullMethodName:        true,
 	kadranv1.KadranService_ListAppBackups_FullMethodName:   false,
+	kadranv1.KadranService_ListAppFiles_FullMethodName:     false,
+	kadranv1.KadranService_ReadAppFile_FullMethodName:      false,
 	kadranv1.KadranService_RestoreDatabase_FullMethodName:  true,
 	kadranv1.KadranService_UpgradeDatabase_FullMethodName:  true,
 	kadranv1.KadranService_DeleteRedis_FullMethodName:      true,

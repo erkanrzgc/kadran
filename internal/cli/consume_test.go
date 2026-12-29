@@ -122,3 +122,22 @@ func TestConsumeDeployNamesTheReleaseOnFailure(t *testing.T) {
 		t.Errorf("başarısız sürümün kimliği bildirilmedi: %q", errBuf.String())
 	}
 }
+
+// Dağıtım sonrası komut düşünce sürüm yayındadır: "failed" denmez ama çıkış
+// kodu da 0 olmaz (K-201).
+func TestConsumeDeployAfterTheReleaseIsLive(t *testing.T) {
+	c, out, errBuf := newTestCLI("")
+	code := c.consumeDeploy(&fakeDeployStream{
+		msgs: []*kadranv1.DeployResponse{acceptedMsg("r7"), succeededMsg("r7", "sha256:abcdef012345")},
+		err:  errors.New("the new release IS live, but its post-deploy command failed"),
+	})
+	if code == ExitOK {
+		t.Error("düşen komutta çıkış kodu 0")
+	}
+	if !strings.Contains(out.String(), "r7 is live") || !strings.Contains(errBuf.String(), "post-deploy command failed") {
+		t.Errorf("çıktı %q / %q", out, errBuf)
+	}
+	if strings.Contains(errBuf.String(), "r7 failed") || strings.Contains(errBuf.String(), "deploy failed") {
+		t.Errorf("yayındaki sürüme başarısız dendi: %q", errBuf)
+	}
+}

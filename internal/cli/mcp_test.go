@@ -33,6 +33,7 @@ type mcpRPC struct {
 func secretApp() *kadranv1.App {
 	return &kadranv1.App{Spec: &kadranv1.AppSpec{AppId: "blog", HealthPath: "/health?token=private-health", Env: map[string]string{"API_KEY": "cok-gizli"},
 		Parts:     &kadranv1.AppParts{Items: []*kadranv1.AppPart{{Name: "mysql", Env: map[string]string{"PASS": "cok-gizli"}}}},
+		PreDeploy: "curl cok-gizli", PostDeploy: "curl cok-gizli",
 		BuildArgs: map[string]string{"ARG": "cok-gizli"}, Gate: proto.String("cok-gizli")}}
 }
 

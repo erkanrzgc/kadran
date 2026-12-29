@@ -141,6 +141,25 @@ func (s *Store) FailRelease(ctx context.Context, appID, releaseID, detail string
 	return s.sealRelease(ctx, appID, releaseID, ReleaseFailed, "", detail)
 }
 
+// NoteRelease, derlenmiş sürüme neden yayına giremediğini ya da yayındayken
+// neyin ters gittiğini yazar (K-201). Durumunu değiştirmez.
+func (s *Store) NoteRelease(ctx context.Context, appID, releaseID, detail string) error {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE releases SET detail = ? WHERE app_id = ? AND id = ? AND status = ?`,
+		detail, appID, releaseID, int(ReleaseBuilt))
+	if err != nil {
+		return fmt.Errorf("could not write the release detail: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("could not read the release detail result: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: %s/%s", ErrReleaseNotFound, appID, releaseID)
+	}
+	return nil
+}
+
 func (s *Store) sealRelease(
 	ctx context.Context, appID, releaseID string,
 	status ReleaseStatus, imageID, detail string,

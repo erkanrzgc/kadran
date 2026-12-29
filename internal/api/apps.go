@@ -148,6 +148,8 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		DailyBackup:    spec.GetDailyBackup(),
 		Image:          spec.GetImage(),
 		ImageUser:      spec.GetImageUser(),
+		PreDeploy:      spec.GetPreDeploy(),
+		PostDeploy:     spec.GetPostDeploy(),
 		GitHost:        spec.GetGitHost(),
 		GitOwner:       spec.GetGitOwner(),
 		GitRepo:        spec.GetGitRepo(),
@@ -180,6 +182,8 @@ func appToProto(a store.App) *kadranv1.App {
 			DailyBackup:    proto.Bool(a.DailyBackup),
 			Image:          a.Image,
 			ImageUser:      a.ImageUser,
+			PreDeploy:      a.PreDeploy,
+			PostDeploy:     a.PostDeploy,
 			GitHost:        a.GitHost,
 			GitOwner:       a.GitOwner,
 			GitRepo:        a.GitRepo,
@@ -265,6 +269,8 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 		"replicas": strconv.FormatUint(
 			uint64(spec.GetReplicas()), 10),
 	}
+	auditCommand(params, "pre_deploy", spec.GetPreDeploy())
+	auditCommand(params, "post_deploy", spec.GetPostDeploy())
 	if len(spec.GetRedirects()) > 0 {
 		params["redirects"] = strings.Join(spec.GetRedirects(), ",")
 	}

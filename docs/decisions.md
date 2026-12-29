@@ -14442,3 +14442,51 @@ Ayrıcalıklı kod 2997 satır. Deneme makinesinde (WSL, 32 çekirdek) gerçek W
 Yedekten sonra değiştirilen dosya eski hâline döndü, eklenen dosya silindi. Uygulama iki yedekte 9,5 ve 7,9 sn, geri yüklemede 15,1 sn
 yanıt vermedi. İstemci geri yüklemenin ortasında kesildiğinde uygulama yeniden açıldı, yarım klasör kalmadı.
 **Ölçülmeyen:** canlı Postgres ve Redis ile birlikte geri yükleme, küçük sunucudaki süreler ve çok sayıda uygulamanın gece penceresine sığması.
+
+## K-201 — Dağıtım öncesi ve sonrası komut (2026-12-29)
+
+`kadran app update -pre-deploy 'npm run migrate' -post-deploy 'npm run warm' <uygulama>` iki kabuk komutu kaydeder; boş metin siler.
+Tasarım `docs/specs/2026-12-29-uygulama-isleri-design.md` dosyasında.
+
+- **Komut uygulamanın kendi imajıyla, ayrı bir konteynerde çalışır.** Aynı kullanıcı, ortam, sınırlar ve ağ. Yürütücü değişmedi: iş, uygulamanın
+  yerel imajından türeyen `deploy/apprun` imajıdır (busybox + `run.sh`). K-197'nin yedek imajıyla birleştirilmedi: o, Go derleyicisiyle
+  derlenen bir arşivci taşıyor ve her dağıtımda onu hazırlamak küçük sunucuda boşuna yük olurdu.
+- **Öncesi düşerse yeni sürüm hiç başlamaz.** Yan servislerin yeni hâli ise başlamış olur: göç komutu ilk dağıtımda da veritabanına ulaşmalı.
+  **Sonrası düşerse sürüm yayında kalır**; dağıtım bunu söyler ve çıkış kodu 0 olmaz. İkisinin nedeni de sürüm satırına yazılır (`app show`).
+  Otomatik dağıtım ikisini ayrı sonuç olarak gösterir ve alarm açar. Geri alma komut çalıştırmaz.
+- **Başarı satırı taklit edilemez.** Yürütücü çıkış kodunu bildirmiyor; sonuç, işe özel rastgele değerle başlayan satırdır. Komut aynı kullanıcıyla
+  koştuğu için `/proc/1/environ`'ı okuyabilir; değer bu yüzden ortamdan boruya alınır ve betik onsuz yeniden başlar.
+- **Diskler bağlanmaz.** Eski sürüm aynı diske yazıyor olabilir. SQLite kullanan uygulama göçünü açılışta yapmalı; diskli uygulamada CLI bunu söyler.
+- **Komut metni denetim zincirine yazılmaz** (yalnız "set"/"removed"), MCP'de ve konsol geçmişinde gizlenir: kabuk komutu sır taşıyabilir.
+- Mağaza uygulamasında reddedilir. Tek satır, en çok 4096 bayt, en çok 10 dakika. `kadran-` ile başlayan yan servis adları artık ayrılmış.
+
+**Ölçülen:** betik gerçek Docker'da (WSL) Alpine ve kabuğu olmayan (`scratch`) imajla koştu: çıkış kodu geldi, satır sonu yazılmayan çıktı sonucu bozmadı.
+Ayrıcalıklı kod 2997 satır kaldı.
+
+## K-203 — Uygulama dosyalarına bakma (2026-12-29)
+
+`kadran app files <uygulama> [/klasör]` listeler, `-get /yol [-o dosya]` indirir. Yalnız okur; `-part` yan servisin içine bakar.
+
+- **Aynı iş imajı, diskler salt okunur.** Diskler uygulamadaki yerlerine bağlanır, uygulamanın kendi kullanıcısının okuyabildiği görülür.
+  Uygulamanın ortam değişkenleri işe verilmez; `/proc`, `/sys` ve `/dev` okunmaz. Aygıt, boru ve yuva da okunmaz.
+- **Uygulamanın sırasında çalışır**: dağıtım sürerken bekler.
+- **Liste en çok 1000 ad**, gösterilmeyenlerin sayısı yazılır. Adlar base64 ile taşınır; denetim ve yön karakterleri ekranda kaçırılır.
+- **Dosya en çok 5 MB.** Konteyner günlüğünden base64 olarak geçer, günlük 3 × 10 MiB'ta dönüyor. SHA-256, gönderilen baytlardan hesaplanır,
+  sunucuda ve istemcide doğrulanır; uymayan dosya diske yazılmaz. Var olan yerel dosyanın üstüne yazılmaz.
+- **Denetim zincirine yol da yazılır**: dosyalar parola içerebilir. Masaüstü onay ister, MCP'de yoktur, `-get` masaüstü konsolunda çalışmaz.
+
+**Ölçülen:** 5 MiB'lık dosya 0,7 sn'de, 1005 dosyalı klasör 0,9 sn'de (WSL, imaj hazırken) geldi; özet tuttu. Boşluklu, satır sonlu, `-` ile
+başlayan adlar doğru okundu; okunamayan dosya, boru, 5 MiB'tan 1 bayt büyük dosya ve `/proc/1/environ` reddedildi.
+
+## K-206 — Ağı silinmiş konteyner yeniden kurulur (2026-12-29)
+
+Durmuş bir uygulamanın ağı silinirse (`docker network prune` durmuş konteynerin ağını da siler) uygulama bir daha açılmıyordu. Konteyner ağa adıyla
+değil kimliğiyle bağlıdır; Kadran aynı adla yeni ağ açsa da başlatma her seferinde 404 veriyordu.
+
+- **Kadran bu iletiyi görünce konteyneri silip aynı imajdan ve disklerden yeniden kurar**: uygulama kopyaları, yan servisler, Postgres ve Redis.
+  Ağı duran konteynere dokunulmaz. Silinen konteynerin eski günlüğü gider.
+- **Docker'ın iletisi okunur** (`internal/execclient/network.go`), yürütücüye satır eklenmedi. Yalnız 64 haneli ağ kimliği geçen ileti sayılır;
+  Docker metni değiştirirse onarım çalışmaz, başka bir konteyner silinmez.
+
+**Ölçülen (Docker 29.1.3, WSL):** daha önce çalışmış konteynerin ağı silinince başlatma `failed to set up container networking: network <kimlik> not
+found` ile 404 verdi; aynı adla yeni ağ açıldıktan sonra da aynı cevap geldi.

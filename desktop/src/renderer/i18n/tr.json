@@ -28,6 +28,8 @@
   "auto.outcome.interrupted": "Dağıtım yarıda kaldı. Yayındaki sürümü kontrol edip elle dağıtın.",
   "auto.outcome.timed_out": "45 dakika sonra durduruldu. Sürümü kontrol edip elle dağıtın.",
   "auto.outcome.proxy_pending": "Sürüm etkinleşti, vekil güncellemesi bekliyor. Yönlendirmeyi kontrol edin.",
+  "auto.outcome.pre_deploy_failed": "Dağıtım öncesi komut başarısız oldu. Önceki sürüm yayında.",
+  "auto.outcome.post_deploy_failed": "Yeni sürüm yayında, dağıtım sonrası komut başarısız oldu. Sürümü kontrol edin.",
   "auto.outcome.drain_failed": "Yeni sürüm yayında, eski konteynerler durdurulamadı. Önceki sürümü kontrol edin.",
   "auto.outcome.unknown": "Sonuç bilinmiyor",
   "auto.alarm": "Otomatik dağıtımı kontrol edin",

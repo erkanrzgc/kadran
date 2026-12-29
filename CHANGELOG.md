@@ -28,6 +28,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   and any managed Postgres or Redis data. Use `app backups` to list copies and `app restore <app> <backup>` to recover one.
   `app update -daily-backup <app>` schedules the downtime between 03:00 and 05:00 UTC. `app upgrade <app>` backs up a store app before
   deploying the bundled recipe and attempts to recover the previous version and data if deployment fails.
+- **Commands before and after a deploy (K-201).** `kadran app update -pre-deploy 'npm run migrate' <app>` runs a command with the new image before
+  it takes over; if it fails, the old release keeps serving. `-post-deploy` runs one once the new release is live. They use the app's own
+  environment, user and network, but not its disks.
+- **Look inside an app's files (K-203).** `kadran app files <app> /data` lists a folder of the live release, and `-get /data/config.yml`
+  downloads a file of up to 5 MB. It is read-only and recorded in the audit log.
 - **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
   sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
   `@everyone` or `<!channel>` in an alarm text notifies nobody.
@@ -73,6 +78,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
   not live yet, so `kadran logs` could not show why it stopped.
 - The security reader no longer reads the whole system journal every 15 minutes. On a server with a 1.9 GB journal one run took 10 seconds of
   CPU time; on the test machine it went from 1.6 to 0.15 seconds.
+- An app, side service, database or Redis whose Docker network was deleted while it was stopped (for example by `docker network prune`) starts
+  again: Kadran rebuilds its container from the same image and disks. Before, every attempt failed with "network … not found" (K-206).
 - When only some apps have no traffic after a restart, the alarm says so instead of claiming that no traffic is flowing at all.
 
 ## v0.30.0 — 2026-12-29

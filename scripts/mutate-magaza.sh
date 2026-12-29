@@ -86,6 +86,7 @@ mutate "$parca" 'return m.prepare(ctx, app, c.part, c.before, false)' 'return ni
 mutate "$kopya" 'if !r.Running() {
 				return errors.New(' 'if false {
 				return errors.New(' 'duran servis hazır bekleniyor'
+mutate "$kopya" 'if execclient.NetworkGone(err) {' 'if false {' 'ağı silinen yan servis bir daha açılmıyor'
 mutate "$kopya" 'VolumeName = p.Name + "-" + v.VolumeName' 'VolumeName = v.VolumeName' 'yan servisin diski uygulamanınkiyle karışıyor'
 mutate internal/deploy/probe.go 'RawQuery: query,' 'RawQuery: query[:0],' 'sağlık adresinin sorgusu gönderilmiyor'
 mutate internal/deploy/gateerror.go 'return out[max(0, len(out)-lastOutputBytes):]' 'return out' 'son satırlar sınırsız taşınıyor'

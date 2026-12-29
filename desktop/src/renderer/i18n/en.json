@@ -28,6 +28,8 @@
   "auto.outcome.interrupted": "Deploy interrupted. Check the live release and deploy manually.",
   "auto.outcome.timed_out": "Stopped after 45 minutes. Check the release and deploy manually.",
   "auto.outcome.proxy_pending": "Activated, but the proxy update is pending. Check routing.",
+  "auto.outcome.pre_deploy_failed": "The pre-deploy command failed. The previous release is still live.",
+  "auto.outcome.post_deploy_failed": "Live, but the post-deploy command failed. Check the release.",
   "auto.outcome.drain_failed": "Live, but old containers are still running. Check the previous release.",
   "auto.outcome.unknown": "Unknown outcome",
   "auto.alarm": "Auto-deploy needs attention",

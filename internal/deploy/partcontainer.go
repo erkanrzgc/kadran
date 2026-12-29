@@ -77,7 +77,17 @@ func (m Parts) ensure(ctx context.Context, appID string, p store.AppPart, state 
 			return fmt.Errorf("could not create %s: %w", id, err)
 		}
 	}
-	if err := m.Exec.StartReplica(ctx, appID, id, state.Index); err != nil {
+	err = m.Exec.StartReplica(ctx, appID, id, state.Index)
+	if execclient.NetworkGone(err) {
+		if err := m.discard(ctx, appID, id, state.Index); err != nil {
+			return err
+		}
+		if err := m.Exec.CreateReplica(ctx, partOptions(appID, p, state)); err != nil {
+			return fmt.Errorf("could not create %s: %w", id, err)
+		}
+		err = m.Exec.StartReplica(ctx, appID, id, state.Index)
+	}
+	if err != nil {
 		return fmt.Errorf("could not start %s: %w", id, err)
 	}
 	return nil

@@ -198,6 +198,9 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 	rel.CommitSHA = sha
+	if err := s.deployCommand(ctx, app, rel, preDeploy, output); err != nil {
+		return autodeploy.PreDeployFailed, s.completedAs(ctx, actor, action, tgt, params, err)
+	}
 	if err := s.rollout.Run(ctx, app, rel); err != nil {
 		sendLastOutput(err, output)
 		skipped, warningOnly := unrelatedSkippedRoutes(err, app.ID)
@@ -224,7 +227,13 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 		return result, s.completedAs(ctx, actor, action, tgt, params, fmt.Errorf("app is live but part removal failed; deploy again: %w", err))
 	}
 	result = autodeploy.Success
-	s.clearAutoAlarm(ctx, appID)
+	// Sürüm yayında: komut düşse de önce bu bildirilir, sonra hata döner.
+	postErr := s.deployCommand(ctx, app, rel, postDeploy, output)
+	if postErr != nil {
+		result = autodeploy.PostDeployFailed
+	} else {
+		s.clearAutoAlarm(ctx, appID)
+	}
 	if err := send(&kadranv1.DeployResponse{
 		Event: &kadranv1.DeployResponse_Succeeded{Succeeded: &kadranv1.DeploySucceeded{
 			ReleaseId: rel.ID,
@@ -233,9 +242,9 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 	}); err != nil {
 		// İmaj gerçekten üretildi ve sürüm BUILT: bunu geri almıyoruz.
 		// Yalnızca istemciye ulaştıramadık ve denetim bunu böyle yazar.
-		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+		return result, s.completedAs(ctx, actor, action, tgt, params, errors.Join(postErr, err))
 	}
-	return result, s.completedAs(ctx, actor, action, tgt, params, nil)
+	return result, s.completedAs(ctx, actor, action, tgt, params, postErr)
 }
 
 // sendLastOutput, açılamayan konteynerin son satırlarını derleme çıktısının

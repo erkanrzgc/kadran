@@ -42,6 +42,7 @@ import (
 // docs/decisions.md K-011'e bakın.
 type Server struct {
 	appBackups  *appbackup.Manager
+	jobs        AppJobs
 	store       *store.Store
 	exec        Executor
 	rollout     Rollout
@@ -125,6 +126,9 @@ type Executor interface {
 // ServerOptions, API sunucusunu yapılandırır.
 type ServerOptions struct {
 	AppBackups *appbackup.Manager
+	// AppJobs, dağıtım komutları ve dosya okuma (K-201, K-203). Nil ise ikisi de
+	// "kullanılamıyor" der.
+	AppJobs AppJobs
 	// Coordinator must be shared with health supervision in the daemon.
 	// Nil creates an isolated coordinator for standalone API instances.
 	Coordinator *deploy.Coordinator
@@ -247,6 +251,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		store:       opts.Store,
 		exec:        opts.Executor,
 		appBackups:  opts.AppBackups,
+		jobs:        opts.AppJobs,
 		rollout:     opts.Rollout,
 		reconciler:  opts.Reconciler,
 		coordinator: opts.Coordinator,

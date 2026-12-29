@@ -23,9 +23,11 @@ const CODE_SHAPE = /^([0-9 ]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/;
 const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
 const COMMON_VALUE = /^--?(s|timeout)$/;
-const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|redirect|redirect-rm|replicas|user|volume|volume-rm)$/;
+const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|redirect|redirect-rm|replicas|user|volume|volume-rm)$/;
 /** Go'daki maskedFlags. */
-const MASKED_FLAG = /^--?(env|build-arg)$/;
+const MASKED_FLAG = /^--?(env|build-arg|pre-deploy|post-deploy)$/;
+/** Go'daki wholeFlags: değerin tümü gizlenir, boş değer görünür kalır. */
+const WHOLE_FLAG = /^--?(pre-deploy|post-deploy)$/;
 
 /**
  * Go'daki ParseLine gibi böler: yalnız boşlukta, tırnaklar düşer, ters bölü
@@ -109,7 +111,8 @@ function maskPositionals(args: readonly string[]): string[] {
   });
 }
 
-function maskValue(value: string): string {
+function maskValue(flag: string, value: string): string {
+  if (WHOLE_FLAG.test(flag)) return value === "" ? "" : REDACTED;
   const [key, rest] = cut(value);
   return rest === null ? REDACTED : `${key}=${REDACTED}`;
 }
@@ -120,10 +123,10 @@ function maskFlagValues(args: readonly string[]): string[] {
   for (let i = 0; i < out.length; i++) {
     const [name, value] = cut(out[i]!);
     if (!MASKED_FLAG.test(name)) continue;
-    if (value !== null) out[i] = `${name}=${maskValue(value)}`;
+    if (value !== null) out[i] = `${name}=${maskValue(name, value)}`;
     else if (i + 1 < out.length) {
       i++;
-      out[i] = maskValue(out[i]!);
+      out[i] = maskValue(name, out[i]!);
     }
   }
   return out;

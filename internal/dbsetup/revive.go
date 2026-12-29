@@ -39,7 +39,7 @@ func (m *Manager) Check(ctx context.Context, db store.AppDatabase) (State, strin
 	return state, why, nil
 }
 
-// Revive, durmuş konteyneri başlatır, kaybolmuşsa kayıttan yeniden kurar.
+// Revive, durmuş konteyneri başlatır; konteyner ya da ağı kaybolmuşsa kayıttan yeniden kurar.
 // Uygulamanın kilidi alınmış olmalı; kayıt ve konteyner kilidin altında
 // yeniden okunur, yoksa `db delete`in az önce durdurduğu başlatılırdı.
 func (m *Manager) Revive(ctx context.Context, db store.AppDatabase) (recreated bool, _ error) {
@@ -62,7 +62,11 @@ func (m *Manager) Revive(ctx context.Context, db store.AppDatabase) (recreated b
 	case c.Running():
 		return false, ErrChanged
 	}
-	return false, m.exec.StartReplica(ctx, db.AppID, m.engine.releaseID, 0)
+	err = m.exec.StartReplica(ctx, db.AppID, m.engine.releaseID, 0)
+	if execclient.NetworkGone(err) {
+		return true, m.recreate(ctx, cur)
+	}
+	return false, err
 }
 
 // recreate, konteyneri veri diskiyle yeniden kurar. Kurulum türü değil

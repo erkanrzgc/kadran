@@ -287,6 +287,7 @@ func TestBannedRefused(t *testing.T) {
 	cases := map[string]string{
 		"bootstrap root@x":        "run it in the CLI",
 		"audit verify -anchors f": "run it in the CLI",
+		"app files -get /a web":   "run it in the CLI",
 		"server add":              "not in the console",
 		"server rm x":             "not in the console",
 		"sidecar":                 "not available in the console",

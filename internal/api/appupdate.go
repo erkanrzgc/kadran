@@ -448,6 +448,14 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 		v := req.GetImageUser()
 		upd.ImageUser = &v
 	}
+	if req.PreDeploy != nil {
+		v := req.GetPreDeploy()
+		upd.PreDeploy = &v
+	}
+	if req.PostDeploy != nil {
+		v := req.GetPostDeploy()
+		upd.PostDeploy = &v
+	}
 	if req.Domain != nil {
 		v := req.GetDomain()
 		upd.Domain = &v
@@ -529,6 +537,12 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	if req.StopFirst != nil {
 		params["stop_first"] = strconv.FormatBool(req.GetStopFirst())
+	}
+	if req.PreDeploy != nil {
+		params["pre_deploy"] = commandState(req.GetPreDeploy())
+	}
+	if req.PostDeploy != nil {
+		params["post_deploy"] = commandState(req.GetPostDeploy())
 	}
 	if req.Image != nil {
 		params["image"] = auditImage(req.GetImage())

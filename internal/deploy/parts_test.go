@@ -28,6 +28,7 @@ type partHost struct {
 	fail     map[string]error
 
 	stopsAtOnce bool
+	lostNetwork bool // konteyner silinene kadar hiç başlamaz
 }
 
 func (h *partHost) step(name, id string, i uint32) error {
@@ -68,6 +69,9 @@ func (h *partHost) StartReplica(_ context.Context, _, id string, i uint32) error
 	if err := h.step("start", id, i); err != nil {
 		return err
 	}
+	if h.lostNetwork {
+		return errNetworkGone
+	}
 	if h.stopsAtOnce {
 		h.set(id, i, kadranv1.ContainerState_CONTAINER_STATE_EXITED, "")
 		return nil
@@ -82,6 +86,7 @@ func (h *partHost) StopReplica(_ context.Context, _, id string, i uint32, _ time
 }
 
 func (h *partHost) RemoveReplica(_ context.Context, _, id string, i uint32) error {
+	h.lostNetwork = false
 	h.replicas = slices.DeleteFunc(h.replicas, func(r execclient.Replica) bool { return r.ReleaseID == id && r.Index == i })
 	return h.step("remove", id, i)
 }
@@ -312,5 +317,29 @@ func TestServiceRunsItsOwnImage(t *testing.T) {
 	}
 	if app, err = m.Store.GetApp(t.Context(), "blog"); err != nil || h.commit != own || app.PartStates["sql"].CommitSHA != own {
 		t.Fatalf("konteyner %q, kayıt %q, hata %v", h.commit, app.PartStates["sql"].CommitSHA, err)
+	}
+}
+
+func TestPartWithoutItsNetworkIsRebuilt(t *testing.T) {
+	m, h := newParts(t)
+	state, err := apply(t, m, h, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := m.Store.GetApp(t.Context(), "blog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.set("part-sql", state.Index, kadranv1.ContainerState_CONTAINER_STATE_EXITED, "")
+	h.steps, h.volumes, h.lostNetwork = nil, nil, true
+	if err := m.StartPart(t.Context(), app, app.Parts[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(h.steps, ","); got != "start part-sql/0,stop part-sql/0,remove part-sql/0,create part-sql/0,start part-sql/0" {
+		t.Errorf("adımlar %q", got)
+	}
+	// Veri diski aynı diskle yeniden bağlanır.
+	if !slices.Equal(h.volumes, []string{"sql-data"}) {
+		t.Errorf("diskler %v", h.volumes)
 	}
 }

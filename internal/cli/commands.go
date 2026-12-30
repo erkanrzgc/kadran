@@ -233,6 +233,13 @@ func tree() []Command {
 				{Name: "disable", Class: ClassDanger, flags: totpProofLeaf("totp disable")},
 				{Name: "reset", Class: ClassRoot, flags: fsOnly((*cli).totpResetFlags)},
 			}},
+		{Name: "leftovers", Args: "<list|remove> … root@server", Summary: "shows and deletes what deleted apps left on the server",
+			run: (*cli).runLeftovers, Subs: []Command{
+				{Name: "list", Class: ClassRoot, flags: fsOnly((*cli).leftoversListFlags)},
+				{Name: "remove", Class: ClassRoot, flags: fsOnly((*cli).leftoversRemoveFlags)},
+			}},
+		{Name: "uninstall", Args: "-keep-data|-delete-data root@server", Summary: "removes Kadran and its apps from the server",
+			Class: ClassRoot, run: (*cli).runUninstall, flags: fsOnly((*cli).uninstallFlags)},
 		{Name: "path", Args: "add|remove", Summary: "adds this program's folder to your user Path (Windows)",
 			NoTarget: true, run: (*cli).runPath, Subs: []Command{
 				{Name: "add", Class: ClassBanned, flags: plainFlags("path add")},

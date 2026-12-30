@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"errors"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -157,5 +159,24 @@ func TestDeleteAppLeavesOtherAppsAlone(t *testing.T) {
 	}
 	if _, err := s.ActiveDeployment(ctx, "portfolio"); err != nil {
 		t.Errorf("başka uygulamanın dağıtımı silindi: %v", err)
+	}
+}
+
+// Kaldırma betiği bu listede OLMAYANI siler (K-213): boş ya da eksik liste veri kaybıdır.
+func TestAppIDsReadsBesideTheRunningStore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kadran.db")
+	s, err := Open(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	seedApp(t, s, "shop")
+	seedApp(t, s, "blog")
+	if ids, err := AppIDs(t.Context(), path); err != nil || !slices.Equal(ids, []string{"blog", "shop"}) {
+		t.Errorf("%v, %v", ids, err)
+	}
+	missing := filepath.Join(t.TempDir(), "yok.db")
+	if ids, err := AppIDs(t.Context(), missing); err == nil {
+		t.Errorf("olmayan veritabanı boş liste verdi: %v", ids)
 	}
 }

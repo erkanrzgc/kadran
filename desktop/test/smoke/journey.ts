@@ -644,6 +644,8 @@ async function managementJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="operation-submit"]');
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application list after deletion");
   await waitFor(win, `${q('[data-testid="app-deleted"]')}?.textContent.includes("demo")`, "confirmed deletion result");
+  await click(win, id("app-deleted-clean"));
+  await prepared(win, "leftovers remove demo", "fake");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="app-card-demo"]')})`)), "deleted definition still exists");
 
   await imageJourney(win);

@@ -303,6 +303,8 @@ test("the prompt shows # only while a root-class line runs", () => {
   assert.equal(isRootLine("totp reset"), true);
   assert.equal(isRootLine("vault save -again"), true);
   assert.equal(isRootLine("backup restore kadran-20261230T120000Z.db"), true);
+  assert.equal(isRootLine("leftovers remove blog"), true);
+  assert.equal(isRootLine("kadran uninstall -keep-data"), true);
   assert.equal(isRootLine("backup list"), false);
   assert.equal(isRootLine("totp status"), false);
   assert.equal(isRootLine("status"), false);

@@ -9,6 +9,7 @@ import { OperationDialog, type AppAction } from "../components/OperationDialog.t
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { readApp } from "../hooks/appHistory.ts";
 import { useConsoleCommand } from "../hooks/useConsoleCommand.ts";
+import { leftoversLine } from "../lib/app-jobs.ts";
 import { useManagementOperation } from "../hooks/useManagementOperation.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { autoView, branchCommand } from "../lib/auto-deploy.ts";
@@ -61,6 +62,7 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
   const load = useCallback(() => bridge.appsList(target), [target]);
   const query = useManagementQuery(load);
   const operation = useManagementOperation();
+  const toConsole = useConsoleCommand();
   const create = async (draft: AppDraft) => {
     const result = await operation.run(() => bridge.appCreate(target, draftToSpec(draft), vynkChoice(draft)));
     if (result?.app?.spec) onSelect(result.app.spec.app_id, result.volume_detail);
@@ -69,7 +71,7 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
     <div className="screen" data-testid="screen-apps">
       <HeadActions><RefreshButton disabled={query.loading || operation.pending} onClick={() => void query.reload()} testId="apps-refresh" /><button type="button" className="btn btn-primary" disabled={operation.pending || creating} onClick={() => { operation.clearError(); onCreate(true); }} data-testid="app-new"><LineIcon name="plus" />{t("apps.new")}</button></HeadActions>
       {operation.notice ? <p className="scope-note" role="status" data-testid="operation-notice">{operation.notice}</p> : null}
-      {deleted ? <section className="panel" role="status" data-testid="app-deleted"><div className="well"><p className="is-ok" style={{ margin: 0 }}>{t("operation.deleted", { app: deleted.app_id, containers: deleted.containers_removed, releases: deleted.releases_deleted, deployments: deleted.deployments_deleted })}</p><p className="scope-note">{t("operation.volumes_kept", { names: deleted.volumes_kept.join(", ") || t("value.none") })}</p></div></section> : null}
+      {deleted ? <section className="panel" role="status" data-testid="app-deleted"><div className="well"><p className="is-ok" style={{ margin: 0 }}>{t("operation.deleted", { app: deleted.app_id, containers: deleted.containers_removed, releases: deleted.releases_deleted, deployments: deleted.deployments_deleted })}</p><p className="scope-note">{t("operation.volumes_kept", { names: deleted.volumes_kept.join(", ") || t("value.none") })}</p><button type="button" className="btn btn-ghost" onClick={() => toConsole(leftoversLine(deleted.app_id))} data-testid="app-deleted-clean"><LineIcon name="trash" />{t("operation.clean")}</button></div></section> : null}
       {creating ? <Panel icon="plus" title={t("apps.new")}><AppForm target={target} pending={operation.pending} error={operation.error} onSave={(draft) => void create(draft)} onCancel={() => onCreate(false)} /></Panel> : null}
       <section className="app-cards">
         {query.error ? <p className="operation-message is-bad" role="alert" data-testid="apps-error">{query.error}</p> : null}

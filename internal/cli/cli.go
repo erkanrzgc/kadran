@@ -114,6 +114,8 @@ type cli struct {
 	totpReset func(ctx context.Context, opts bootstrap.KeyOptions, out io.Writer) error
 	// `backup restore`: root yolundan geri yükleme (nil: gerçek ssh).
 	restoreBackup restoreBackupFn
+	// `leftovers` ve `uninstall`: root yolu (nil: gerçek ssh).
+	remover remover
 	// `vault save`: sunucudan okuma ve Vynk (nil: gerçekleri).
 	vault vaultKeeper
 

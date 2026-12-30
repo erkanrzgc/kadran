@@ -27,6 +27,26 @@ Proxy onarımında `kadran-proxy.socket/service` de gerekir. Ham Caddy soketini 
 
 Kontrol veritabanını geri yüklemek için: `kadran backup list <hedef>`, sonra `kadran backup restore <dosya adı> root@sunucu` (masaüstünde sunucunun Backups sekmesi, K-211). Komut kadrand'yi kısa süre durdurur, şimdiki durumu `pre-restore-…db` adıyla saklar ve kadrand bu yedekle açılmazsa onu geri koyar; aynı komut o dosyayla geri dönüş yoludur. Yedekten sonra değişen uygulamayı yeniden dağıt. Yedekten sonra kurulan uygulama listede olmaz ve adresi kapanır; konteyneri sunucuda çalışmaya devam eder. Aynı adla yeniden oluşturup dağıtınca toplanır. Yedekten sonra eklenen uygulama veritabanının parolası da kaybolur.
 
+## Uygulamayı ya da Kadran'ı tamamen kaldırma
+
+`kadran app delete` verinin yanlışlıkla gitmesini önlemek için diski, yedekleri ve imajları bırakır. Hepsini silmek için, uygulamayı sildikten sonra:
+
+```bash
+kadran leftovers list root@sunucu           # silinenlerden ne kalmış
+kadran leftovers remove blog root@sunucu    # yalnız blog; hepsi için -all
+```
+
+Kaydı ya da konteyneri duran uygulamaya dokunulmaz. Uzak depoya gönderdiğin kopyalar silinmez.
+
+Kadran'ın kendisi için veri seçimini açıkça yaz (K-214):
+
+```bash
+kadran uninstall -keep-data root@sunucu     # veri, imajlar ve kasa anahtarı kalır; bootstrap uygulamaları yeniden açar
+kadran uninstall -delete-data root@sunucu   # hepsi silinir, geri alınamaz
+```
+
+İkisi de bütün uygulamaları kapatır; servisleri, kullanıcıları, `/etc/kadran`'ı ve sshd ayarını kaldırır. Docker, güvenlik duvarın, Kadran'la açtıysan fail2ban ve SSH kuralı, kendi dosyaların kalır. Kaldırılamayan bir şey olursa adı yazılır ve komut hata verir; yeniden çalıştırabilirsin. DNS kayıtları ve GitHub erişimi sağlayıcılarında durur, onları orada kaldır.
+
 ## Docker adres havuzu
 
 Uygulama ağları `172.16.0.0/12` içinde olmalı: kadrand sağlık yoklamasını yalnız oraya yapabiliyor, vekil aracısı yalnız oradan upstream kabul ediyor. Docker'ın varsayılan havuzu yaklaşık 15 ağdan sonra `192.168.0.0/16`'ya geçer. Executor ağı oluşturduktan sonra alt ağını okur; havuz dışındaysa kendi oluşturduğu ağı siler ve dağıtım `got subnet … outside 172.16.0.0/12` hatasıyla durur. Önceden var olan ağa dokunmaz (K-150).

@@ -127,6 +127,9 @@ var en = map[string]string{
 	"effect.key remove":            "Removes a key from the server's authorized keys as the admin user.",
 	"effect.vault save":            "Reads the server's vault key as the admin user and keeps a copy in Vynk on this computer. The key is not shown. Changes nothing on the server.",
 	"effect.backup restore":        "Stops Kadran briefly and puts the backup in place. Apps, settings, history and two-step sign-in go back to that time. The current state is kept as a backup; app data is not touched.",
+	"effect.leftovers list":        "Looks for data, backups and images of deleted apps as the admin user, over your own SSH key. Changes nothing.",
+	"effect.leftovers remove":      "Deletes the data, backups and images that deleted apps left on the server. This cannot be undone. Apps that still exist are not touched.",
+	"effect.uninstall":             "Removes Kadran and every app it runs; their sites go offline. With -delete-data app data and backups are deleted for good, with -keep-data they stay on the server.",
 	"effect.totp reset":            "Turns off two-step sign-in as the admin user, without a code. For a lost authenticator.",
 	"effect.console admin":         "Admin commands (key, vault, notify, security, totp reset) can then run from the console as the admin user over your SSH key, each after typing the server name and confirming here.",
 }
@@ -243,6 +246,9 @@ var tr = map[string]string{
 	"effect.key remove":             "Sunucunun yetkili anahtarlarından, yönetici kullanıcı olarak, bir anahtarı kaldırır.",
 	"effect.vault save":             "Sunucunun kasa anahtarını yönetici kullanıcı olarak okur ve bir kopyasını bu bilgisayardaki Vynk'te saklar. Anahtar gösterilmez. Sunucuda hiçbir şey değişmez.",
 	"effect.backup restore":         "Kadran'ı kısa süre durdurur. Uygulamalar, ayarlar, geçmiş ve iki adımlı giriş yedeğin anına döner. Şimdiki durum yedek olarak saklanır; uygulama verisine dokunulmaz.",
+	"effect.leftovers list":         "Silinen uygulamalardan kalan veri, yedek ve imajları kendi SSH anahtarınızla, yönetici kullanıcı olarak arar. Hiçbir şeyi değiştirmez.",
+	"effect.leftovers remove":       "Silinen uygulamaların sunucuda kalan verisini, yedeklerini ve imajlarını siler. Geri alınamaz. Duran uygulamalara dokunulmaz.",
+	"effect.uninstall":              "Kadran'ı ve çalıştırdığı bütün uygulamaları kaldırır; siteler kapanır. -delete-data ile veri ve yedekler de kalıcı silinir, -keep-data ile sunucuda kalır.",
 	"effect.totp reset":             "İki adımlı girişi kod sormadan, yönetici kullanıcı olarak kapatır. Doğrulayıcı kaybolduğunda kullanılır.",
 	"effect.console admin":          "Yönetici komutları (key, vault, notify, security, totp reset) konsolda SSH anahtarınızla yönetici kullanıcı olarak çalışabilir. Her biri sunucu adını yazıp burada onaylamayı ister.",
 }

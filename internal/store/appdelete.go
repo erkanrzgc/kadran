@@ -115,3 +115,29 @@ func deleteRows(ctx context.Context, tx *sql.Tx, query, appID string) (uint32, e
 	}
 	return uint32(n), nil //nolint:gosec // satır sayısı negatif olamaz
 }
+
+// AppIDs, path'teki veritabanının uygulamalarını (önizlemeler dahil) döner.
+// kadrand çalışırken de okunur; dosyayı değiştirmez (K-213).
+func AppIDs(ctx context.Context, path string) (ids []string, err error) {
+	db, err := openReadOnly(path)
+	if err != nil {
+		return nil, fmt.Errorf("could not open the database: %w", err)
+	}
+	defer func() { _ = db.Close() }()
+	rows, err := db.QueryContext(ctx, `SELECT id FROM apps ORDER BY id`)
+	if err != nil {
+		return nil, fmt.Errorf("could not read the apps: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("could not read the apps: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("could not read the apps: %w", err)
+	}
+	return ids, nil
+}

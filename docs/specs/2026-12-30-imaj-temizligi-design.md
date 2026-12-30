@@ -1,6 +1,9 @@
-# Silinen önizleme ve uygulamaların imajları (v0.32, KARAR BEKLİYOR)
+# Silinen önizleme ve uygulamaların imajları (v0.32)
 
-## Bugün
+**Sonuç (K-213):** kullanıcı silinen uygulamanın tamamen gitmesini istedi. 1. seçenek yerine iş kullanıcının root yolundan yapıldı (`kadran leftovers`): imajlarla birlikte
+veri ve yedekler de gider, yürütücüye satır ve yetki eklenmedi. Duran uygulamanın eski sürüm imajları kapsam dışı kaldı.
+
+## Karardan önce
 
 Kadran imaj silmez (K-089): silinen önizlemenin, silinen uygulamanın ve budanan sürümün `kadran/<uygulama>:<commit>` imajı diskte kalır. Önizleme her commit'te
 yeni imaj ürettiği için en hızlı büyüyen odur. Dolan disk alarm verir, temizliği kullanıcı elle yapar.

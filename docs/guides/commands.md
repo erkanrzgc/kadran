@@ -26,6 +26,8 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 | `cloudflare connect\|status\|disconnect` | Let Kadran add missing DNS records at Cloudflare; the token stays on this computer |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
+| `leftovers list\|remove root@server` | Show or delete for good the data, backups and images that deleted apps and previews left (`remove <app>` or `remove -all`) |
+| `uninstall -keep-data\|-delete-data root@server` | Remove Kadran and its apps from the server ([details](operations.md)) |
 | `key add\|list\|remove root@server` | Manage deploy-only keys for CI |
 | `login [-recovery]` | Sign in with a TOTP code (or a recovery code) when TOTP is on |
 | `session policy <ssh\|7d\|8h>` | Choose how long a sign-in lasts on a server ([guide](totp.md#choose-how-long-a-sign-in-lasts)) |

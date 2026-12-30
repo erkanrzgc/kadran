@@ -56,6 +56,16 @@ export function backupRestoreLine(path: string): string | null {
   return /^kadran-\d{8}T\d{6}Z\.db$/.test(name) ? `backup restore ${name}` : null;
 }
 
+/** Silinmiş uygulamadan kalanlar (K-213); `null` hepsi. */
+export function leftoversLine(id: string | null): string {
+  return `leftovers remove ${id === null ? "-all" : appId(id)}`;
+}
+
+/** Kadran'ı sunucudan kaldırma (K-214); veri seçimi komutta açıkça yazar. */
+export function uninstallLine(data: "keep" | "delete"): string {
+  return `uninstall -${data}-data`;
+}
+
 export function filesLine(id: string, path: string): string {
   if (!path.startsWith("/")) throw new Error("invalid path");
   return `app files ${appId(id)} ${quoteWord(path)}`;

@@ -51,6 +51,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
   all of them takes a re-enroll, a different sign-in length or `totp reset`. The desktop asks for
   codes in its console.
 - **Single node.** An app runs on one server. The request limit counts single visitors, it is not protection against DDoS (K-210). The Cloudflare connection only adds missing DNS records (K-198).
-- **Removed previews leave their images.** The images a deleted branch preview was built into stay on the server's disk (K-202).
+- **Deleting an app or a preview leaves its images on the disk** until you run `kadran leftovers remove` (K-213). Images of old releases of an app you
+  still have, and Docker's build cache, are not cleaned up,
+  and neither are unnamed Docker volumes that an image created on its own for a deleted app.
 - **Not measured on a live server yet:** app databases and Redis (K-171, K-172), sleeping apps (K-204) and branch previews with a wildcard domain (K-202).
   All of them were tested with real Docker on test machines.

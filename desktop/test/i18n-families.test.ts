@@ -88,6 +88,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "operation.${}_body": actions,
     "action.${}": actions,
     "jobs.${}": ["pre", "post"],
+    "removal.${}": ["show", "clean", "keep", "delete"],
     "jobs.${}_help": ["pre", "post"],
     "jobs.${}_none": ["pre", "post"],
     "db.${}": ["db", "redis", "running", "stopped", "creating", "deleting", "upgrade", "delete"],

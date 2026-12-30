@@ -14735,3 +14735,35 @@ pencereden kuran birinde komut yoktu.
 önceden kurulu komut kaldırılmadı, çalışan komut güncellendi. Kurulum betiğinde 17, komutta ve gömülü dosyalarda 6 mutant yakalandı. Pencere testi beş koşunun üçünde geçti; ikisi bilgisayar
 kullanılırken zaman aşımına düştü, tek başına iki koşu üst üste geçti.
 **Ölçülmeyen:** değiştirilmemiş kurulum dosyası (bu bilgisayarda Kadran kurulu; CI ölçer), yeni terminalin Path'i görmesi, uzun gerçek Path.
+
+## K-213 — Silinen uygulamadan kalanlar (2026-12-30)
+
+`kadran leftovers list|remove`; masaüstünde silme sonucundaki **Delete its data too** ve sunucu sayfasındaki **Clean up and remove**. `app delete` eskisi gibi veriyi bırakır.
+
+- **Yürütücüye yeni yetki yok.** İmaj, ağ ve disk silmek root ister. İş, K-211'deki gibi kullanıcının kendi root SSH'ı ya da parolasız sudo'suyla gider. İmaj temizliği için
+  düşünülen `ImageRemove` çağrısına bu yüzden gerek kalmadı (`docs/specs/2026-12-30-imaj-temizligi-design.md`).
+- **Artık = kaydı da konteyneri de olmayan uygulama.** Kayıtlar kadrand'nin yeni `--list-apps` seçeneğinden okunur. Okunamazsa (eski sürüm, bozuk veritabanı, yanıtsız Docker)
+  hiçbir şey silinmez: boş liste "hiç uygulama yok" sayılsaydı bütün veriler giderdi. Konteyneri duran ama kaydı olmayan uygulama (K-211) artık değildir.
+- **Adaylar kayıttan önce toplanır, kayıt her uygulamadan önce yeniden okunur**: arada kurulan uygulama silinmez.
+- **`force` yok:** başka bir konteynerin kullandığı imaj kalır ve komut hata verir.
+- **Bedel:** duran uygulamanın eski sürümlerinin imajları ve Docker'ın derleme önbelleği temizlenmez.
+
+## K-214 — Kadran'ı sunucudan kaldırma (2026-12-30)
+
+`kadran uninstall -keep-data|-delete-data root@sunucu`. Kurulumun tersi, aynı root yolundan.
+
+- **Veri seçimi zorunlu**, varsayılanı yok: geri alınamayan taraf yanlışlıkla seçilmesin.
+- **`-keep-data`** veritabanını, kasa anahtarını, diskleri, arşivleri, uygulama imajlarını ve `kadran` kullanıcısını bırakır; dosyaların sahibi sonraki kurulumda da aynı olur.
+  İlk sürüm imajları siliyordu: yeniden kurulumda veritabanı konteyneri 60 saniyede de açılmadı, çünkü onarıcı onu imajından kurar.
+- **`-delete-data`** imajların kendi açtığı adsız Docker disklerini de siler (`docker rm -v`).
+- **Docker yanıt vermiyorsa hiçbir şey değişmez**: servisler gidip konteynerler kalsaydı onları yönetecek bir şey olmazdı.
+- **Sonunda kalan sayılır.** Adımlar tek tek düşebilir; betik kalan birim, dizin, kullanıcı, konteyner, ağ ve imajı adıyla yazıp hata verir. Yalnız hiçbiri kalmadıysa "kaldırıldı" denir.
+- **Kullanıcının olanlara dokunulmaz:** Docker, sshd'nin öbür ayarları, elle değiştirilmiş `daemon.json`. `security fail2ban` ile açılan SSH kuralı da kalır ve komut bunu söyler:
+  sessizce silmek sunucunun korumasını düşürürdü. Bağlı kalan diskin üstünden veri silinmez.
+- **Kurulumla eşleşme testte:** `install.sh`'ın ve birimlerin yazdığı her yol ile açtığı her kullanıcı kaldırma betiğinde aranır.
+
+**Ölçülen (WSL'deki gerçek kurulum, systemd ve Docker'la; K-213 de aynı yerde):** eski sürüm kadrand'de `leftovers` reddetti. Silinen uygulamanın 62,5 MB verisi, 3 imajı ve ağı gitti,
+duran uygulamaların konteynerleri yeniden başlamadı. `-keep-data` 6 sn sürdü; bootstrap'tan sonra kasa anahtarı aynıydı, uygulama ve Postgres'i dağıtım yapılmadan birkaç saniyede açıldı,
+tabloya önceden yazılan satır okundu. `-delete-data` 5 sn sürdü; Kadran'dan dosya, birim, kullanıcı, konteyner, ağ ve imaj kalmadı, adsız disk de silindi. İkinci koşu "kurulu değil" dedi.
+fail2ban kuralının kaldığı bu denemede görüldü. Betiklerde ve komutta 21 mutant yakalandı.
+**Ölçülmeyen:** `-sudo` ile kaldırma, uzak yedek açıkken kaldırma, gerçek bir VPS.

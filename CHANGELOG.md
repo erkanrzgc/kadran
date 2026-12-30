@@ -35,6 +35,10 @@ more, within limits you set. Upgrade the servers and the desktop app together to
 - **Agents page (K-208).** Connect Claude, ChatGPT, Gemini, or open models through OpenCode, Ollama and LM Studio, with one command to copy. For
   each server you choose whether agents may read, deploy, roll back or back up, and in which apps. They start with reading only, and giving them
   more asks you to confirm. The page lists what every agent did and what it was refused.
+- **Delete an app completely (K-213).** Deleting an app still keeps its data, in case you want it back. **Delete its data too**, or `kadran leftovers remove <app>
+  root@server`, now deletes its data, backups and images for good; `kadran leftovers list` shows what deleted apps and branch previews left on the disk.
+- **Remove Kadran from a server (K-214).** `kadran uninstall root@server`, or **Remove Kadran** on the server's page, takes away its services, users, settings
+  and the apps it runs. You choose between `-keep-data` and `-delete-data`. Docker stays, and anything that could not be removed is named.
 - **The Windows setup can install the `kadran` command too (K-212).** `Kadran-Setup.exe` now asks what to install: the app, the `kadran` command for
   the terminal and AI agents, and a desktop shortcut. It lets you choose the app's folder and adds the command to your user `Path`. Later setups
   remember the choice, and uninstalling removes what the setup added. A silent install (`/S`) adds the extras only when asked: `/CLI=1`, `/DESKTOP=1`.

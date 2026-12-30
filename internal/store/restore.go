@@ -113,9 +113,7 @@ func validateSnapshot(ctx context.Context, path string) error {
 		return fmt.Errorf("backup not found (%s): %w", path, err)
 	}
 
-	// mode=ro: göç de yazmaz, yanlışlıkla yan dosya da oluşmaz.
-	db, err := sql.Open("sqlite",
-		"file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=query_only(1)")
+	db, err := openReadOnly(path)
 	if err != nil {
 		return fmt.Errorf("could not open the backup (%s): %w", path, err)
 	}
@@ -251,4 +249,9 @@ func copyFileAtomic(src, dst string) error {
 		return fmt.Errorf("could not move the backup into place (%s): %w", dst, err)
 	}
 	return nil
+}
+
+// openReadOnly göç uygulamaz, dosyayı değiştirmez.
+func openReadOnly(path string) (*sql.DB, error) {
+	return sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)")
 }

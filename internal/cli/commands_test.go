@@ -45,6 +45,7 @@ var dispatchedLeaves = []string{
 	"redis create", "redis status", "redis backup", "redis backups", "redis restore", "redis upgrade", "redis delete", "domain check",
 	"audit list", "audit verify",
 	"server add", "server list", "server rm", "server rename",
+	"leftovers list", "leftovers remove", "uninstall",
 	"mcp", "sidecar", "bootstrap", "path add", "path remove",
 	"github connect", "github status", "github disconnect",
 	"cloudflare connect", "cloudflare status", "cloudflare disconnect",

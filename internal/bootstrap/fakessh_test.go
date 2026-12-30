@@ -47,6 +47,8 @@ const (
 	fakeVaultKeyRCEnv  = "KADRAN_TEST_FAKE_VAULT_KEY_RC"
 	fakeRestoreEnv     = "KADRAN_TEST_FAKE_RESTORE"
 	fakeRestoreRCEnv   = "KADRAN_TEST_FAKE_RESTORE_RC"
+	fakeRootEnv        = "KADRAN_TEST_FAKE_ROOT"
+	fakeRootRCEnv      = "KADRAN_TEST_FAKE_ROOT_RC"
 	fakeReportedDir    = "/home/sahte/.kadran-upload"
 )
 
@@ -304,6 +306,16 @@ func fakeSSHMain() {
 		fakeLog("restore" + tag + " " + strings.Join(args, " "))
 		fmt.Println(os.Getenv(fakeRestoreEnv))
 		if rc := os.Getenv(fakeRestoreRCEnv); rc != "" {
+			n, _ := strconv.Atoi(rc)
+			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
+			os.Exit(n)
+		}
+
+	case remoteLeftovers, remoteUninstall:
+		name := map[string]string{remoteLeftovers: "leftovers", remoteUninstall: "uninstall"}[script]
+		fakeLog(name + tag + " " + strings.Join(args, " "))
+		fmt.Println(os.Getenv(fakeRootEnv))
+		if rc := os.Getenv(fakeRootRCEnv); rc != "" {
 			n, _ := strconv.Atoi(rc)
 			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
 			os.Exit(n)

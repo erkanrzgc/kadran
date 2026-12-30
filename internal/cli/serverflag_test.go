@@ -50,6 +50,7 @@ func TestExpandServerFlag(t *testing.T) {
 		{"key add -s gcp -deploy blog k.pub", "key add -sudo -deploy blog k.pub ops@198.51.100.7"},
 		{"vault save -s gcp -again", "vault save -sudo -again ops@198.51.100.7"},
 		{"backup restore -s gcp kadran-20261230T120000Z.db", "backup restore -sudo kadran-20261230T120000Z.db ops@198.51.100.7"},
+		{"uninstall -s gcp -keep-data", "uninstall -sudo -keep-data ops@198.51.100.7"},
 		{"totp reset -s gcp", "totp reset -sudo ops@198.51.100.7"},
 		{"totp status -s gcp", "totp status " + gcpTarget},
 		{"notify telegram -s hetzner", "notify telegram root@203.0.113.10"},
@@ -209,6 +210,7 @@ func adminCLI(t *testing.T) (*cli, *bytes.Buffer, *sahteAnahtarlar, *bool) {
 		reset = true
 		return nil
 	}
+	c.remover = &fakeRemover{called: &reset}
 	_ = errOut
 	return c, out, keys, &reset
 }
@@ -222,6 +224,10 @@ func TestAdminCommandsWithTargetNeverRun(t *testing.T) {
 		{"totp", "reset", "-s", "hetzner", "root@other"},
 		{"vault", "save", "-s", "hetzner", "root@other"},
 		{"backup", "restore", "-s", "hetzner", "kadran-20261230T120000Z.db", "root@other"},
+		{"leftovers", "list", "-s", "hetzner", "root@other"},
+		{"leftovers", "remove", "-s", "hetzner", "blog", "root@other"},
+		{"leftovers", "remove", "-s", "hetzner", "-all", "root@other"},
+		{"uninstall", "-s", "hetzner", "-delete-data", "root@other"},
 	} {
 		c, out, keys, reset := adminCLI(t)
 		if code := c.run(t.Context(), args); code == ExitOK {
@@ -245,6 +251,9 @@ func TestAdminGuardRefusesOtherTarget(t *testing.T) {
 		{"backup restore", func(c *cli) int {
 			return c.runBackup(t.Context(), []string{"restore", "kadran-20261230T120000Z.db", "root@other"})
 		}},
+		{"leftovers list", func(c *cli) int { return c.runLeftovers(t.Context(), []string{"list", "root@other"}) }},
+		{"leftovers remove", func(c *cli) int { return c.runLeftovers(t.Context(), []string{"remove", "blog", "root@other"}) }},
+		{"uninstall", func(c *cli) int { return c.runUninstall(t.Context(), []string{"-delete-data", "root@other"}) }},
 	} {
 		c, out, keys, reset := adminCLI(t)
 		// run() -s'yi çözmüş gibi: sayı denetimi geçer, yalnız ikinci kilit kalır.

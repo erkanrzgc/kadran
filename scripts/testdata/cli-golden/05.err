@@ -34,6 +34,8 @@ Commands:
   logout [target]                                                                                  deletes the saved sign-in for a server
   session policy <ssh|7d|8h> [target]                                                              chooses how long a sign-in lasts
   totp <status|enable|disable|reset> [target]                                                      manages two-step sign-in
+  leftovers <list|remove> … root@server                                                            shows and deletes what deleted apps left on the server
+  uninstall -keep-data|-delete-data root@server                                                    removes Kadran and its apps from the server
   path add|remove                                                                                  adds this program's folder to your user Path (Windows)
   version                                                                                          prints version information
 

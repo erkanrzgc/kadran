@@ -1,4 +1,4 @@
-// Package toolrun, kullanıcının kurduğu bir komut satırı aracını (vercel, railway)
+// Package toolrun, kullanıcının kurduğu bir komut satırı aracını (vercel, railway, vynk)
 // sınırlı ortam, süre ve çıktıyla çalıştırır.
 package toolrun
 
@@ -107,6 +107,12 @@ const (
 // Run, aracı boş ve geçici bir dizinde, süzülmüş ortamla çalıştırır. ctx bitince ya da
 // çıktı sınırı aşılınca aracın bütün süreç ağacı sonlandırılır.
 func Run(parent context.Context, path string, args ...string) Result {
+	return RunInput(parent, path, nil, args...)
+}
+
+// RunInput, Run gibidir; araca input'u standart girdiden verir. Gizli değer
+// argümana değil buraya yazılır: argümanları aynı makinedeki süreçler görür.
+func RunInput(parent context.Context, path string, input []byte, args ...string) Result {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	dir, e := os.MkdirTemp("", "kadran-tool-")
@@ -120,6 +126,9 @@ func Run(parent context.Context, path string, args ...string) Result {
 	}
 	cmd.Dir = dir
 	cmd.Env = environment()
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	out, diag := capture{limit: outputLimit, stop: cancel}, capture{limit: diagnosticLimit, stop: cancel}
 	cmd.Stdout, cmd.Stderr = &out, &diag
 	e = execute(ctx, cmd)

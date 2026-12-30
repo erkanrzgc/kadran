@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/erkanrzgc/kadran/desktop/internal/toolrun"
+	"github.com/erkanrzgc/kadran/internal/toolrun"
 )
 
 type Result struct {

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/erkanrzgc/kadran/desktop/internal/toolrun"
+	"github.com/erkanrzgc/kadran/internal/toolrun"
 )
 
 const sites = `{"projects":[{"id":"prj_abc","name":"my-site","targets":{"production":{"id":"dpl_now","readyState":"READY","createdAt":40,"alias":["x.vercel.app","example.org","other.org"],"meta":{"githubCommitMessage":"first\r\nsecret","githubCommitAuthorEmail":"private"}}}}],"pagination":{"next":1}}`

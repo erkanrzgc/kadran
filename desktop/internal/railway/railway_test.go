@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/erkanrzgc/kadran/desktop/internal/toolrun"
+	"github.com/erkanrzgc/kadran/internal/toolrun"
 )
 
 const (

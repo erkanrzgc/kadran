@@ -440,6 +440,9 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	if n := s.GetSleepAfterMinutes(); n != 0 {
 		fmt.Fprintf(c.stdout, "  Sleep    : after %dm of inactivity\n", n)
 	}
+	if n := s.GetRequestLimit(); n != 0 {
+		fmt.Fprintf(c.stdout, "  Limit    : %s\n", limitLine(n))
+	}
 	if s.StartSeconds != nil && s.StopFirst != nil {
 		seconds := s.GetStartSeconds()
 		if seconds == 0 {

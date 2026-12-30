@@ -20,6 +20,7 @@ import (
 // appUpdateFlags, `app update`'in kabul ettiği seçeneklerin değerleridir.
 type appUpdateFlags struct {
 	sleep    *uint32
+	limit    *uint32
 	domain   string
 	branch   string
 	health   string
@@ -135,7 +136,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if isEmptyUpdate(req) && !o.build.given() {
 		return c.usageError("nothing to change — " +
-			"use -daily-backup, -pre-deploy, -post-deploy, -sleep-after, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
+			"use -daily-backup, -pre-deploy, -post-deploy, -sleep-after, -rate-limit, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
 			"-env-rm, -auto-build, -no-auto-build, -build-type, -start, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
 			"-previews, -preview-domain, -preview-env, -preview-env-rm, -protect or -no-protect")
 	}
@@ -231,6 +232,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if err := sleepApplied(req, s); err != nil {
 		return c.failUpdate(err)
 	}
+	if err := limitApplied(req, s); err != nil {
+		return c.failUpdate(err)
+	}
 	if req.GetSleepAfterMinutes() > 0 {
 		fmt.Fprintln(c.stderr, "Warning: avoid sleep for apps with scheduled jobs or clients on the internal network.")
 	}
@@ -270,6 +274,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	if n := req.GetSleepAfterMinutes(); n > 0 {
 		fmt.Fprintf(c.stdout, "  Sleep   : after %dm of inactivity\n", n)
+	}
+	if req.RequestLimit != nil {
+		fmt.Fprintf(c.stdout, "  Limit   : %s\n", limitLine(s.GetRequestLimit()))
 	}
 	if req.Domain != nil {
 		fmt.Fprintf(c.stdout, "  Domain  : %s\n", orNone(s.GetDomain()))
@@ -409,6 +416,13 @@ func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 		}
 		return err
 	})
+	fs.Func("rate-limit", "most requests one visitor may send in a minute (30 to 100000, 0 removes the limit)", func(raw string) error {
+		n, err := rateLimit(raw)
+		if err == nil {
+			v.limit = &n
+		}
+		return err
+	})
 	fs.StringVar(&v.domain, "domain", "",
 		"domain to serve the app on; an empty value (-domain=\"\") REMOVES the app from the proxy")
 	fs.StringVar(&v.branch, "branch", "", "default branch")
@@ -493,7 +507,7 @@ func (c *cli) failUpdate(err error) int {
 // HİÇ VERİLMEMESİ durumlarını bir FlagSet kurmadan yan yana sınamayı
 // sağlıyor.
 func buildUpdateRequest(appID string, v appUpdateFlags, set map[string]bool) *kadranv1.UpdateAppRequest {
-	req := &kadranv1.UpdateAppRequest{AppId: appID, SleepAfterMinutes: v.sleep}
+	req := &kadranv1.UpdateAppRequest{AppId: appID, SleepAfterMinutes: v.sleep, RequestLimit: v.limit}
 	if set["domain"] {
 		req.Domain = &v.domain
 	}
@@ -548,7 +562,7 @@ func isEmptyUpdate(req *kadranv1.UpdateAppRequest) bool {
 		req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 &&
 		req.DailyBackup == nil && req.Gate == nil && req.StartSeconds == nil && req.StopFirst == nil &&
 		req.Image == nil && req.ImageUser == nil &&
-		req.PreDeploy == nil && req.PostDeploy == nil && req.SleepAfterMinutes == nil && req.Build == nil &&
+		req.PreDeploy == nil && req.PostDeploy == nil && req.SleepAfterMinutes == nil && req.RequestLimit == nil && req.Build == nil &&
 		req.Previews == nil && len(req.PreviewEnv)+len(req.UnsetPreviewEnv) == 0
 }
 

@@ -55,6 +55,9 @@ type AppBuild struct {
 type App struct {
 	SleepAfterMinutes uint32
 	AsleepSince       int64
+	// RequestLimit, bir ziyaretçinin dakikadaki istek sınırı (K-210); 0 yok.
+	// Önizlemede asıl uygulamanınki okunur.
+	RequestLimit uint32
 
 	Previews                 Previews
 	PreviewOf, PreviewBranch string
@@ -225,8 +228,8 @@ func (s *Store) insertApp(ctx context.Context, app App, preview *previewSource) 
 			release_seq, created_at, updated_at,
 			www, redirects_json, gate, start_seconds, stop_first, parts_json,
 			image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, preview_of, preview_branch,
-			build_auto, build_kind, build_start
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?,?, ?,?,?)`
+			build_auto, build_kind, build_start, request_limit
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?,?, ?,?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -236,7 +239,7 @@ func (s *Store) insertApp(ctx context.Context, app App, preview *previewSource) 
 		now.UnixNano(), now.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
 		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes, app.PreviewOf, app.PreviewBranch,
-		app.Build.Auto, app.Build.Kind, app.Build.Start,
+		app.Build.Auto, app.Build.Kind, app.Build.Start, app.RequestLimit,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -330,7 +333,8 @@ const appSelect = `
 	       release_seq, created_at, updated_at,
 	       www, redirects_json, COALESCE((SELECT p.gate FROM apps p WHERE p.id = apps.preview_of), gate), start_seconds, stop_first, parts_json, part_states_json,
 	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since, preview_of, preview_branch, previews_json,
-	       build_auto, build_kind, build_start
+	       build_auto, build_kind, build_start,
+	       COALESCE((SELECT p.request_limit FROM apps p WHERE p.id = apps.preview_of), request_limit)
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -351,7 +355,7 @@ func scanApp(sc scanner) (App, error) {
 		&app.ReleaseSeq, &created, &upd,
 		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
 		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy, &app.SleepAfterMinutes, &app.AsleepSince, &app.PreviewOf, &app.PreviewBranch, &previews,
-		&app.Build.Auto, &app.Build.Kind, &app.Build.Start,
+		&app.Build.Auto, &app.Build.Kind, &app.Build.Start, &app.RequestLimit,
 	)
 	if err != nil {
 		return App{}, err

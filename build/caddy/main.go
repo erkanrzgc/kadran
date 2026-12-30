@@ -72,6 +72,9 @@ import (
 	// ── Trafik sayaçları (K-180): yalnız bellekte ───────────────────
 	_ "github.com/erkanrzgc/kadran/build/caddy/traffic"
 
+	// ── Ziyaretçi başına istek sınırı (K-210): yalnız bellekte ──────
+	_ "github.com/erkanrzgc/kadran/build/caddy/limit"
+
 	// ── Uygulamanın önündeki parola (K-193) ─────────────────────────
 	_ "github.com/erkanrzgc/kadran/build/caddy/gate"
 

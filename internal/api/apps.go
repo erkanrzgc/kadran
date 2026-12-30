@@ -147,6 +147,7 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		ID:                spec.GetAppId(),
 		Parts:             partsFromProto(spec.GetParts()),
 		SleepAfterMinutes: spec.GetSleepAfterMinutes(),
+		RequestLimit:      spec.GetRequestLimit(),
 
 		StartSeconds:   spec.GetStartSeconds(),
 		StopFirst:      spec.GetStopFirst(),
@@ -185,6 +186,7 @@ func appToProto(a store.App) *kadranv1.App {
 			AppId:             a.ID,
 			Parts:             partsToProto(a.Parts),
 			SleepAfterMinutes: a.SleepAfterMinutes,
+			RequestLimit:      a.RequestLimit,
 			Previews:          previewProto(a.Previews),
 			PreviewOf:         a.PreviewOf,
 			PreviewBranch:     a.PreviewBranch,
@@ -287,6 +289,9 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	auditBuild(params, spec.GetBuild())
 	if n := spec.GetSleepAfterMinutes(); n != 0 {
 		params["sleep_after_minutes"] = strconv.FormatUint(uint64(n), 10)
+	}
+	if n := spec.GetRequestLimit(); n != 0 {
+		params["request_limit"] = strconv.FormatUint(uint64(n), 10)
 	}
 	if len(spec.GetRedirects()) > 0 {
 		params["redirects"] = strings.Join(spec.GetRedirects(), ",")

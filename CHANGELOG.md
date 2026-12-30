@@ -15,6 +15,9 @@ more, within limits you set. Upgrade the servers and the desktop app together to
   choose another type or your own start command. In the CLI: `kadran app create -auto-build -repo github.com/you/site site`, with `-build-type` and
   `-start` when the guess is wrong. Private repositories, automatic deploys and branch previews work the same way. If the repository has its own
   Dockerfile, that one is used.
+- **Limit how many requests one visitor can send (K-210).** `kadran app update -rate-limit 120 blog`, or **Request limit** on the app's page, answers
+  a visitor who sends more than 120 requests in a minute with "too many requests" instead of passing them to the app. It also slows down guessing
+  the password Kadran puts in front of an app. Off by default, needs no new deploy, and counts real visitors behind Cloudflare.
 - **Keep passwords in Vynk (K-207).** [Vynk](https://github.com/erkanrzgc/vynk) is a password manager that runs on your own computer. When Kadran
   creates a password for an app, or your recovery codes, the desktop app now shows them once in a card with a **Save to Vynk** button. Each save
   is approved in Vynk itself, and Kadran never sees its master password.

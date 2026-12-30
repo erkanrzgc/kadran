@@ -118,6 +118,7 @@ Kadran builds your `Dockerfile`, or writes one for a Go, Python, Node.js or stat
 | **Alerts** | Crashing apps, failed backups, low disk and more, on Telegram, Gmail, Discord or Slack |
 | **Self-healing** | Stopped apps start again by themselves, also after a reboot |
 | **Server security** | Rejected sign-ins, fail2ban, waiting updates and open ports; close a port without locking yourself out |
+| **Request limit** | Stop one visitor from sending an app too many requests; real visitors are counted behind Cloudflare too |
 | **Sleeping apps** | Idle apps stop to free memory and wake up on the next visit |
 | **AI assistants** | Claude, ChatGPT, Gemini and open models read a server over MCP; you choose if they may deploy, roll back or back up, and in which apps |
 

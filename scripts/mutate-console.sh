@@ -114,7 +114,7 @@ mutate desk desktop/internal/console/redact.go "Redact -build-arg değerini arı
     "s=s.replace('\"build-arg\", ','',1)"
 
 mutate desk desktop/internal/console/redact.go "geçmişteki *** dağıtım komutu olarak kaydediliyor" \
-    "s=s.replace(', \"pre-deploy\", \"post-deploy\"}\n\n// wholeFlags',', \"pre-deploy\"}\n\n// wholeFlags',1)"
+    "s=s.replace(', \"pre-deploy\", \"post-deploy\", \"start\"}\n\n// wholeFlags',', \"pre-deploy\", \"start\"}\n\n// wholeFlags',1)"
 
 mutate desk desktop/internal/console/redact.go "araya -s girince -env değeri geçmişte kalıyor" \
     "s=s.replace('\t\t\tout[at[i]] = w\n','\t\t\t_ = at[i]\n',1)"

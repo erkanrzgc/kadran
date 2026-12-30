@@ -28,6 +28,7 @@ the [quality completion record](../quality/2026-10-11-completion.md).
 | **Security checks** | Rejected SSH sign-ins, whether fail2ban really blocks, waiting updates and listening ports, for every server. [Details](#security-checks) |
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](../../deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
+| **Request limit** | `kadran app update -rate-limit 120 blog` lets one visitor send 120 requests a minute (30 to 100000, `0` removes it); more get a 429 answer. IPv6 visitors are counted per /64 network, visitors behind Cloudflare by their real address, and behind another CDN together (K-210). Off by default. |
 | **Sleep idle apps** | `kadran app update -sleep-after 30m blog` stops the app and its side services when idle. The next visit wakes them up. Off by default. |
 | **Automatic deploys** | [Watch a GitHub branch](deploying.md#automatic-deploys-from-github) for new commits without a workflow or webhook. Off by default. |
 | **CI deploys** | Deploy-only SSH keys scoped to named apps and a [GitHub Actions example](deploying.md#continuous-deployment) |

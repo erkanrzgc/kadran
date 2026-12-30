@@ -1,0 +1,45 @@
+{
+  "match": [
+    {
+      "host": [
+        "a.example.com"
+      ]
+    }
+  ],
+  "handle": [
+    {
+      "handler": "kadran_traffic",
+      "key": "0123456789abcdef0123456789abcdef",
+      "gated": true
+    },
+    {
+      "handler": "kadran_limit",
+      "key": "0123456789abcdef0123456789abcdef",
+      "per_minute": 30
+    },
+    {
+      "handler": "kadran_gate",
+      "sha256": "a80b568a237f50391d2f1f97beaf99564e33d2e1c8a2e5cac21ceda701570312"
+    },
+    {
+      "handler": "encode",
+      "encodings": {
+        "gzip": {},
+        "zstd": {}
+      },
+      "prefer": [
+        "zstd",
+        "gzip"
+      ]
+    },
+    {
+      "handler": "reverse_proxy",
+      "upstreams": [
+        {
+          "dial": "172.18.0.2:80"
+        }
+      ]
+    }
+  ],
+  "terminal": true
+}

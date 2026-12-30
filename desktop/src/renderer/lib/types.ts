@@ -105,6 +105,8 @@ export interface AppSpec {
   pre_deploy?: string; post_deploy?: string;
   /** Bu kadar dakika istek gelmezse uygulama uyur (K-204); 0 hiç. */
   sleep_after_minutes?: number;
+  /** Bir ziyaretçinin dakikadaki istek sınırı (K-210); 0 yok. */
+  request_limit?: number;
   /** Dal önizlemeleri (K-202); kapalıysa ya da eski sunucuda boş. */
   previews?: { branches: string; domain: string; env_keys: string[] } | null;
   preview_of?: string; preview_branch?: string;

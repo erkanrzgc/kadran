@@ -14675,3 +14675,25 @@ derleme birlikte koştu; süre oluşturma ve yayına alma dahildir:
 sayfa sitede derin adres açıldı; düz sitede olmayan sayfa ve `.gitignore` 404 döndü. Aynı commit iki ayrı komutla aynı anda derlendi, ikisi de kendi komutuyla
 açıldı. Eski sürüme dönüş çalıştı; Dockerfile'lı depo kendi dosyasıyla kuruldu, tanınmayan depo derleme başlamadan reddedildi.
 **Ölçülmeyen:** komutu gizlenmiş derleme çıktısı gerçek Docker'la, `pnpm`in sinyali iletmesi, PHP reddi gerçek depoyla, arm64, 1 GB'lık sunucuda Node derlemesi, özel depo ve otomatik dağıtımla canlı deneme, GitHub'ın jetonsuz indirme sınırı.
+
+## K-210 — Ziyaretçi başına istek sınırı (2026-12-30)
+
+`kadran app update -rate-limit 120 blog`: bir ziyaretçi dakikada en çok 120 istek gönderir, fazlası 429 alır ve uygulamaya ulaşmaz. Varsayılan kapalı, 0 kaldırır;
+aralık 30–100.000. Dağıtım beklemeden geçerli olur; masaüstünde uygulama sayfasındadır.
+
+- **Kendi küçük modülümüz** (`build/caddy/limit`), `caddy-ratelimit` eklentisi değil: o rotaya serbest anahtar şablonu ve ayrı depolama getirir. Aracı (kadran-proxy)
+  ise yalnız sayı taşıyan tipli bir alan kabul etmeli; kadrand rotaya başka bir şey yazamaz.
+- **Kayan pencere.** Önceki dakikanın sayısı, son 60 saniyeye düşen payı kadar sayılır: dakika sınırında iki katı geçmez. Durdurulan istek sayılmaz,
+  yani beklemeden deneyen kilitli kalmaz. `Retry-After` gerçekten yeten süredir.
+- **Ziyaretçi, bağlantının adresidir**; IPv6'da /64. `X-Forwarded-For` okunmaz: onu ziyaretçi yazabilir. Cloudflare arkasında herkes onun adresiyle geldiği
+  için `CF-Connecting-IP`, yalnız bağlantı Cloudflare'in yayımladığı aralıklardan geliyorsa okunur. Başka bir CDN'in arkasında ziyaretçiler birlikte sayılır.
+- **Parola kapısından önce durur** ve uyuyan uygulamada da kalır: parola denemeleri de sayılır. Alt sınırın 30 olması, 3 saniyede bir yenilenen uyanma
+  sayfasının sınıra takılmaması içindir.
+- **Bellekte ve sınırlı:** uygulama başına dakikada 10.000 adres. Dolunca yeni adresler sayılmadan geçer; bu kadar çok adresten gelen yükü adres başına sınır zaten
+  durduramaz. Yapılandırma yeniden yüklenince sayılar kalır, Caddy yeniden başlayınca sıfırlanır.
+- **Önizleme** asıl uygulamanın sınırını kullanır (parola gibi, K-202).
+- **Bu, DDoS koruması değildir**: istek yine sunucuya gelir ve TLS'i açılır.
+
+**Ölçülen:** gerçek Caddy'de Kadran'ın ürettiği rotayla 10 yanlış parola ve 20 doğru istek geçti, sonraki 429 aldı ve uygulamaya ulaşmadı; araya giren yapılandırma yüklemesi sayacı
+sıfırlamadı. 18 mutant yakalandı.
+**Ölçülmeyen:** gerçek sunucuda ve gerçek Cloudflare arkasında deneme, yük altında gecikme.

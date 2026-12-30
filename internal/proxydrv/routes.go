@@ -34,6 +34,8 @@ type ProxyRoute struct {
 	// Gate, parolanın özeti. Onu tanımayan eski aracı bütün kümeyi reddeder:
 	// uygulama parolasız açılmaz.
 	Gate string `json:"gate,omitempty"`
+	// Limit, bir ziyaretçinin dakikadaki istek sınırı; 0 yok. Traffic ister.
+	Limit uint32 `json:"limit,omitempty"`
 }
 type ProxyUpstream struct {
 	IP   string `json:"ip"`
@@ -43,8 +45,8 @@ type ProxyUpstream struct {
 // MaxRouteRequest: trafik anahtarları (rota başına 45 bayt) eklenmeden önce 1 MiB
 // idi; o sınıra dayanan bir küme anahtarlarla da sığmalı.
 //
-// Parola özeti (rota başına 74 bayt) için de aynı pay.
-const MaxRouteRequest = 1<<20 + MaxRoutes*(64+80)
+// Parola özeti (rota başına 74 bayt) ve istek sınırı (15 bayt) için de aynı pay.
+const MaxRouteRequest = 1<<20 + MaxRoutes*(64+80+16)
 const MaxRoutes = 1024
 const MaxRouteUpstreams = 64
 const MaxRedirects = 1024
@@ -90,7 +92,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 			seen[dial.Dial] = true
 			upstreams = append(upstreams, dial)
 		}
-		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate, Asleep: r.Asleep})
+		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate, Limit: r.Limit, Asleep: r.Asleep})
 		routeIndex[r.Domain] = i
 	}
 	// kadrand güvenilmez: hedef kümedeki bir domain olmalı, kaynak hiçbir
@@ -210,6 +212,7 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				}
 				handle = handle[1:]
 			}
+			limit, handle := takeLimit(handle)
 			gate := ""
 			if len(handle) > 0 && handle[0].Handler == gateHandler {
 				if gate = handle[0].SHA256; gate == "" {
@@ -220,7 +223,7 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 			if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(handle) != 2 || handle[0].Handler != "encode" || handle[1].Handler != "reverse_proxy" {
 				return set, fmt.Errorf("unsupported proxy route/handler")
 			}
-			route := ProxyRoute{Domain: r.Match[0].Host[0], Traffic: traffic, Gate: gate}
+			route := ProxyRoute{Domain: r.Match[0].Host[0], Traffic: traffic, Gate: gate, Limit: limit}
 			for _, u := range handle[1].Upstreams {
 				addr, err := netip.ParseAddrPort(u.Dial)
 				if err != nil {
@@ -243,7 +246,7 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 
 // SafeRoutes kalan bütün alanları yeniden üretilmiş yapılandırmayla karşılaştırır.
 func sleepRoute(r Route) (ProxyRoute, bool) {
-	h := r.Handle
+	limit, h := takeLimit(r.Handle)
 	gate := ""
 	if len(h) == 3 && h[0].Handler == gateHandler {
 		gate = h[0].SHA256
@@ -252,5 +255,14 @@ func sleepRoute(r Route) (ProxyRoute, bool) {
 	if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(h) != 2 || !h[0].Wake || h[1].Handler != "static_response" {
 		return ProxyRoute{}, false
 	}
-	return ProxyRoute{Domain: r.Match[0].Host[0], Asleep: true, Traffic: h[0].Key, Gate: gate}, true
+	return ProxyRoute{Domain: r.Match[0].Host[0], Asleep: true, Traffic: h[0].Key, Gate: gate, Limit: limit}, true
+}
+
+// takeLimit, baştaki istek sınırını ayırır. Sayacın anahtarını ve aralığı
+// SafeRoutes sonundaki karşılaştırma denetler.
+func takeLimit(handle []Handler) (uint32, []Handler) {
+	if len(handle) == 0 || handle[0].Handler != limitHandler {
+		return 0, handle
+	}
+	return handle[0].PerMinute, handle[1:]
 }

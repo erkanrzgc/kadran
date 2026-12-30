@@ -208,6 +208,11 @@ async function sleeping(win: Page) {
   await screenshot(win, "app-sleep");
   await evaluate(win, `(() => { const el = ${q(choice)}; el.value = "30"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await prepared(win, "app update -sleep-after 30m hello", "fake");
+  const limit = id("rate-limit");
+  await evaluate(win, `void ${q(id("app-limit"))}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "app-limit");
+  await evaluate(win, `(() => { const el = ${q(limit)}; el.value = "120"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await prepared(win, "app update -rate-limit 120 hello", "fake");
   await evaluate(win, `void (window.siteChange = null, ${q(id("sites-refresh"))}.click())`);
   await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "an ordinary app is checked again");
 }

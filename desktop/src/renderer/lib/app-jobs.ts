@@ -37,6 +37,14 @@ export function sleepLine(id: string, minutes: number): string {
   return `app update -sleep-after ${minutes === 0 ? "0" : `${minutes}m`} ${appId(id)}`;
 }
 
+/** Bir ziyaretçinin dakikadaki istek sınırı (K-210); sunucu 30 ile 100000 arasını kabul eder, 0 sınırsızdır. */
+export const REQUEST_LIMITS = [0, 60, 120, 300, 600, 1200];
+
+export function limitLine(id: string, perMinute: number): string {
+  if (!Number.isInteger(perMinute) || (perMinute !== 0 && (perMinute < 30 || perMinute > 100_000))) throw new Error("invalid request limit");
+  return `app update -rate-limit ${perMinute} ${appId(id)}`;
+}
+
 export function filesLine(id: string, path: string): string {
   if (!path.startsWith("/")) throw new Error("invalid path");
   return `app files ${appId(id)} ${quoteWord(path)}`;

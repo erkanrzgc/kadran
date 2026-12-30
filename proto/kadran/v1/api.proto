@@ -917,6 +917,10 @@ message AppSpec {
   // Dockerfile'ı Kadran mı yazsın (K-209). Sunucu yanıtta her zaman doldurur:
   // yokluğu, sunucunun bunu bilmediği anlamına gelir.
   AppBuild build = 30;
+
+  // Bir ziyaretçinin dakikada gönderebileceği istek (K-210); 0 sınır yok, yoksa
+  // 30–100000. Önizlemelerde asıl uygulamanınki geçer.
+  uint32 request_limit = 31;
 }
 
 message AppBuild {
@@ -1216,6 +1220,8 @@ message UpdateAppRequest {
   repeated string unset_preview_env = 27;
   // Verilirse üç alanın tamamı değişir; sonraki dağıtımda geçerli olur.
   AppBuild build = 28;
+  // Belirtilmezse dokunulmaz; dağıtım beklemeden geçerli olur.
+  optional uint32 request_limit = 29;
 }
 
 message UpdateAppResponse {

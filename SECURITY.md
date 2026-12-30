@@ -109,7 +109,7 @@ These are known and documented limitations, not undisclosed weaknesses:
   v0.5.0 environment values are age-sealed to the executor's root-only key before
   persistence. The daemon cannot decrypt them. `docker inspect` and application
   processes still see runtime values; backups and pre-migration copies made before
-  sealing can retain plaintext. See the [vault boundary](README.md#secrets-are-sealed-with-the-executors-key).
+  sealing can retain plaintext. See the [vault boundary](docs/guides/security-model.md#secrets-are-sealed-with-the-executors-key).
 - **Proxy routing is an administrative capability.** The broker restricts upstreams
   to IPv4 addresses in `172.16.0.0/12`, matching the daemon's Docker network sandbox,
   and rejects every address that ends in `.0`, `.1` or `.255`: the network, gateway (the

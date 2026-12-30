@@ -49,6 +49,7 @@ const (
 	fakeRestoreRCEnv   = "KADRAN_TEST_FAKE_RESTORE_RC"
 	fakeRootEnv        = "KADRAN_TEST_FAKE_ROOT"
 	fakeRootRCEnv      = "KADRAN_TEST_FAKE_ROOT_RC"
+	fakeRootHangEnv    = "KADRAN_TEST_FAKE_ROOT_HANG" // yazdıktan sonra açılacak dosya; süreç öldürülene dek bekler
 	fakeReportedDir    = "/home/sahte/.kadran-upload"
 )
 
@@ -315,6 +316,10 @@ func fakeSSHMain() {
 		name := map[string]string{remoteLeftovers: "leftovers", remoteUninstall: "uninstall"}[script]
 		fakeLog(name + tag + " " + strings.Join(args, " "))
 		fmt.Println(os.Getenv(fakeRootEnv))
+		if marker := os.Getenv(fakeRootHangEnv); marker != "" {
+			_ = os.WriteFile(marker, nil, 0o600)
+			time.Sleep(time.Minute)
+		}
 		if rc := os.Getenv(fakeRootRCEnv); rc != "" {
 			n, _ := strconv.Atoi(rc)
 			fmt.Fprintln(os.Stderr, "sunucu dedi ki")

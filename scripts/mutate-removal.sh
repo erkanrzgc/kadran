@@ -103,6 +103,15 @@ EOF
 mutate "kurulumun açtığı bir kullanıcı unutulmuş" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestUninstallCoversTheInstaller' <<'EOF'
 s = s.replace(' kadran-caddy kadran-git"', '"', 1)
 EOF
+mutate "kesilen kaldırmada portlar kayboluyor" internal/bootstrap/leftovers.go ./internal/bootstrap/ 'TestUninstallKeepsPortsWhenCancelled' <<'EOF'
+s = s.replace('return stdout.String(), fmt.Errorf("%s: %w", what, err)', 'return "", fmt.Errorf("%s: %w", what, err)', 1)
+EOF
+mutate "sunucunun satırı doğrulanmıyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemovalIgnoresUnexpectedOutput' <<'EOF'
+s = s.replace('ok && validPort(port)', 'ok && (validPort(port) || true)', 1)
+EOF
+mutate "sunucunun hata metni süzülmüyor" internal/bootstrap/leftovers.go ./internal/bootstrap/ 'TestRemovalIgnoresUnexpectedOutput' <<'EOF'
+s = s.replace('unicode.IsControl(r)', 'unicode.IsControl(r) && r < 0', 1)
+EOF
 mutate "geçersiz ad sunucuya gidiyor" internal/bootstrap/leftovers.go ./internal/bootstrap/ 'TestLeftovers$' <<'EOF'
 s = s.replace('} else if !ValidAppID(app) {', '} else if false {', 1)
 EOF
@@ -152,6 +161,9 @@ s = s.replace('if [ "$data" = delete ]; then for i in $(images); do docker', 'if
 EOF
 mutate "açılan portlar sunucudan okunmuyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace("sed 's/^/reopened /'", "sed 's/^/x /'", 1)
+EOF
+mutate "yarım kalan kaldırma port listesini siliyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
+s = s.replace('if [ -n "$left" ]; then', 'rm -rf /etc/kadran\nif [ -n "$left" ]; then', 1)
 EOF
 mutate "bağlı diskin verisi siliniyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace('mountpoint -q /var/lib/kadran/volumes; then continue; fi', 'false; then continue; fi', 1)

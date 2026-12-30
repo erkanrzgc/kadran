@@ -309,9 +309,15 @@ func TestRemoteUninstallFailures(t *testing.T) {
 		t.Error("Docker kapalıyken bir şey değişti")
 	}
 
-	// Kaldırılamayan her şey adıyla söylenir.
-	if out, stderr, code := s.run(remoteUninstall, []string{"BOZUK=image-rm"}, "delete"); out != "" || code != 1 || !strings.Contains(stderr, "still on the server: kadran/blog:aa") {
+	// Kaldırılamayan her şey adıyla söylenir; açılan portlar ikinci koşuda da yazılır.
+	const reopened = "reopened tcp 5432"
+	s.write("etc/kadran/ports.conf", "tcp 5432\n")
+	if out, stderr, code := s.run(remoteUninstall, []string{"BOZUK=image-rm"}, "delete"); out != reopened || code != 1 || !strings.Contains(stderr, "still on the server: kadran/blog:aa") {
 		t.Errorf("silinemeyen imaj: %q, çıkış %d: %s", out, code, stderr)
+	}
+
+	if out, stderr, code := s.run(remoteUninstall, nil, "delete"); out != reopened+"\nremoved" || code != 0 || len(s.leftKadran()) != 0 {
+		t.Errorf("ikinci koşu: %q, çıkış %d: %s", out, code, stderr)
 	}
 
 	// Ayrılamayan disk bağlıyken veri silinmez; sshd ayarı bozuksa sshd yeniden yüklenmez.

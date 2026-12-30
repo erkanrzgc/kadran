@@ -1,12 +1,15 @@
 package bootstrap
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLeftovers(t *testing.T) {
@@ -69,6 +72,42 @@ func TestUninstall(t *testing.T) {
 	}
 }
 
+// Süre dolar ya da kullanıcı keserse sunucudaki betik sürer: açılan portlar yine söylenmeli.
+func TestUninstallKeepsPortsWhenCancelled(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "yazildi")
+	sahteSSH(t, map[string]string{fakeRootEnv: "reopened tcp 5432", fakeRootHangEnv: marker})
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() {
+		defer cancel()
+		for range 600 {
+			if _, err := os.Stat(marker); err == nil {
+				return
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}()
+	ports, err := Uninstall(ctx, KeyOptions{Host: "root@srv.example"}, true)
+	if !errors.Is(err, context.Canceled) || !slices.Equal(ports, []string{"tcp 5432"}) {
+		t.Errorf("portlar %q, %v", ports, err)
+	}
+}
+
+// Sunucunun yazdığı ekrana olduğu gibi gitmez: kaçış dizisi sahte satır çizebilir.
+func TestRemovalIgnoresUnexpectedOutput(t *testing.T) {
+	root := KeyOptions{Host: "root@srv.example"}
+	sahteSSH(t, map[string]string{fakeRootEnv: "reopened \x1b[2Jtcp 1\nreopened tcp 0\nreopened tcp 65536\nreopened icmp 5\nreopened tcp 80 x\nreopened udp 53\nremoved"})
+	if ports, err := Uninstall(t.Context(), root, true); err != nil || !slices.Equal(ports, []string{"udp 53"}) {
+		t.Errorf("portlar %q, %v", ports, err)
+	}
+	if got := printable("satır\n\x1b[2J\rsahte\u009b"); got != "satır\n[2Jsahte" {
+		t.Errorf("hata metni %q", got)
+	}
+	sahteSSH(t, map[string]string{fakeRootEnv: "\x1b[2Jshop blog"})
+	if apps, err := RemoveLeftovers(t.Context(), root, ""); err != nil || !slices.Equal(apps, []string{"blog"}) {
+		t.Errorf("uygulamalar %q, %v", apps, err)
+	}
+}
+
 // Kurulum yeni bir yola yazar ya da yeni bir kullanıcı açarsa kaldırma da onu
 // bilmeli; yoksa "tertemiz kaldırıldı" yanlış olur.
 func TestUninstallCoversTheInstaller(t *testing.T) {
@@ -76,8 +115,9 @@ func TestUninstallCoversTheInstaller(t *testing.T) {
 		if strings.Contains(remoteUninstall, path) {
 			return true
 		}
-		for _, glob := range []string{"/etc/systemd/system/kadran*", "/run/kadran-*"} {
-			if ok, _ := filepath.Match(glob, path); ok {
+		// Betik bunları desenle siler ("$units"/kadran*.service, /run/kadran-*).
+		for _, prefix := range []string{"/etc/systemd/system/kadran", "/run/kadran-"} {
+			if strings.HasPrefix(path, prefix) {
 				return true
 			}
 		}

@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"strconv"
 	"strings"
 )
 
@@ -17,6 +18,9 @@ const uninstallRefused = 3 // kurulu değil ya da Docker yanıt vermiyor; hiçbi
 
 var errUnfinished = errors.New("uninstall: the server did not confirm that Kadran is gone; run it again")
 
+// Açılacak portlar iş başlamadan yazılır ve /etc/kadran en son silinir: bağlantı
+// kopsa da, yarım kalan iş yeniden koşsa da liste kaybolmaz.
+//
 // Adımlar tek tek düşebilir; betik durmaz, sonunda kalanı kendisi sayar.
 // Docker'ın kendisi, güvenlik duvarı ve sshd'nin öbür ayarları kullanıcınındır;
 // `security fail2ban`in kuralı da kalır: silmek sunucunun SSH korumasını düşürürdü;
@@ -39,6 +43,7 @@ if command -v docker >/dev/null 2>&1; then
     has_docker=1
 fi
 trap '' HUP PIPE
+[ ! -f /etc/kadran/ports.conf ] || grep -E '^(tcp|udp) [0-9]{1,5}$' /etc/kadran/ports.conf | sed 's/^/reopened /'
 
 own_units() { for u in "$units"/kadran*.timer "$units"/kadran*.socket "$units"/kadran*.service; do echo "${u##*/}"; done; }
 containers() { [ "$has_docker" = 0 ] || docker ps -aq --filter label=kadran.app_id; }
@@ -58,7 +63,6 @@ if [ "$data" = delete ]; then for i in $(images); do docker image rm "$i" >/dev/
 
 systemctl disable --now var-lib-kadran-volumes.mount >/dev/null 2>&1
 if mountpoint -q /var/lib/kadran/volumes; then umount /var/lib/kadran/volumes; fi
-[ ! -f /etc/kadran/ports.conf ] || grep -E '^(tcp|udp) [0-9]{1,5}$' /etc/kadran/ports.conf | sed 's/^/reopened /'
 if command -v nft >/dev/null 2>&1 && nft list table inet kadran_ports >/dev/null 2>&1; then
     nft delete table inet kadran_ports
 fi
@@ -72,7 +76,7 @@ fi
 
 rm -rf -- "$units"/kadran*.service "$units"/kadran*.socket "$units"/kadran*.timer "$units"/kadran*.d \
     "$units"/var-lib-kadran-volumes.mount /etc/tmpfiles.d/kadran.conf /etc/tmpfiles.d/kadran-proxy.conf \
-    /etc/tmpfiles.d/kadran-caddy.conf /etc/kadran /usr/local/lib/kadran /run/kadran /run/kadran-*
+    /etc/tmpfiles.d/kadran-caddy.conf /usr/local/lib/kadran /run/kadran /run/kadran-*
 systemctl daemon-reload
 systemctl reset-failed 'kadran*' >/dev/null 2>&1
 
@@ -107,7 +111,7 @@ done
 
 left=
 for u in $(own_units); do left="$left $u"; done
-for d in $gone /etc/kadran /usr/local/lib/kadran /etc/ssh/sshd_config.d/60-kadran.conf; do [ ! -e "$d" ] || left="$left $d"; done
+for d in $gone /usr/local/lib/kadran /etc/ssh/sshd_config.d/60-kadran.conf; do [ ! -e "$d" ] || left="$left $d"; done
 for u in $users; do if id -u "$u" >/dev/null 2>&1; then left="$left user:$u"; fi; done
 for c in $(containers); do left="$left container:$c"; done
 for n in $(networks); do left="$left network:$n"; done
@@ -117,6 +121,8 @@ if [ -n "$left" ]; then
     echo "still on the server:$left" >&2
     exit 1
 fi
+rm -rf /etc/kadran
+if [ -e /etc/kadran ]; then echo "still on the server: /etc/kadran" >&2; exit 1; fi
 echo removed`
 
 // Uninstall, Kadran'ı ve kurduğu uygulamaları sunucudan kaldırır. deleteData
@@ -133,7 +139,7 @@ func Uninstall(ctx context.Context, opts KeyOptions, deleteData bool) ([]string,
 	removed := false
 	for line := range strings.Lines(out) {
 		line = strings.TrimSpace(line)
-		if port, ok := strings.CutPrefix(line, "reopened "); ok {
+		if port, ok := strings.CutPrefix(line, "reopened "); ok && validPort(port) {
 			reopened = append(reopened, port)
 		}
 		removed = line == "removed"
@@ -142,4 +148,11 @@ func Uninstall(ctx context.Context, opts KeyOptions, deleteData bool) ([]string,
 		err = errUnfinished
 	}
 	return reopened, err
+}
+
+// validPort, "tcp 5432" biçimini tanır; başka satır ekrana gitmez.
+func validPort(s string) bool {
+	proto, number, ok := strings.Cut(s, " ")
+	n, err := strconv.ParseUint(number, 10, 16)
+	return ok && (proto == "tcp" || proto == "udp") && err == nil && n > 0
 }

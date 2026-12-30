@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // ── Silinen uygulamaların artıkları (K-213) ───────────────────────────
@@ -145,7 +147,8 @@ func RemoveLeftovers(ctx context.Context, opts KeyOptions, app string) ([]string
 		return nil, fmt.Errorf("%q is not an app name", app)
 	}
 	out, err := runRoot(ctx, opts, "leftovers remove", remoteLeftovers, leftoversRefused, "remove", app)
-	return strings.Fields(out), err
+	apps := slices.DeleteFunc(strings.Fields(out), func(app string) bool { return !ValidAppID(app) })
+	return apps, err
 }
 
 // runRoot, betiği kullanıcının root yolundan koşturur. refused, betiğin hiçbir
@@ -160,9 +163,9 @@ func runRoot(ctx context.Context, opts KeyOptions, what, script string, refused 
 	o.Stderr = &stderr
 	code, err := sshRun(ctx, o, privileged(o, script, args...), nil, &stdout)
 	if err != nil {
-		return "", fmt.Errorf("%s: %w", what, err)
+		return stdout.String(), fmt.Errorf("%s: %w", what, err)
 	}
-	msg := strings.TrimSpace(stderr.String())
+	msg := printable(strings.TrimSpace(stderr.String()))
 	switch code {
 	case 0:
 		return stdout.String(), nil
@@ -171,4 +174,15 @@ func runRoot(ctx context.Context, opts KeyOptions, what, script string, refused 
 	default:
 		return stdout.String(), remoteFailure(what, opts.Sudo, code, msg)
 	}
+}
+
+// printable, sunucunun hata metnindeki denetim karakterlerini atar: kaçış
+// dizisi terminalde sahte satır çizebilir.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }

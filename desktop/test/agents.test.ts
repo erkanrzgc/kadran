@@ -65,5 +65,6 @@ test("sayfadaki araç adları kadran mcp'nin araçlarıyla aynı", async () => {
   assert.equal(agentName("claude-code"), "Claude Code");
   assert.equal(agentName("gemini-cli-mcp-client"), "Gemini CLI");
   assert.equal(agentName("antigravity-client"), "Gemini (Antigravity)");
+  assert.equal(agentName("lmstudio-mcp-server-session"), "LM Studio");
   assert.equal(agentName("başka"), "başka");
 });

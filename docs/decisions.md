@@ -14624,11 +14624,12 @@ bağlama komutu, izinler ve yaptıkları Agents sayfasında. Sunucuda yeni bir �
   yalnız internetteki MCP sunucularına bağlanır. Google, Gemini CLI'yi 18 Haziran 2026'da kişisel hesaplara kapattı (Google Developers Blog; burada da öyle oldu), bu yüzden önce Antigravity'nin
   `agy` komutu yazılır. Ollama'nın kendi MCP ayarı yok; `ollama launch opencode` OpenCode'u onun modeliyle ve kendi ayarlarıyla açar.
 
-**Ölçülen:** Dört yardımcı WSL'deki deneme makinesinde gerçek Kadran'a bağlandı: Codex 0.179.0, Claude Code 2.1.332, Antigravity 1.6.1 (Gemini) ve OpenCode 2.5.1 ile
-Ollama'daki yerel `gemma4:e4b`. İzin dosyası yokken Codex okudu, dağıtımı geri çevrildi. Tek uygulamaya izin verilince dördü de onu dağıttı, izinsiz
+**Ölçülen:** Beş yardımcı WSL'deki deneme makinesinde gerçek Kadran'a bağlandı: Codex 0.179.0, Claude Code 2.1.332, Antigravity 1.6.1 (Gemini), OpenCode 2.5.1 ile
+Ollama'daki yerel `gemma4:e4b` ve LM Studio 0.4.31 ile yerel `qwen3-8b`. İzin dosyası yokken Codex okudu, dağıtımı geri çevrildi. Tek uygulamaya izin verilince beşi de onu dağıttı, izinsiz
 uygulama hepsinde reddedildi; Codex ve Claude Code ayrıca yedek aldı ve geri aldı. İşler sonucuyla kayda geçti; dağıtım sürerken öldürülen OpenCode'un işi "started" kaldı.
 Antigravity etkileşimsiz kipte okumayı kendiliğinden çalıştırdı, dağıtımı kullanıcının kuralını isteyip reddetti; kural verilince çalıştırdı. Sayfanın yazdığı izin dosyasını Windows'taki `kadran mcp` okudu.
 Kabuğu açık bırakılan yerel model bir ara `kadran app list`i kendisi çalıştırdı: yukarıdaki sınırın gerçek örneği. Bağlama komutları geçici ayar klasörlerinde denendi:
-Codex, Gemini CLI 0.60.0 ve OpenCode PowerShell 7, Windows PowerShell 5.1 ve Git Bash'te, Codex ve Gemini cmd'de de; Claude Code PowerShell 7 ve cmd'de; `agy` Git Bash'te.
-**Ölçülmeyen:** LM Studio (kurulu ama konuşma modeli yoktu) ve ChatGPT uygulamasının kendisi; 45 saniyeden uzun dağıtımı gerçek bir yardımcının `last_change` ile izlemesi;
+Codex, Gemini CLI 0.60.0 ve OpenCode PowerShell 7, Windows PowerShell 5.1 ve Git Bash'te, Codex ve Gemini cmd'de de; Claude Code PowerShell 7 ve cmd'de; `agy` Git Bash'te, gerçek ayara geçici kayıtla.
+LM Studio `mcp.json`a geçici yazılan kaydı okudu ve her araçtan önce kendi penceresinde sordu.
+**Ölçülmeyen:** ChatGPT uygulamasının kendisi; 45 saniyeden uzun dağıtımı gerçek bir yardımcının `last_change` ile izlemesi;
 yerel onay kutusunun ekrandaki görünümü.

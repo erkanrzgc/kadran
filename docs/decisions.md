@@ -14084,7 +14084,11 @@ bellek tepesi ilk koşuda 301 MB, ikincide 137 MB (sayfa önbelleği dahil). 15 
 
 **Nedeni bulundu (2026-12-29, v0.31):** aynı işler Hetzner'de kabuktan 0,6 saniye sürüyor. Fark `SIGPIPE`: systemd onu servislerde yok
 saydığı için günlüğün en eski satırını isteyen `journalctl | head -n 1` ilk satırdan sonra durmuyor, 1,9 GB'ın tamamını okuyordu. Birime
-`IgnoreSIGPIPE=no` eklendi; deneme makinesinde (132 MB günlük) koşu 1600 ms'den 154 ms'ye indi. Hetzner ve GCP'de v0.31 kurulunca ölçülecek.
+`IgnoreSIGPIPE=no` eklendi; deneme makinesinde (132 MB günlük) koşu 1600 ms'den 154 ms'ye indi. v0.31.0 kurulduktan sonraki ilk koşu
+(2026-12-30): Hetzner'de 10,6 saniyeden 0,72'ye, GCP'de 5,0 saniyeden 0,37'ye indi; GCP'de bellek tepesi 161 MB'tan 39 MB'a.
+
+**Canlı (2026-12-30, v0.31.0):** Hetzner 39 sn, GCP 47 sn, ikisi de 28 ✓. İki yerden yoklanan sitelerde toplam 613 istekte 3 hata; ters vekil değiştiği için
+bu kez yeniden başladı. Konteynerler, SSH anahtarları ve bildirim ayarı aynı kaldı, alarm yok. Docker yeniden başlatılmadı, `/24` ağ aralığı (K-205) bekliyor.
 
 **Ölçülmeyen:** `kadran security fail2ban`ın systemd'li gerçek bir Debian 13'te koşması.
 

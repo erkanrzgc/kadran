@@ -233,6 +233,11 @@ func tree() []Command {
 				{Name: "disable", Class: ClassDanger, flags: totpProofLeaf("totp disable")},
 				{Name: "reset", Class: ClassRoot, flags: fsOnly((*cli).totpResetFlags)},
 			}},
+		{Name: "path", Args: "add|remove", Summary: "adds this program's folder to your user Path (Windows)",
+			NoTarget: true, run: (*cli).runPath, Subs: []Command{
+				{Name: "add", Class: ClassBanned, flags: plainFlags("path add")},
+				{Name: "remove", Class: ClassBanned, flags: plainFlags("path remove")},
+			}},
 		{Name: "version", Summary: "prints version information",
 			Class: ClassRead, NoTarget: true, run: (*cli).runVersion, flags: plainFlags("version")},
 		// help, run()'ın kendi işlediği yapay yaprak: kullanım listesinde ve

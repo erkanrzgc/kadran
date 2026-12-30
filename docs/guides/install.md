@@ -43,7 +43,7 @@ brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran
 brew install erkanrzgc/kadran/kadran
 ```
 
-Windows, into `%LOCALAPPDATA%\Programs\kadran`, added to your user `Path`:
+Windows, into `%LOCALAPPDATA%\Programs\kadran`, added to your user `Path` (the [desktop setup](desktop.md) can install the same command):
 
 ```powershell
 irm https://raw.githubusercontent.com/erkanrzgc/kadran/main/scripts/get-kadran.ps1 | iex

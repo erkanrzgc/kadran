@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"time"
@@ -126,7 +128,7 @@ type AgentCommand struct {
 	Version   string `json:"version"`
 }
 
-// AgentCommand, komutu PATH'te arar ve sürümünü sorar.
+// AgentCommand, komutu PATH'te ve kurulumun dizininde arar, sürümünü sorar.
 func (b *Bridge) AgentCommand() AgentCommand {
 	find := b.deps.AgentCommand
 	if find == nil {
@@ -137,10 +139,22 @@ func (b *Bridge) AgentCommand() AgentCommand {
 
 var versionLine = regexp.MustCompile(`^kadran (\S{1,64})`)
 
+// setupCommand, kurulumun koyduğu komut (K-212). Kurulumun açtığı uygulama Path'in
+// kurulumdan önceki hâlini taşır ve komutu orada göremez.
+func setupCommand(localAppData string) string {
+	path := filepath.Join(localAppData, "Programs", "kadran", "kadran.exe")
+	if info, err := os.Stat(path); !filepath.IsAbs(path) || err != nil || !info.Mode().IsRegular() { //nolint:gosec // G703: yol kullanıcının kendi LOCALAPPDATA dizinidir, dosyanın yalnız varlığına bakılır.
+		return ""
+	}
+	return path
+}
+
 func findCommand() AgentCommand {
 	path, err := toolrun.Find("kadran")
 	if err != nil {
-		return AgentCommand{}
+		if path = setupCommand(os.Getenv("LOCALAPPDATA")); path == "" {
+			return AgentCommand{}
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

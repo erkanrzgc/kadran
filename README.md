@@ -59,7 +59,7 @@ kadran deploy site kadran-client@your-server
 No domain yet? `-domain auto` gives the app a free HTTPS address for testing.
 
 **Prefer a window?** Download [`Kadran-Setup.exe`](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) for Windows
-10 and 11. It is not code-signed yet, so Windows may warn about an unknown publisher; compare it with the release's `SHA256SUMS`. Homebrew, building
+10 and 11; it can install the `kadran` command too. It is not code-signed yet, so Windows may warn about an unknown publisher; compare it with the release's `SHA256SUMS`. Homebrew, building
 from source and upgrades are in the [install guide](docs/guides/install.md).
 
 ## Features

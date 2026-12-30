@@ -34,6 +34,7 @@ Commands:
   logout [target]                                                                                  deletes the saved sign-in for a server
   session policy <ssh|7d|8h> [target]                                                              chooses how long a sign-in lasts
   totp <status|enable|disable|reset> [target]                                                      manages two-step sign-in
+  path add|remove                                                                                  adds this program's folder to your user Path (Windows)
   version                                                                                          prints version information
 
 Target forms:

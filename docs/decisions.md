@@ -14714,3 +14714,24 @@ sıfırlamadı. 18 mutant yakalandı.
 **Ölçülen (deneme makinesi, sunucudaki betik gerçek Kadran'la):** değişen ayar geri geldi, kadrand açık kaldı, iki denetim zinciri geçerliydi; olmayan ve bozuk yedekte
 hiçbir şey değişmedi; yedekten sonra kurulan uygulamanın rotası kalktı, ötekilerinki kaldı. Açılmayan yedekten dönüş gerçek bash ve sahte systemctl ile sınandı. 13 mutant yakalandı.
 **Ölçülmeyen:** komutun SSH üzerinden gerçek sunucuda koşması; numara atlamanın gerçek Docker'la denenmesi.
+
+## K-212 — Kurulum sihirbazı: komut, kısayol, klasör (2026-12-30)
+
+`Kadran-Setup.exe` uygulamanın yanında `kadran` komutunu ve masaüstü kısayolunu da kurabilir, uygulamanın klasörünü sorar. Agents sayfası (K-208) komutu istiyordu ama
+pencereden kuran birinde komut yoktu.
+
+- **Komut hep `%LOCALAPPDATA%\Programs\kadran`'da**, `get-kadran.ps1` ile aynı yer: iki ayrı kopya olmaz. Yayında kurulumun taşıdığı dosya, yayımlanan
+  `kadran-<sürüm>-windows-amd64.exe`'nin aynısıdır (`KADRAN_CLI`).
+- **Path'i NSIS değil komutun kendisi yazar** (`kadran path add|remove`): NSIS'in metinleri 1024 karakterle sınırlı, uzun bir Path'i keserek geri yazardı. Değer
+  değişkenleri açılmadan okunur, türü (REG_SZ / REG_EXPAND_SZ) korunur. Masaüstü konsolunda bu komut kapalıdır.
+- **Kurulum yalnız kendi koyduğunu kaldırır.** Önceden kurulmuş komut güncellenir ama kaldırılmaz; kayıt bunu ayrı tutar (`Cli` = 2).
+- **Sessiz kurulum ekleri sorulmadan kurmaz** (winget böyle kurar) ve bunu bir seçim olarak yazmaz; önceki seçim varsa ona uyar.
+- **Çalışan komut da güncellenir:** Windows çalışan bir `.exe`'yi sildirmez ama adını değiştirtir. Eskisi `.old` olarak bekler, sonraki kurulum siler.
+- **Kurulumun açtığı uygulama Path'in eski hâlini taşır**; Agents sayfası komutu bu yüzden kendi dizininde de arar.
+- **Boyut.** Kadran.exe 22,17 MB'a çıkıp 22 MB sınırını (K-169) aşmıştı. Sınır yükseltilmedi: betik ve stil ikiliye gzip'li gömülür (`desktop/internal/packed`), 21,56 MB oldu.
+  Kurulum dosyası komutla birlikte 11,8 MB.
+
+**Ölçülen:** kurulum dosyası gerçek NSIS ile derlendi; klasör, kısayol ve kayıt yerleri değiştirilmiş kopyası kuruldu, güncellendi, kaldırıldı: ekler seçilince geldi, seçilmeyince ve kaldırınca gitti,
+önceden kurulu komut kaldırılmadı, çalışan komut güncellendi. Kurulum betiğinde 17, komutta ve gömülü dosyalarda 6 mutant yakalandı. Pencere testi beş koşunun üçünde geçti; ikisi bilgisayar
+kullanılırken zaman aşımına düştü, tek başına iki koşu üst üste geçti.
+**Ölçülmeyen:** değiştirilmemiş kurulum dosyası (bu bilgisayarda Kadran kurulu; CI ölçer), yeni terminalin Path'i görmesi, uzun gerçek Path.

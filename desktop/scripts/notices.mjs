@@ -35,7 +35,10 @@ const sections = [
 const go = (...args) => execFileSync("go", args, { cwd: desktop, encoding: "utf8" }).trim();
 sections.push(`Go — BSD-3-Clause\n\n${(await readFile(join(go("env", "GOROOT"), "LICENSE"), "utf8")).trim()}`);
 const modules = new Map();
-for (const line of go("list", "-deps", "-tags", "desktop,production", "-f", "{{with .Module}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}", ".").split("\n")) {
+const format = "{{with .Module}}{{.Path}}|{{.Version}}|{{.Dir}}{{end}}";
+// Kurulum dosyası `kadran` komutunu da taşır (K-212); onun modülleri depo kökünden okunur.
+const cli = execFileSync("go", ["list", "-deps", "-f", format, "./cmd/kadran"], { cwd: repo, encoding: "utf8", env: { ...process.env, GOOS: "windows" } }).trim();
+for (const line of [...go("list", "-deps", "-tags", "desktop,production", "-f", format, ".").split("\n"), ...cli.split("\n")]) {
   const [path, version, dir] = line.split("|");
   if (!path || path.startsWith("github.com/erkanrzgc/kadran")) continue;
   modules.set(path, { version, dir });

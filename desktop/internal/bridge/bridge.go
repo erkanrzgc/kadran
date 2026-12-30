@@ -59,7 +59,7 @@ type Deps struct {
 	Vynk    VynkClient
 	// Agents, yardımcının izinleri ve işleri; Dir boşsa `kadran mcp`nin yeri.
 	Agents agents.Store
-	// AgentCommand, `kadran` komutunu arar; nil ise PATH'te.
+	// AgentCommand, `kadran` komutunu arar; nil ise findCommand.
 	AgentCommand func() AgentCommand
 	Release      ReleaseReader
 	Dispatcher   Dispatcher

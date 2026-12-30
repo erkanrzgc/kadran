@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agents sayfasının ve MCP'nin değiştiren araçlarının (K-208) testleri
+# Agents sayfasının, MCP'nin değiştiren araçlarının (K-208) ve kurulumun koyduğu komutun (K-212) testleri
 # GERÇEKTEN bir şey koruyor mu, onu ölçer.
 #
 # ── Neyin bozulması EN PAHALI ───────────────────────────────────────
@@ -13,6 +13,7 @@
 #
 # kapsam: internal/agents/ internal/mcp/ internal/cli/mcp.go internal/cli/mcpwrite.go
 # kapsam: desktop/internal/bridge/agents.go desktop/internal/confirm/agents.go
+# kapsam: internal/cli/path.go desktop/internal/packed/
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -20,6 +21,7 @@ cd "$(dirname "$0")/.."
 FILES=(
     internal/agents/agents.go internal/agents/log.go internal/mcp/server.go internal/cli/mcpwrite.go
     desktop/internal/bridge/agents.go desktop/internal/confirm/agents.go
+    internal/cli/path.go desktop/internal/packed/packed.go
 )
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -190,6 +192,24 @@ s = s.replace('state.Problem = "damaged"', 'state.Problem = ""', 1)
 EOF
 mutate "onay kutusu uygulamaları yazmıyor" desktop/internal/confirm/agents.go $BR 'TestWhichAgentChangesAsk|TestAgentAccessGrowsOnlyWithConfirmation|TestAgentPermissionsRejectBadInput|TestAgentStateShowsWorkAndProblems' <<'EOF'
 s = s.replace('t("Apps it can change: ", "Değiştirebildiği uygulamalar: ")+apps', 't("Apps it can change: ", "Değiştirebildiği uygulamalar: ")+apps[:0]', 1)
+EOF
+mutate "Path'teki dizin ikinci kez ekleniyor" internal/cli/path.go ./internal/cli/ 'TestPathEdit' <<'EOF'
+s = s.replace('\t\t\treturn raw, false\n', '\t\t\tbreak\n', 1)
+EOF
+mutate "Path'ten başka girdi de siliniyor" internal/cli/path.go ./internal/cli/ 'TestPathEdit' <<'EOF'
+s = s.replace('strings.EqualFold(strings.TrimRight(expand(item), `\\`), strings.TrimRight(dir, `\\`))', 'strings.HasPrefix(strings.ToLower(item), strings.ToLower(dir))', 1)
+EOF
+mutate "Path'teki değişken açılmıyor" internal/cli/path.go ./internal/cli/ 'TestPathEdit' <<'EOF'
+s = s.replace('expand(item)', 'item', 1)
+EOF
+mutate "kurulumun komutu göreli yolda aranıyor" desktop/internal/bridge/agents.go $BR 'TestSetupCommand' <<'EOF'
+s = s.replace('!filepath.IsAbs(path) || ', '', 1)
+EOF
+mutate "sıkıştırılmış dosyanın boyu yanlış" desktop/internal/packed/packed.go ./desktop/internal/packed/ 'TestFS' <<'EOF'
+s = s.replace('size: int64(len(body))', 'size: info.Size()', 1)
+EOF
+mutate "bozuk arayüz dosyası yok sayılıyor" desktop/internal/packed/packed.go ./desktop/internal/packed/ 'TestFS' <<'EOF'
+s = s.replace('\t\treturn nil, fmt.Errorf("%s: %w", name, err)\n\t}\n\tbody', '\t\treturn nil, fs.ErrNotExist\n\t}\n\tbody', 1)
 EOF
 
 restore

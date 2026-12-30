@@ -124,3 +124,30 @@ func TestAgentVersionLine(t *testing.T) {
 		t.Error("yöntem listede yok")
 	}
 }
+
+func TestSetupCommand(t *testing.T) {
+	root := t.TempDir()
+	if got := setupCommand(root); got != "" {
+		t.Errorf("kurulmamış komut: %q", got)
+	}
+	want := filepath.Join(root, "Programs", "kadran", "kadran.exe")
+	if err := os.MkdirAll(want, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := setupCommand(root); got != "" {
+		t.Errorf("dizin komut sayıldı: %q", got)
+	}
+	if err := os.Remove(want); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(want, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := setupCommand(root); got != want {
+		t.Errorf("%q", got)
+	}
+	t.Chdir(root)
+	if got := setupCommand(""); got != "" {
+		t.Errorf("çalışma dizinindeki dosya seçildi: %q", got)
+	}
+}

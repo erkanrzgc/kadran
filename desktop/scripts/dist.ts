@@ -2,8 +2,9 @@
  * Masaüstü paketini üretir (imzasız, Windows, K-165):
  *
  *   dist/Kadran.exe                 tek ikili: Wails kabuğu + gömülü arayüz
+ *   dist/kadran-cli.exe             `kadran` komutu; yayında KADRAN_CLI ile verilen dosyanın aynısı (K-212)
  *   dist/THIRD_PARTY_NOTICES.txt    scripts/notices.mjs + NSIS'in lisansı
- *   dist/Kadran-Setup.exe           ikisini kuran dosya (installer/kadran.nsi, K-173)
+ *   dist/Kadran-Setup.exe           hepsini kuran dosya (installer/kadran.nsi, K-173)
  *
  * Önce `npm run build` (arayüz out/renderer'a). Sürüm KADRAN_VERSION'dan
  * (scripts/package-release.sh; etiket o sırada henüz yok), yoksa CLI'ınkiyle
@@ -11,7 +12,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +21,7 @@ const desktop = resolve(here, "..");
 const repo = resolve(desktop, "..");
 const dist = join(desktop, "dist");
 const exe = join(dist, "Kadran.exe");
+const cli = join(dist, "kadran-cli.exe");
 const notices = join(dist, "THIRD_PARTY_NOTICES.txt");
 const setup = join(dist, "Kadran-Setup.exe");
 /** go build'in kendiliğinden bağladığı kaynak nesnesi; depodaki sürümsüzdür. */
@@ -41,7 +43,9 @@ const version = process.env.KADRAN_VERSION || git("describe", "--tags", "--alway
 const commit = git("rev-parse", "HEAD").slice(0, 12);
 // Modül yolu go.mod'dan: yanlış bir -X yolu HATASIZ yok sayılır ve ikili "dev" der (K-130).
 const mod = execFileSync("go", ["list", "-m"], { cwd: repo, encoding: "utf8" }).trim();
-const ldflags = `-H windowsgui -s -w -X ${mod}/internal/version.Version=${version} -X ${mod}/internal/version.Commit=${commit}`;
+const stampFlags = `-s -w -X ${mod}/internal/version.Version=${version} -X ${mod}/internal/version.Commit=${commit}`;
+const ldflags = `-H windowsgui ${stampFlags}`;
+const target = { ...process.env, CGO_ENABLED: "0", GOOS: "windows", GOARCH: "amd64" };
 
 mkdirSync(dist, { recursive: true });
 // Sürümlü kaynak nesnesi yalnız derleme süresince yerinde: `-overlay` .syso'yu
@@ -54,17 +58,23 @@ try {
   execFileSync("go", ["build", "-tags", "desktop,production", "-trimpath", "-buildvcs=false", "-ldflags", ldflags, "-o", exe, "."], {
     cwd: desktop,
     stdio: "inherit",
-    env: { ...process.env, CGO_ENABLED: "0", GOOS: "windows", GOARCH: "amd64" },
+    env: target,
   });
 } finally {
   writeFileSync(syso, plain);
 }
 
+// Yayındaki komut sunucu paketlerinin özetini taşır (scripts/package-release.sh); buradaki yalnız denemeler içindir.
+if (process.env.KADRAN_CLI) copyFileSync(process.env.KADRAN_CLI, cli);
+else execFileSync("go", ["build", "-trimpath", "-ldflags", stampFlags, "-o", cli, "./cmd/kadran"], { cwd: repo, stdio: "inherit", env: target });
+
 // Damga ölçülür, varsayılmaz: ikili sürüm metnini taşımalı. -X yolu
 // tutmasaydı metin hiç girmez, arayüz "KΛDRΛN dev" gösterirdi.
-const binary = readFileSync(exe);
-for (const stamp of [version, commit]) {
-  if (!binary.includes(Buffer.from(stamp, "utf8"))) throw new Error(`the binary is not stamped with ${stamp}`);
+for (const file of [exe, cli]) {
+  const binary = readFileSync(file);
+  for (const stamp of [version, commit]) {
+    if (!binary.includes(Buffer.from(stamp, "utf8"))) throw new Error(`${file} is not stamped with ${stamp}`);
+  }
 }
 const size = statSync(exe).size;
 if (size > MAX_BYTES) throw new Error(`the package is ${size} bytes, over the ${MAX_BYTES} budget`);

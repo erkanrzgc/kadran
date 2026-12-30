@@ -4,7 +4,14 @@ Kadran masaüstü, SSH üzerinden kendi sunucunu yönetir. Uygulama özel SSH an
 
 ## Kurulum
 
-v0.19.0'dan başlayarak yayın dosyaları arasında [`Kadran-Setup.exe`](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) var (K-173). 64 bit Windows 10 ve üstü gerekir; macOS ve Linux'ta masaüstü yok. Yalnız senin Windows hesabına, `%LOCALAPPDATA%\Programs\KadranDesktop` dizinine kurar, yönetici izni istemez ve Başlat menüsüne kısayol koyar.
+v0.19.0'dan başlayarak yayın dosyaları arasında [`Kadran-Setup.exe`](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) var (K-173). 64 bit Windows 10 ve üstü gerekir; macOS ve Linux'ta masaüstü yok. Yalnız senin Windows hesabına kurar, yönetici izni istemez ve Başlat menüsüne kısayol koyar. İlk kurulumda klasörü seçebilirsin (varsayılan `%LOCALAPPDATA%\Programs\KadranDesktop`); güncelleme aynı klasörde kalır.
+
+v0.32.0'dan başlayarak kurulum iki ek sunar, ikisi de pencerede işaretli gelir (K-212):
+
+- **`kadran` komutu:** terminal ve Agents sayfası içindir. `%LOCALAPPDATA%\Programs\kadran` dizinine kurulur ve kullanıcı `Path`'ine eklenir; komutu görmek için yeni bir terminal aç.
+- **Masaüstü kısayolu.**
+
+Sonraki kurulumlar seçimini hatırlar. İşaretini kaldırdığın eki, kurulum koyduysa kaldırır; daha önce `get-kadran.ps1` ile kurduğun komutu yalnız günceller, hiç silmez.
 
 Dosya henüz imzalı değil: Windows "bilinmeyen yayıncı" uyarısı gösterebilir. Çalıştırmadan önce özetini yayındaki [`SHA256SUMS`](https://github.com/erkanrzgc/kadran/releases/latest/download/SHA256SUMS) satırıyla karşılaştır:
 
@@ -14,11 +21,11 @@ Dosya henüz imzalı değil: Windows "bilinmeyen yayıncı" uyarısı gösterebi
 
 Bu, bozuk ya da eksik inen dosyayı yakalar. Özet de aynı yayın sayfasından geldiği için ele geçirilmiş bir GitHub hesabına karşı korumaz.
 
-**Güncelleme:** Kadran'ı kapat, yeni `Kadran-Setup.exe`'yi çalıştır. Yeni sürüm bildirimi yok. **Kaldırma:** Windows Ayarlar > Uygulamalar > Kadran. Sunucu listen, ayarların ve SSH anahtarların kalır; ayarları da silmek istersen `%AppData%\kadran-desktop` dizinini sil (sunucu listesi `%AppData%\kadran`'da ve CLI ile ortaktır). **Sessiz kurulum:** `Kadran-Setup.exe /S`; çıkış kodu 0 değilse kurulum tamamlanmadı, uygulama açıksa 2 döner ve hiçbir şey değişmez.
+**Güncelleme:** Kadran'ı kapat, yeni `Kadran-Setup.exe`'yi çalıştır. Yeni sürüm bildirimi yok. **Kaldırma:** Windows Ayarlar > Uygulamalar > Kadran. Sunucu listen, ayarların ve SSH anahtarların kalır; ayarları da silmek istersen `%AppData%\kadran-desktop` dizinini sil (sunucu listesi `%AppData%\kadran`'da ve CLI ile ortaktır). **Sessiz kurulum:** `Kadran-Setup.exe /S`, eklerle `/S /CLI=1 /DESKTOP=1` (sorulmadan kurulmazlar); çıkış kodu 0 değilse kurulum tamamlanmadı, uygulama açıksa 2 döner ve hiçbir şey değişmez.
 
 ## Derleme
 
-Bugün yalnız Windows'ta derlenir ve çalışır (Wails, K-165). Gerekenler: Go 1.26.12+, Node 22.18+, NSIS 3.13 (`winget install --id NSIS.NSIS --exact --version 3.13`), [`buf`](https://buf.build/docs/installation) ve `buf.gen.yaml`'daki iki yerel eklenti. Depo kökünde `buf generate`, sonra `desktop/` içinde `npm ci` ve `npm run dist`. Çıktı `desktop/dist/` altında: tek başına çalışan `Kadran.exe`, `THIRD_PARTY_NOTICES.txt` ve ikisini kuran `Kadran-Setup.exe`; hiçbiri imzalı değil. `npm run check:installer` kurulum dosyasını hesabında gerçekten kurar, günceller ve kaldırır; Kadran kuruluysa başlamaz. Pencereyi Windows'un WebView2'si çizer; Windows 10 ve 11'de kurulu gelir. Kenar çubuğundaki sürüm, ikilinin derlendiği etikettir.
+Bugün yalnız Windows'ta derlenir ve çalışır (Wails, K-165). Gerekenler: Go 1.26.12+, Node 22.18+, NSIS 3.13 (`winget install --id NSIS.NSIS --exact --version 3.13`), [`buf`](https://buf.build/docs/installation) ve `buf.gen.yaml`'daki iki yerel eklenti. Depo kökünde `buf generate`, sonra `desktop/` içinde `npm ci` ve `npm run dist`. Çıktı `desktop/dist/` altında: tek başına çalışan `Kadran.exe`, `kadran-cli.exe` (`kadran` komutu), `THIRD_PARTY_NOTICES.txt` ve hepsini kuran `Kadran-Setup.exe`; hiçbiri imzalı değil. `npm run check:installer` kurulum dosyasını hesabında gerçekten kurar, günceller ve kaldırır; Kadran kuruluysa başlamaz. Pencereyi Windows'un WebView2'si çizer; Windows 10 ve 11'de kurulu gelir. Kenar çubuğundaki sürüm, ikilinin derlendiği etikettir.
 
 ## İlk bağlantı
 

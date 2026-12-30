@@ -45,7 +45,7 @@ var dispatchedLeaves = []string{
 	"redis create", "redis status", "redis backup", "redis backups", "redis restore", "redis upgrade", "redis delete", "domain check",
 	"audit list", "audit verify",
 	"server add", "server list", "server rm", "server rename",
-	"mcp", "sidecar", "bootstrap",
+	"mcp", "sidecar", "bootstrap", "path add", "path remove",
 	"github connect", "github status", "github disconnect",
 	"cloudflare connect", "cloudflare status", "cloudflare disconnect",
 	"key list", "key add", "key remove", "vault save",
@@ -104,7 +104,7 @@ func TestNoTargetFlags(t *testing.T) {
 	if !isNoTarget("service list") || isNoTarget("service add") || isNoTarget("service remove") {
 		t.Error("yalnız servis listesi hedefsiz çalışır")
 	}
-	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "cloudflare": true, "help": true}
+	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "cloudflare": true, "path": true, "help": true}
 	for _, cmd := range Commands() {
 		if cmd.Name == "app" {
 			for _, sub := range cmd.Subs {

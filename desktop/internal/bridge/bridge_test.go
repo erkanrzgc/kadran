@@ -19,8 +19,8 @@ import (
 var Whitelist = []string{
 	"AppsOverview", "CheckSite", "ClearFleet", "FleetEnabled", "FleetSnapshot", "OpenApp", "SetFleetEnabled", "SiteIcon", "TestNotification",
 	"AddServer", "AlarmsList", "AppBackups", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList",
-	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "Catalog", "Cloudflare", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRelease", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
-	"ResourceUsage", "SaveAppearance", "Services", "SessionStatus", "Status", "Traffic", "UpdateServer", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
+	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "Catalog", "Cloudflare", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSecretClosed", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRelease", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
+	"ResourceUsage", "SaveAppearance", "Services", "SessionStatus", "Status", "Traffic", "UpdateServer", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "VynkInstalled", "VynkSaveSecret", "WindowControl",
 }
 
 // goCall, bridge.ts'teki bir Go yöntemi çağrısı: go.Status(…).

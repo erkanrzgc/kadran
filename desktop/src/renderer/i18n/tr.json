@@ -937,6 +937,7 @@
   "console.suggestions": "Öneriler",
   "console.card_title": "Gizli çıktı",
   "console.card_hint": "Yalnız burada görünür. Kaydedilmez, kopyalanmaz, günlüğe yazılmaz.",
+  "console.card_keep_hint": "Kadran bunu bir daha gösteremez. Kartı kapatmadan önce kaydedin.",
   "console.card_saved": "Kaydettim",
   "console.card_first": "Önce gizli kartı kapatın (Kaydettim).",
   "console.answer_invalid": "Yanıt gönderilmedi: çok uzun ya da görünmeyen karakter içeriyor. Yeniden yazın.",
@@ -1215,5 +1216,16 @@
   "store.login.logs": "İlk parolasını kendi günlüğüne yazar.",
   "store.login.none": "Kendi girişi yok; bu yüzden Kadran ziyaretçiden ürettiği parolayı ister.",
   "store.login.public": "Girişi yok: adresi bilen herkes kullanabilir.",
-  "toast.open_failed": "Sayfa açılamadı: {error}"
+  "toast.open_failed": "Sayfa açılamadı: {error}",
+  "vynk.save": "Vynk'e kaydet",
+  "vynk.waiting": "İsteği Vynk'te onaylayın…",
+  "vynk.saved": "Vynk'e kaydedildi.",
+  "vynk.error.missing": "Vynk bu bilgisayarda kurulu değil.",
+  "vynk.error.locked": "Vynk kilitli. Açıp kilidini kaldırın, köprüyü açın ve yeniden deneyin.",
+  "vynk.error.denied": "İsteği Vynk'te reddettiniz. Hiçbir şey kaydedilmedi.",
+  "vynk.error.expired": "İstek zamanında onaylanmadı. Yeniden deneyin.",
+  "vynk.error.not_found": "Vynk'te böyle bir kayıt yok ya da köprüye kapalı.",
+  "vynk.error.busy": "Zaten kaydediliyor. İsteği Vynk'te yanıtlayın.",
+  "vynk.error.closed": "Bu kart kapatıldı.",
+  "vynk.error.failed": "Vynk beklenen yanıtı vermedi. Sunucunuzda hiçbir şey değişmedi."
 }

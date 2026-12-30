@@ -219,7 +219,7 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	}
 	// Eski sunucu başka bir ayarı atmış olsa da parola kaydedildi.
 	if password != "" {
-		c.printGate(s.GetDomain(), password)
+		c.printGate(s.GetAppId(), s.GetDomain(), password)
 		fmt.Fprintln(c.stdout, "  If a CDN such as Cloudflare caches this site, clear its cache: old copies open without the password.")
 	}
 	if err := sleepApplied(req, s); err != nil {

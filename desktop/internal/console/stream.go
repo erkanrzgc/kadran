@@ -289,6 +289,12 @@ func (s *secretWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// keep, bir daha okunamayacak metni karta verir (Env.Reveal).
+func (s *secretWriter) keep(text string) {
+	s.used.Store(true)
+	s.out.event(EventSecret, SecretData{Run: s.out.run, Data: text, Keep: true})
+}
+
 // hostKeyFailure, ssh'ın bilinmeyen/değişmiş host anahtarı hatası.
 const hostKeyFailure = "Host key verification failed"
 

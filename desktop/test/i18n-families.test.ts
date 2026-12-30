@@ -22,6 +22,7 @@ import { CHANNELS } from "../src/renderer/lib/integrations.ts";
 import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
 import { THEMES } from "../src/shared/appearance.ts";
+import { VYNK_ERRORS } from "../src/renderer/lib/vynk.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererDir = join(here, "..", "src", "renderer");
@@ -65,6 +66,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "domains.${}": ["server", "elsewhere", "missing"],
     "store.category.${}": ["all", ...CATEGORIES],
     "store.need.${}": ["postgres", "redis"],
+    "vynk.error.${}": VYNK_ERRORS,
     "services.blocked.${}": ["image", "added", "taken"],
     "appbackups.kind.${}": BACKUP_KINDS,
     "store.fit.${}": ["fits", "memory", "disk", "arch", "unknown"],

@@ -95,6 +95,7 @@ func run() error {
 		Dispatcher: dispatcher,
 		Vercel:     newVercel(),
 		Railway:    newRailway(),
+		Vynk:       newVynk(),
 		Release:    newReleaseReader(),
 		Host:       h,
 		Settings:   settings,

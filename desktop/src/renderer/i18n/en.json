@@ -937,6 +937,7 @@
   "console.suggestions": "Suggestions",
   "console.card_title": "Secret output",
   "console.card_hint": "Shown only here. Never saved, copied or logged.",
+  "console.card_keep_hint": "Kadran cannot show this again. Save it before you close this card.",
   "console.card_saved": "I saved it",
   "console.card_first": "Close the secret card first (I saved it).",
   "console.answer_invalid": "The answer was not sent: it is too long or contains invisible characters. Type it again.",
@@ -1215,5 +1216,16 @@
   "store.login.logs": "It writes its first password to its own log.",
   "store.login.none": "It has no login of its own, so Kadran asks visitors for a password it creates.",
   "store.login.public": "It has no login: anyone who knows the address can use it.",
-  "toast.open_failed": "Couldn't open the page: {error}"
+  "toast.open_failed": "Couldn't open the page: {error}",
+  "vynk.save": "Save to Vynk",
+  "vynk.waiting": "Approve the request in Vynk…",
+  "vynk.saved": "Saved in Vynk.",
+  "vynk.error.missing": "Vynk is not installed on this computer.",
+  "vynk.error.locked": "Vynk is locked. Open it, unlock it and turn on its bridge, then try again.",
+  "vynk.error.denied": "You denied the request in Vynk. Nothing was saved.",
+  "vynk.error.expired": "Nobody approved the request in time. Try again.",
+  "vynk.error.not_found": "Vynk has no such record, or it is not shared through its bridge.",
+  "vynk.error.busy": "Already saving. Answer the request in Vynk.",
+  "vynk.error.closed": "This card was closed.",
+  "vynk.error.failed": "Vynk did not answer as expected. Nothing was changed on your server."
 }

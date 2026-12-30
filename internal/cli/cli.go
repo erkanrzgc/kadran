@@ -28,6 +28,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/registry"
 	"github.com/erkanrzgc/kadran/internal/servers"
 	"github.com/erkanrzgc/kadran/internal/version"
+	"github.com/erkanrzgc/kadran/internal/vynk"
 )
 
 // Çıkış kodları. Betikler ve cron bunlara bakar.
@@ -66,10 +67,12 @@ type cli struct {
 
 	// Env kancalari (nil: bugunku davranis).
 	sensitiveOut io.Writer
-	command      func(ctx context.Context, name string, args ...string) *exec.Cmd
-	getenvFn     func(string) string
-	lookupEnv    func(string) (string, bool)
-	homeDirFn    func() (string, error)
+	// `Env.Reveal` (nil: sensitive).
+	revealFn  func(text string, r vynk.Record)
+	command   func(ctx context.Context, name string, args ...string) *exec.Cmd
+	getenvFn  func(string) string
+	lookupEnv func(string) (string, bool)
+	homeDirFn func() (string, error)
 
 	// Testlerin değiştirdiği bağımlılıklar; nil ise gerçekleri kullanılır.
 	resolver    domaincheck.Resolver

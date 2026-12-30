@@ -200,7 +200,11 @@ export function useConsole({ server, target, onUse, secretNote, answerNote, onFi
     return next.cursor;
   }, [line, suggestedAt]);
   const clear = useCallback(() => update(clearOutput), []);
-  const dismissCard = useCallback(() => update(closeCard), []);
+  const dismissCard = useCallback(() => {
+    const { cardRun } = live.current.session;
+    if (cardRun !== null) void bridge.consoleSecretClosed(cardRun).catch(() => {});
+    update(closeCard);
+  }, []);
   const panelOpen = useCallback((open: boolean) => update((s) => setPanelOpen(s, open)), []);
   const editLine = useCallback((text: string) => setHistory((h) => edit(h, text)), []);
   const historyMove = useCallback((direction: "up" | "down") => setHistory((h) => move(h, direction)), []);

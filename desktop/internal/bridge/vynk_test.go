@@ -1,0 +1,92 @@
+package bridge
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/erkanrzgc/kadran/internal/cli"
+	"github.com/erkanrzgc/kadran/internal/vynk"
+)
+
+type fakeVynk struct {
+	missing bool
+	err     error
+	saved   []vynk.Record
+}
+
+func (f *fakeVynk) Installed() bool { return !f.missing }
+
+func (f *fakeVynk) Create(_ context.Context, r vynk.Record) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.saved = append(f.saved, r)
+	return nil
+}
+
+func TestVynkSaveSecret(t *testing.T) {
+	ch := newConsoleHarness(t, false, false)
+	fake := &fakeVynk{err: vynk.ErrLocked}
+	ch.b.deps.Vynk = fake
+	ch.onRun = func(env cli.Env) int {
+		env.Reveal("  Password : PW-1\n", vynk.Record{Type: "login", Title: "Ghost", App: "ghost", Fields: map[string]string{"password": "PW-1"}})
+		return 0
+	}
+	id, err := ch.b.ConsoleRun("web1", "status")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch.waitDone(t)
+	if err := ch.b.VynkSaveSecret(id); err == nil || err.Error() != "vynk:locked" {
+		t.Errorf("kilitli: %v", err)
+	}
+	fake.err = nil
+	for range 2 {
+		if err := ch.b.VynkSaveSecret(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(fake.saved) != 1 || fake.saved[0].Server != "web1" || fake.saved[0].Fields["password"] != "PW-1" {
+		t.Errorf("%d kayıt", len(fake.saved))
+	}
+	if err := ch.b.ConsoleSecretClosed(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := ch.b.VynkSaveSecret(id); err == nil || err.Error() != "vynk:closed" || len(fake.saved) != 1 {
+		t.Errorf("kapanan kart: %v", err)
+	}
+	for _, bad := range []string{"", "x", "../x"} {
+		if ch.b.VynkSaveSecret(bad) == nil || ch.b.ConsoleSecretClosed(bad) == nil {
+			t.Errorf("%q kabul edildi", bad)
+		}
+	}
+}
+
+func TestVynkMissing(t *testing.T) {
+	ch := newConsoleHarness(t, false, false)
+	if ch.b.VynkInstalled() {
+		t.Error("istemci yokken kurulu")
+	}
+	if err := ch.b.VynkSaveSecret("0123456789abcdef"); err == nil || err.Error() != "vynk:missing" {
+		t.Error(err)
+	}
+	ch.b.deps.Vynk = &fakeVynk{missing: true}
+	if ch.b.VynkInstalled() {
+		t.Error("komut yokken kurulu")
+	}
+}
+
+// Bilinmeyen hatanın metni gizli değer taşıyabilir: arayüze yalnız kod gider.
+func TestVynkErrorHidesTheText(t *testing.T) {
+	err := vynkError(errors.New("PW-1"))
+	body, _ := json.Marshal(err.Error())
+	if strings.Contains(string(body), "PW-1") || err.Error() != "vynk:failed" {
+		t.Error(err)
+	}
+	if vynkError(nil) != nil {
+		t.Error("nil hata oldu")
+	}
+}

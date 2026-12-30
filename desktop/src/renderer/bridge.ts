@@ -45,7 +45,7 @@ export interface AppearanceBundle {
 export type ConsoleEvent =
   | { name: "console:output"; data: { run: string; stream: "out" | "err"; data: string } }
   | { name: "console:input"; data: { run: string; prompt: string; secret: boolean } }
-  | { name: "console:secret"; data: { run: string; data: string } }
+  | { name: "console:secret"; data: { run: string; data: string; keep: boolean } }
   | { name: "console:done"; data: { run: string; exit: number } }
   | { name: "console:use"; data: { server: string } }
   | { name: "console:clear"; data: Record<string, never> };
@@ -144,6 +144,12 @@ export interface KadranBridge {
   consoleComplete(server: string, line: string, cursor: number): Promise<string[]>;
   consoleState(server: string): Promise<ConsoleState>;
   consoleSetAdmin(on: boolean): Promise<boolean>;
+  /** Gizli kart kapandı: değerler Go tarafında da silinir. */
+  consoleSecretClosed(runId: string): Promise<void>;
+  /** Bu bilgisayardaki parola yöneticisi (K-207). */
+  vynkInstalled(): Promise<boolean>;
+  /** Karttaki değerleri Vynk'e kaydeder; kullanıcı Vynk'te onaylayana kadar bekler. */
+  vynkSaveSecret(runId: string): Promise<void>;
   /**
    * Konsol olaylarına abone olur; dönen işlev aboneliği bırakır. İki şeye
    * hazır ol: bir çalıştırmanın olayları consoleRun kimliği döndürmeden ÖNCE
@@ -225,6 +231,9 @@ interface GoBridge {
   ConsoleComplete(server: string, line: string, cursor: number): Promise<string[]>;
   ConsoleState(server: string): Promise<ConsoleState>;
   ConsoleSetAdmin(on: boolean): Promise<boolean>;
+  ConsoleSecretClosed(runId: string): Promise<void>;
+  VynkInstalled(): Promise<boolean>;
+  VynkSaveSecret(runId: string): Promise<void>;
 }
 
 /** Wails çalışma zamanından yalnız olay aboneliği. */
@@ -355,5 +364,8 @@ export const bridge: KadranBridge = {
   consoleComplete: (server, line, cursor) => call((go) => go.ConsoleComplete(server, line, cursor)),
   consoleState: (server) => call((go) => go.ConsoleState(server)),
   consoleSetAdmin: (on) => call((go) => go.ConsoleSetAdmin(on)),
+  consoleSecretClosed: (runId) => call((go) => go.ConsoleSecretClosed(runId)),
+  vynkInstalled: () => call((go) => go.VynkInstalled()),
+  vynkSaveSecret: (runId) => call((go) => go.VynkSaveSecret(runId)),
   onConsoleEvent: subscribeConsole,
 };

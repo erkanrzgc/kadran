@@ -29,7 +29,8 @@ type runIO struct {
 // newRunIO, komutun Env'ini kurar: stdout/stderr birleştiriciye, Sensitive
 // yalnız gizli olaya, Stdin istem okuyucuya, Dial konsolun bağlantısına,
 // Command pencere gizleyen kancaya (root'ta StrictHostKeyChecking ile).
-func (r *Runner) newRunIO(rs *runState, root bool) runIO {
+func (r *Runner) newRunIO(rs *runState, p plan) runIO {
+	root := p.root()
 	rio := runIO{secret: &secretWriter{out: rs.out}}
 	stderr := rs.out.writer(StreamErr)
 	if root {
@@ -41,6 +42,7 @@ func (r *Runner) newRunIO(rs *runState, root bool) runIO {
 		Stdout:    rs.out.writer(StreamOut),
 		Stderr:    stderr,
 		Sensitive: rio.secret,
+		Reveal:    r.revealHook(rs, p.server.Name, rio.secret),
 		Command:   commandHook(root),
 	}
 	if r.d.Conns != nil {
@@ -72,7 +74,7 @@ func commandHook(root bool) func(ctx context.Context, name string, args ...strin
 // kodu değişmez.
 func (r *Runner) launch(rs *runState, p plan) int {
 	start := r.d.Now()
-	rio := r.newRunIO(rs, p.root())
+	rio := r.newRunIO(rs, p)
 	exit := cli.ExitError
 	if p.root() {
 		defer func() { r.logAdmin(rs, p, exit, start) }()

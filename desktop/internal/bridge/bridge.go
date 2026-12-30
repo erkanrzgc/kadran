@@ -55,6 +55,7 @@ type Host interface {
 type Deps struct {
 	Vercel     VercelReader
 	Railway    RailwayClient
+	Vynk       VynkClient
 	Release    ReleaseReader
 	Dispatcher Dispatcher
 	Host       Host

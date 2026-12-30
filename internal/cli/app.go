@@ -176,7 +176,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		if s.GetGate() != spec.GetGate() {
 			return c.fail(errors.New(gateUnsupported))
 		}
-		c.printGate(s.GetDomain(), password)
+		c.printGate(s.GetAppId(), s.GetDomain(), password)
 	}
 	if err := checkParts(spec, s); err != nil {
 		return c.fail(err)

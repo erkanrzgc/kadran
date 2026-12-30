@@ -109,6 +109,8 @@ type cli struct {
 	cloudflareAPI string
 	// `totp reset`: root yolundan sıfırlama (nil: gerçek ssh).
 	totpReset func(ctx context.Context, opts bootstrap.KeyOptions, out io.Writer) error
+	// `vault save`: sunucudan okuma ve Vynk (nil: gerçekleri).
+	vault vaultKeeper
 
 	// done, komutun iptali (Ctrl+C): istem okurken de dinlenir.
 	done <-chan struct{}

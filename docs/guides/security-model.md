@@ -167,7 +167,10 @@ them, and the daemon can read them.
   environment.
 - `bootstrap` creates the key once, as `/var/lib/kadran-exec/vault.key` (root `0600`), and
   reminds you to save it. **Keep a copy in a password manager**, not next to the offsite
-  backup key: without it the values cannot be recovered. `sudo cat` that file to copy it.
+  backup key: without it the values cannot be recovered. With [Vynk](https://github.com/erkanrzgc/vynk)
+  on your computer, `kadran vault save root@server` (or **Save to Vynk** on the Security page)
+  copies the key into it without showing it; the server keeps its own copy. Otherwise
+  `sudo cat` that file to copy it.
   Upgrading a server that already has values: create and save the key **before**
   `bootstrap` seals them ([v0.5.0 notes](../../CHANGELOG.md)).
 - `kadran app show --json` returns variable names only.

@@ -202,4 +202,6 @@ export const securityLine = {
   install: "security updates -install",
   close: "security close ",
   open: "security open ",
+  vault: "vault save",
+  vaultAgain: "vault save -again",
 } as const;

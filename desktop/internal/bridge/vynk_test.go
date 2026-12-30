@@ -4,10 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/erkanrzgc/kadran/internal/cli"
+	"github.com/erkanrzgc/kadran/internal/localsecret"
+	"github.com/erkanrzgc/kadran/internal/vaultcopy"
 	"github.com/erkanrzgc/kadran/internal/vynk"
 )
 
@@ -88,5 +92,29 @@ func TestVynkErrorHidesTheText(t *testing.T) {
 	}
 	if vynkError(nil) != nil {
 		t.Error("nil hata oldu")
+	}
+}
+
+// Kayıt yönetici hedefinin sunucusuna aittir; arayüz onu günlük hedefle görür.
+func TestVaultCopies(t *testing.T) {
+	hs := newHarness(t, false)
+	hs.d.results["servers.list"] = map[string]any{"servers": []map[string]any{
+		{"name": "a", "target": "kadran-client@a", "admin": "root@a:2222"},
+		{"name": "b", "target": "kadran-client@b", "admin": "root@b"},
+		{"name": "c", "target": "kadran-client@c"},
+	}}
+	store := localsecret.Store{Dir: t.TempDir()}
+	old := vaultNotes
+	vaultNotes = func() (localsecret.Store, error) { return store, nil }
+	t.Cleanup(func() { vaultNotes = old })
+	saved := time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)
+	for host, port := range map[string]int{"root@a": 2222, "root@c": 0} {
+		if err := vaultcopy.Save(store, host, port, vaultcopy.Copy{Saved: saved, PublicKey: "age1x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := hs.b.VaultCopies()
+	if want := map[string]string{"kadran-client@a": "2026-12-30T09:00:00Z"}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("%v %v", got, err)
 	}
 }

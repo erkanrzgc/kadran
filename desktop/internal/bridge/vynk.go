@@ -3,9 +3,13 @@ package bridge
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/erkanrzgc/kadran/desktop/internal/console"
 	"github.com/erkanrzgc/kadran/desktop/internal/guard"
+	"github.com/erkanrzgc/kadran/internal/client"
+	"github.com/erkanrzgc/kadran/internal/localsecret"
+	"github.com/erkanrzgc/kadran/internal/vaultcopy"
 	"github.com/erkanrzgc/kadran/internal/vynk"
 )
 
@@ -84,4 +88,31 @@ func (b *Bridge) ConsoleSecretClosed(runID string) error {
 	}
 	r.DropSecret(id)
 	return nil
+}
+
+// vaultNotes, testlerin kendi dizinini koyması için değişken.
+var vaultNotes = localsecret.Default
+
+// VaultCopies, kasa anahtarı Vynk'e kaydedilmiş sunucular: hedef → tarih
+// (RFC 3339). Okunamayan not kaydedilmemiş sayılır; komut sebebini söyler.
+func (b *Bridge) VaultCopies() (map[string]string, error) {
+	list, err := b.ListServers()
+	if err != nil {
+		return nil, err
+	}
+	store, err := vaultNotes()
+	if err != nil {
+		return nil, err
+	}
+	saved := map[string]string{}
+	for _, s := range list {
+		t, err := client.ParseTarget(s.admin)
+		if err != nil || t.IsLocal() {
+			continue
+		}
+		if c, ok, err := vaultcopy.Load(store, t.SSHHost, t.SSHPort); err == nil && ok {
+			saved[s.Target] = c.Saved.Format(time.RFC3339)
+		}
+	}
+	return saved, nil
 }

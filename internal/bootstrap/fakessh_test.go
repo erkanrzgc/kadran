@@ -43,6 +43,8 @@ const (
 	fakeInstallLogEnv  = "KADRAN_TEST_FAKE_INSTALL_LOG"
 	fakeDirEnv         = "KADRAN_TEST_FAKE_DIR"
 	fakeTOTPResetRCEnv = "KADRAN_TEST_FAKE_TOTP_RESET_RC"
+	fakeVaultKeyEnv    = "KADRAN_TEST_FAKE_VAULT_KEY"
+	fakeVaultKeyRCEnv  = "KADRAN_TEST_FAKE_VAULT_KEY_RC"
 	fakeReportedDir    = "/home/sahte/.kadran-upload"
 )
 
@@ -286,6 +288,15 @@ func fakeSSHMain() {
 			os.Exit(n)
 		}
 		fmt.Println("TOTP disabled; every session is invalid")
+
+	case remoteVaultKey:
+		fakeLog("vault-key" + tag)
+		fmt.Println(os.Getenv(fakeVaultKeyEnv))
+		if rc := os.Getenv(fakeVaultKeyRCEnv); rc != "" {
+			n, _ := strconv.Atoi(rc)
+			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
+			os.Exit(n)
+		}
 
 	default:
 		fakeLog("TANINMAYAN betik")

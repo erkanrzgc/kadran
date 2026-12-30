@@ -301,6 +301,7 @@ test("the prompt shows # only while a root-class line runs", () => {
   assert.equal(isRootLine("key list"), true);
   assert.equal(isRootLine("kadran key add ./k.pub"), true);
   assert.equal(isRootLine("totp reset"), true);
+  assert.equal(isRootLine("vault save -again"), true);
   assert.equal(isRootLine("totp status"), false);
   assert.equal(isRootLine("status"), false);
   assert.equal(begin(initialSession(), "hetzner", "key list", T0).root, true);

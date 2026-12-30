@@ -194,6 +194,10 @@ func tree() []Command {
 				{Name: "add", Class: ClassRoot, flags: fsOnly((*cli).keyAddFlags)},
 				{Name: "remove", Class: ClassRoot, flags: fsOnly((*cli).keyRemoveFlags)},
 			}},
+		{Name: "vault", Args: "save [-again] root@server", Summary: "keeps a copy of the server's vault key in Vynk",
+			run: (*cli).runVault, Subs: []Command{
+				{Name: "save", Class: ClassRoot, flags: fsOnly((*cli).vaultSaveFlags)},
+			}},
 		{Name: "notify", Args: "<telegram|gmail|discord|slack|test|off> … root@server", Summary: "sends alarms to Telegram, Gmail, Discord or Slack",
 			run: (*cli).runNotify, Subs: []Command{
 				{Name: "telegram", Class: ClassRoot, flags: fsOnly((*cli).notifyTelegramFlags)},

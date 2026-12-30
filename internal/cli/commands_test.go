@@ -48,7 +48,7 @@ var dispatchedLeaves = []string{
 	"mcp", "sidecar", "bootstrap",
 	"github connect", "github status", "github disconnect",
 	"cloudflare connect", "cloudflare status", "cloudflare disconnect",
-	"key list", "key add", "key remove",
+	"key list", "key add", "key remove", "vault save",
 	"notify telegram", "notify gmail", "notify discord", "notify slack", "notify test", "notify off",
 	"security bans", "security unban", "security fail2ban", "security updates",
 	"security ports", "security close", "security open",

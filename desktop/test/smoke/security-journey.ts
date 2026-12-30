@@ -32,6 +32,8 @@ async function commands(win: Page) {
     await click(win, id(`security-port-${GOOD}-${port}`));
     await prepared(win, line, good);
   }
+  await click(win, id(`security-vault-${GOOD}`) + " button");
+  await prepared(win, "vault save", good);
   await click(win, id(`security-fail2ban-${BROKEN}`));
   await prepared(win, "security fail2ban", await name(BROKEN));
 }
@@ -56,6 +58,18 @@ async function refreshed(win: Page) {
   await waitFor(win, rejected("1,610"), "refresh shows the new numbers", SOON_MS);
 }
 
+/** Kasa anahtarı kaydedilince tarih yazar ve düğme ikinci kaydı açıkça ister (K-207). */
+async function vaultSaved(win: Page) {
+  const row = id(`security-vault-${GOOD}`);
+  await withStubs(win, `{ VaultCopies: () => () => ({ "${GOOD}": "2026-12-30T09:00:00Z" }) }`, async () => {
+    await click(win, id("security-refresh"));
+    await waitFor(win, `${q(row)}?.textContent.includes("A copy was saved in Vynk on")`, "the date of the saved vault key", SOON_MS);
+    await click(win, `${row} button`);
+    await prepared(win, "vault save -again", await text(win, `${card(GOOD)} .kart-ad`));
+  });
+  await click(win, id("security-refresh"));
+}
+
 /** Hücre taşanı kırpar: sayfa taşmasa da düğme ya da port etiketi kesilebilir. */
 async function nothingCut(win: Page, label: string) {
   const cut = await evaluate<string[]>(win, `[...document.querySelectorAll(".sec-cell, .sec-totals .ov-tile")].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)`);
@@ -71,6 +85,7 @@ export async function securityJourney(win: Page, theme: string) {
   await screenshot(win, `security-${theme}`);
   await commands(win);
   await refreshed(win);
+  await vaultSaved(win);
   await click(win, id("security-login-fake@totp"));
   await waitFor(win, `${q(INPUT)}?.value === "login"`, "sign in from the security card");
   await fill(win, INPUT, "");

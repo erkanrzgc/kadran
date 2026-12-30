@@ -121,8 +121,9 @@ var en = map[string]string{
 	"effect.security fail2ban":     "Installs and starts fail2ban, tests SSH blocking and unblocks your current connection.",
 	"effect.security updates":      "Refreshes package lists and shows pending updates. With -install, applies updates without rebooting, even if SSH disconnects. Upgrading Docker can restart your apps.",
 	"effect.key remove":            "Removes a key from the server's authorized keys as the admin user.",
+	"effect.vault save":            "Reads the server's vault key as the admin user and keeps a copy in Vynk on this computer. The key is not shown. Changes nothing on the server.",
 	"effect.totp reset":            "Turns off two-step sign-in as the admin user, without a code. For a lost authenticator.",
-	"effect.console admin":         "Admin commands (key, notify, security, totp reset) can then run from the console as the admin user over your SSH key, each after typing the server name and confirming here.",
+	"effect.console admin":         "Admin commands (key, vault, notify, security, totp reset) can then run from the console as the admin user over your SSH key, each after typing the server name and confirming here.",
 }
 
 var tr = map[string]string{
@@ -231,8 +232,9 @@ var tr = map[string]string{
 	"effect.security fail2ban":      "Fail2ban'ı kurup başlatır, SSH engelini sınar ve mevcut bağlantınızın yasağını kaldırır.",
 	"effect.security updates":       "Paket listesini yeniler ve bekleyen güncellemeleri gösterir. -install ile SSH kopsa bile kurulumu sürdürür. Sunucuyu yeniden başlatmaz. Docker güncellemesi uygulamalarınızı yeniden başlatabilir.",
 	"effect.key remove":             "Sunucunun yetkili anahtarlarından, yönetici kullanıcı olarak, bir anahtarı kaldırır.",
+	"effect.vault save":             "Sunucunun kasa anahtarını yönetici kullanıcı olarak okur ve bir kopyasını bu bilgisayardaki Vynk'te saklar. Anahtar gösterilmez. Sunucuda hiçbir şey değişmez.",
 	"effect.totp reset":             "İki adımlı girişi kod sormadan, yönetici kullanıcı olarak kapatır. Doğrulayıcı kaybolduğunda kullanılır.",
-	"effect.console admin":          "Yönetici komutları (key, notify, security, totp reset) konsolda SSH anahtarınızla yönetici kullanıcı olarak çalışabilir. Her biri sunucu adını yazıp burada onaylamayı ister.",
+	"effect.console admin":          "Yönetici komutları (key, vault, notify, security, totp reset) konsolda SSH anahtarınızla yönetici kullanıcı olarak çalışabilir. Her biri sunucu adını yazıp burada onaylamayı ister.",
 }
 
 var catalog = map[Language]map[string]string{English: en, Turkish: tr}

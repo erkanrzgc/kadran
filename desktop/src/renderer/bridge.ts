@@ -148,6 +148,8 @@ export interface KadranBridge {
   consoleSecretClosed(runId: string): Promise<void>;
   /** Bu bilgisayardaki parola yöneticisi (K-207). */
   vynkInstalled(): Promise<boolean>;
+  /** Kasa anahtarı Vynk'e kaydedilmiş sunucular: hedef → tarih. */
+  vaultCopies(): Promise<Readonly<Record<string, string>>>;
   /** Karttaki değerleri Vynk'e kaydeder; kullanıcı Vynk'te onaylayana kadar bekler. */
   vynkSaveSecret(runId: string): Promise<void>;
   /**
@@ -233,6 +235,7 @@ interface GoBridge {
   ConsoleSetAdmin(on: boolean): Promise<boolean>;
   ConsoleSecretClosed(runId: string): Promise<void>;
   VynkInstalled(): Promise<boolean>;
+  VaultCopies(): Promise<Record<string, string>>;
   VynkSaveSecret(runId: string): Promise<void>;
 }
 
@@ -366,6 +369,7 @@ export const bridge: KadranBridge = {
   consoleSetAdmin: (on) => call((go) => go.ConsoleSetAdmin(on)),
   consoleSecretClosed: (runId) => call((go) => go.ConsoleSecretClosed(runId)),
   vynkInstalled: () => call((go) => go.VynkInstalled()),
+  vaultCopies: () => call((go) => go.VaultCopies()),
   vynkSaveSecret: (runId) => call((go) => go.VynkSaveSecret(runId)),
   onConsoleEvent: subscribeConsole,
 };

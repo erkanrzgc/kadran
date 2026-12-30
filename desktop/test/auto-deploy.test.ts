@@ -94,8 +94,9 @@ for (const lang of ["en", "tr"]) {
   test(`${lang} sonuç ve alarm metni`, () => {
     assert.equal(translate(dict, {}, "auto.state.on", { branch: "prod" }), lang === "en" ? "On · prod" : "Açık · prod");
     assert.equal(t("auto.action.again"), lang === "en" ? "Turn on again" : "Yeniden aç");
-    assert.equal(checkError("GitHub rate limit reached.", t), t("auto.limit"));
-    assert.equal(checkError("Cannot read the branch. Check the GitHub connection and branch.", t), t("auto.connection"));
+    assert.equal(checkError("GitHub rate limit reached.", t), t("auto.limit", { site: "GitHub" }));
+    assert.equal(checkError("GitLab rate limit reached.", t), t("auto.limit", { site: "GitLab" }));
+    assert.equal(checkError("Cannot read the branch. Check the GitHub connection and branch.", t), t("auto.connection", { site: "GitHub" }));
     assert.equal(checkError("success", t), t("auto.checkUnknown"));
 
     for (const word of ["future", "SUCCESS", "constructor", "__proto__"]) {
@@ -116,7 +117,7 @@ test("başka depoya geçen ad ve süresi dolan dağıtım kendi cümlesiyle yaz�
   const t = (key: string) => key;
   const moved = "This name now points to another repository. Turn auto-deploy off and on again to trust it.";
   assert.equal(checkError(moved, t), t("auto.repository"));
-  assert.equal(checkError("Cannot read the repository. Check the GitHub connection and repository.", t), t("auto.repositoryUnread"));
+  assert.equal(checkError("Cannot read the repository. Check the GitHub connection and repository.", t), t("auto.repositoryUnread", { site: "GitHub" }));
   assert.equal(alarmDetail("auto_deploy_failed", moved, t), t("auto.repository"));
   assert.equal(alarmDetail("auto_deploy_failed", "Stopped after 45 minutes. Check the release and deploy manually.", t), t("auto.outcome.timed_out"));
 });

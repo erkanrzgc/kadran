@@ -80,6 +80,7 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_GetTotpStatus_FullMethodName:         false,
 	kadranv1.KadranService_SetSessionPolicy_FullMethodName:      false,
 	kadranv1.KadranService_GetGitHubStatus_FullMethodName:       false,
+	kadranv1.KadranService_GetGitLabStatus_FullMethodName:       false,
 	kadranv1.KadranService_ResolveGitHubBranch_FullMethodName:   false,
 	kadranv1.KadranService_InspectBuild_FullMethodName:          false,
 }

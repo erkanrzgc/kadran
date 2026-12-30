@@ -23,6 +23,7 @@ Commands:
   sidecar                                                                                          stdio JSON-RPC server for the desktop app
   bootstrap root@server | -sudo user@server                                                        installs or upgrades the server
   github <connect|status|disconnect> [target]                                                      connects private GitHub repositories
+  gitlab <connect|status|disconnect> … [target]                                                    connects private GitLab repositories with a token for the projects you choose
   cloudflare <connect|status|disconnect>                                                           adds missing DNS records for your domains at Cloudflare
   key <list|add|remove> … root@server                                                              manages deploy-only keys
   vault save [-again] root@server                                                                  keeps a copy of the server's vault key in Vynk

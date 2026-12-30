@@ -107,6 +107,8 @@ func (d *Dispatcher) Dispatch(ctx context.Context, method string, params json.Ra
 		return d.dispatchManagement(ctx, method, params)
 	case "github.status", "github.connect", "github.disconnect":
 		return d.dispatchGitHub(ctx, method, params)
+	case "gitlab.status":
+		return d.gitlabStatus(ctx, params)
 	case "servers.list", "servers.add", "servers.update", "servers.remove", "servers.import":
 		return d.dispatchServers(method, params)
 	case "session.status":

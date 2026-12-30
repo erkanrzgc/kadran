@@ -47,6 +47,8 @@ const (
 	fakeVaultKeyRCEnv  = "KADRAN_TEST_FAKE_VAULT_KEY_RC"
 	fakeRestoreEnv     = "KADRAN_TEST_FAKE_RESTORE"
 	fakeRestoreRCEnv   = "KADRAN_TEST_FAKE_RESTORE_RC"
+	fakeGitLabOutEnv   = "KADRAN_TEST_FAKE_GITLAB_OUT"
+	fakeGitLabRCEnv    = "KADRAN_TEST_FAKE_GITLAB_RC"
 	fakeRootEnv        = "KADRAN_TEST_FAKE_ROOT"
 	fakeRootRCEnv      = "KADRAN_TEST_FAKE_ROOT_RC"
 	fakeRootHangEnv    = "KADRAN_TEST_FAKE_ROOT_HANG" // yazdıktan sonra açılacak dosya; süreç öldürülene dek bekler
@@ -165,6 +167,15 @@ func fakeSSHMain() {
 	case remoteNotify:
 		body, _ := io.ReadAll(os.Stdin)
 		fakeLog(fmt.Sprintf("bildirim%s %s %d", tag, strings.Join(args, " "), len(body)))
+
+	case remoteGitLab:
+		body, _ := io.ReadAll(os.Stdin)
+		fakeLog(fmt.Sprintf("gitlab%s %s %d", tag, strings.Join(args, " "), len(body)))
+		fmt.Println(os.Getenv(fakeGitLabOutEnv))
+		if rc, _ := strconv.Atoi(os.Getenv(fakeGitLabRCEnv)); rc != 0 {
+			fmt.Fprintf(os.Stderr, "refused %s\n", body)
+			os.Exit(rc)
+		}
 
 	case "id -u":
 		fakeLog("yetki" + tag)

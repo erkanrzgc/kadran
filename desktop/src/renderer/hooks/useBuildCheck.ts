@@ -12,9 +12,9 @@ export function useBuildCheck(target: string) {
   const scope = useMemo(createRequestScope, [target]);
   const [check, setCheck] = useState<Check>({ key: "", info: null, error: null, loading: false });
   useEffect(() => () => scope.invalidate(), [scope]);
-  const run = async (key: string, { gitOwner, gitRepo, gitBranch }: AppDraft): Promise<BuildInfo | null> => {
+  const run = async (key: string, { gitHost, gitOwner, gitRepo, gitBranch }: AppDraft): Promise<BuildInfo | null> => {
     setCheck({ key, info: null, error: null, loading: true });
-    const result = await scope.run(() => bridge.appInspect(target, gitOwner, gitRepo, gitBranch));
+    const result = await scope.run(() => bridge.appInspect(target, gitHost, gitOwner, gitRepo, gitBranch));
     if (result.status === "discarded") return null;
     const info = result.status === "success" ? result.value : null;
     setCheck({ key, info, error: result.status === "error" ? errorText(result.error) : null, loading: false });

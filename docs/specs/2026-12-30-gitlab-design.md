@@ -1,10 +1,11 @@
-# GitLab'dan dağıtım (v0.32, ONAY BEKLİYOR)
+# GitLab'dan dağıtım (v0.32, K-215, onaylandı: 31 Aralık 2026)
 
 ## Kullanıcı ne görecek
 
-1. **Integrations → GitLab → Connect.** Kadran, GitLab'ın "Fine-grained token" sayfasını açar ve seçilecekleri yazar: Kadran'ın okuyacağı projeler ve üç okuma izni
+1. **Integrations → GitLab → Connect.** Kart komutu konsola yazar; komut anahtar sayfasının adresini ve seçilecekleri söyler: Kadran'ın okuyacağı projeler ve üç okuma izni
    (Project, Branch, Repository: Read).
-2. Kullanıcı anahtarı konsoldaki gizli soruya yapıştırır (`kadran gitlab connect root@sunucu`). Kadran anahtarı dener ve hangi hesabın bağlandığını söyler.
+2. Kullanıcı anahtarı konsoldaki gizli soruya yapıştırır (`kadran gitlab connect root@sunucu`). Kadran anahtarı dener. Hesap adını
+   göstermez: bu üç izinle GitLab onu okutmuyor (31 Aralık ölçümü).
 3. Bundan sonra `gitlab.com/ben/uygulama` deposu GitHub deposu gibi kurulur: dal seçimi, dağıtım, geri alma, otomatik dağıtım, dal önizlemeleri, Dockerfile'sız kurulum.
 4. `kadran gitlab status` bağlantıyı, `disconnect` anahtarın sunucudan silinmesini sağlar. Süresi biten anahtar durum sayfasında "yeniden bağlan" der.
 

@@ -41,6 +41,10 @@ func (f *githubAPIFixture) GetGitHubStatus(context.Context, *kadranv1.GetGitHubS
 	}}, nil
 }
 
+func (f *githubAPIFixture) GetGitLabStatus(context.Context, *kadranv1.GetGitLabStatusRequest) (*kadranv1.GetGitLabStatusResponse, error) {
+	return &kadranv1.GetGitLabStatusResponse{Connection: &kadranv1.GitLabConnection{Connected: true, ExpiresAt: timestamppb.New(time.Unix(2000000000, 0))}}, nil
+}
+
 func (f *githubAPIFixture) StartGitHubConnect(context.Context, *kadranv1.StartGitHubConnectRequest) (*kadranv1.StartGitHubConnectResponse, error) {
 	return &kadranv1.StartGitHubConnectResponse{Prompt: &kadranv1.GitHubUserCodePrompt{
 		UserCode:        "WDJB-MJHT",
@@ -89,6 +93,10 @@ func TestGitHubMethodsReachRealGRPC(t *testing.T) {
 	conn := objField(t, st.Result, "connection")
 	if st.Error != nil || conn["state"] != "STATE_CONNECTED" || conn["login"] != "octo" {
 		t.Fatalf("status: %+v", st)
+	}
+	lab := githubCall(t, f, "gitlab.status", nil)
+	if conn := objField(t, lab.Result, "connection"); conn["connected"] != true || conn["expires_at"] != "2033-05-18T03:33:20Z" {
+		t.Fatalf("gitlab: %+v", lab)
 	}
 	connect := githubCall(t, f, "github.connect", nil)
 	prompt := objField(t, connect.Result, "prompt")

@@ -34,8 +34,8 @@ service GitAdminService {
   // (ResolveGitHubBranch). Döner: commit_sha; jeton asla dönmez.
   rpc ResolveBranch(ResolveBranchRequest) returns (ResolveBranchResponse);
 
-  // GetRepositoryID, owner/repo adının ŞU AN gösterdiği deponun GitHub
-  // kimliğini döner. Ad başka bir depoya geçebilir, kimlik değişmez.
+  // GetRepositoryID, owner/repo adının ŞU AN gösterdiği deponun kimliğini
+  // döner. Ad başka bir depoya geçebilir, kimlik değişmez.
   // Çağıran: kadrand (otomatik dağıtım, K-182); jeton asla dönmez.
   rpc GetRepositoryID(GetRepositoryIDRequest) returns (GetRepositoryIDResponse);
 
@@ -53,6 +53,11 @@ service GitAdminService {
   // bellekte kalır; FetchArchive onu aynı commit'in arşivine ekler. Deponun
   // içeriği yanıtta yoktur, yalnız Procfile'daki başlatma komutu döner.
   rpc StageBuild(StageBuildRequest) returns (StageBuildResponse);
+
+  // GetGitLabConnection, GitLab bağlantısının durumunu verir (K-215). Anahtarı
+  // kullanıcı kök SSH'ıyla doğrudan kadran-git'e yazar; kadrand onu ne burada
+  // ne başka bir çağrıda görür. Çağıran: kadrand (GetGitLabStatus).
+  rpc GetGitLabConnection(GetGitLabConnectionRequest) returns (GetGitLabConnectionResponse);
 }
 
 // GitFetchService, yürütücünün kaynak arşivi aldığı sözleşmedir.
@@ -137,6 +142,23 @@ message GitHubConnection {
   string install_url = 8;
 }
 
+// GitLabConnection, GitLab bağlantısının durumudur. Anahtar içermez.
+message GitLabConnection {
+  bool connected = 1;
+  google.protobuf.Timestamp connected_at = 2;
+  // expires_at, anahtarın son günü; GitLab söylemediyse yok.
+  google.protobuf.Timestamp expires_at = 3;
+  // reconnect_required, GitLab'ın anahtarı reddettiğini söyler: süresi bitmiş
+  // ya da iptal edilmiş.
+  bool reconnect_required = 4;
+}
+
+message GetGitLabConnectionRequest {}
+
+message GetGitLabConnectionResponse {
+  GitLabConnection connection = 1;
+}
+
 message StartDeviceFlowRequest {}
 
 message StartDeviceFlowResponse {
@@ -156,6 +178,8 @@ message DisconnectGitResponse {}
 message ListBranchesRequest {
   string owner = 1;
   string repo = 2;
+  // host, deponun bulunduğu yer: github.com ya da gitlab.com. Boşsa github.com.
+  string host = 3;
 }
 
 message ListBranchesResponse {
@@ -173,6 +197,8 @@ message ResolveBranchRequest {
   string owner = 1;
   string repo = 2;
   string branch = 3;
+  // host, deponun bulunduğu yer: github.com ya da gitlab.com. Boşsa github.com.
+  string host = 4;
 }
 
 message ResolveBranchResponse {
@@ -182,6 +208,8 @@ message ResolveBranchResponse {
 message GetRepositoryIDRequest {
   string owner = 1;
   string repo = 2;
+  // host, deponun bulunduğu yer: github.com ya da gitlab.com. Boşsa github.com.
+  string host = 3;
 }
 
 message GetRepositoryIDResponse {
@@ -214,6 +242,8 @@ message StageBuildRequest {
   repeated string build_args = 6;
   // Uygulamanın dinlediği port; imaja PORT olarak yazılır.
   uint32 port = 7;
+  // host, deponun bulunduğu yer: github.com ya da gitlab.com. Boşsa github.com.
+  string host = 8;
 }
 
 message StageBuildResponse {
@@ -232,6 +262,8 @@ message FetchArchiveRequest {
   string owner = 1;
   string repo = 2;
   string commit_sha = 3;
+  // host, deponun bulunduğu yer: github.com ya da gitlab.com. Boşsa github.com.
+  string host = 4;
 }
 
 message FetchArchiveResponse {

@@ -161,7 +161,8 @@ func TestBuildSettingsAreValidated(t *testing.T) {
 		"açık":                {auto("", ""), nil, true},
 		"varsayılan yol":      {auto("", ""), func(s *kadranv1.AppSpec) { s.DockerfilePath = "Dockerfile" }, true},
 		"başka Dockerfile":    {auto("", ""), func(s *kadranv1.AppSpec) { s.DockerfilePath = "a/Dockerfile" }, false},
-		"başka sunucu":        {auto("", ""), func(s *kadranv1.AppSpec) { s.GitHost = "gitlab.com" }, false},
+		"GitLab":              {auto("", ""), func(s *kadranv1.AppSpec) { s.GitHost = "gitlab.com" }, true},
+		"başka sunucu":        {auto("", ""), func(s *kadranv1.AppSpec) { s.GitHost = "git.example.com" }, false},
 		"tür yok":             {auto("php", ""), nil, false},
 		"satır sonu":          {auto("node", "a\nb"), nil, false},
 		"düz sitede komut":    {auto("static", "a"), nil, false},
@@ -258,13 +259,17 @@ func TestInspectBuild(t *testing.T) {
 			t.Fatalf("%v, %v", resp, err)
 		}
 	}
+	if git.host != "github.com" {
+		t.Errorf("site yazılmayınca %q soruldu", git.host)
+	}
 	if git.resolveN != 1 || len(git.builds) != 2 || !strings.HasPrefix(git.builds[0], "ben/app@0123 ") || len(actions()) != before {
 		t.Errorf("%d dal çözümü, hazırlıklar %q", git.resolveN, git.builds)
 	}
 	for name, req := range map[string]*kadranv1.InspectBuildRequest{
 		"ikisi de": {GitOwner: "ben", GitRepo: "app", GitBranch: "main", CommitSha: apiSHA}, "hiçbiri": {GitOwner: "ben", GitRepo: "app"},
 		"kısa commit": {GitOwner: "ben", GitRepo: "app", CommitSha: "0123"}, "depo adı": {GitOwner: "../x", GitRepo: "app", GitBranch: "main"},
-		"dal": {GitOwner: "ben", GitRepo: "app", GitBranch: "a b"},
+		"dal":  {GitOwner: "ben", GitRepo: "app", GitBranch: "a b"},
+		"site": {GitHost: "git.example.com", GitOwner: "ben", GitRepo: "app", GitBranch: "main"},
 	} {
 		if _, err := srv.InspectBuild(ctx, req); status.Code(err) != codes.InvalidArgument {
 			t.Errorf("%s: %v", name, err)

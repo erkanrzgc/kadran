@@ -223,6 +223,15 @@ function traffic(params) {
   };
 }
 
+/** GitLab (K-215): bir sunucu bağlı, birinde anahtar bitmiş, biri eski, ötekiler bağlı değil. */
+function gitlabStatus(target) {
+  if (target === "fake@noalarms") return rpcFail("call", "rpc error: code = Unimplemented desc = unknown method GetGitLabStatus for service kadran.v1.KadranService");
+  const none = { connected: false, connected_at: null, expires_at: null, reconnect_required: false };
+  const connected = { ...none, connected: true, connected_at: "2026-12-01T10:00:00Z" };
+  if (target === "fake@verifyfail") return { result: { connection: { ...connected, expires_at: "2027-03-01T00:00:00Z" } } };
+  return { result: { connection: target === "fake@root" ? { ...connected, reconnect_required: true } : none } };
+}
+
 /**
  * GitHub bağlantısı (K-167): hedef başına küçük bir durum makinesi. Yanıtların
  * biçimi gerçek protojson'dur (internal/sidecar/github_linux_test.go aynı alanları
@@ -440,6 +449,9 @@ rl.on("line", (line) => {
       return;
     case "session.status":
       reply({ result: { policy: "8h", upgrade: false } });
+      return;
+    case "gitlab.status":
+      reply(gitlabStatus(params.target));
       return;
     case "github.status":
     case "github.connect":

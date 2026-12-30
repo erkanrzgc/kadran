@@ -1,5 +1,5 @@
 [Unit]
-Description=Kadran GitHub broker fetch socket (root executor)
+Description=Kadran Git broker fetch socket (root executor)
 
 [Socket]
 ListenStream=/run/kadran-git/fetch.sock

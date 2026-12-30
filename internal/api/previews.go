@@ -17,6 +17,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
 	"github.com/erkanrzgc/kadran/internal/catalog"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	pb "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/preview"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -37,8 +38,8 @@ func previewChange(r *pb.UpdateAppRequest) bool {
 
 func validatePreview(a store.App, p store.Previews, r *pb.UpdateAppRequest) error {
 	_, recipe := catalog.FromSource(a.GitHost, a.GitOwner, a.GitRepo, catalog.GitBranch, a.DockerfilePath)
-	if recipe || a.GitHost != "github.com" || a.Image != "" {
-		return errors.New("previews require a github.com app outside the store")
+	if recipe || !githost.Supported(a.GitHost) || a.Image != "" {
+		return errors.New("previews require a github.com or gitlab.com app outside the store")
 	}
 	if len(a.ID) > 27 {
 		return errors.New("previews require an app name of at most 27 characters")
@@ -87,7 +88,7 @@ func (s *Server) previewSettings(ctx context.Context, a store.App, r *pb.UpdateA
 		if err != nil {
 			return nil, err
 		}
-		p.RepoID, err = git.RepositoryID(ctx, a.GitOwner, a.GitRepo)
+		p.RepoID, err = git.RepositoryID(ctx, repoOf(a))
 		if err != nil {
 			return nil, fmt.Errorf("cannot enable previews: %w", err)
 		}

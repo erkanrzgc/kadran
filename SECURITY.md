@@ -79,14 +79,15 @@ crosses one of these is in scope and will be treated as high severity:
    upstreams are outside that capability. Bypassing the broker is in scope (K-143).
    The only non-proxy handler it accepts is a fixed-shape 308 redirect whose target
    must be a routed domain (K-152).
-9. **Leaking the GitHub token.** The device-flow token (and its renewal token or a signed
-   archive URL) belongs to `kadran-git` alone. It must not reach `kadrand`, the
+9. **Leaking the GitHub or GitLab token.** The device-flow token (and its renewal token or a signed
+   archive URL) and the GitLab token belong to `kadran-git` alone. They must not reach `kadrand`, the
    workstation, the desktop, application definitions, the Docker context, audit records,
    logs, RPC replies or error messages. The root executor must not gain network access, and
-   a private repository must never fall back to an anonymous build (K-167).
+   a private repository must never fall back to an anonymous build (K-167). The GitLab token passes through the workstation once, in the
+   hidden prompt of `kadran gitlab connect`, and must not be stored there (K-215).
 10. **Escaping the `kadran-git` sockets.** `admin.sock` is for `kadran` only and
     `fetch.sock` for root only, checked per connection with `SO_PEERCRED`. A deploy-only
-    key calling any of the four GitHub calls is also in scope.
+    key calling any of the GitHub or GitLab calls is also in scope.
 
 ## Trust in the GitHub App owner
 
@@ -99,7 +100,8 @@ run `kadran-git` with `--client-id` and `--app-slug`; see
 maintainer's key is not a Kadran vulnerability, but please tell us.
 
 Disconnecting deletes the token on your server. It cannot revoke it on GitHub, so revoke the
-grant at `https://github.com/settings/apps/authorizations` as well.
+grant at `https://github.com/settings/apps/authorizations` as well. Revoke a GitLab token at
+`https://gitlab.com/-/user_settings/personal_access_tokens`.
 
 ## Explicitly out of scope
 

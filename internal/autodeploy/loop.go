@@ -1,4 +1,4 @@
-// Package autodeploy, GitHub dallarını tek sırada yoklar.
+// Package autodeploy, GitHub ve GitLab dallarını tek sırada yoklar.
 package autodeploy
 
 import (
@@ -12,14 +12,15 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
 const Interval = time.Minute
 
 type Resolver interface {
-	RepositoryID(context.Context, string, string) (int64, error)
-	ResolveBranch(context.Context, string, string, string) (string, error)
+	RepositoryID(context.Context, githost.Repo) (int64, error)
+	ResolveBranch(context.Context, githost.Repo, string) (string, error)
 }
 
 type Alarms interface {
@@ -34,9 +35,11 @@ type Loop struct {
 	Deploy  func(context.Context, string, string) (Outcome, error)
 
 	// Bir sunucunun otomatik dağıtımları aynı sırayı kullanır.
-	Serial   *sync.Mutex
-	retry    map[string]backoff
-	cooldown time.Time
+	Serial *sync.Mutex
+	retry  map[string]backoff
+	// cooldown, istek sınırına takılan sitenin yeniden sorulacağı an. Sitelere
+	// ayrıdır: birinin sınırı ötekinin dağıtımlarını durdurmaz.
+	cooldown map[string]time.Time
 	beat     func()
 }
 
@@ -72,7 +75,7 @@ func (l *Loop) Run(ctx context.Context, beat func()) {
 func (l *Loop) Pass(ctx context.Context) {
 	l.Serial.Lock()
 	defer l.Serial.Unlock()
-	if l.Git == nil || time.Now().Before(l.cooldown) {
+	if l.Git == nil {
 		return
 	}
 	rows, err := l.DB.AutoDeploys(ctx)
@@ -85,12 +88,12 @@ func (l *Loop) Pass(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if !a.Enabled || a.Paused() || a.Host != "github.com" {
+		if !a.Enabled || a.Paused() || !githost.Supported(a.Host) {
 			continue
 		}
 		b := l.retry[a.AppID]
 		b.bind(a)
-		if time.Now().Before(b.until) || time.Now().Before(l.cooldown) {
+		if time.Now().Before(b.until) || time.Now().Before(l.cooldown[a.Host]) {
 			next[a.AppID] = b
 			continue
 		}
@@ -101,9 +104,7 @@ func (l *Loop) Pass(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if status.Code(err) == codes.ResourceExhausted {
-			l.cooldown = time.Now().Add(retryDelay(err))
-		}
+		l.limited(a.Host, err)
 		if err != nil {
 			b.delay = NextDelay(b.delay)
 			b.until = time.Now().Add(b.delay)
@@ -112,6 +113,17 @@ func (l *Loop) Pass(ctx context.Context) {
 		}
 	}
 	l.retry = next
+}
+
+// limited, istek sınırı hatasında siteyi bekletir.
+func (l *Loop) limited(host string, err error) {
+	if status.Code(err) != codes.ResourceExhausted {
+		return
+	}
+	if l.cooldown == nil {
+		l.cooldown = map[string]time.Time{}
+	}
+	l.cooldown[host] = time.Now().Add(retryDelay(err))
 }
 
 func retryDelay(err error) time.Duration {
@@ -123,7 +135,7 @@ func retryDelay(err error) time.Duration {
 	return 5 * time.Minute
 }
 
-// GitHub sorgusu ve dağıtım sırasında gözetmene yaşam işareti ver.
+// Dal sorgusu ve dağıtım sırasında gözetmene yaşam işareti ver.
 func (l *Loop) heartbeat(ctx context.Context) func() {
 	if l.beat == nil {
 		return func() {}
@@ -150,17 +162,15 @@ func NextDelay(previous time.Duration) time.Duration {
 	return min(30*Interval, max(2*Interval, 2*previous))
 }
 
-// Önizleme yalnız GitHub yoklaması sırasında ortak sırayı tutar.
+// Önizleme yalnız dal yoklaması sırasında ortak sırayı tutar.
 // Derleme sürerken asıl uygulamanın otomatik dağıtımı ilerleyebilir.
-func (l *Loop) PollPreview(check func() error) error {
+func (l *Loop) PollPreview(host string, check func() error) error {
 	l.Serial.Lock()
 	defer l.Serial.Unlock()
-	if time.Now().Before(l.cooldown) {
+	if time.Now().Before(l.cooldown[host]) {
 		return nil
 	}
 	err := check()
-	if status.Code(err) == codes.ResourceExhausted {
-		l.cooldown = time.Now().Add(retryDelay(err))
-	}
+	l.limited(host, err)
 	return err
 }

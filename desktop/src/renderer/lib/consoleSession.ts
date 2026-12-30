@@ -96,6 +96,7 @@ export function isRootLine(line: string): boolean {
   if (words[0] === "kadran") words.shift();
   if (words[0] === "uninstall") return true;
   if (words[0] === "leftovers") return ["list", "remove"].includes(words[1] ?? "");
+  if (words[0] === "gitlab") return ["connect", "disconnect"].includes(words[1] ?? "");
   if (words[0] === "key") return ["list", "add", "remove"].includes(words[1] ?? "");
   return (words[0] === "totp" && words[1] === "reset") || (words[0] === "vault" && words[1] === "save") || (words[0] === "backup" && words[1] === "restore");
 }

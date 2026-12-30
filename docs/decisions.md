@@ -14768,3 +14768,22 @@ duran uygulamaların konteynerleri yeniden başlamadı. `-keep-data` 6 sn sürd�
 tabloya önceden yazılan satır okundu. `-delete-data` 5 sn sürdü; Kadran'dan dosya, birim, kullanıcı, konteyner, ağ ve imaj kalmadı, adsız disk de silindi. İkinci koşu "kurulu değil" dedi.
 fail2ban kuralının kaldığı bu denemede görüldü. Betiklerde ve komutta 27 mutant yakalandı.
 **Ölçülmeyen:** `-sudo` ile kaldırma, uzak yedek açıkken kaldırma, gerçek bir VPS.
+
+## K-215 — GitLab'dan dağıtım (2026-12-31)
+
+`kadran gitlab connect|status|disconnect` ve Integrations sayfasında GitLab kartı. gitlab.com depoları GitHub'dakiler gibi kurulur; tasarım
+`docs/specs/2026-12-30-gitlab-design.md`.
+
+- **Kodla giriş değil, ince ayarlı anahtar** (kullanıcı onayı, 31 Aralık). GitLab'ın cihaz akışı `read_api` ister ve hesabın bütün projelerini açar. Eski tür anahtar
+  (`api`, `read_api`) da aynı sebeple reddedilir. Bedeli: kullanıcı anahtarı yapıştırır ve en geç 365 günde bir yeniler.
+- **Anahtar root SSH'ıyla, standart girdiden** gider; onu `kadran-git` kendi kullanıcısıyla yazar (0600). kadrand ve yürütücü görmez, argümana ve günlüğe girmez.
+- **Hesap adı gösterilmez:** üç proje izniyle GitLab onu okutmuyor. Bitiş günü yalnız GitLab söylerse gösterilir; söylemezse komut "günü not et" der.
+- **Herkese açık proje bağlantısız kurulur** ve Docker'ın git'iyle iner. Görünürlüğü GitLab bildirir; kodu yalnız üyelere açık olan proje özel sayılır.
+- **Aynı ad iki sitede iki ayrı depodur.** Site her istekte taşınır. Sitesiz `--allow-repo` girdisi GitHub'dır; GitLab deposu `gitlab.com/ad/depo` yazılır, yoksa orada
+  aynı adı alan bir yabancının deposu listeden geçerdi. Siteyi bilmeyen eski sunucunun yanıtı istemcide elenir.
+- **İstek sınırı site başına bekletir:** GitLab'ın sınırı GitHub uygulamalarını durdurmaz.
+- **Yeni ayrıcalık yok.** Yürütücü 2998 / 3000 satır; kararı yine `kadran-git` verir.
+- **Kapsam dışı:** kendi sunucundaki GitLab ve alt gruptaki projeler; ikincisi açık hata verir.
+
+**Ölçülen (gitlab.com, anahtarsız, 31 Aralık):** arşiv, dal ucu, dal listesi ve olmayan dal beklenen kodları döndü; adı değişen proje 301, geçersiz anahtar 401.
+**Ölçülmeyen:** gerçek bir ince ayarlı anahtar, onun kapsamadığı özel proje, herkese açık projenin Docker'la derlenmesi. Bunlar bir GitLab hesabı ve deneme sunucusu ister.

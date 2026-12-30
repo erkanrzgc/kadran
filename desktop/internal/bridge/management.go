@@ -117,16 +117,16 @@ func (b *Bridge) AppGet(target, appID string) (any, error) {
 	return b.dispatch("apps.get", map[string]any{"target": t, "app_id": id})
 }
 
-// AppInspect, daha kurulmamış github.com deposunun nasıl derleneceğini sorar (K-209).
-func (b *Bridge) AppInspect(target, owner, repo, branch string) (any, error) {
+// AppInspect, daha kurulmamış deponun nasıl derleneceğini sorar (K-209).
+func (b *Bridge) AppInspect(target, host, owner, repo, branch string) (any, error) {
 	t, err := guard.Target(target)
 	if err != nil {
 		return nil, err
 	}
-	if err := guard.Repository(owner, repo, branch); err != nil {
+	if err := guard.Repository(host, owner, repo, branch); err != nil {
 		return nil, err
 	}
-	return b.dispatch("apps.inspect", map[string]any{"target": t, "git_owner": owner, "git_repo": repo, "git_branch": branch})
+	return b.dispatch("apps.inspect", map[string]any{"target": t, "git_host": host, "git_owner": owner, "git_repo": repo, "git_branch": branch})
 }
 
 // AppLogs, uygulamanın son log satırları (takip yok).

@@ -1,6 +1,7 @@
 package sidecar
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	"github.com/erkanrzgc/kadran/internal/gitref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -27,15 +29,20 @@ type buildInfo struct {
 	Problem   string `json:"problem"`
 }
 
+// repository, sorulan depo; site yazılmamışsa github.com.
+func (p managementParams) repository() githost.Repo {
+	return githost.Repo{Host: cmp.Or(p.GitHost, githost.GitHub), Owner: p.GitOwner, Name: p.GitRepo}
+}
+
 func validRepository(p managementParams) error {
-	if !github.ValidRepoRef(p.GitOwner, p.GitRepo) || !github.ValidBranch(p.GitBranch) {
+	if !p.repository().Valid() || !github.ValidBranch(p.GitBranch) {
 		return errors.New("invalid repository or branch")
 	}
 	return nil
 }
 
 func inspectBuild(ctx context.Context, rpc kadranv1.KadranServiceClient, p managementParams) (any, error) {
-	resp, err := gitref.InspectBuild(ctx, rpc, p.GitOwner, p.GitRepo, p.GitBranch)
+	resp, err := gitref.InspectBuild(ctx, rpc, p.repository(), p.GitBranch)
 	switch status.Code(err) {
 	case codes.OK:
 		return buildInfo{Supported: true, Kind: resp.GetKind(), Start: resp.GetStart()}, nil

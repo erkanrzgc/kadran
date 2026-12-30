@@ -498,7 +498,7 @@ async function managementJourney(win: Page): Promise<void> {
   const toggle = '[data-testid="app-auto-deploy"]';
   for (const [app, label, command] of [
     ["legacy", "Unknown on this older server", ""],
-    ["external", "Unavailable", ""],
+    ["external", "Available only", ""],
     ["failed", "Build failed", "off"],
     ["draft", "Turn on", "on"],
     ["paused", "Turn on again", "on"],

@@ -1,5 +1,5 @@
-// kadran-git, GitHub bağlantısını ve özel depo arşivlerini yöneten ayrıcalıksız
-// daemon'dır (K-167).
+// kadran-git, GitHub ve GitLab bağlantılarını ve özel depo arşivlerini yöneten
+// ayrıcalıksız daemon'dır (K-167, K-215).
 //
 // Kendi kullanıcısıyla çalışır ve systemd tarafından iki unix soketinde
 // etkinleştirilir:
@@ -31,6 +31,7 @@ import (
 	"google.golang.org/grpc/keepalive"
 
 	"github.com/erkanrzgc/kadran/internal/github"
+	"github.com/erkanrzgc/kadran/internal/gitlab"
 	"github.com/erkanrzgc/kadran/internal/grpcserve"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/peercred"
@@ -40,6 +41,7 @@ import (
 
 const (
 	defaultState     = "/var/lib/kadran-git/github.json"
+	defaultGitLab    = "/var/lib/kadran-git/gitlab.json"
 	defaultAdminUser = "kadran"
 	// maxRecvBytes: istekler küçüktür (sahip, depo, dal).
 	maxRecvBytes = 64 << 10
@@ -49,8 +51,8 @@ const (
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("kadran-git could not start", "error", err)
-		os.Exit(1)
+		slog.Error("kadran-git failed", "error", err)
+		os.Exit(exitCode(err))
 	}
 }
 
@@ -59,6 +61,9 @@ func run() error {
 		stateFile   = flag.String("state", defaultState, "GitHub token state file")
 		clientID    = flag.String("client-id", github.DefaultClientID, "GitHub App client ID")
 		appSlug     = flag.String("app-slug", github.DefaultAppSlug, "GitHub App short name")
+		gitlabFile  = flag.String("gitlab-state", defaultGitLab, "GitLab token state file")
+		gitlabOn    = flag.Bool("gitlab-connect", false, "read a GitLab token from standard input, check it, save it and exit")
+		gitlabOff   = flag.Bool("gitlab-disconnect", false, "delete the saved GitLab token and exit")
 		adminUser   = flag.String("admin-user", defaultAdminUser, "the only user allowed on the admin socket")
 		showVersion = flag.Bool("version", false, "print the version and exit")
 	)
@@ -72,6 +77,13 @@ func run() error {
 	// Ayrıcalıksız daemon root çalışırsa jeton dosyası ve soket politikası anlamsızlaşır.
 	if os.Geteuid() == 0 {
 		return errors.New("kadran-git must not run as root")
+	}
+	lab := gitlab.New(*gitlabFile)
+	switch {
+	case *gitlabOn:
+		return connectGitLab(context.Background(), lab, os.Stdin, os.Stdout)
+	case *gitlabOff:
+		return lab.Disconnect()
 	}
 	adminUID, err := lookupUID(*adminUser)
 	if err != nil {
@@ -91,7 +103,7 @@ func run() error {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
 	defer gh.Close()
-	svc := broker{Service: gh, imageStore: newImageStore(), buildStore: &buildStore{}}
+	svc := broker{Service: gh, gitlab: lab, imageStore: newImageStore(), buildStore: &buildStore{}}
 
 	admin, err := newAdminServer(svc, adminUID)
 	if err != nil {

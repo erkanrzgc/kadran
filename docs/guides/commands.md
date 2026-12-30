@@ -8,7 +8,7 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 |---|---|
 | `status` | Server and daemon status |
 | `app create\|update\|list\|show\|delete` | Manage app definitions (`delete -live` for an app that is live: it needs TOTP and a new code) |
-| `app auto-deploy on\|off <app> [target]` | Watch or stop watching the app’s GitHub branch. `app show <app>` reports the last attempt. |
+| `app auto-deploy on\|off <app> [target]` | Watch or stop watching the app’s GitHub or GitLab branch. `app show <app>` reports the last attempt. |
 | `deploy <app>` | Build a commit and switch traffic to it; `-commit <sha>` pins one |
 | `rollback <app>` | Switch traffic back to the previous release |
 | `logs [-f] [-part name] <app>` | Stream the output of the live release, or of one of its side services |
@@ -24,6 +24,7 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 | `redis create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
 | `cloudflare connect\|status\|disconnect` | Let Kadran add missing DNS records at Cloudflare; the token stays on this computer |
+| `gitlab connect\|disconnect root@server`, `gitlab status` | Let the server read the private GitLab projects you choose ([guide](private-git.md#private-gitlab-projects)) |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
 | `leftovers list\|remove root@server` | Show or delete for good the data, backups and images that deleted apps and previews left (`remove <app>` or `remove -all`) |

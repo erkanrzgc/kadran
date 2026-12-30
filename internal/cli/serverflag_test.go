@@ -53,6 +53,8 @@ func TestExpandServerFlag(t *testing.T) {
 		{"uninstall -s gcp -keep-data", "uninstall -sudo -keep-data ops@198.51.100.7"},
 		{"totp reset -s gcp", "totp reset -sudo ops@198.51.100.7"},
 		{"totp status -s gcp", "totp status " + gcpTarget},
+		{"gitlab connect -s gcp", "gitlab connect -sudo ops@198.51.100.7"},
+		{"gitlab status -s gcp", "gitlab status " + gcpTarget},
 		{"notify telegram -s hetzner", "notify telegram root@203.0.113.10"},
 		{"notify test gmail -s gcp", "notify test -sudo gmail ops@198.51.100.7"},
 		// Yardım bağlanmaz: yönetici hedefi olmayan kayıtta da çıkar, hedef eklenmez.

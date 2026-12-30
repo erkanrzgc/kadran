@@ -15,6 +15,8 @@ interface SavedApp {
   name: string;
   domain: string;
   repository: string;
+  /** Yalnız gitlab.com için dolu (K-215). */
+  host?: string;
   branch: string;
   replicas: number;
   releaseCount: number;

@@ -32,7 +32,7 @@ A root domain also gets its `www` partner by default: `www.example.com` redirect
 > Flags go **after the command and before positional arguments** (Go's `flag` package
 > stops at the first positional one): `kadran app update -replicas 2 site host`.
 
-**No Dockerfile in the repository?** Kadran writes one for Go, Python, Node.js, single-page and static sites on GitHub (K-209):
+**No Dockerfile in the repository?** Kadran writes one for Go, Python, Node.js, single-page and static sites on GitHub or GitLab (K-209):
 
 ```bash
 kadran app create -auto-build -repo github.com/you/site -domain site.example.com site root@your-server
@@ -106,18 +106,27 @@ kadran github disconnect your-server
   also need `systemd-resolved`. The [guide](private-git.md#upgrading) has the
   messages.
 
+**GitLab** works the same way with a token you create there (K-215). It is asked for with a hidden prompt and stored only on the server:
+
+```bash
+kadran gitlab connect root@your-server
+kadran app create -repo gitlab.com/you/site -domain site.example.com site your-server
+```
+
+Public gitlab.com projects need no connection. The [guide](private-git.md#private-gitlab-projects) says which token to create.
+
 ## Continuous deployment
 
-### Automatic deploys from GitHub
+### Automatic deploys from GitHub or GitLab
 
-Connect GitHub through `kadran-git` even for a public github.com repository.
+Connect GitHub through `kadran-git` even for a public github.com repository. Public gitlab.com projects need no connection.
 An admin can run `kadran app auto-deploy on site kadran-client@your-server` or prepare the command in **Applications**.
 **Anyone who can push to the branch can run code on the server.**
 
 Enabling records the current tip without deploying it. Kadran checks roughly once a minute and may skip intermediate pushes.
 It skips commits with an existing release for this app, including failed builds. After an interruption, check the live release and deploy manually.
-An automatic deploy is stopped after 45 minutes, and nothing is deployed if the repository name starts to point to another GitHub repository.
-To watch a different branch, run `on` again after changing it. Use `off` even if GitHub is disconnected.
+An automatic deploy is stopped after 45 minutes, and nothing is deployed if the repository name starts to point to another repository.
+To watch a different branch, run `on` again after changing it. Use `off` even if the connection is gone.
 
 ### Deploy from GitHub Actions
 

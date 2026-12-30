@@ -42,6 +42,7 @@ CASES=(
     "deploy -s yok web"
     "server list"
     "version extra"
+    "gitlab -h"
 )
 
 case "$MODE" in

@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -50,8 +51,8 @@ func validateBuild(spec *kadranv1.AppSpec) error {
 		return errors.New("build: an app that runs a ready-made image is not built")
 	case spec.GetDockerfilePath() != "" && spec.GetDockerfilePath() != "Dockerfile":
 		return errors.New("build: give either a Dockerfile path or automatic builds, not both")
-	case spec.GetGitHost() != imageHost:
-		return fmt.Errorf("build: automatic builds work only with repositories on %s", imageHost)
+	case !githost.Supported(spec.GetGitHost()):
+		return fmt.Errorf("build: automatic builds work only with repositories on %s or %s", githost.GitHub, githost.GitLab)
 	}
 	if err := buildOptions(buildFromProto(b), spec.GetContainerPort(), spec.GetBuildArgs()).Validate(); err != nil {
 		return fmt.Errorf("build: %w", err)
@@ -138,7 +139,7 @@ func (s *Server) buildImage(ctx context.Context, app store.App, req *kadranv1.Im
 // stageBuild, kadran-git'in yanıtını denetler: yol yalnız onun yazdığı dosyayı
 // gösterebilir, tanınmayan depo okunur bir nedene çevrilir.
 func stageBuild(ctx context.Context, git GitAdmin, src *kadranv1.GitSource, opts autobuild.Options) (autobuild.Staged, error) {
-	plan, err := git.StageBuild(ctx, src.GetOwner(), src.GetRepo(), src.GetCommitSha(), opts)
+	plan, err := git.StageBuild(ctx, githost.Repo{Host: src.GetHost(), Owner: src.GetOwner(), Name: src.GetRepo()}, src.GetCommitSha(), opts)
 	var p autobuild.Problem
 	if errors.As(err, &p) {
 		return plan, status.Error(codes.FailedPrecondition, p.Error())
@@ -159,23 +160,24 @@ func (s *Server) InspectBuild(ctx context.Context, req *kadranv1.InspectBuildReq
 	if err != nil {
 		return nil, err
 	}
-	owner, repo, sha := req.GetGitOwner(), req.GetGitRepo(), req.GetCommitSha()
-	if !github.ValidRepoRef(owner, repo) || (sha == "") == (req.GetGitBranch() == "") ||
+	repo := githost.Repo{Host: cmp.Or(req.GetGitHost(), githost.GitHub), Owner: req.GetGitOwner(), Name: req.GetGitRepo()}
+	sha := req.GetCommitSha()
+	if !repo.Valid() || (sha == "") == (req.GetGitBranch() == "") ||
 		sha != "" && !github.ValidSHA(sha) || sha == "" && !github.ValidBranch(req.GetGitBranch()) {
 		return nil, status.Error(codes.InvalidArgument, "give a repository and either a full commit or a branch")
 	}
 	if sha == "" {
-		if sha, err = git.ResolveBranch(ctx, owner, repo, req.GetGitBranch()); err != nil {
+		if sha, err = git.ResolveBranch(ctx, repo, req.GetGitBranch()); err != nil {
 			return nil, err
 		}
 		if !github.ValidSHA(sha) {
 			return nil, status.Error(codes.Internal, msgGitBadData)
 		}
 	}
-	src := &kadranv1.GitSource{Host: imageHost, Owner: owner, Repo: repo, CommitSha: sha}
+	src := &kadranv1.GitSource{Host: repo.Host, Owner: repo.Owner, Repo: repo.Name, CommitSha: sha}
 	plan, err := stageBuild(ctx, git, src, autobuild.Options{Port: inspectPort})
 	if err != nil {
 		return nil, err
 	}
-	return &kadranv1.InspectBuildResponse{Kind: plan.Kind, Start: plan.Start}, nil
+	return &kadranv1.InspectBuildResponse{Kind: plan.Kind, Start: plan.Start, GitHost: repo.Host}, nil
 }

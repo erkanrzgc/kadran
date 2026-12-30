@@ -68,7 +68,7 @@ func TestSnapshot(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	save("apps.overview", `{"apps":[{"name":"blog","domain":"a.example.org","repository":"web","branch":"main","replicas":1,"state":"never","releaseCount":0,"sleepAfter":30,"asleep":true,"previewOf":"site","env":{"ENV_KEY":"ENV_VALUE"},"build_args":{"BUILD_KEY":"BUILD_VALUE"}}]}`)
+	save("apps.overview", `{"apps":[{"name":"blog","domain":"a.example.org","repository":"web","branch":"main","replicas":1,"state":"never","releaseCount":0,"sleepAfter":30,"asleep":true,"previewOf":"site","host":"gitlab.com","env":{"ENV_KEY":"ENV_VALUE"},"build_args":{"BUILD_KEY":"BUILD_VALUE"}}]}`)
 	save("alarms.list", `{"alarms":[{"kind":"database_down","target":"blog","severity":"ALARM_SEVERITY_WARNING","since_unix":"123","detail":"DETAIL"}]}`)
 	save("databases.list", `{"apps":[{"id":"blog","db":{"state":"running","memory":"123"},"redis":{"state":"absent","memory":"0"}}]}`)
 	for _, word := range []string{"ENV_KEY", "ENV_VALUE", "BUILD_KEY", "BUILD_VALUE", "DETAIL"} {
@@ -77,7 +77,7 @@ func TestSnapshot(t *testing.T) {
 		}
 	}
 	v := s.Read("a")
-	if v.Apps == nil || v.Apps.Rows[0].SleepAfter != 30 || v.Apps.Rows[0].PreviewOf != "site" || v.Alarms == nil || v.Databases == nil || len(v.Databases.Rows) != 1 || v.Apps.Seen.IsZero() {
+	if v.Apps == nil || v.Apps.Rows[0].SleepAfter != 30 || v.Apps.Rows[0].PreviewOf != "site" || v.Apps.Rows[0].Host != "gitlab.com" || v.Alarms == nil || v.Databases == nil || len(v.Databases.Rows) != 1 || v.Apps.Seen.IsZero() {
 		t.Fatal(plain)
 	}
 	save("apps.overview", `{"apps":[{"name":"blog","state":"failed"}]}`)
@@ -90,7 +90,7 @@ func TestSnapshot(t *testing.T) {
 	}
 	path := filepath.Join(dir, "fleet.json")
 	original := plain
-	for _, bad := range []string{"{", strings.Replace(original, `"version":1`, `"version":3`, 1), strings.Replace(original, "a.example.org", "a.example.org/path", 1), strings.Replace(original, v.Apps.Seen.Format(time.RFC3339Nano), "2000-01-01T00:00:00Z", 1)} {
+	for _, bad := range []string{"{", strings.Replace(original, `"version":1`, `"version":3`, 1), strings.Replace(original, "a.example.org", "a.example.org/path", 1), strings.Replace(original, `"host":"gitlab.com"`, `"host":"evil.example"`, 1), strings.Replace(original, v.Apps.Seen.Format(time.RFC3339Nano), "2000-01-01T00:00:00Z", 1)} {
 		if e := os.WriteFile(path, []byte(bad), 0600); e != nil {
 			t.Fatal(e)
 		}

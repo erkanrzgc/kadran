@@ -183,6 +183,12 @@ func tree() []Command {
 				{Name: "status", Class: ClassRead, flags: githubLeaf("github status")},
 				{Name: "disconnect", Class: ClassDanger, flags: githubLeaf("github disconnect")},
 			}},
+		{Name: "gitlab", Args: "<connect|status|disconnect> … [target]", Summary: "connects private GitLab repositories with a token for the projects you choose",
+			run: (*cli).runGitLab, Subs: []Command{
+				{Name: "connect", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.gitlabAdminFlags("connect") })},
+				{Name: "status", Class: ClassRead, flags: githubLeaf("gitlab status")},
+				{Name: "disconnect", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.gitlabAdminFlags("disconnect") })},
+			}},
 		{Name: "cloudflare", Args: "<connect|status|disconnect>", Summary: "adds missing DNS records for your domains at Cloudflare",
 			NoTarget: true, run: (*cli).runCloudflare, Subs: []Command{
 				{Name: "connect", Class: ClassChange, flags: plainFlags("cloudflare connect")},

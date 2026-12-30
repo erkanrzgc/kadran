@@ -5,7 +5,8 @@ import { test } from "node:test";
 import type { Profile } from "../src/renderer/bridge.ts";
 import { cardOf } from "../src/renderer/lib/fleet.ts";
 import { parseGitHubConnection } from "../src/renderer/lib/github.ts";
-import { channelActions, channelRow, githubRow, notifyLine, readNotify } from "../src/renderer/lib/integrations.ts";
+import { parseGitLabConnection } from "../src/renderer/lib/gitlab.ts";
+import { channelActions, channelRow, githubRow, gitlabActions, gitlabRow, notifyLine, readNotify } from "../src/renderer/lib/integrations.ts";
 import type { StatusPayload } from "../src/renderer/lib/types.ts";
 
 const profile: Profile = { name: "one", target: "root@one" };
@@ -69,6 +70,18 @@ test("GitHub satırları", () => {
   assert.equal(failed("rpc error: code = Unimplemented desc = x").state, "old");
   assert.equal(failed("run kadran login first").state, "totp");
   assert.equal(failed("connection refused").state, "unreachable");
+});
+
+test("GitLab satırı: bitiş günü, reddedilen anahtar ve bozuk yanıt", () => {
+  const row = (connection: unknown) => gitlabRow(profile, parseGitLabConnection({ connection }), null);
+  assert.deepEqual(row({ connected: true, expires_at: "2027-03-01T00:00:00Z" }), { target: "root@one", name: "one", state: "ok", text: "integrations.ok", tone: "ok", expires: "2027-03-01" });
+  assert.equal(row({ connected: true, expires_at: null }).expires, "");
+  assert.equal(row({ connected: false }).state, "off");
+  assert.equal(row({ connected: true, reconnect_required: true }).text, "integrations.gitlab_refused");
+  for (const bad of [undefined, null, [], { connected: "true" }]) assert.throws(() => parseGitLabConnection({ connection: bad }));
+  assert.equal(gitlabRow(profile, null, "rpc error: code = Unimplemented desc = x").state, "old");
+  assert.equal(gitlabRow(profile, null, "run kadran login first").state, "totp");
+  assert.deepEqual(["ok", "failed", "off", "old", "totp"].map((state) => gitlabActions(state as "ok").join()), ["renew,off", "connect,off", "connect", "", ""]);
 });
 
 test("düğmeler duruma göre; komut kanalı adıyla söyler", () => {

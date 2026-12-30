@@ -37,12 +37,14 @@ Tracked in the open rather than hidden. Each is a real limitation today.
   their Turkish text, and a few stored state values (alarm severities in the database, the
   alarm sender's state file) stay Turkish because running servers depend on them (K-150,
   K-153).
-- **Without a Dockerfile, only Go, Python, Node.js and static sites** in the root of a github.com repository without symbolic links (K-209). Everything else
-  needs a Dockerfile or a public image; there are no buildpacks. [Private GitHub builds](private-git.md)
+- **Without a Dockerfile, only Go, Python, Node.js and static sites** in the root of a GitHub or GitLab repository without symbolic links (K-209). Everything else
+  needs a Dockerfile or a public image; there are no buildpacks. [Private builds](private-git.md)
   use an archive of the exact commit, not a clone: no `.git` directory, no submodules, no
-  symlinks, and Git LFS depends on the repository's GitHub archive setting. Disconnecting deletes
+  symlinks, and Git LFS depends on the archive the site produces. Disconnecting deletes
   the token on the server but cannot revoke it on GitHub (that needs a client secret Kadran does
-  not hold); the guide lists the two revoke pages.
+  not hold) or on GitLab; the guide lists the pages where you do.
+- **GitLab: only projects directly under a user or a group on gitlab.com** (K-215). Projects inside subgroups and self-hosted GitLab are refused. The
+  token lasts at most 365 days and Kadran cannot renew it; the date is shown only if GitLab tells it.
 - **TOTP is a sign-in, not a per-action check.** With 8-hour sign-ins a session covers every admin
   call, destructive ones included; only turning TOTP off, replacing its secret, changing the
   sign-in length and deleting a live app ask for a fresh code. With 7-day sign-ins, deletes, restores, database upgrades,

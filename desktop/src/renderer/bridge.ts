@@ -12,6 +12,7 @@ import type { BuildInfo } from "./lib/builds.ts";
 import type { AppBackups } from "./lib/app-backups.ts";
 import type { CatalogApp } from "./lib/catalog.ts";
 import type { ServiceInfo } from "./lib/services.ts";
+import { parseGitLabConnection, type GitLabConnection } from "./lib/gitlab.ts";
 import type { CloudflareState } from "./lib/integrations.ts";
 import type { Appearance, Material } from "../shared/appearance.ts";
 import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
@@ -171,8 +172,8 @@ export interface KadranBridge {
   appBackups(target: string): Promise<AppBackups>;
   appsList(target: string): Promise<AppsListPayload>;
   appGet(target: string, appId: string): Promise<AppGetPayload>;
-  /** Daha kurulmamış github.com deposu nasıl derlenir (K-209). */
-  appInspect(target: string, owner: string, repo: string, branch: string): Promise<BuildInfo>;
+  /** Daha kurulmamış depo nasıl derlenir (K-209). */
+  appInspect(target: string, host: string, owner: string, repo: string, branch: string): Promise<BuildInfo>;
   /** `fromVynk`: değerleri onaydan sonra Vynk'ten okunacak ortam değişkenleri. */
   appCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
   appUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
@@ -196,6 +197,7 @@ export interface KadranBridge {
   /** GitHub bağlantısı (K-167): durum, cihaz akışını başlatma, bağlantıyı kesme. */
   githubStatus(target: string): Promise<GitHubConnection>;
   githubConnect(target: string): Promise<GitHubPrompt>;
+  gitlabStatus(target: string): Promise<GitLabConnection>;
   githubDisconnect(target: string, confirmation: string): Promise<Cancellable<unknown>>;
   /** Yalnız GitHub bağlantı akışının dört adresi; Go tarafı başkasını reddeder. */
   openGitHub(url: string): Promise<void>;
@@ -281,7 +283,7 @@ interface GoBridge {
   AppBackups(target: string): Promise<unknown>;
   AppsList(target: string): Promise<unknown>;
   AppGet(target: string, appId: string): Promise<unknown>;
-  AppInspect(target: string, owner: string, repo: string, branch: string): Promise<unknown>;
+  AppInspect(target: string, host: string, owner: string, repo: string, branch: string): Promise<unknown>;
   AppCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<unknown>;
   AppUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<unknown>;
   AppDelete(target: string, appId: string, confirmation: string): Promise<unknown>;
@@ -300,6 +302,7 @@ interface GoBridge {
   WindowControl(action: WindowAction): Promise<void>;
   CopyText(text: string): Promise<void>;
   GitHubStatus(target: string): Promise<unknown>;
+  GitLabStatus(target: string): Promise<unknown>;
   GitHubConnect(target: string): Promise<unknown>;
   GitHubDisconnect(target: string, confirmation: string): Promise<unknown>;
   OpenGitHub(url: string): Promise<void>;
@@ -420,7 +423,7 @@ export const bridge: KadranBridge = {
   appBackups: (target) => managed("apps.backups", (go) => go.AppBackups(target)),
   appsList: (target) => managed("apps.list", (go) => go.AppsList(target)),
   appGet: (target, appId) => managed("apps.get", (go) => go.AppGet(target, appId)),
-  appInspect: (target, owner, repo, branch) => managed("apps.inspect", (go) => go.AppInspect(target, owner, repo, branch)),
+  appInspect: (target, host, owner, repo, branch) => managed("apps.inspect", (go) => go.AppInspect(target, host, owner, repo, branch)),
   appCreate: (target, spec, fromVynk) => managed("apps.create", (go) => go.AppCreate(target, spec, fromVynk)),
   appUpdate: (target, appId, update, fromVynk) => managed("apps.update", (go) => go.AppUpdate(target, appId, update, fromVynk)),
   appDelete: (target, appId, confirmation) => managed("apps.delete", (go) => go.AppDelete(target, appId, confirmation)),
@@ -440,6 +443,7 @@ export const bridge: KadranBridge = {
   windowControl: (action) => call((go) => go.WindowControl(action)),
   copyText: (text) => call((go) => go.CopyText(text)),
   githubStatus: (target) => call<unknown>((go) => go.GitHubStatus(target)).then(parseGitHubConnection),
+  gitlabStatus: (target) => call<unknown>((go) => go.GitLabStatus(target)).then(parseGitLabConnection),
   githubConnect: (target) =>
     call<unknown>((go) => go.GitHubConnect(target)).then((value) => {
       const prompt = parseGitHubPrompt(value);

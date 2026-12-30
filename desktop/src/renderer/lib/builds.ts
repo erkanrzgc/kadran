@@ -22,9 +22,12 @@ export const hasStart = (kind: string): boolean => kind !== "spa" && kind !== "s
 
 export const validStart = (start: string): boolean => new TextEncoder().encode(start.trim()).length <= MAX_START && !/\p{Cc}/u.test(start.trim());
 
-/** Kadran yalnız github.com deposuna Dockerfile yazar; alanı bilmeyen sunucuda seçenek yoktur. */
+/** Sunucunun okuyabildiği siteler (internal/githost); otomatik dağıtım, önizleme ve Dockerfile'sız derleme yalnız bunlarda var. */
+export const readableHost = (host: string): boolean => host === "github.com" || host === "gitlab.com";
+
+/** Kadran yalnız okuyabildiği depoya Dockerfile yazar; alanı bilmeyen sunucuda seçenek yoktur. */
 export function buildChoice(draft: AppDraft, original?: AppSpec): boolean {
-  if (draft.source !== "repository" || draft.gitHost !== "github.com") return false;
+  if (draft.source !== "repository" || !readableHost(draft.gitHost)) return false;
   return !original || (original.build != null && ["", "Dockerfile"].includes(original.dockerfile_path));
 }
 
@@ -34,9 +37,9 @@ export function draftBuild(draft: AppDraft): AppBuild {
 }
 
 /** Sorulacak depo; ad ya da dal eksikse boş. */
-export function repositoryKey({ gitOwner, gitRepo, gitBranch }: AppDraft): string {
+export function repositoryKey({ gitHost, gitOwner, gitRepo, gitBranch }: AppDraft): string {
   const named = [gitOwner, gitRepo].every((part) => /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(part));
-  return named && gitBranch && !/\s/.test(gitBranch) ? `${gitOwner}/${gitRepo}@${gitBranch}` : "";
+  return named && gitBranch && !/\s/.test(gitBranch) ? `${gitHost}/${gitOwner}/${gitRepo}@${gitBranch}` : "";
 }
 
 /** Bulunan şeye göre önerilen seçim: yalnız tanınan ve Dockerfile'ı olmayan depo Kadran'a kalır. */

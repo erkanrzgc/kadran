@@ -1,5 +1,5 @@
 // Package gitclient, kadrand'in kadran-git yonetim soketine (admin.sock)
-// baglanmasini saglar (GitHub cihaz akisi, K-167).
+// baglanmasini saglar (GitHub K-167, GitLab K-215).
 //
 // kadran-git'in dondurdugu durum METNI asla iletilmez: yalniz gRPC kodu
 // okunur ve metin kadrand'in kendi tablosundan gelir. Boylece kadran-git
@@ -20,6 +20,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
@@ -35,9 +36,9 @@ const (
 // MsgNotRunning, kadran-git'e ulasilamadiginda donen sabit metindir.
 const MsgNotRunning = "the kadran-git service is not running"
 
-// MsgGitHubFailed, kadran-git calisirken GitHub isteginin basarisiz oldugunu
-// soyler (kadran-git'in genel hata kodu Unknown).
-const MsgGitHubFailed = "GitHub request failed, retry later"
+// requestFailed, kadran-git calisirken sitenin istegi geri cevirdigini soyler
+// (kadran-git'in genel hata kodu Unknown).
+func requestFailed(host string) string { return githost.Label(host) + " request failed, retry later" }
 
 // Client, kadran-git yonetim soketine bagli bir gRPC istemcisidir.
 type Client struct {
@@ -77,7 +78,7 @@ func (c *Client) StartDeviceFlow(ctx context.Context) (*kadranv1.GitHubUserCodeP
 	defer cancel()
 	resp, err := c.rpc.StartDeviceFlow(ctx, &kadranv1.StartDeviceFlowRequest{})
 	if err != nil {
-		return nil, mapError(err)
+		return nil, mapError(err, githost.GitHub)
 	}
 	return resp.GetPrompt(), nil
 }
@@ -88,7 +89,7 @@ func (c *Client) Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	defer cancel()
 	resp, err := c.rpc.GetGitStatus(ctx, &kadranv1.GetGitStatusRequest{})
 	if err != nil {
-		return nil, mapError(err)
+		return nil, mapError(err, githost.GitHub)
 	}
 	return resp.GetConnection(), nil
 }
@@ -98,33 +99,34 @@ func (c *Client) Disconnect(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, shortTimeout)
 	defer cancel()
 	if _, err := c.rpc.DisconnectGit(ctx, &kadranv1.DisconnectGitRequest{}); err != nil {
-		return mapError(err)
+		return mapError(err, githost.GitHub)
 	}
 	return nil
 }
 
 // ResolveBranch, dali commit karmasina cevirir.
-func (c *Client) ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error) {
+func (c *Client) ResolveBranch(ctx context.Context, repo githost.Repo, branch string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, resolveTimeout)
 	defer cancel()
 	resp, err := c.rpc.ResolveBranch(ctx, &kadranv1.ResolveBranchRequest{
-		Owner: owner, Repo: repo, Branch: branch,
+		Host: repo.Host, Owner: repo.Owner, Repo: repo.Name, Branch: branch,
 	})
 	if err != nil {
-		return "", mapError(err)
+		return "", mapError(err, repo.Host)
 	}
 	return resp.GetCommitSha(), nil
 }
 
-func (c *Client) RepositoryID(ctx context.Context, owner, repo string) (int64, error) {
+// RepositoryID, adin su anda gosterdigi deponun kimligini okur.
+func (c *Client) RepositoryID(ctx context.Context, repo githost.Repo) (int64, error) {
 	ctx, cancel := context.WithTimeout(ctx, resolveTimeout)
 	defer cancel()
-	resp, err := c.rpc.GetRepositoryID(ctx, &kadranv1.GetRepositoryIDRequest{Owner: owner, Repo: repo})
+	resp, err := c.rpc.GetRepositoryID(ctx, &kadranv1.GetRepositoryIDRequest{Host: repo.Host, Owner: repo.Owner, Repo: repo.Name})
 	if err != nil {
-		return 0, mapError(err)
+		return 0, mapError(err, repo.Host)
 	}
 	if resp.GetRepositoryId() <= 0 {
-		return 0, status.Error(codes.Internal, "invalid GitHub repository ID")
+		return 0, status.Error(codes.Internal, "invalid repository ID")
 	}
 	return resp.GetRepositoryId(), nil
 }
@@ -135,22 +137,22 @@ func (c *Client) StageImage(ctx context.Context, src imageref.Source) (string, e
 	defer cancel()
 	resp, err := c.rpc.StageImage(ctx, &kadranv1.StageImageRequest{Name: src.Name, Digest: src.Digest, User: src.User})
 	if err != nil {
-		return "", mapError(err)
+		return "", mapError(err, githost.GitHub)
 	}
 	return resp.GetCommitSha(), nil
 }
 
 // StageBuild, Dockerfile'i olmayan deponun derlemesini hazirlatir (K-209).
 // Hazirlanamayan depo icin hata autobuild.Problem'dir.
-func (c *Client) StageBuild(ctx context.Context, owner, repo, sha string, opts autobuild.Options) (autobuild.Staged, error) {
+func (c *Client) StageBuild(ctx context.Context, repo githost.Repo, sha string, opts autobuild.Options) (autobuild.Staged, error) {
 	ctx, cancel := context.WithTimeout(ctx, stageTimeout)
 	defer cancel()
 	resp, err := c.rpc.StageBuild(ctx, &kadranv1.StageBuildRequest{
-		Owner: owner, Repo: repo, CommitSha: sha,
+		Host: repo.Host, Owner: repo.Owner, Repo: repo.Name, CommitSha: sha,
 		Kind: opts.Kind, Start: opts.Start, Port: opts.Port, BuildArgs: opts.BuildArgs,
 	})
 	if err != nil {
-		return autobuild.Staged{}, mapError(err)
+		return autobuild.Staged{}, mapError(err, repo.Host)
 	}
 	if resp.GetProblem() != "" {
 		return autobuild.Staged{}, autobuild.Problem{Code: resp.GetProblem(), Paths: resp.GetProblemPaths()}
@@ -158,13 +160,39 @@ func (c *Client) StageBuild(ctx context.Context, owner, repo, sha string, opts a
 	return autobuild.Staged{Kind: resp.GetKind(), Start: resp.GetStart(), Path: resp.GetDockerfilePath()}, nil
 }
 
+func msgNotFound(host string) string {
+	if host == githost.GitLab {
+		// GitLab, anahtarin gormedigi projeye de "yok" der.
+		return "repository or branch not found on GitLab (renamed or moved, or not among the projects your token covers)"
+	}
+	return "repository or branch not found (renamed or moved on GitHub? update the app's repository URL)"
+}
+
+func msgNoAccess(host string) string {
+	if host == githost.GitLab {
+		return "the GitLab token lacks a permission for this repository: it needs Read for Project, Branch and Repository"
+	}
+	return "the GitHub app lacks access to this repository"
+}
+
+// GitLabStatus, GitLab baglantisinin durumunu okur (K-215).
+func (c *Client) GitLabStatus(ctx context.Context) (*kadranv1.GitLabConnection, error) {
+	ctx, cancel := context.WithTimeout(ctx, shortTimeout)
+	defer cancel()
+	resp, err := c.rpc.GetGitLabConnection(ctx, &kadranv1.GetGitLabConnectionRequest{})
+	if err != nil {
+		return nil, mapError(err, githost.GitLab)
+	}
+	return resp.GetConnection(), nil
+}
+
 // mapError, kadran-git hatasini kadrand'in KENDI sabit metniyle eslar.
 // Gelen durum mesajina hic bakilmaz.
 //
 // Unavailable yalniz gercek arama ya da tasima hatasidir (gRPC'nin kendi
-// kodu): "calismiyor". kadran-git'in genel GitHub hatasi Unknown gelir ve
+// kodu): "calismiyor". kadran-git'in genel hatasi Unknown gelir ve
 // "calismiyor" DEGILDIR; yeniden denenebilir bir Unavailable'a cevrilir.
-func mapError(err error) error {
+func mapError(err error, host string) error {
 	st, ok := status.FromError(err)
 	if !ok {
 		return status.Error(codes.FailedPrecondition, MsgNotRunning)
@@ -177,13 +205,13 @@ func mapError(err error) error {
 	case codes.Unimplemented:
 		return status.Error(codes.FailedPrecondition, "kadran-git is older than kadrand: upgrade the server")
 	case codes.NotFound:
-		return status.Error(codes.NotFound, "repository or branch not found (renamed or moved on GitHub? update the app's repository URL)")
+		return status.Error(codes.NotFound, msgNotFound(host))
 	case codes.PermissionDenied:
-		return status.Error(codes.PermissionDenied, "the GitHub app lacks access to this repository")
+		return status.Error(codes.PermissionDenied, msgNoAccess(host))
 	case codes.FailedPrecondition:
-		return status.Error(codes.FailedPrecondition, "GitHub connection needs attention: run kadran github status")
+		return status.Error(codes.FailedPrecondition, githost.Label(host)+" connection needs attention: run "+githost.StatusCommand(host))
 	case codes.ResourceExhausted:
-		limited := status.New(codes.ResourceExhausted, "GitHub rate limit reached, retry later")
+		limited := status.New(codes.ResourceExhausted, githost.Label(host)+" rate limit reached, retry later")
 		for _, detail := range st.Details() {
 			if info, ok := detail.(*errdetails.RetryInfo); ok && info.GetRetryDelay().IsValid() {
 				if timed, e := limited.WithDetails(&errdetails.RetryInfo{RetryDelay: info.GetRetryDelay()}); e == nil {
@@ -197,18 +225,19 @@ func mapError(err error) error {
 	case codes.Canceled:
 		return status.Error(codes.Canceled, "the request was canceled")
 	case codes.Unknown:
-		return status.Error(codes.Unavailable, MsgGitHubFailed)
+		return status.Error(codes.Unavailable, requestFailed(host))
 	default:
 		return status.Error(codes.Internal, "kadran-git failed")
 	}
 }
 
-func (c *Client) ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error) {
+// ListBranches, deponun dallarini ve uclarini okur.
+func (c *Client) ListBranches(ctx context.Context, repo githost.Repo) (*kadranv1.ListBranchesResponse, error) {
 	ctx, cancel := context.WithTimeout(ctx, resolveTimeout)
 	defer cancel()
-	page, err := c.rpc.ListBranches(ctx, &kadranv1.ListBranchesRequest{Owner: owner, Repo: repo})
+	page, err := c.rpc.ListBranches(ctx, &kadranv1.ListBranchesRequest{Host: repo.Host, Owner: repo.Owner, Repo: repo.Name})
 	if err != nil {
-		return nil, mapError(err)
+		return nil, mapError(err, repo.Host)
 	}
 	return page, nil
 }

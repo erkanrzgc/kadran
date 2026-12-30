@@ -74,16 +74,20 @@ var channelNames = map[bootstrap.NotifyChannel]string{
 	bootstrap.NotifySlack:    "Slack",
 }
 
-// CheckNotifyArgs, yanlışlıkla komuta yapıştırılmış adresi konsol geçmişi
-// yazılmadan ve CLI bayrakları ayrıştırılmadan reddeder.
-func CheckNotifyArgs(args []string) error {
-	if len(args) == 0 || args[0] != "notify" {
+// CheckSecretArgs, yanlışlıkla komuta yapıştırılmış webhook adresini ya da
+// GitLab anahtarını, konsol geçmişi yazılmadan ve CLI bayrakları
+// ayrıştırılmadan reddeder.
+func CheckSecretArgs(args []string) error {
+	if len(args) == 0 {
 		return nil
 	}
 	for _, arg := range args[1:] {
 		a := strings.ToLower(arg)
-		if strings.Contains(a, "https://") || strings.Contains(a, "http://") {
+		switch {
+		case args[0] == "notify" && (strings.Contains(a, "https://") || strings.Contains(a, "http://")):
 			return errors.New("enter the webhook URL only at the hidden prompt")
+		case args[0] == "gitlab" && strings.Contains(a, "glpat-"):
+			return errors.New("enter the GitLab token only at the hidden prompt")
 		}
 	}
 	return nil

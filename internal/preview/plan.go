@@ -1,4 +1,4 @@
-// Package preview, GitHub dallarını üç sabit önizleme yerine dağıtır.
+// Package preview, GitHub ve GitLab dallarını üç sabit önizleme yerine dağıtır.
 package preview
 
 import (

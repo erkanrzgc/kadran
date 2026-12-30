@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -45,6 +46,9 @@ func TestSplitRepoRejectsWrongShape(t *testing.T) {
 		if _, _, _, err := splitRepo(in); err == nil {
 			t.Errorf("biçimsiz değer kabul edildi: %q", in)
 		}
+	}
+	if _, _, _, err := splitRepo("gitlab.com/group/sub/project"); err == nil || !strings.Contains(err.Error(), "subgroup") {
+		t.Errorf("alt grup: %v", err)
 	}
 }
 

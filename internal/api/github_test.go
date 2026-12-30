@@ -16,6 +16,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/autobuild"
 	"github.com/erkanrzgc/kadran/internal/connproto"
 	"github.com/erkanrzgc/kadran/internal/gitclient"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
@@ -45,6 +46,10 @@ type fakeGit struct {
 	idAfter  int
 	idRef    [2]string
 	disconnN int
+	host     string // son sorulan site
+	lab      *kadranv1.GitLabConnection
+	errHost  string   // err yalnız bu sitede; boşsa hepsinde
+	listed   []string // dalları okunan siteler
 }
 
 func (f *fakeGit) StartDeviceFlow(context.Context) (*kadranv1.GitHubUserCodePrompt, error) {
@@ -64,20 +69,27 @@ func (f *fakeGit) Disconnect(context.Context) error {
 	return f.err
 }
 
-func (f *fakeGit) ResolveBranch(_ context.Context, owner, repo, branch string) (string, error) {
+func (f *fakeGit) GitLabStatus(context.Context) (*kadranv1.GitLabConnection, error) {
+	return f.lab, f.err
+}
+
+func (f *fakeGit) ResolveBranch(_ context.Context, repo githost.Repo, branch string) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.resolved = [3]string{owner, repo, branch}
+	f.host, f.resolved = repo.Host, [3]string{repo.Owner, repo.Name, branch}
 	f.resolveN++
+	if f.errHost != "" && f.errHost != repo.Host {
+		return f.sha, nil
+	}
 	return f.sha, f.err
 }
 
-func (f *fakeGit) RepositoryID(_ context.Context, owner, repo string) (int64, error) {
+func (f *fakeGit) RepositoryID(_ context.Context, repo githost.Repo) (int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.idCalls++
 	f.idAfter = f.resolveN
-	f.idRef = [2]string{owner, repo}
+	f.host, f.idRef = repo.Host, [2]string{repo.Owner, repo.Name}
 	return f.repoID, f.repoErr
 }
 
@@ -94,10 +106,11 @@ func (f *fakeGit) StageImage(_ context.Context, src imageref.Source) (string, er
 	return src.Commit()
 }
 
-func (f *fakeGit) StageBuild(_ context.Context, owner, repo, sha string, opts autobuild.Options) (autobuild.Staged, error) {
+func (f *fakeGit) StageBuild(_ context.Context, repo githost.Repo, sha string, opts autobuild.Options) (autobuild.Staged, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.builds = append(f.builds, fmt.Sprintf("%s/%s@%.4s %+v", owner, repo, sha, opts))
+	f.builds = append(f.builds, fmt.Sprintf("%s/%s@%.4s %+v", repo.Owner, repo.Name, sha, opts))
+	f.host = repo.Host
 	return f.plan, f.buildErr
 }
 
@@ -151,7 +164,7 @@ func TestDeployRoleCannotUseGitHubCalls(t *testing.T) {
 	conn := yetkiIstemcisi(t, connproto.Identity{
 		Origin: "ssh", Fingerprint: "SHA256:ci", Role: connproto.RoleDeploy, Apps: []string{"web"},
 	})
-	for _, m := range []string{"StartGitHubConnect", "GetGitHubStatus", "DisconnectGitHub", "ResolveGitHubBranch", "InspectBuild"} {
+	for _, m := range []string{"StartGitHubConnect", "GetGitHubStatus", "DisconnectGitHub", "ResolveGitHubBranch", "InspectBuild", "GetGitLabStatus"} {
 		if got := cagir(t, conn, m, nil); got != codes.PermissionDenied {
 			t.Errorf("%s = %v, PermissionDenied bekleniyordu", m, got)
 		}
@@ -170,6 +183,10 @@ func TestGitHubCallsRequireTOTPSession(t *testing.T) {
 		},
 		"GetGitHubStatus": func(x context.Context) error {
 			_, err := c.GetGitHubStatus(x, &kadranv1.GetGitHubStatusRequest{})
+			return err
+		},
+		"GetGitLabStatus": func(x context.Context) error {
+			_, err := c.GetGitLabStatus(x, &kadranv1.GetGitLabStatusRequest{})
 			return err
 		},
 		"DisconnectGitHub": func(x context.Context) error {
@@ -428,7 +445,7 @@ func TestResolveBranchRejections(t *testing.T) {
 	srv, _ := gitServer(t, f)
 	mustCreateApp(t, srv, testSpec())
 	other := testSpec()
-	other.AppId, other.GitHost = "gl", "gitlab.com"
+	other.AppId, other.GitHost = "gl", "git.example.com"
 	mustCreateApp(t, srv, other)
 	ctx := context.Background()
 

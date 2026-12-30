@@ -10,6 +10,7 @@ import (
 func TestGitHubRejectsInvalidInputBeforeConnecting(t *testing.T) {
 	for _, tc := range []struct{ method, params, want string }{
 		{"github.status", `{"target":"test","token":"x"}`, "unknown parameter"},
+		{"gitlab.status", `{"target":"test","token":"x"}`, "unknown parameter"},
 		{"github.connect", `{"target":"test","confirmation":"disconnect"}`, "unknown parameter"},
 		{"github.status", `null`, "params object"},
 		{"github.status", `{"target":" "}`, "target is required"},

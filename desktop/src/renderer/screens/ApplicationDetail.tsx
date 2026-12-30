@@ -204,7 +204,7 @@ export function ApplicationDetail(props: Props) {
     {fresh && row.live && row.profile && data?.app && <AppCleanup app={data.app.spec.app_id} prepare={line => props.prepare(row.label, line)} />}
     {fresh && row.live && data?.app && <AppFolders spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
     {row.app && <>
-      <div className="sites-source"><SourceTile image={fromImage(row.app)} size="sm" />
+      <div className="sites-source"><SourceTile image={fromImage(row.app)} host={row.app.host} size="sm" />
         <strong>{row.app.repository}</strong>{fromImage(row.app) ? null : <span className="mono">{row.app.branch}</span>}</div>
       <dl className="sites-resources">
         <div><dt>{t("form.replicas")}</dt><dd>{row.app.replicas}</dd></div>

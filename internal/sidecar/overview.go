@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/githost"
 	pb "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -21,6 +22,8 @@ type overviewRow struct {
 	Repository   string `json:"repository"`
 	Replicas     uint32 `json:"replicas"`
 	ReleaseCount uint32 `json:"releaseCount"`
+	// Host yalnız gitlab.com için dolar: arayüz satıra doğru logoyu koyar (K-215).
+	Host string `json:"host,omitempty"`
 	// Uyutma süresi (dakika) ve şimdi uyuyor mu (K-204). Site denetimi uyuyabilen
 	// uygulamaya istek atmaz: her istek onu uyanık tutar.
 	SleepAfter uint32 `json:"sleepAfter,omitempty"`
@@ -92,6 +95,9 @@ func projectOverview(id string, r *pb.GetAppResponse) overviewRow {
 	a := overviewRow{Name: id, Domain: s.Domain, Branch: s.GitBranch, Repository: s.GitRepo, Replicas: s.Replicas, ReleaseCount: r.App.ReleaseCount, State: "failed",
 		SleepAfter: s.GetSleepAfterMinutes(), Asleep: r.App.GetAsleepSinceUnix() > 0,
 		PreviewOf: s.GetPreviewOf(), PreviewBranch: s.GetPreviewBranch()}
+	if s.GetGitHost() == githost.GitLab {
+		a.Host = githost.GitLab
+	}
 	if s.GetImage() != "" {
 		a.Repository = s.GetImage()
 	}

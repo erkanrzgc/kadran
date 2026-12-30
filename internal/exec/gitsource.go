@@ -10,7 +10,8 @@ import (
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
-// DefaultGitHost, `-allow-git-host` verilmediğinde izin verilen tek host.
+// DefaultGitHost, sitesi yazılmamış --allow-repo girdisinin sitesidir.
+// `-allow-git-host` bayrağının varsayılanında yanında gitlab.com da var.
 const DefaultGitHost = "github.com"
 
 const (
@@ -59,10 +60,10 @@ func validateGitSource(src *kadranv1.GitSource, allowedHosts, allowedRepos []str
 	// --allow-repo verilmişse HER derlemeyi sınırlar (kurulum seçimiyle
 	// kesişim); ImageBuild'in kurbanın deposuna çevrilmesini daraltır
 	// (repoallow.go'daki saldırı anlatımı).
-	if !repoAllowed(src.GetOwner(), src.GetRepo(), allowedRepos) {
+	if !repoAllowed(src.GetHost(), src.GetOwner(), src.GetRepo(), allowedRepos) {
 		return fmt.Errorf(
-			"repository not on the allowlist: %s/%s — the executor only builds "+
-				"allowed repositories", src.GetOwner(), src.GetRepo())
+			"repository not on the allowlist: %s/%s/%s — the executor only builds "+
+				"allowed repositories", src.GetHost(), src.GetOwner(), src.GetRepo())
 	}
 	if sha := src.GetCommitSha(); !fullSHAPattern.MatchString(sha) {
 		return fmt.Errorf(

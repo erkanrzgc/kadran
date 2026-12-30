@@ -99,6 +99,8 @@ var en = map[string]string{
 	"effect.redis delete":          "Removes the app's Redis container and the passwords to it. A final backup is taken first; if it fails nothing is removed. The data files stay on disk.",
 	"effect.prune -dry-run":        "Lists the containers of old releases that would be removed. Removes nothing.",
 	"effect.github connect":        "Signs in to GitHub with a device code and saves the token on the server for private builds.",
+	"effect.gitlab connect":        "Asks for a GitLab token and saves it on the server as the admin user. Kadran can then read the projects the token covers, and nothing else in your account.",
+	"effect.gitlab disconnect":     "Deletes the GitLab token from the server. Private GitLab builds stop until you connect again. The token itself stays valid on GitLab until you revoke it.",
 	"effect.cloudflare connect":    "Asks for a Cloudflare API token and keeps it on this computer. Kadran then adds missing DNS records for your apps; it never changes existing ones.",
 	"effect.cloudflare disconnect": "Deletes the Cloudflare token from this computer. DNS records stay as they are.",
 	"effect.app delete":            "This cannot be undone. The definition, release history and containers are removed; named volume data stays on disk.",
@@ -131,7 +133,7 @@ var en = map[string]string{
 	"effect.leftovers remove":      "Deletes the data, backups and images that deleted apps left on the server. This cannot be undone. Apps that still exist are not touched.",
 	"effect.uninstall":             "Removes Kadran and its apps; sites go offline and ports closed with Kadran open again. -delete-data also deletes app data and backups for good, -keep-data leaves them on the server.",
 	"effect.totp reset":            "Turns off two-step sign-in as the admin user, without a code. For a lost authenticator.",
-	"effect.console admin":         "Admin commands (key, vault, notify, security, totp reset) can then run from the console as the admin user over your SSH key, each after typing the server name and confirming here.",
+	"effect.console admin":         "Admin commands (key, vault, gitlab, notify, security, totp reset) can then run from the console as the admin user over your SSH key, each after typing the server name and confirming here.",
 }
 
 var tr = map[string]string{
@@ -224,6 +226,8 @@ var tr = map[string]string{
 	"effect.app delete -live":       "Site hemen kapanır ve bu geri alınamaz. Uygulama, geçmişi ve konteynerleri kaldırılır; adlandırılmış hacim verisi diskte kalır.",
 	"effect.rollback":               "Trafiği önceki sürüme geri taşır.",
 	"effect.prune":                  "Eski sürümlerin konteynerlerini kaldırır. Bu işlem geri alınamaz.",
+	"effect.gitlab connect":         "GitLab anahtarını sorar ve yönetici kullanıcı olarak sunucuya kaydeder. Kadran yalnız anahtarın kapsadığı projeleri okuyabilir.",
+	"effect.gitlab disconnect":      "GitLab anahtarını sunucudan siler. Yeniden bağlanana kadar özel GitLab derlemeleri durur. Anahtar GitLab'da iptal edilene dek geçerlidir.",
 	"effect.github disconnect":      "Jeton sunucuda silinir. Yeniden bağlanana kadar özel depo derlemeleri durur.",
 	"effect.session policy":         "Bu sunucunun ne sıklıkla giriş kodu isteyeceğini değiştirir. ssh iki adımlı girişi kapatır; öteki bilgisayarlar yeniden girer.",
 	"effect.totp enable":            "İki adımlı girişi açar. Yeni sır ve kurtarma kodları bir kez, ayrı bir kartta gösterilir.",
@@ -250,7 +254,7 @@ var tr = map[string]string{
 	"effect.leftovers remove":       "Silinen uygulamaların sunucuda kalan verisini, yedeklerini ve imajlarını siler. Geri alınamaz. Duran uygulamalara dokunulmaz.",
 	"effect.uninstall":              "Kadran'ı ve uygulamalarını kaldırır; siteler kapanır, Kadran'la kapatılan portlar yeniden açılır. -delete-data veri ve yedekleri de kalıcı siler, -keep-data sunucuda bırakır.",
 	"effect.totp reset":             "İki adımlı girişi kod sormadan, yönetici kullanıcı olarak kapatır. Doğrulayıcı kaybolduğunda kullanılır.",
-	"effect.console admin":          "Yönetici komutları (key, vault, notify, security, totp reset) konsolda SSH anahtarınızla yönetici kullanıcı olarak çalışabilir. Her biri sunucu adını yazıp burada onaylamayı ister.",
+	"effect.console admin":          "Yönetici komutları (key, vault, gitlab, notify, security, totp reset) konsolda SSH anahtarınızla yönetici kullanıcı olarak çalışabilir. Her biri sunucu adını yazıp burada onaylamayı ister.",
 }
 
 var catalog = map[Language]map[string]string{English: en, Turkish: tr}

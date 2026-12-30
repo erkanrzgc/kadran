@@ -1,5 +1,5 @@
 [Unit]
-Description=Kadran GitHub broker admin socket (kadrand)
+Description=Kadran Git broker admin socket (kadrand)
 
 [Socket]
 ListenStream=/run/kadran-git/admin.sock

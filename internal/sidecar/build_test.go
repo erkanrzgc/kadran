@@ -23,11 +23,13 @@ func (f inspectRPC) InspectBuild(context.Context, *kadranv1.InspectBuildRequest,
 
 func TestInspectParams(t *testing.T) {
 	for raw, ok := range map[string]bool{
-		`{"target":"t","git_owner":"o","git_repo":"r","git_branch":"main"}`:                true,
-		`{"target":"t","git_owner":"..","git_repo":"r","git_branch":"main"}`:               false,
-		`{"target":"t","git_owner":"o","git_repo":"r","git_branch":"a b"}`:                 false,
-		`{"target":"t","git_owner":"o","git_repo":"r"}`:                                    false,
-		`{"target":"t","git_owner":"o","git_repo":"r","git_branch":"main","app_id":"web"}`: false,
+		`{"target":"t","git_owner":"o","git_repo":"r","git_branch":"main"}`:                           true,
+		`{"target":"t","git_host":"gitlab.com","git_owner":"o.x","git_repo":"r","git_branch":"main"}`: true,
+		`{"target":"t","git_host":"evil.com","git_owner":"o","git_repo":"r","git_branch":"main"}`:     false,
+		`{"target":"t","git_owner":"..","git_repo":"r","git_branch":"main"}`:                          false,
+		`{"target":"t","git_owner":"o","git_repo":"r","git_branch":"a b"}`:                            false,
+		`{"target":"t","git_owner":"o","git_repo":"r"}`:                                               false,
+		`{"target":"t","git_owner":"o","git_repo":"r","git_branch":"main","app_id":"web"}`:            false,
 	} {
 		if _, err := decodeManagement("apps.inspect", json.RawMessage(raw)); (err == nil) != ok {
 			t.Errorf("%s: %v", raw, err)

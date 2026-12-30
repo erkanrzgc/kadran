@@ -11,14 +11,12 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/catalog"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
 // resolveBranch, anonim dal çözümüdür; testler ağa çıkmamak için değiştirir.
 var resolveBranch = ResolveBranch
-
-// githubHost, sunucu yedek yolunun (GitHub uygulaması) geçerli olduğu tek host.
-const githubHost = "github.com"
 
 // FullSHA, tam commit özeti: 40 küçük onaltılık hane.
 var FullSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -90,10 +88,10 @@ func ResolveCommit(
 	sha, err := resolveBranch(ctx,
 		spec.GetGitHost(), spec.GetGitOwner(), spec.GetGitRepo(), branch)
 	if err != nil {
-		if spec.GetGitHost() != githubHost {
+		if !githost.Supported(spec.GetGitHost()) {
 			return "", err
 		}
-		return resolveViaServer(ctx, rpc, appID, branch, err, progress)
+		return resolveViaServer(ctx, rpc, appID, spec.GetGitHost(), branch, err, progress)
 	}
 	return sha, nil
 }
@@ -129,29 +127,30 @@ func storeCommit(resp *kadranv1.GetAppResponse, recipe catalog.App, progress io.
 }
 
 // resolveViaServer, anonim çözüm başarısız olunca (özel depo) dalı
-// kadrand'ın GitHub uygulaması üzerinden çözer. Dağıtım anahtarları buraya
+// kadrand'ın GitHub ya da GitLab bağlantısı üzerinden çözer. Dağıtım anahtarları buraya
 // hiç gelmez: GetApp'te PermissionDenied ile zaten dönmüşlerdir.
 //
 // Eski sunucu (Unimplemented) ilk, anonim hatayı aynen korur; öteki
 // hatalarda iki hata birlikte söylenir. kadrand'ın metni sabit ve güvenli.
 func resolveViaServer(
 	ctx context.Context, rpc kadranv1.KadranServiceClient,
-	appID, branch string, anonErr error, progress io.Writer,
+	appID, host, branch string, anonErr error, progress io.Writer,
 ) (string, error) {
 	resp, err := rpc.ResolveGitHubBranch(ctx,
 		&kadranv1.ResolveGitHubBranchRequest{AppId: appID, Branch: branch})
+	through := "through your " + githost.Label(host) + " connection"
 	if status.Code(err) == codes.Unimplemented {
 		return "", anonErr
 	}
 	if err != nil {
-		return "", fmt.Errorf("%w; through the GitHub app: %s", anonErr, status.Convert(err).Message())
+		return "", fmt.Errorf("%w; %s: %s", anonErr, through, status.Convert(err).Message())
 	}
 	sha := resp.GetCommitSha()
 	if !FullSHA.MatchString(sha) {
-		return "", fmt.Errorf("%w; through the GitHub app: the server returned an invalid commit", anonErr)
+		return "", fmt.Errorf("%w; %s: the server returned an invalid commit", anonErr, through)
 	}
 	if progress != nil {
-		fmt.Fprintln(progress, "resolved through the GitHub app")
+		fmt.Fprintln(progress, "resolved "+through)
 	}
 	return sha, nil
 }

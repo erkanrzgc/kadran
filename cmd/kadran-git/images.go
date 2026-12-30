@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/erkanrzgc/kadran/internal/github"
+	"github.com/erkanrzgc/kadran/internal/gitlab"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 )
 
@@ -81,9 +82,11 @@ func imageArchive(file string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// broker, iki sunucunun arkasındaki hizmet: GitHub, imaj kaynakları ve hazırlanan derlemeler.
+// broker, iki sunucunun arkasındaki hizmet: GitHub, GitLab, imaj kaynakları ve
+// hazırlanan derlemeler.
 type broker struct {
 	*github.Service
+	gitlab *gitlab.Service
 	*imageStore
 	*buildStore
 }

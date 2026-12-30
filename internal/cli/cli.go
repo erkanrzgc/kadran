@@ -100,6 +100,8 @@ type cli struct {
 	keys keyManager
 	// `notify`: bildirim kanalları (nil: gerçek ssh).
 	notify notifier
+	// `gitlab`: sunucudaki GitLab anahtarı (nil: gerçek ssh).
+	gitlab gitlabConnector
 	// TOTP oturum jetonları (Dir boş: kullanıcının yapılandırma dizini).
 	sessions client.SessionStore
 	// Kayıtlı sunucu listesi (Path boş: kullanıcının yapılandırma dizini).
@@ -151,7 +153,7 @@ func (c *cli) run(ctx context.Context, args []string) int {
 	}
 
 	// Bayrak hataları ve kayıtlı sunucu araması argümanı aynen gösterebilir.
-	if err := CheckNotifyArgs(args); err != nil {
+	if err := CheckSecretArgs(args); err != nil {
 		return c.usageError("%s", err)
 	}
 

@@ -237,7 +237,7 @@ func TestBuildPayload(t *testing.T) {
 	}{
 		"açık": {obj{"build": auto, "dockerfile_path": ""}, true}, "varsayılan yol": {obj{"build": auto, "dockerfile_path": "Dockerfile"}, true},
 		"kapalı": {obj{"build": obj{"auto": false}}, true}, "başka yol": {obj{"build": auto, "dockerfile_path": "a/Dockerfile"}, false},
-		"başka sunucu": {obj{"build": auto, "git_host": "gitlab.com"}, false}, "tür yok": {obj{"build": obj{"auto": true, "kind": "php"}}, false},
+		"GitLab": {obj{"build": auto, "git_host": "gitlab.com"}, true}, "başka sunucu": {obj{"build": auto, "git_host": "git.example.com"}, false}, "tür yok": {obj{"build": obj{"auto": true, "kind": "php"}}, false},
 		"satır sonu": {obj{"build": obj{"auto": true, "start": "a\nb"}}, false}, "auto metin": {obj{"build": obj{"auto": "yes"}}, false},
 		"kapalı ve komut": {obj{"build": obj{"auto": false, "start": "a"}}, false}, "fazla alan": {obj{"build": obj{"auto": true, "x": 1}}, false},
 		"nesne değil": {obj{"build": true}, false},

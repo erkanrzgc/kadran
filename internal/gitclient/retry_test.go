@@ -1,6 +1,7 @@
 package gitclient
 
 import (
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,7 @@ func TestRetryInfoOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := status.Convert(mapError(st.Err()))
+	got := status.Convert(mapError(st.Err(), githost.GitHub))
 	if len(got.Details()) != 1 || strings.Contains(got.String(), leak) {
 		t.Fatal(got)
 	}

@@ -29,7 +29,7 @@ type buildFlags struct {
 
 func bindBuild(fs *flag.FlagSet) *buildFlags {
 	o := &buildFlags{}
-	fs.BoolVar(&o.auto, "auto-build", false, "build a github.com repository that has no Dockerfile: Kadran detects the project type and writes the Dockerfile")
+	fs.BoolVar(&o.auto, "auto-build", false, "build a github.com or gitlab.com repository that has no Dockerfile: Kadran detects the project type and writes the Dockerfile")
 	fs.Func("build-type", "with -auto-build: the project type ("+strings.Join(autobuild.Kinds(), ", ")+"); empty detects it", func(s string) error {
 		if s != "" && !slices.Contains(autobuild.Kinds(), s) {
 			return errors.New("expected one of " + strings.Join(autobuild.Kinds(), ", "))

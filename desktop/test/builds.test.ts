@@ -20,9 +20,10 @@ test("a project without a Dockerfile sends only what the user chose", () => {
 
 test("the choice needs github.com and a server that knows it", () => {
   assert.equal(buildChoice(draft()), true);
-  assert.equal(buildChoice({ ...draft(), gitHost: "gitlab.com" }), false);
+  assert.equal(buildChoice({ ...draft(), gitHost: "gitlab.com" }), true);
+  assert.equal(buildChoice({ ...draft(), gitHost: "git.example.com" }), false);
   assert.equal(buildChoice(withSource(draft(), "image")), false);
-  assert.equal(draftToSpec({ ...withBuild(draft(), "auto"), gitHost: "gitlab.com" }).build, undefined);
+  assert.equal(draftToSpec({ ...withBuild(draft(), "auto"), gitHost: "git.example.com" }).build, undefined);
   const spec = { ...draftToSpec(draft()), build: { auto: false, kind: "", start: "" } };
   assert.equal(buildChoice(specToDraft(spec), spec), true);
   assert.equal(buildChoice(specToDraft(spec), { ...spec, build: null }), false);
@@ -52,6 +53,6 @@ test("only a recognised project without its own Dockerfile is left to Kadran", (
 });
 
 test("the server is asked only about a complete repository name", () => {
-  assert.equal(repositoryKey(draft()), "team/site@main");
+  assert.equal(repositoryKey(draft()), "github.com/team/site@main");
   for (const change of [{ gitRepo: "" }, { gitOwner: "a/b" }, { gitRepo: ".." }, { gitBranch: "" }, { gitBranch: "a b" }]) assert.equal(repositoryKey({ ...draft(), ...change }), "", JSON.stringify(change));
 });

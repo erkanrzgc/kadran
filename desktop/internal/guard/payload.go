@@ -14,6 +14,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/desktop/internal/jsonv"
 	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 )
 
@@ -208,7 +209,10 @@ func checkHealthPath(v any) error {
 }
 
 // Repository, sorulan deponun adını ve dalını denetler.
-func Repository(owner, repo, branch string) error {
+func Repository(host, owner, repo, branch string) error {
+	if !githost.Supported(host) {
+		return errors.New("invalid git_host")
+	}
 	for _, segment := range []string{owner, repo} {
 		if !pathSegment.MatchString(segment) {
 			return errors.New("invalid repository")
@@ -334,7 +338,7 @@ func checkBuild(v any) error {
 	return autobuild.Options{Kind: kind, Start: start, Port: 1}.Validate()
 }
 
-// checkBuildSource: Kadran yalnız github.com deposuna Dockerfile yazar ve kendi
+// checkBuildSource: Kadran yalnız okuyabildiği iki sitenin deposuna Dockerfile yazar ve kendi
 // Dockerfile'ı seçilmişse yazmaz.
 func checkBuildSource(spec *jsonv.Object) error {
 	build := field(spec, "build")
@@ -344,7 +348,8 @@ func checkBuildSource(spec *jsonv.Object) error {
 	if auto, _ := field(build.(*jsonv.Object), "auto").(bool); !auto {
 		return nil
 	}
-	if p := field(spec, "dockerfile_path"); field(spec, "git_host") != "github.com" || p != nil && p != "" && p != "Dockerfile" {
+	host, _ := field(spec, "git_host").(string)
+	if p := field(spec, "dockerfile_path"); !githost.Supported(host) || p != nil && p != "" && p != "Dockerfile" {
 		return errors.New("build cannot be used with this source")
 	}
 	return nil

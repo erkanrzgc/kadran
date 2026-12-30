@@ -10,7 +10,7 @@ the [quality completion record](../quality/2026-10-11-completion.md).
 
 | Capability | Notes |
 |---|---|
-| **Git → container deploys** | Builds a commit's `Dockerfile`. Public Git by default; [private GitHub repositories](private-git.md) connect with `kadran github connect` (device flow, read-only, selected repositories) |
+| **Git → container deploys** | Builds a commit's `Dockerfile`. Public Git by default; [private repositories](private-git.md) connect with `kadran github connect` (device flow) or `kadran gitlab connect` (a token), read-only, for the ones you select |
 | **Blue-green releases** | Traffic moves only after the new release answers its HTTP health check |
 | **Rollback** | Back to the previous release without rebuilding: ~18 s end to end, 55 of 55 probes returned `200` during the switch |
 | **Automatic HTTPS** | Let's Encrypt through a custom Caddy build with no file server compiled in. Atomic config reloads. A restarted or crashed proxy gets its routes back within 10 s (measured before the typed proxy broker of K-143: 3 s after a restart, 7 s after a crash; not yet re-measured with the broker) |
@@ -30,7 +30,7 @@ the [quality completion record](../quality/2026-10-11-completion.md).
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
 | **Request limit** | `kadran app update -rate-limit 120 blog` lets one visitor send 120 requests a minute (30 to 100000, `0` removes it); more get a 429 answer. IPv6 visitors are counted per /64 network, visitors behind Cloudflare by their real address, and behind another CDN together (K-210). Off by default. |
 | **Sleep idle apps** | `kadran app update -sleep-after 30m blog` stops the app and its side services when idle. The next visit wakes them up. Off by default. |
-| **Automatic deploys** | [Watch a GitHub branch](deploying.md#automatic-deploys-from-github) for new commits without a workflow or webhook. Off by default. |
+| **Automatic deploys** | [Watch a branch](deploying.md#automatic-deploys-from-github-or-gitlab) for new commits without a workflow or webhook. Off by default. |
 | **CI deploys** | Deploy-only SSH keys scoped to named apps and a [GitHub Actions example](deploying.md#continuous-deployment) |
 | **Glass desktop management** | Apps, definitions, release history, deploy/rollback, bounded log snapshots, alarms, control-database backups, every app's Postgres and Redis, and audit details, starting from a card for every saved server. English/Turkish; light and dark themes, both with a glass sidebar that shows your desktop blurred behind it and content on opaque panels. [Download for Windows](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) (from v0.19.0) or build it in `desktop/`. [Desktop guide](desktop.md) |
 | **Desktop console** | A floating panel (Ctrl+`) that runs the CLI's own commands. Each command is a block with its server, duration, result and copyable output, and the console suggests commands as you type. Reads run directly, changes and dangerous commands go through the same native confirmation as the buttons, root commands stay off until you enable them, and `totp enable` shows its secret in a card that is never saved. It is not a shell |

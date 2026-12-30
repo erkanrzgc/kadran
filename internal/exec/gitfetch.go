@@ -77,7 +77,7 @@ func (g *gitFetcher) Fetch(ctx context.Context, src *kadranv1.GitSource) (kadran
 	defer timer.Stop()
 
 	stream, err := kadranv1.NewGitFetchServiceClient(conn).FetchArchive(sctx, &kadranv1.FetchArchiveRequest{
-		Owner: src.GetOwner(), Repo: src.GetRepo(), CommitSha: src.GetCommitSha(),
+		Host: src.GetHost(), Owner: src.GetOwner(), Repo: src.GetRepo(), CommitSha: src.GetCommitSha(),
 	})
 	var first *kadranv1.FetchArchiveResponse
 	if err == nil {
@@ -181,13 +181,13 @@ func pumpChunks(stream grpc.ServerStreamingClient[kadranv1.FetchArchiveResponse]
 func statusText(err error) error {
 	switch status.Code(err) {
 	case codes.NotFound:
-		return errors.New("private repository not found, renamed on GitHub, or the app is not installed on it")
+		return errors.New("private repository not found, renamed, or no longer shared with Kadran")
 	case codes.PermissionDenied:
-		return errors.New("app lacks permission for this repository")
+		return errors.New("no permission to read this repository")
 	case codes.FailedPrecondition:
-		return errors.New("GitHub connection needs attention: run kadran github status")
+		return errors.New("the connection to the repository host needs attention: run kadran github status or kadran gitlab status")
 	case codes.ResourceExhausted:
-		return errors.New("GitHub rate limit reached, retry later")
+		return errors.New("the repository host's rate limit was reached, retry later")
 	}
 	return errors.New("private archive download failed")
 }

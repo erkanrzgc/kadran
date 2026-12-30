@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -34,21 +35,21 @@ func TestStageBuild(t *testing.T) {
 	rpc := &buildRPC{resp: &kadranv1.StageBuildResponse{Kind: "node", Start: "npm start", DockerfilePath: "p"}}
 	c := &Client{rpc: rpc}
 	opts := autobuild.Options{Kind: "node", Start: "x", Port: 81, BuildArgs: []string{"A"}}
-	got, err := c.StageBuild(t.Context(), "o", "r", "s", opts)
+	got, err := c.StageBuild(t.Context(), testRepo, "s", opts)
 	if err != nil || got != (autobuild.Staged{Kind: "node", Start: "npm start", Path: "p"}) {
 		t.Fatalf("%+v, %v", got, err)
 	}
-	if q := rpc.got; q.GetOwner() != "o" || q.GetRepo() != "r" || q.GetCommitSha() != "s" || q.GetKind() != "node" || q.GetStart() != "x" || q.GetPort() != 81 || !slices.Equal(q.GetBuildArgs(), []string{"A"}) {
+	if q := rpc.got; q.GetHost() != githost.GitLab || q.GetOwner() != "o" || q.GetRepo() != "r" || q.GetCommitSha() != "s" || q.GetKind() != "node" || q.GetStart() != "x" || q.GetPort() != 81 || !slices.Equal(q.GetBuildArgs(), []string{"A"}) {
 		t.Errorf("istek %v", q)
 	}
 
 	rpc.resp = &kadranv1.StageBuildResponse{Problem: "link", ProblemPaths: []string{"a/b"}}
 	var p autobuild.Problem
-	if _, err := c.StageBuild(t.Context(), "o", "r", "s", opts); !errors.As(err, &p) || !strings.Contains(p.Error(), `"a/b"`) {
+	if _, err := c.StageBuild(t.Context(), testRepo, "s", opts); !errors.As(err, &p) || !strings.Contains(p.Error(), `"a/b"`) {
 		t.Errorf("neden: %v", err)
 	}
 	rpc.err = status.Error(codes.Unimplemented, "GIZLI")
-	if _, err := c.StageBuild(t.Context(), "o", "r", "s", opts); status.Code(err) != codes.FailedPrecondition || strings.Contains(err.Error(), "GIZLI") {
+	if _, err := c.StageBuild(t.Context(), testRepo, "s", opts); status.Code(err) != codes.FailedPrecondition || strings.Contains(err.Error(), "GIZLI") {
 		t.Errorf("eski kadran-git: %v", err)
 	}
 }

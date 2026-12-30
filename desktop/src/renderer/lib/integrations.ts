@@ -9,6 +9,7 @@ import type { Profile } from "../bridge.ts";
 import type { Tone } from "./chain.ts";
 import { errorText } from "./errors.ts";
 import { classifyFailure, type FleetCard } from "./fleet.ts";
+import type { GitLabConnection } from "./gitlab.ts";
 import { githubFailure, rejectedNotice, type GitHubConnection } from "./github.ts";
 
 export const CHANNELS = ["telegram", "gmail", "discord", "slack"] as const;
@@ -123,6 +124,26 @@ export function githubRow(profile: Profile, { connection, error }: GitHubResult)
     case "not_connected": return plain("off");
     case "failed": return plain("failed", connection.failureKey ?? undefined);
   }
+}
+
+/** Bir sunucunun GitLab satırı; expires: anahtarın biteceği gün, bilinmiyorsa boş. */
+export interface GitLabRow extends ServerRow {
+  expires: string;
+}
+
+export function gitlabRow(profile: Profile, connection: GitLabConnection | null, error: string | null): GitLabRow {
+  const plain = (state: RowState, text?: string): GitLabRow => ({ ...row(profile, state, text), expires: "" });
+  if (!connection) return plain(githubFailure(error) === "unsupported" ? "old" : classifyFailure(errorText(error)));
+  if (!connection.connected) return plain("off");
+  if (connection.reconnectRequired) return plain("failed", "integrations.gitlab_refused");
+  return { ...plain("ok"), expires: connection.expires };
+}
+
+/** Bağlıyken de anahtar değiştirilebilir: bitmeden yenisi yapıştırılır. */
+export function gitlabActions(state: RowState): readonly ("connect" | "renew" | "off")[] {
+  if (state === "ok") return ["renew", "off"];
+  if (state === "failed") return ["connect", "off"];
+  return state === "off" ? ["connect"] : [];
 }
 
 export type ChannelAction = "connect" | "test" | "off";

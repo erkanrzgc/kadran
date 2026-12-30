@@ -5,12 +5,12 @@ import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon, type LineIconName } from "../components/LineIcon.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
-import { useFleetGitHub } from "../hooks/useFleetGitHub.ts";
+import { useFleetGitHub, useFleetGitLab } from "../hooks/useFleetGitHub.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import type { FleetCard } from "../lib/fleet.ts";
 import { relativeTime } from "../lib/format.ts";
-import { channelActions, channelRow, CHANNELS, CLOUDFLARE_TEXT, notifyLine, type Channel, type CloudflareState, type GitHubRow, type ServerRow } from "../lib/integrations.ts";
+import { channelActions, channelRow, CHANNELS, CLOUDFLARE_TEXT, gitlabActions, notifyLine, type Channel, type CloudflareState, type GitHubRow, type GitLabRow, type ServerRow } from "../lib/integrations.ts";
 import { providerView } from "../lib/providers.ts";
 
 interface Props {
@@ -18,7 +18,7 @@ interface Props {
   cards: readonly FleetCard[];
   /** Kanalların durumu `status` ile gelir. */
   onRefresh: () => void;
-  /** Konsolda GitHub ya da Cloudflare bağlantısını ya da oturumu değiştiren bir komut bitince artar. */
+  /** Konsolda GitHub, GitLab ya da Cloudflare bağlantısını ya da oturumu değiştiren bir komut bitince artar. */
   revision: number;
   prepare: (name: string, line: string) => void;
   onGitHub: (target: string) => void;
@@ -27,6 +27,7 @@ interface Props {
 
 const SERVICES = {
   github: { name: "GitHub", color: "#24292f" },
+  gitlab: { name: "GitLab", color: "#fc6d26" },
   telegram: { name: "Telegram", color: "#26a5e4" },
   gmail: { name: "Gmail", color: "#ea4335" },
   discord: { name: "Discord", color: "#5865f2" },
@@ -34,7 +35,7 @@ const SERVICES = {
   cloudflare: { name: "Cloudflare", color: "#f6821f" },
 } as const;
 
-const ACTION_ICONS = { connect: "link", test: "play", off: "trash" } as const satisfies Record<string, LineIconName>;
+const ACTION_ICONS = { connect: "link", renew: "refresh", test: "play", off: "trash" } as const satisfies Record<string, LineIconName>;
 
 function ServiceCard({ service, children }: { service: keyof typeof SERVICES; children: ReactNode }) {
   const t = useT();
@@ -115,6 +116,26 @@ function GitHubCard({ rows, loading, profiles, onGitHub, onLogin }: { rows: read
   );
 }
 
+/** Anahtar yalnız konsoldaki gizli istemde sorulur; düğmeler komutu yazar (K-215). */
+function GitLabCard({ rows, loading, profiles, prepare, onLogin }: { rows: readonly GitLabRow[] | null; loading: boolean } & Pick<Props, "profiles" | "prepare" | "onLogin">) {
+  const t = useT();
+  return (
+    <ServiceCard service="gitlab">
+      {loading || !rows ? <p className="meta" role="status">{t("resource.loading")}</p> : rows.map((row) => (
+        <Row key={row.target} row={row} provider={profiles.find((p) => p.target === row.target)?.provider} detail={row.expires && t("integrations.gitlab_until", { date: row.expires })}>
+          {row.state === "totp" ? <LoginButton row={row} service="gitlab" onLogin={onLogin} /> : null}
+          {gitlabActions(row.state).map((action) => action === "connect" ? (
+            <button type="button" className="btn btn-ghost" key={action} aria-label={`${t("integrations.action.connect")}: GitLab, ${row.name}`} onClick={() => prepare(row.name, "gitlab connect")} data-testid={`integration-gitlab-connect-${row.target}`}><LineIcon name={ACTION_ICONS.connect} />{t("integrations.action.connect")}</button>
+          ) : (
+            <button type="button" className="icon-btn" key={action} title={t(`integrations.action.${action}`)} aria-label={`${t(`integrations.action.${action}`)}: GitLab, ${row.name}`} onClick={() => prepare(row.name, action === "off" ? "gitlab disconnect" : "gitlab connect")} data-testid={`integration-gitlab-${action}-${row.target}`}><LineIcon name={ACTION_ICONS[action]} size={13} /></button>
+          ))}
+        </Row>
+      ))}
+      <p className="meta">{t("integrations.gitlab_how")}</p>
+    </ServiceCard>
+  );
+}
+
 const SHOWN_DOMAINS = 6;
 
 /** Anahtar bu bilgisayarda durduğu için tek satır: sunucu başına değil (K-198). */
@@ -154,17 +175,19 @@ function CloudflareCard({ state, error, server, prepare }: { state: CloudflareSt
 export function IntegrationsScreen({ profiles, cards, onRefresh, revision, prepare, onGitHub, onLogin }: Props) {
   const t = useT();
   const github = useFleetGitHub(profiles, String(revision));
+  const gitlab = useFleetGitLab(profiles, String(revision));
   const cloudflare = useManagementQuery(useMemo(() => () => bridge.cloudflare(), [revision]));
   return (
     <div className="screen" data-testid="screen-integrations">
       <PageHead icon="plug" title={t("nav.integrations")} note={t("integrations.subtitle")}>
         <div className="head-actions">
-          <RefreshButton disabled={github.loading} onClick={() => { onRefresh(); void github.reload(); void cloudflare.reload(); }} testId="integrations-refresh" />
+          <RefreshButton disabled={github.loading || gitlab.loading} onClick={() => { onRefresh(); void github.reload(); void gitlab.reload(); void cloudflare.reload(); }} testId="integrations-refresh" />
         </div>
       </PageHead>
       {profiles.length === 0 ? <p className="meta">{t("settings.no_servers")}</p> : (
         <div className="integrations">
           <GitHubCard rows={github.data} loading={github.loading} profiles={profiles} onGitHub={onGitHub} onLogin={onLogin} />
+          <GitLabCard rows={gitlab.data} loading={gitlab.loading} profiles={profiles} prepare={prepare} onLogin={onLogin} />
           <CloudflareCard state={cloudflare.data} error={cloudflare.error} server={profiles[0]!.name} prepare={prepare} />
           {CHANNELS.map((channel) => <ChannelCard key={channel} channel={channel} cards={cards} prepare={prepare} onLogin={onLogin} />)}
         </div>

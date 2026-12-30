@@ -83,7 +83,7 @@ vekil_parmak_izi() {
 # git_resolved_uyarisi — kadran-git'in atlandığını söyler. İki yerde basılır:
 # ön koşullarda ve kurulum özetinde (baştaki uyarı ekrandan kayıp gider).
 git_resolved_uyarisi() {
-    printf '\n⚠ systemd-resolved is not running (no stub resolver at 127.0.0.53): private GitHub\n'
+    printf '\n⚠ systemd-resolved is not running (no stub resolver at 127.0.0.53): private Git\n'
     printf '  repositories are disabled (public repositories work). See docs/guides/private-git.md\n'
 }
 
@@ -153,7 +153,7 @@ git_kullanicisi() {
     getent group kadran-git >/dev/null || groupadd --system kadran-git
     if ! id -u kadran-git >/dev/null 2>&1; then
         useradd --system --gid kadran-git --home-dir /nonexistent \
-            --no-create-home --shell "$NOLOGIN" --comment "Kadran GitHub access broker" kadran-git
+            --no-create-home --shell "$NOLOGIN" --comment "Kadran Git access broker" kadran-git
     fi
     for forbidden_group in docker kadran kadran-client kadran-proxy; do
         case " $(id -nG kadran-git) " in
@@ -184,9 +184,9 @@ git_birimleri() {
 # GIT_ARACI=0 (systemd-resolved yok, git_onkosul_resolved) iken hiçbir şey
 # kurulmaz: kullanıcı, birim ve soket yok; ikili diğerleriyle kopyalanır.
 git_araci_kur() {
-    step "GitHub broker (kadran-git)"
+    step "Git broker (kadran-git)"
     if [ "$GIT_ARACI" != 1 ]; then
-        say "skipped: systemd-resolved is not running, private GitHub repositories are disabled"
+        say "skipped: systemd-resolved is not running, private repositories are disabled"
         return 0
     fi
     git_kullanicisi
@@ -1223,7 +1223,7 @@ calisan_ikili_dogrula kadran-proxy
 # normal ve doğrulamak için BAŞLATILMAZ. Çalışıyorsa imajı sınanır. Aracı
 # atlandıysa (GIT_ARACI=0) soketleri ve imajı yerine tek, hata olmayan satır.
 if [ "$GIT_ARACI" != 1 ]; then
-    printf '  - %s\n' "kadran-git not set up: systemd-resolved is not running (private GitHub repositories are disabled)"
+    printf '  - %s\n' "kadran-git not set up: systemd-resolved is not running (private repositories are disabled)"
 elif systemctl is-active --quiet kadran-git.service; then
     calisan_ikili_dogrula kadran-git
 else

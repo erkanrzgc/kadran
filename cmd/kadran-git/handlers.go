@@ -12,6 +12,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -25,16 +26,13 @@ type gitService interface {
 	StartDeviceFlow(ctx context.Context) (*kadranv1.GitHubUserCodePrompt, error)
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
-	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
-	ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error)
-	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
-	Decide(ctx context.Context, owner, repo string) (github.Decision, error)
-	Tarball(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
+	GitLabStatus() *kadranv1.GitLabConnection
 	StageImage(src imageref.Source) (string, error)
 	StagedImage(id string) ([]byte, bool)
-	BuildArchive(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
-	stage(owner, repo, sha string, plan autobuild.Plan)
-	staged(owner, repo, sha string) map[string]string
+	stage(s source, plan autobuild.Plan)
+	staged(s source) map[string]string
+	// host, sitenin deposunu okuyan yüz; tanınmayan site için nil.
+	host(name string) repoHost
 }
 
 var _ gitService = broker{}
@@ -53,15 +51,15 @@ func statusFor(err error) error {
 	case errors.Is(err, context.Canceled):
 		return status.Error(codes.Canceled, "request canceled")
 	case errors.Is(err, github.ErrNotFound):
-		return status.Error(codes.NotFound, "not found on GitHub")
+		return status.Error(codes.NotFound, "repository or branch not found")
 	case errors.Is(err, github.ErrForbidden):
-		return status.Error(codes.PermissionDenied, "GitHub access denied")
+		return status.Error(codes.PermissionDenied, "repository access denied")
 	case errors.Is(err, github.ErrMoved):
-		return status.Error(codes.NotFound, "repository moved on GitHub")
+		return status.Error(codes.NotFound, "repository moved")
 	case errors.Is(err, github.ErrReconnect), errors.Is(err, github.ErrNotConnected):
-		return status.Error(codes.FailedPrecondition, "GitHub is not connected: reconnect GitHub")
+		return status.Error(codes.FailedPrecondition, "the repository host is not connected")
 	case errors.Is(err, github.ErrRateLimited):
-		st := status.New(codes.ResourceExhausted, "GitHub rate limit reached")
+		st := status.New(codes.ResourceExhausted, "repository host rate limit reached")
 		var limit *github.RateLimitError
 		if errors.As(err, &limit) {
 			if timed, e := st.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(limit.Delay)}); e == nil {
@@ -70,7 +68,7 @@ func statusFor(err error) error {
 		}
 		return st.Err()
 	}
-	return status.Error(codes.Unknown, "GitHub request failed")
+	return status.Error(codes.Unknown, "repository host request failed")
 }
 
 // adminServer yalnız kadrand'ın çağırabildiği yönetim yüzüdür.
@@ -103,11 +101,11 @@ func (a *adminServer) DisconnectGit(ctx context.Context, _ *kadranv1.DisconnectG
 }
 
 func (a *adminServer) GetRepositoryID(ctx context.Context, req *kadranv1.GetRepositoryIDRequest) (*kadranv1.GetRepositoryIDResponse, error) {
-	owner, repo := req.GetOwner(), req.GetRepo()
-	if !github.ValidRepoRef(owner, repo) {
-		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")
+	src, err := a.source(req)
+	if err != nil {
+		return nil, err
 	}
-	id, err := a.svc.RepositoryID(ctx, owner, repo)
+	id, err := src.at.RepositoryID(ctx, src.owner, src.repo)
 	if err != nil {
 		return nil, statusFor(err)
 	}
@@ -127,13 +125,14 @@ func (a *adminServer) StageImage(_ context.Context, req *kadranv1.StageImageRequ
 // yolundan geçer; ResolveBranch yönetici istekleri ve otomatik
 // dağıtım için dalı commit karmasına çevirir.
 func (a *adminServer) ResolveBranch(ctx context.Context, req *kadranv1.ResolveBranchRequest) (*kadranv1.ResolveBranchResponse, error) {
-	if !github.ValidRepoRef(req.GetOwner(), req.GetRepo()) {
-		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")
+	src, err := a.source(req)
+	if err != nil {
+		return nil, err
 	}
 	if !github.ValidBranch(req.GetBranch()) {
 		return nil, status.Error(codes.InvalidArgument, "invalid branch name")
 	}
-	sha, err := a.svc.ResolveBranch(ctx, req.GetOwner(), req.GetRepo(), req.GetBranch())
+	sha, err := src.at.ResolveBranch(ctx, src.owner, src.repo, req.GetBranch())
 	if err != nil {
 		return nil, statusFor(err)
 	}
@@ -154,18 +153,23 @@ func decisionMsg(d kadranv1.FetchArchiveResponse_Decision) *kadranv1.FetchArchiv
 // göndermeden döner (yürütücü herkese açık yola düşer); karardan SONRAKİ her
 // hata derlemeyi düşürür. NOT_* kararları akıştaki tek iletidir.
 func (f *fetchServer) FetchArchive(req *kadranv1.FetchArchiveRequest, stream kadranv1.GitFetchService_FetchArchiveServer) error {
-	owner, repo, sha := req.GetOwner(), req.GetRepo(), req.GetCommitSha()
-	if owner == imageref.Owner {
-		return f.sendImage(stream, sha)
+	if req.GetOwner() == imageref.Owner && hostName(req) == githost.GitHub {
+		return f.sendImage(stream, req.GetCommitSha())
 	}
-	if !github.ValidRepoRef(owner, repo) || !github.ValidSHA(sha) {
-		return status.Error(codes.InvalidArgument, "invalid repository reference")
+	at := f.svc.host(hostName(req))
+	if at == nil {
+		// Operatörün -allow-git-host ile açtığı başka site: Docker'ın git'i okur.
+		return f.sendOnly(stream, kadranv1.FetchArchiveResponse_DECISION_NOT_CONNECTED)
 	}
-	if files := f.svc.staged(owner, repo, sha); files != nil {
-		return f.sendBuild(stream, owner, repo, sha, files)
+	src, err := commitOf(at, req)
+	if err != nil {
+		return err
+	}
+	if files := f.svc.staged(src); files != nil {
+		return f.sendBuild(stream, src, files)
 	}
 	ctx := stream.Context()
-	d, err := f.svc.Decide(ctx, owner, repo)
+	d, err := at.Decide(ctx, src.owner, src.repo)
 	if err != nil {
 		return preDecisionStatus(err)
 	}
@@ -185,7 +189,7 @@ func (f *fetchServer) FetchArchive(req *kadranv1.FetchArchiveRequest, stream kad
 	if err := stream.Send(decisionMsg(msg)); err != nil {
 		return statusFor(sendErr(ctx))
 	}
-	body, err := f.svc.Tarball(ctx, owner, repo, sha)
+	body, err := at.Tarball(ctx, src.owner, src.repo, src.sha)
 	if err != nil {
 		return statusFor(err)
 	}
@@ -194,7 +198,7 @@ func (f *fetchServer) FetchArchive(req *kadranv1.FetchArchiveRequest, stream kad
 }
 
 // sendImage, hazırlanmış imaj kaynağını verir. Önce ARCHIVE kararı gider: kaynak
-// yoksa derleme burada düşer, yürütücü adresi GitHub'da aramaz.
+// yoksa derleme burada düşer, yürütücü adresi başka yerde aramaz.
 func (f *fetchServer) sendImage(stream kadranv1.GitFetchService_FetchArchiveServer, id string) error {
 	if err := stream.Send(decisionMsg(kadranv1.FetchArchiveResponse_DECISION_ARCHIVE)); err != nil {
 		return statusFor(sendErr(stream.Context()))
@@ -219,7 +223,7 @@ func preDecisionStatus(err error) error {
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		return statusFor(err)
 	}
-	return status.Error(codes.Unavailable, "GitHub coverage check failed")
+	return status.Error(codes.Unavailable, "repository host check failed")
 }
 
 // sendErr, Send hatasının metnini taşımaz; bağlam bittiyse onu, yoksa genel
@@ -253,10 +257,11 @@ func streamBody(stream kadranv1.GitFetchService_FetchArchiveServer, body io.Read
 }
 
 func (a *adminServer) ListBranches(ctx context.Context, req *kadranv1.ListBranchesRequest) (*kadranv1.ListBranchesResponse, error) {
-	if !github.ValidRepoRef(req.GetOwner(), req.GetRepo()) {
-		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")
+	src, err := a.source(req)
+	if err != nil {
+		return nil, err
 	}
-	page, err := a.svc.ListBranches(ctx, req.Owner, req.Repo)
+	page, err := src.at.ListBranches(ctx, src.owner, src.repo)
 	if err != nil {
 		return nil, statusFor(err)
 	}

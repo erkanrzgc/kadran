@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/imageapp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"google.golang.org/protobuf/proto"
@@ -591,6 +592,10 @@ func splitRepo(s string) (host, owner, name string, err error) {
 				"the executor builds the scheme and path", s)
 	}
 	parts := strings.Split(strings.TrimSuffix(s, ".git"), "/")
+	if len(parts) > 3 && parts[0] == githost.GitLab {
+		return "", "", "", fmt.Errorf("projects inside a GitLab subgroup are not supported (%q): "+
+			"Kadran builds gitlab.com/owner/project", s)
+	}
 	if len(parts) != 3 {
 		return "", "", "", fmt.Errorf(
 			"-repo must look like host/owner/name (%q)", s)

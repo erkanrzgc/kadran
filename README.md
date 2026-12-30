@@ -87,11 +87,11 @@ Kadran builds your `Dockerfile`, or writes one for a Go, Python, Node.js or stat
 
 | Deploying | What you get |
 |---|---|
-| **Automatic deploys** | Watch a GitHub branch, or deploy from CI with a key that can only deploy the apps you name |
+| **Automatic deploys** | Watch a GitHub or GitLab branch, or deploy from CI with a key that can only deploy the apps you name |
 | **Branch previews** | The three newest matching branches get their own address. Previews never receive the app's secrets, disks or databases |
 | **Rollback** | Back to the previous release without rebuilding |
 | **Deploy commands** | Run a migration before the new release takes over; if it fails, nothing changes |
-| **Private repositories** | Connect GitHub with a code, read-only, for the repositories you select |
+| **Private repositories** | Connect GitHub with a code or GitLab with a token, read-only, for the repositories you select |
 | **Docker images** | Publish a public image without a repository or a Dockerfile |
 | **HTTPS** | Let's Encrypt certificates by themselves, `www` redirects, and missing DNS records added at Cloudflare if you connect it |
 
@@ -156,7 +156,7 @@ Read the full [architecture and security model](docs/guides/security-model.md).
 | [Deploy apps](docs/guides/deploying.md) | Repositories, images, the app store, automatic deploys, GitHub Actions |
 | [Commands](docs/guides/commands.md) | Every CLI command, databases, Redis, saved servers |
 | [Domains and HTTPS](docs/guides/domains.md) | DNS steps for about 50 providers, Cloudflare, `www` and other names |
-| [Private repositories](docs/guides/private-git.md) | GitHub access, using your own GitHub App |
+| [Private repositories](docs/guides/private-git.md) | GitHub and GitLab access, using your own GitHub App |
 | [Monitoring and alerts](docs/guides/monitoring.md) | Measurements, alerts, security checks, AI assistants |
 | [Offsite backups](deploy/offsite/README.md) | Encrypted copies outside the server, and how to restore them |
 | [Two-step sign-in](docs/guides/totp.md) | Turning on TOTP, session length, recovery |
@@ -171,7 +171,7 @@ Read the full [architecture and security model](docs/guides/security-model.md).
 - **One server per app.** You can manage many servers, but an app does not spread over several of them.
 - **Some parts have not run on a live server yet.** App databases, Redis, sleeping apps and branch previews were tested with real Docker on test machines.
 - **ARM servers** are covered by CI on real ARM hardware, but nobody has installed one yet.
-- **Without a Dockerfile, five kinds of project.** Go, Python, Node.js, single-page and static sites on GitHub. Others need a Dockerfile or an image.
+- **Without a Dockerfile, five kinds of project.** Go, Python, Node.js, single-page and static sites on GitHub or GitLab. Others need a Dockerfile or an image.
 - **Backing up an app stops it** while its disks are copied. Database backups do not.
 - **The desktop app is for Windows.** On macOS and Linux, use the CLI.
 

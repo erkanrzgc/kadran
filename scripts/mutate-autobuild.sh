@@ -142,7 +142,7 @@ EOF
 
 echo "== kadran-git =="
 mutate "başka commit'in hazırlığı veriliyor" cmd/kadran-git/builds.go ./cmd/kadran-git/ 'Build|Stage|Archive' <<'EOF'
-s = s.replace('if b.source != source {', 'if b.source == "" && source != "" {', 1)
+s = s.replace('if b.source != key {', 'if b.source == "" && key != "" {', 1)
 EOF
 mutate "hazırlıklar sınırsız birikiyor" cmd/kadran-git/builds.go ./cmd/kadran-git/ 'Build|Stage|Archive' <<'EOF'
 s = s.replace('len(s.builds) > maxStagedBuilds', 'len(s.builds) > 1000*maxStagedBuilds', 1)

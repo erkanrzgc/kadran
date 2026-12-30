@@ -10,7 +10,11 @@ more, within limits you set. Upgrade the servers and the desktop app together to
 
 ### Added
 
-- **Deploy a project without a Dockerfile (K-209).** Kadran recognises Go, Python, Node.js, single-page and static sites in a GitHub repository and
+- **Deploy from GitLab (K-215).** Apps can be built from gitlab.com the same way as from GitHub, with automatic deploys, branch previews and builds
+  without a Dockerfile. Public projects need no connection. For private ones, `kadran gitlab connect root@server`, or **GitLab** on the Integrations
+  page, asks for a fine-grained token that can only read the projects you choose. The token is stored on the server and is never shown again; one that
+  opens your whole account is refused. Projects inside subgroups and self-hosted GitLab are not supported yet.
+- **Deploy a project without a Dockerfile (K-209).** Kadran recognises Go, Python, Node.js, single-page and static sites in a GitHub or GitLab repository and
   writes the Dockerfile itself; nothing is added to your repository. The desktop form shows what it found before you create the app, and lets you
   choose another type or your own start command. In the CLI: `kadran app create -auto-build -repo github.com/you/site site`, with `-build-type` and
   `-start` when the guess is wrong. Private repositories, automatic deploys and branch previews work the same way. If the repository has its own

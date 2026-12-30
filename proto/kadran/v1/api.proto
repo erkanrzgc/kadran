@@ -308,6 +308,10 @@ service KadranService {
   // çevirir. Yalnız yönetici çağırır. Döner: commit_sha; jeton yoktur.
   rpc ResolveGitHubBranch(ResolveGitHubBranchRequest) returns (ResolveGitHubBranchResponse);
 
+  // GetGitLabStatus, GitLab bağlantı durumunu döner (K-215). Yalnız yönetici
+  // çağırır; anahtar yanıtta yoktur.
+  rpc GetGitLabStatus(GetGitLabStatusRequest) returns (GetGitLabStatusResponse);
+
   // InspectBuild, uygulama oluşturulmadan önce deponun nasıl derleneceğini
   // söyler (K-209). Yalnız yönetici çağırır, hiçbir şey kaydetmez. Tanınmayan
   // depo FailedPrecondition ve nedeniyle döner.
@@ -330,20 +334,30 @@ message DisconnectGitHubRequest {}
 
 message DisconnectGitHubResponse {}
 
+message GetGitLabStatusRequest {}
+
+message GetGitLabStatusResponse {
+  GitLabConnection connection = 1;
+}
+
 message InspectBuildRequest {
-  // github.com üzerindeki depo.
   string git_owner = 1;
   string git_repo = 2;
-  // İkisinden biri: istemcinin çözdüğü commit ya da GitHub uygulamasıyla
+  // İkisinden biri: istemcinin çözdüğü commit ya da sunucunun bağlantısıyla
   // çözülecek dal (özel depo).
   string commit_sha = 3;
   string git_branch = 4;
+  // github.com ya da gitlab.com; boşsa github.com.
+  string git_host = 5;
 }
 
 message InspectBuildResponse {
   // "dockerfile" ya da AppBuild.kind değerlerinden biri.
   string kind = 1;
   string start = 2;
+  // Bakılan yer. Eski sunucu git_host'u bilmez ve aynı adlı GitHub deposuna
+  // bakar; istemci bunu bu alanın boşluğundan anlar.
+  string git_host = 3;
 }
 
 message ResolveGitHubBranchRequest {

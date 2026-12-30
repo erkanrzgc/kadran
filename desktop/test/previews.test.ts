@@ -9,7 +9,7 @@ const spec = { app_id: "blog", git_host: "github.com", git_repo: "site", git_bra
 
 test("önizleme yalnız sunucunun kabul ettiği uygulamada önerilir", () => {
   assert.equal(canPreview(spec), true);
-  for (const change of [{ git_host: "gitlab.com" }, { image: "nginx:1" }, { preview_of: "blog" }, { git_repo: "kadran", git_branch: "catalog" }, { app_id: "a".repeat(28) }]) {
+  for (const change of [{ git_host: "git.example.com" }, { image: "nginx:1" }, { preview_of: "blog" }, { git_repo: "kadran", git_branch: "catalog" }, { app_id: "a".repeat(28) }]) {
     assert.equal(canPreview({ ...spec, ...change }), false, JSON.stringify(change));
   }
 });

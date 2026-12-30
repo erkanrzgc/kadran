@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
@@ -26,6 +27,10 @@ func (f *fakeSvc) BuildArchive(_ context.Context, owner, repo, sha string) (io.R
 		return nil, f.archiveErr
 	}
 	return io.NopCloser(bytes.NewReader(f.archive)), nil
+}
+
+func benApp(sha string) source {
+	return source{name: githost.GitHub, owner: "ben", repo: "app", sha: sha}
 }
 
 func repoArchive(t *testing.T, kv ...string) []byte {
@@ -125,7 +130,7 @@ func TestStageBuildReportsProblemsAsCodes(t *testing.T) {
 	if err != nil || resp.GetProblem() != "go-many" || fmt.Sprint(resp.GetProblemPaths()) != "[cmd/a cmd/b]" || resp.GetKind() != "" {
 		t.Fatalf("%v, %v", resp, err)
 	}
-	if svc.staged("ben", "app", buildSHA) != nil {
+	if svc.staged(benApp(buildSHA)) != nil {
 		t.Error("hazırlanamayan derleme saklandı")
 	}
 }
@@ -166,7 +171,7 @@ func TestStagedFetchFailsLoudly(t *testing.T) {
 		"yarım":     {archive: repoArchive(t, "a", strings.Repeat("b", 9000))[:40]},
 	} {
 		t.Run(name, func(t *testing.T) {
-			svc.stage("ben", "app", buildSHA, autobuild.Plan{Dockerfile: "FROM x"})
+			svc.stage(benApp(buildSHA), autobuild.Plan{Dockerfile: "FROM x"})
 			st := &fakeStream{ctx: t.Context()}
 			err := (&fetchServer{svc: svc}).FetchArchive(&kadranv1.FetchArchiveRequest{Owner: "ben", Repo: "app", CommitSha: buildSHA}, st)
 			if err == nil || len(st.sent) == 0 || st.sent[0].GetDecision() != kadranv1.FetchArchiveResponse_DECISION_ARCHIVE {
@@ -181,14 +186,14 @@ func TestBuildStoreForgetsTheOldest(t *testing.T) {
 	sha := func(n int) string { return fmt.Sprintf("%040x", n) }
 	plan := autobuild.Plan{Dockerfile: "FROM x"}
 	for i := range maxStagedBuilds {
-		s.stage("ben", "app", sha(i), plan)
+		s.stage(benApp(sha(i)), plan)
 	}
-	s.stage("ben", "app", sha(0), plan) // yeniden hazırlanan en yeni sayılır
-	s.stage("ben", "app", sha(maxStagedBuilds), plan)
-	if s.staged("ben", "app", sha(0)) == nil || s.staged("ben", "app", sha(1)) != nil || len(s.builds) != maxStagedBuilds {
+	s.stage(benApp(sha(0)), plan) // yeniden hazırlanan en yeni sayılır
+	s.stage(benApp(sha(maxStagedBuilds)), plan)
+	if s.staged(benApp(sha(0))) == nil || s.staged(benApp(sha(1))) != nil || len(s.builds) != maxStagedBuilds {
 		t.Errorf("%d kayıt", len(s.builds))
 	}
-	if s.staged("ben", "baska", sha(0)) != nil {
+	if s.staged(source{name: githost.GitHub, owner: "ben", repo: "baska", sha: sha(0)}) != nil {
 		t.Error("başka deponun dosyası verildi")
 	}
 }

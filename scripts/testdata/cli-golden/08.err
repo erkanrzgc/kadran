@@ -1,6 +1,6 @@
 Usage of app create:
   -auto-build
-    	build a github.com repository that has no Dockerfile: Kadran detects the project type and writes the Dockerfile
+    	build a github.com or gitlab.com repository that has no Dockerfile: Kadran detects the project type and writes the Dockerfile
   -blkio-weight uint
     	block I/O weight (10-1000) (default 500)
   -branch string

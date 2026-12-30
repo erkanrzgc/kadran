@@ -42,6 +42,7 @@ type managementParams struct {
 	Tail         uint32          `json:"tail,omitempty"`
 	Spec         json.RawMessage `json:"spec,omitempty"`
 	Update       json.RawMessage `json:"update,omitempty"`
+	GitHost      string          `json:"git_host,omitempty"`
 	GitOwner     string          `json:"git_owner,omitempty"`
 	GitRepo      string          `json:"git_repo,omitempty"`
 	GitBranch    string          `json:"git_branch,omitempty"`
@@ -65,7 +66,7 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 	case "apps.get":
 		allowed["app_id"] = true
 	case "apps.inspect":
-		allowed["git_owner"], allowed["git_repo"], allowed["git_branch"] = true, true, true
+		allowed["git_host"], allowed["git_owner"], allowed["git_repo"], allowed["git_branch"] = true, true, true, true
 	case "apps.create":
 		allowed["spec"] = true
 	case "apps.autoDeploy":

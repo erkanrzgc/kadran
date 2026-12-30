@@ -339,7 +339,7 @@ gecer() {
 # kurar: çıkış 0, GIT_ARACI=1, uyarı yok. atlar: çıkış 0, GIT_ARACI=0, uyarı var.
 RESOLVED_ILETI='kadran-git needs systemd-resolved (stub resolver at 127.0.0.53)'
 KURULU_ILETI='and kadran-git is already set up on this server'
-UYARI_ILETI='private GitHub'
+UYARI_ILETI='private Git'
 git_karari() {
     local ad="$1" bekle="$2" cikti rc=0
     shift 2
@@ -447,7 +447,7 @@ hata_bekle "kadran, kadran-git grubundaysa durur" "kadran must not belong to the
     "GUNLUK='$GUNLUK_G'; GRUP_GIT=''; GRUP_KADRAN='kadran-git'; $KUL_SAHTE; git_kullanicisi"
 : > "$GUNLUK_G"
 gecer "temiz üyelikte geçer ve kullanıcı sistem hesabı olarak açılır" \
-    "GUNLUK='$GUNLUK_G'; GRUP_GIT=''; GRUP_KADRAN=''; $KUL_SAHTE; git_kullanicisi; grep -q -- '--system --gid kadran-git --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin --comment Kadran GitHub access broker kadran-git' '$GUNLUK_G'"
+    "GUNLUK='$GUNLUK_G'; GRUP_GIT=''; GRUP_KADRAN=''; $KUL_SAHTE; git_kullanicisi; grep -q -- '--system --gid kadran-git --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin --comment Kadran Git access broker kadran-git' '$GUNLUK_G'"
 
 echo
 echo "== offsite_cozucu_kotu: uzak yedeğin DNS'i süzgecine takılmamalı (K-168) =="
@@ -527,7 +527,7 @@ ardisik "etkinlik denetimi kadran-git soketlerini yalnız aracı kurulduysa sın
 ardisik "etkinlik denetimi listeden koşuyor" \
     'fi' 'for unit in "${izlenen_birimler[@]}"; do'
 ardisik "imaj denetimi atlanan aracı için hata olmayan tek satır basıyor" \
-    'if [ "$GIT_ARACI" != 1 ]; then' '    printf '"'"'  - %s\n'"'"' "kadran-git not set up: systemd-resolved is not running (private GitHub repositories are disabled)"'
+    'if [ "$GIT_ARACI" != 1 ]; then' '    printf '"'"'  - %s\n'"'"' "kadran-git not set up: systemd-resolved is not running (private repositories are disabled)"'
 ardisik "özet uyarıyı yineliyor" \
     'if [ "$GIT_ARACI" != 1 ]; then' '    git_resolved_uyarisi'
 if grep -qE '^for unit in .*kadran-git' internal/bootstrap/install.sh; then

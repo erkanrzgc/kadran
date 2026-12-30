@@ -426,24 +426,24 @@ func (s *Server) dockerBuild(stream grpc.ServerStreamingServer[kadranv1.ImageBui
 		return stream.Send(&kadranv1.ImageBuildResponse{Data: data, IsStderr: isStderr})
 	})
 	if err != nil && notCovered {
-		err = fmt.Errorf("%w (if it is private, install the GitHub app on it: see kadran github status)", err)
+		err = fmt.Errorf("%w (if it is private, share it with Kadran: see kadran github status or kadran gitlab status)", err)
 	}
 	return id, err
 }
 
-// buildContext, yalnız github.com için kadran-git'e karar sorar ve derleme
+// buildContext, kadran-git'e karar sorar (tanımadığı site herkese açık yoldur) ve derleme
 // bağlamını (uzak URL ya da yerel tar) seçer; denetim parametresi
 // context_source'u yazar. Karardan önceki başarısızlıklar GitFetcher içinde
 // NOT_CONNECTED olur; ARCHIVE'dan sonraki hata derlemeyi düşürür (Docker'a
 // hiç gidilmez). notCovered, derleme başarısız olursa kurulum ipucu içindir.
 func (s *Server) buildContext(ctx context.Context, src *kadranv1.GitSource, spec *dockerdrv.BuildSpec, params map[string]string) (archive *os.File, notCovered bool, err error) {
 	params["context_source"] = "public"
-	if s.gitFetch == nil || src.GetHost() != DefaultGitHost {
+	if s.gitFetch == nil {
 		return nil, false, nil
 	}
 	decision, archive, err := s.gitFetch.Fetch(ctx, src)
 	if decision == kadranv1.FetchArchiveResponse_DECISION_ARCHIVE {
-		params["context_source"] = "github-app"
+		params["context_source"] = "kadran-git"
 	}
 	if archive != nil {
 		spec.ContextURL, spec.ContextTar = "", archive

@@ -4,6 +4,8 @@ import (
 	"context"
 	"io"
 	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -90,5 +92,21 @@ func TestRunInputCancelled(t *testing.T) {
 	}
 	if took := time.Since(start); took > 5*time.Second {
 		t.Fatalf("took %v", took)
+	}
+}
+
+// npm'in kurduğu araç bir .cmd'dir: girdi cmd.exe üzerinden de aynen geçmeli.
+func TestRunInputThroughABatchFile(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip(".cmd yalnız Windows'ta")
+	}
+	batch := filepath.Join(t.TempDir(), "tool.cmd")
+	if err := os.WriteFile(batch, []byte("@\""+asTool(t, "echo")+"\" %*\r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want := "a\"%PATH%\"^&|\r\nş\n"
+	res := RunInput(t.Context(), batch, []byte(want), "create", "--stdin-json")
+	if res.Err != nil || string(res.Out) != want {
+		t.Fatalf("out %q, err %v", res.Out, res.Err)
 	}
 }

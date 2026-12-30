@@ -5,6 +5,11 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.31.0 — 2026-12-30
+
+An app store with 332 ready-made apps, side services, app backups, branch previews, sleeping apps, and Discord and Slack alerts. Upgrade the servers
+and the desktop app together to use them.
+
 ### Added
 
 - **Sleep idle apps (K-204).** Run `kadran app update -sleep-after 30m blog` to stop the app and its side services after 30 quiet minutes.

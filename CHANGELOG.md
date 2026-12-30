@@ -16,8 +16,10 @@ Passwords and keys can go to a password manager instead of staying on the screen
   opens your sealed environment values into Vynk without showing it. The server keeps its own copy and works as before.
 - **Take environment values from Vynk (K-207).** The app form lists the variable names of the records you share through Vynk's bridge. The values
   are read after you confirm the change in Kadran and approve it in Vynk, and go straight to the server; the form never holds them.
-- **Vynk in the App store.** It has its own card, marked "This computer", which opens it. Installing it from Kadran comes later: for now
-  its website explains how to get it.
+- **Install Vynk from the App store (K-207).** Its card is marked "This computer" and installs, opens, stops, updates and removes Vynk on your own
+  64-bit Windows computer. Kadran downloads one fixed version and checks its SHA-256 before installing it, needs no administrator rights, and goes
+  back to the old version if an update does not start. The vault is kept apart from the program: updating or removing Vynk leaves it as it is.
+  If you already run your own copy of Vynk, Kadran uses that one and does not install a second.
 
 ### Changed
 

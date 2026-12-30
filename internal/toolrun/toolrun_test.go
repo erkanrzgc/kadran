@@ -90,7 +90,7 @@ func asTool(t *testing.T, mode string) string {
 
 func TestRunInputReachesTheTool(t *testing.T) {
 	want := "a\"%PATH%\r\nş\n"
-	res := RunInput(t.Context(), asTool(t, "echo"), []byte(want))
+	res := RunInput(t.Context(), asTool(t, "echo"), nil, []byte(want))
 	if res.Err != nil || string(res.Out) != want {
 		t.Fatalf("out %q, err %v", res.Out, res.Err)
 	}
@@ -106,7 +106,7 @@ func TestRunInputCancelled(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	res := RunInput(ctx, path, make([]byte, 1<<20))
+	res := RunInput(ctx, path, nil, make([]byte, 1<<20))
 	if res.Err == nil || !res.Started {
 		t.Fatalf("err %v, started %v", res.Err, res.Started)
 	}
@@ -125,7 +125,7 @@ func TestRunInputThroughABatchFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "a\"%PATH%\"^&|\r\nş\n"
-	res := RunInput(t.Context(), batch, []byte(want), "create", "--stdin-json")
+	res := RunInput(t.Context(), batch, nil, []byte(want), "create", "--stdin-json")
 	if res.Err != nil || string(res.Out) != want {
 		t.Fatalf("out %q, err %v", res.Out, res.Err)
 	}
@@ -142,7 +142,7 @@ func TestStartLeavesTheBackgroundProcess(t *testing.T) {
 		return err == nil
 	}
 	if !alive("start", func(mark string) {
-		if err := Start(t.Context(), path, mark); err != nil {
+		if err := Start(t.Context(), path, nil, mark); err != nil {
 			t.Fatal(err)
 		}
 	}) {
@@ -158,13 +158,13 @@ func TestStartLeavesTheBackgroundProcess(t *testing.T) {
 }
 
 func TestStartReportsFailureAndTimeout(t *testing.T) {
-	if err := Start(t.Context(), asTool(t, "fail")); err == nil {
+	if err := Start(t.Context(), asTool(t, "fail"), nil); err == nil {
 		t.Error("başarısız araç hatasız sayıldı")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if err := Start(ctx, asTool(t, "deaf")); err == nil || time.Since(start) > 5*time.Second {
+	if err := Start(ctx, asTool(t, "deaf"), nil); err == nil || time.Since(start) > 5*time.Second {
 		t.Errorf("%v, %v", err, time.Since(start))
 	}
 }

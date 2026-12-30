@@ -7,6 +7,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/desktop/internal/console"
 	"github.com/erkanrzgc/kadran/desktop/internal/guard"
+	"github.com/erkanrzgc/kadran/desktop/internal/vynkapp"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/localsecret"
 	"github.com/erkanrzgc/kadran/internal/vaultcopy"
@@ -19,13 +20,20 @@ type VynkClient interface {
 	Create(ctx context.Context, r vynk.Record) error
 	EnvRecords(ctx context.Context) ([]vynk.Entry, error)
 	Values(ctx context.Context, id string, fields []string) (map[string]string, error)
-	State(ctx context.Context) vynk.State
 	Open(ctx context.Context) error
 	Stop(ctx context.Context) error
+	// Mağaza kartının durumu ve Kadran'ın kurduğu kopya (vynkapp).
+	Status(ctx context.Context) vynkapp.Status
+	Install(ctx context.Context) error
+	Update(ctx context.Context) error
+	Remove(ctx context.Context) error
 }
 
-// Vynk, gerçek istemci.
-type Vynk struct{}
+// Vynk, gerçek istemci; kurulumu gömülü App yapar.
+type Vynk struct{ *vynkapp.App }
+
+// NewVynk, bu bilgisayardaki Vynk.
+func NewVynk() Vynk { return Vynk{App: vynkapp.New()} }
 
 // Installed, `vynk` komutunun bulunduğunu söyler.
 func (Vynk) Installed() bool { return vynk.Installed() }
@@ -40,9 +48,6 @@ func (Vynk) EnvRecords(ctx context.Context) ([]vynk.Entry, error) { return vynk.
 func (Vynk) Values(ctx context.Context, id string, fields []string) (map[string]string, error) {
 	return vynk.Values(ctx, id, fields)
 }
-
-// State, Vynk'in çalışıp çalışmadığını sorar.
-func (Vynk) State(ctx context.Context) vynk.State { return vynk.CurrentState(ctx) }
 
 // Open, Vynk'i arka planda başlatır ve penceresini açar.
 func (Vynk) Open(ctx context.Context) error { return vynk.Open(ctx) }
@@ -62,6 +67,15 @@ var vynkCodes = []struct {
 	{vynk.ErrNotFound, "not_found"},
 	{console.ErrSecretBusy, "busy"},
 	{console.ErrNoSecret, "closed"},
+	{vynkapp.ErrBusy, "working"},
+	{vynkapp.ErrUnsupported, "unsupported"},
+	{vynkapp.ErrInstalled, "installed"},
+	{vynkapp.ErrNotManaged, "not_managed"},
+	{vynkapp.ErrDownload, "download"},
+	{vynkapp.ErrPackage, "package"},
+	{vynkapp.ErrInUse, "in_use"},
+	{vynkapp.ErrRolledBack, "rolled_back"},
+	{vynkapp.ErrDisk, "disk"},
 }
 
 // vynkError, hatayı "vynk:<kod>" yapar; bilinmeyenin metni arayüze gitmez.
@@ -80,29 +94,35 @@ func vynkError(err error) error {
 // VynkInstalled, "Vynk'e kaydet" düğmesinin gösterilip gösterilmeyeceği.
 func (b *Bridge) VynkInstalled() bool { return b.deps.Vynk != nil && b.deps.Vynk.Installed() }
 
-// VynkState, mağaza kartının durumu: "missing", "running", "stopped" ya da
-// "unknown".
-func (b *Bridge) VynkState() string {
+// VynkStatus, mağaza kartının durumu.
+func (b *Bridge) VynkStatus() vynkapp.Status {
 	if b.deps.Vynk == nil {
-		return string(vynk.StateMissing)
+		return vynkapp.Status{State: vynk.StateMissing}
 	}
-	return string(b.deps.Vynk.State(context.Background()))
+	return b.deps.Vynk.Status(context.Background())
 }
+
+// VynkInstall, Kadran'a gömülü sürümü bu bilgisayara kurar. Arayüz adres ya
+// da sürüm vermez.
+func (b *Bridge) VynkInstall() error { return b.vynkDo(VynkClient.Install) }
+
+// VynkUpdate, Kadran'ın kurduğu Vynk'i gömülü sürüme geçirir.
+func (b *Bridge) VynkUpdate() error { return b.vynkDo(VynkClient.Update) }
+
+// VynkRemove, Kadran'ın kurduğu Vynk'i siler; kasa kalır.
+func (b *Bridge) VynkRemove() error { return b.vynkDo(VynkClient.Remove) }
 
 // VynkOpen, Vynk'i başlatır ve kendi penceresini açar.
-func (b *Bridge) VynkOpen() error {
-	if b.deps.Vynk == nil {
-		return vynkError(vynk.ErrNotInstalled)
-	}
-	return vynkError(b.deps.Vynk.Open(context.Background()))
-}
+func (b *Bridge) VynkOpen() error { return b.vynkDo(VynkClient.Open) }
 
 // VynkStop, Vynk'i kapatır.
-func (b *Bridge) VynkStop() error {
+func (b *Bridge) VynkStop() error { return b.vynkDo(VynkClient.Stop) }
+
+func (b *Bridge) vynkDo(work func(VynkClient, context.Context) error) error {
 	if b.deps.Vynk == nil {
 		return vynkError(vynk.ErrNotInstalled)
 	}
-	return vynkError(b.deps.Vynk.Stop(context.Background()))
+	return vynkError(work(b.deps.Vynk, context.Background()))
 }
 
 // VynkSaveSecret, çalışmanın gizli karttaki değerlerini Vynk'e kaydeder.

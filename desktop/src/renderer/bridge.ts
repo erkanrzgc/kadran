@@ -30,6 +30,20 @@ import type { AppSpec, AppUpdate, AppsListPayload, AppGetPayload, AppWritePayloa
 /** Bu bilgisayardaki Vynk (internal/vynk); "unknown": kurulu sürüm durumunu söyleyemiyor. */
 export type VynkState = "missing" | "running" | "stopped" | "unknown";
 
+/** Mağazadaki Vynk kartının durumu (desktop/internal/vynkapp). */
+export interface VynkStatus {
+  state: VynkState;
+  /** Kadran kurdu; değilse kullanıcının kendi kopyası, Kadran ona dokunmaz. */
+  managed: boolean;
+  version?: string;
+  /** Kurulabilecek ya da güncellenebilecek sürüm. */
+  available?: string;
+  /** Kasanın dizini. */
+  data?: string;
+  /** Kurma, güncelleme ya da kaldırma sürüyor. */
+  busy: boolean;
+}
+
 /** Vynk'te köprüye açık bir ortam değişkeni kaydı: yalnız adlar. */
 export interface VynkEntry {
   readonly id: string;
@@ -163,7 +177,11 @@ export interface KadranBridge {
   /** Bu bilgisayardaki parola yöneticisi (K-207). */
   vynkInstalled(): Promise<boolean>;
   vynkEnvRecords(): Promise<VynkEntry[]>;
-  vynkState(): Promise<VynkState>;
+  vynkStatus(): Promise<VynkStatus>;
+  vynkInstall(): Promise<void>;
+  vynkUpdate(): Promise<void>;
+  /** Programı siler, kasa kalır. */
+  vynkRemove(): Promise<void>;
   /** Arka planda başlatır ve kendi penceresini açar. */
   vynkOpen(): Promise<void>;
   vynkStop(): Promise<void>;
@@ -255,7 +273,10 @@ interface GoBridge {
   ConsoleSecretClosed(runId: string): Promise<void>;
   VynkInstalled(): Promise<boolean>;
   VynkEnvRecords(): Promise<VynkEntry[]>;
-  VynkState(): Promise<VynkState>;
+  VynkStatus(): Promise<VynkStatus>;
+  VynkInstall(): Promise<void>;
+  VynkUpdate(): Promise<void>;
+  VynkRemove(): Promise<void>;
   VynkOpen(): Promise<void>;
   VynkStop(): Promise<void>;
   VaultCopies(): Promise<Record<string, string>>;
@@ -393,7 +414,10 @@ export const bridge: KadranBridge = {
   consoleSecretClosed: (runId) => call((go) => go.ConsoleSecretClosed(runId)),
   vynkInstalled: () => call((go) => go.VynkInstalled()),
   vynkEnvRecords: () => call((go) => go.VynkEnvRecords()),
-  vynkState: () => call((go) => go.VynkState()),
+  vynkStatus: () => call((go) => go.VynkStatus()),
+  vynkInstall: () => call((go) => go.VynkInstall()),
+  vynkUpdate: () => call((go) => go.VynkUpdate()),
+  vynkRemove: () => call((go) => go.VynkRemove()),
   vynkOpen: () => call((go) => go.VynkOpen()),
   vynkStop: () => call((go) => go.VynkStop()),
   vaultCopies: () => call((go) => go.VaultCopies()),

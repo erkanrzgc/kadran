@@ -108,12 +108,12 @@ const (
 // Run, aracı boş ve geçici bir dizinde, süzülmüş ortamla çalıştırır. ctx bitince ya da
 // çıktı sınırı aşılınca aracın bütün süreç ağacı sonlandırılır.
 func Run(parent context.Context, path string, args ...string) Result {
-	return RunInput(parent, path, nil, args...)
+	return RunInput(parent, path, nil, nil, args...)
 }
 
-// RunInput, Run gibidir; araca input'u standart girdiden verir. Gizli değer
+// RunInput, Run gibidir; env'i süzülmüş ortama ekler, input'u standart girdiden verir. Gizli değer
 // argümana değil buraya yazılır: argümanları aynı makinedeki süreçler görür.
-func RunInput(parent context.Context, path string, input []byte, args ...string) Result {
+func RunInput(parent context.Context, path string, env []string, input []byte, args ...string) Result {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	dir, e := os.MkdirTemp("", "kadran-tool-")
@@ -126,7 +126,7 @@ func RunInput(parent context.Context, path string, input []byte, args ...string)
 		return Result{Err: errStart}
 	}
 	cmd.Dir = dir
-	cmd.Env = environment()
+	cmd.Env = append(environment(), env...)
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
 	}

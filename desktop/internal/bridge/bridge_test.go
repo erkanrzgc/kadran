@@ -20,7 +20,7 @@ var Whitelist = []string{
 	"AppsOverview", "CheckSite", "ClearFleet", "FleetEnabled", "FleetSnapshot", "OpenApp", "SetFleetEnabled", "SiteIcon", "TestNotification",
 	"AddServer", "AlarmsList", "AppBackups", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList",
 	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "Catalog", "Cloudflare", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSecretClosed", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRelease", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
-	"ResourceUsage", "SaveAppearance", "Services", "SessionStatus", "Status", "Traffic", "UpdateServer", "VaultCopies", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "VynkEnvRecords", "VynkInstalled", "VynkOpen", "VynkSaveSecret", "VynkState", "VynkStop", "WindowControl",
+	"ResourceUsage", "SaveAppearance", "Services", "SessionStatus", "Status", "Traffic", "UpdateServer", "VaultCopies", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "VynkEnvRecords", "VynkInstall", "VynkInstalled", "VynkOpen", "VynkRemove", "VynkSaveSecret", "VynkStatus", "VynkStop", "VynkUpdate", "WindowControl",
 }
 
 // goCall, bridge.ts'teki bir Go yöntemi çağrısı: go.Status(…).

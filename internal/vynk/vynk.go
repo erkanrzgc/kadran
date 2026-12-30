@@ -93,9 +93,9 @@ type Entry struct {
 	Fields []string `json:"fields"`
 }
 
-// Installed, `vynk` komutunun bulunduğunu söyler.
+// Installed, bu bilgisayarda konuşulacak bir Vynk olduğunu söyler.
 func Installed() bool {
-	_, err := toolrun.Find("vynk")
+	_, _, err := locate()
 	return err == nil
 }
 
@@ -223,16 +223,13 @@ func CurrentState(ctx context.Context) State {
 // Open, Vynk'i arka planda başlatır ve penceresini açar; çalışıyorsa yalnız
 // penceresini açar. Kadran kapansa da çalışmaya devam eder.
 func Open(parent context.Context) error {
-	path, err := toolrun.Find("vynk")
-	if errors.Is(err, toolrun.ErrNotFound) {
-		return ErrNotInstalled
-	}
+	path, env, err := locate()
 	if err != nil {
-		return ErrFailed
+		return err
 	}
 	ctx, cancel := context.WithTimeout(parent, switchTimeout)
 	defer cancel()
-	if toolrun.Start(ctx, path, "up") != nil {
+	if toolrun.Start(ctx, path, env, "up") != nil {
 		return ErrFailed
 	}
 	return nil
@@ -251,19 +248,16 @@ func Stop(ctx context.Context) error {
 var exits = map[int]error{10: ErrLocked, 11: ErrDenied, 12: ErrExpired, 13: ErrNotFound, 14: ErrNotFound}
 
 func run(parent context.Context, limit time.Duration, input []byte, args ...string) ([]byte, error) {
-	path, err := toolrun.Find("vynk")
-	if errors.Is(err, toolrun.ErrNotFound) {
-		return nil, ErrNotInstalled
-	}
+	path, env, err := locate()
 	if err != nil {
-		return nil, ErrFailed
+		return nil, err
 	}
 	if err := parent.Err(); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
-	res := toolrun.RunInput(ctx, path, input, args...)
+	res := toolrun.RunInput(ctx, path, env, input, args...)
 	if err := parent.Err(); err != nil {
 		return nil, err
 	}

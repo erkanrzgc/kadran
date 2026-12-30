@@ -7,18 +7,20 @@
 #   - Onaydan önce okuma: kutu kapanmadan değerin Vynk'ten istenmesi.
 #   - Çift ya da kayıp kayıt; aynı kasa anahtarının sessizce ikinci kez yazılması.
 #   - Açılan Vynk'in Kadran'la birlikte ölmesi.
+#   - Başka bir dosyanın kurulması; paketin dizin dışına yazması; kurulumun kasaya dokunması.
 #
 # İki modül ölçülür: kök ve desktop/. Düzenek diğerleriyle aynı: tek eşleşme
 # (K-127), yeşil taban, derleme kapısı (K-096).
 #
 # kapsam: internal/vynk/ internal/vaultcopy/ internal/toolrun/ internal/bootstrap/vaultkey.go
 # kapsam: internal/cli/vaultsave.go internal/cli/run.go internal/cli/protect.go
-# kapsam: desktop/internal/console/secrets.go desktop/internal/bridge/vynk.go desktop/internal/bridge/vynkenv.go
+# kapsam: desktop/internal/vynkapp/ desktop/internal/console/secrets.go desktop/internal/bridge/vynk.go desktop/internal/bridge/vynkenv.go
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
 
 FILES=(
+    internal/vynk/managed.go desktop/internal/vynkapp/package.go desktop/internal/vynkapp/vynkapp.go
     internal/vynk/vynk.go internal/vaultcopy/vaultcopy.go internal/toolrun/start.go internal/toolrun/toolrun.go
     internal/bootstrap/vaultkey.go internal/cli/vaultsave.go internal/cli/run.go
     desktop/internal/console/secrets.go desktop/internal/bridge/vynk.go desktop/internal/bridge/vynkenv.go
@@ -102,6 +104,7 @@ VY=./internal/vynk/
 CL=./internal/cli/
 CO=./desktop/internal/console/
 BR=./desktop/internal/bridge/
+KU=./desktop/internal/vynkapp/
 
 echo "== Vynk istemcisi =="
 mutate "kayıt argümanla gidiyor" internal/vynk/vynk.go $VY 'TestCreateSendsTheValueOnlyOnStdin' <<'EOF'
@@ -185,6 +188,44 @@ s = s.replace('if env.Has(key) {', 'if env.Has(key) && key == "" {', 1)
 EOF
 mutate "Vynk reddedince uygulama değersiz kuruluyor" desktop/internal/bridge/vynkenv.go $BR 'TestVynkRefusalSendsNothing' <<'EOF'
 s = s.replace('\t\tif err != nil {\n\t\t\treturn nil, vynkError(err)\n\t\t}\n\t\tfull', '\t\tif err != nil {\n\t\t\tvalues = nil\n\t\t}\n\t\tfull', 1)
+EOF
+
+echo "== Kurulum =="
+mutate "özeti tutmayan paket kuruluyor" desktop/internal/vynkapp/package.go $KU 'TestDownloadChecksSizeAndDigest|TestInstallLeavesNothingAfterAFailure' <<'EOF'
+s = s.replace(' || hex.EncodeToString(sum.Sum(nil)) != p.SHA256', '', 1).replace('"encoding/hex"\n', '', 1)
+EOF
+mutate "http'ye yönlendirme izleniyor" desktop/internal/vynkapp/package.go $KU 'TestDownloadRefusesPlainHTTP' <<'EOF'
+s = s.replace('req.URL.Scheme != "https" || ', '', 1)
+EOF
+mutate "güvensiz ad denetlenmiyor" desktop/internal/vynkapp/package.go $KU 'TestUnpackRefusesUnsafeEntries' <<'EOF'
+s = s.replace(' || strings.ContainsAny(rel, `\\:`) || path.Clean(rel) != rel || !filepath.IsLocal(filepath.FromSlash(rel))', ' || path.Clean(rel) == ""', 1)
+EOF
+mutate "paketteki bağ dosya gibi açılıyor" desktop/internal/vynkapp/package.go $KU 'TestUnpackRefusesUnsafeEntries' <<'EOF'
+s = s.replace('!ok || !f.Mode().IsRegular()', '!ok', 1)
+EOF
+mutate "açılan boyut sınırsız" desktop/internal/vynkapp/package.go $KU 'TestUnpackStopsAtTheLimit' <<'EOF'
+s = s.replace('if err != nil || n > left {', 'if err != nil {', 1)
+EOF
+mutate "kullanıcının kendi Vynk'inin yanına ikincisi kuruluyor" desktop/internal/vynkapp/vynkapp.go $KU 'TestInstallKeepsTheUsersOwnCopy' <<'EOF'
+s = s.replace('case vynk.Current(a.root) != "" || a.ctl.OnPath():', 'case vynk.Current(a.root) != "":', 1)
+EOF
+mutate "açılmayan yeni sürüm kalıyor" desktop/internal/vynkapp/vynkapp.go $KU 'TestUpdateGoesBackWhenTheNewOneDoesNotStart' <<'EOF'
+s = s.replace('if running && a.ctl.Open(ctx) != nil {', 'if running && a.ctl.Open(ctx) != nil && old == "" {', 1)
+EOF
+mutate "durmayan Vynk'in dosyaları değiştiriliyor" desktop/internal/vynkapp/vynkapp.go $KU 'TestVynkThatDoesNotStopIsLeftAlone' <<'EOF'
+s = s.replace('\t\treturn false, ErrInUse', '\t\treturn true, nil', 1)
+EOF
+mutate "Kadran'ın yazmadığı dosya siliniyor" desktop/internal/vynkapp/vynkapp.go $KU 'TestInstallAndRemove' <<'EOF'
+s = s.replace('if name == keep || !strings.HasPrefix(name, tempPrefix) && !vynk.VersionPattern.MatchString(name) {', 'if name == keep || name == "current" {', 1)
+EOF
+mutate "çalışmayan paket kullanıma giriyor" desktop/internal/vynkapp/vynkapp.go $KU 'TestInstallLeavesNothingAfterAFailure' <<'EOF'
+s = s.replace('a.pkg.Version); err != nil {\n\t\treturn ErrPackage', 'a.pkg.Version); err != nil && a.root == "" {\n\t\treturn ErrPackage', 1)
+EOF
+mutate "yeni sürüme eskisi öneriliyor" desktop/internal/vynkapp/vynkapp.go $KU 'TestOlder|TestUpdate$' <<'EOF'
+s = s.replace('\t\tif m != n {\n\t\t\treturn m < n', '\t\tif m != n {\n\t\t\treturn x[i] < y[i]', 1)
+EOF
+mutate "sürüm kaydındaki yol denetlenmiyor" internal/vynk/managed.go $VY 'TestCurrentVersion' <<'EOF'
+s = s.replace('\tif !VersionPattern.MatchString(version) {\n\t\treturn ErrFailed', '\tif version == "-" {\n\t\treturn ErrFailed', 1)
 EOF
 
 restore

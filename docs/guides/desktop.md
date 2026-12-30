@@ -45,7 +45,9 @@ Dağıtım, geri alma ve silme penceresinde uygulamanın adını birebir yaz. Du
 
 Ortam değişkenlerinin mevcut değerleri sunucudan geri okunmaz. Bir alan adını değiştirirken gizli değerlerin korunması gerekir; düzenleyicide yalnız açıkça değiştirdiğin değerler gönderilir. Yeni değerler age ile mühürlenir, ancak çalışan konteyner ortamında düz metin bulunur. Dockerfile çıktısına veya build argümanlarına sır yazma.
 
-Bilgisayarında [Vynk](https://github.com/erkanrzgc/vynk) varsa ortam değişkenlerini **Vynk'ten al** ile de seçebilirsin. Formda yalnız değişken adları görünür; değerler Kadran'ın onay kutusundan ve Vynk'teki onayından sonra okunup doğrudan sunucuya gider. Yalnız Vynk'te köprüye açtığın kayıtlar listelenir. Kadran'ın ürettiği parolalar bir kez kartta görünür: **Vynk'e kaydet** onları kasana yazar, kartı kapatınca silinirler. Sunucunun kasa anahtarını Güvenlik sayfasından aynı şekilde kaydet; o anahtar ekrana hiç gelmez.
+Parola yöneticisi [Vynk](https://github.com/erkanrzgc/vynk)'i mağazadan bu bilgisayara kurabilirsin (64 bit Windows). Kasası `%LOCALAPPDATA%\Vynk\data` altındadır; güncelleme ve kaldırma ona dokunmaz. Onu Kadran'dan aç: program klasöründeki `Vynk.bat` ayrı, boş bir kasa açar.
+
+Bilgisayarında Vynk varsa ortam değişkenlerini **Vynk'ten al** ile de seçebilirsin. Formda yalnız değişken adları görünür; değerler Kadran'ın onay kutusundan ve Vynk'teki onayından sonra okunup doğrudan sunucuya gider. Yalnız Vynk'te köprüye açtığın kayıtlar listelenir. Kadran'ın ürettiği parolalar bir kez kartta görünür: **Vynk'e kaydet** onları kasana yazar, kartı kapatınca silinirler. Sunucunun kasa anahtarını Güvenlik sayfasından aynı şekilde kaydet; o anahtar ekrana hiç gelmez.
 
 Hacimler ada göre birleştirilir; bağlamayı kaldırmak diskteki veriyi silmez. Replikalar ve eski/yeni sürüm aynı dizini kullanır. SQLite veya tek yazarlı veritabanını blue-green sırasında iki sürüme açma. Harici veritabanı ya da uygulamaya özel bakım prosedürü kullan.
 

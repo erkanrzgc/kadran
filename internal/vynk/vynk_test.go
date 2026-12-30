@@ -32,6 +32,10 @@ func TestMain(m *testing.M) {
 	if dir := os.Getenv(fakeDir); dir != "" {
 		os.Exit(fakeVynk(dir))
 	}
+	// Bu bilgisayarda gerçekten kurulu olan Vynk hiçbir testte bulunmasın.
+	if os.Unsetenv("LOCALAPPDATA") != nil {
+		os.Exit(1)
+	}
 	os.Exit(m.Run())
 }
 
@@ -88,6 +92,7 @@ func install(t *testing.T, out string, exit int) fake {
 	toolrun.EnvironmentKeys = append(slices.Clone(before), fakeDir, fakeOut, fakeErr, fakeExit)
 	t.Cleanup(func() { toolrun.EnvironmentKeys = before })
 	t.Setenv("PATH", bin)
+	t.Setenv("LOCALAPPDATA", t.TempDir())
 	t.Setenv(fakeDir, f.dir)
 	t.Setenv(fakeOut, out)
 	t.Setenv(fakeErr, "vynk: "+secret)

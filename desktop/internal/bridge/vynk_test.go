@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/erkanrzgc/kadran/desktop/internal/vynkapp"
 	"github.com/erkanrzgc/kadran/internal/cli"
 	"github.com/erkanrzgc/kadran/internal/localsecret"
 	"github.com/erkanrzgc/kadran/internal/vaultcopy"
@@ -24,7 +25,11 @@ type fakeVynk struct {
 	state   vynk.State
 }
 
-func (f *fakeVynk) State(context.Context) vynk.State { return f.state }
+func (f *fakeVynk) Status(context.Context) vynkapp.Status { return vynkapp.Status{State: f.state} }
+
+func (f *fakeVynk) Install(context.Context) error { return f.err }
+func (f *fakeVynk) Update(context.Context) error  { return f.err }
+func (f *fakeVynk) Remove(context.Context) error  { return f.err }
 
 func (f *fakeVynk) Open(context.Context) error {
 	if f.err == nil {
@@ -152,19 +157,37 @@ func TestVaultCopies(t *testing.T) {
 
 func TestVynkSwitch(t *testing.T) {
 	hs := newHarness(t, false)
-	if hs.b.VynkState() != "missing" || hs.b.VynkOpen() == nil || hs.b.VynkStop() == nil {
+	if hs.b.VynkStatus().State != "missing" || hs.b.VynkOpen() == nil || hs.b.VynkStop() == nil {
 		t.Error("istemci yokken çalışıyor")
 	}
 	fake := &fakeVynk{state: vynk.StateStopped}
 	hs.b.deps.Vynk = fake
-	if err := hs.b.VynkOpen(); err != nil || hs.b.VynkState() != "running" {
-		t.Errorf("aç: %v, %s", err, hs.b.VynkState())
+	if err := hs.b.VynkOpen(); err != nil || hs.b.VynkStatus().State != "running" {
+		t.Errorf("aç: %v, %s", err, hs.b.VynkStatus().State)
 	}
-	if err := hs.b.VynkStop(); err != nil || hs.b.VynkState() != "stopped" {
-		t.Errorf("durdur: %v, %s", err, hs.b.VynkState())
+	if err := hs.b.VynkStop(); err != nil || hs.b.VynkStatus().State != "stopped" {
+		t.Errorf("durdur: %v, %s", err, hs.b.VynkStatus().State)
 	}
 	fake.err = vynk.ErrFailed
 	if err := hs.b.VynkOpen(); err == nil || err.Error() != "vynk:failed" {
 		t.Error(err)
+	}
+}
+
+func TestVynkInstallErrors(t *testing.T) {
+	hs := newHarness(t, false)
+	fake := &fakeVynk{}
+	for _, c := range vynkCodes {
+		fake.err = c.err
+		for name, call := range map[string]func() error{"kur": hs.b.VynkInstall, "güncelle": hs.b.VynkUpdate, "kaldır": hs.b.VynkRemove} {
+			hs.b.deps.Vynk = nil
+			if err := call(); err == nil || err.Error() != "vynk:missing" {
+				t.Errorf("%s, istemci yok: %v", name, err)
+			}
+			hs.b.deps.Vynk = fake
+			if err := call(); err == nil || err.Error() != "vynk:"+c.code {
+				t.Errorf("%s: %v, beklenen %s", name, err, c.code)
+			}
+		}
 	}
 }

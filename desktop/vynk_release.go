@@ -4,4 +4,4 @@ package main
 
 import "github.com/erkanrzgc/kadran/desktop/internal/bridge"
 
-func newVynk() bridge.VynkClient { return bridge.Vynk{} }
+func newVynk() bridge.VynkClient { return bridge.NewVynk() }

@@ -14579,11 +14579,20 @@ masaüstü konsoluna düz yazı olarak basılıyordu. İkisi artık bu bilgisaya
   bir adla çakışan seçim gönderilmez.
 - **Vynk sunucu tarifi değildir.** Mağazada kartı vardır ama `app install vynk` yoktur: kasa sunucuya konmaz. `vynk up`'ın arkada bıraktığı süreç,
   öteki araçların aksine Kadran'la birlikte ölmez (`toolrun.Start`).
-- **Açık kalan:** Kur, Güncelle ve Kaldır, Vynk'in ilk GitHub sürümünü bekliyor. Bugünkü Vynk `status --json` anlamadığı için kart çalışıp
-  çalışmadığını söyleyemiyor ve Durdur'u göstermiyor.
+- **Mağazadan kurulum yalnız masaüstünde, 64 bit Windows'ta** (`desktop/internal/vynkapp`). Sürüm, adres, boyut ve SHA-256 Kadran'ın içinde sabittir;
+  arayüz adres veremez. K-179'daki "Kadran indirmez" kararı Kadran'ın kendi kurulum dosyası içindi, burada özet zaten kurulu olan Kadran'dan gelir.
+  Yeni Vynk için dört alan birlikte değişir ve yeni Kadran yayınlanır: Vynk kendiliğinden güncellenmez.
+- **Program ile kasa ayrı:** program `%LOCALAPPDATA%\Programs\Vynk\<sürüm>`, kasa `%LOCALAPPDATA%\Vynk\data`. Kaldırma yalnız sürüm adlı dizinleri siler.
+  Güncelleme yeni sürümü yanına koyup çalıştığını görmeden eskisini durdurmaz; yenisi açılmazsa eskisi geri gelir.
+- **Kullanıcının kendi Vynk'i varsa ikincisi kurulmaz:** ikinci kopya ikinci kasa demektir. Kadran o kopyayı açar ve durdurur, güncellemez, kaldırmaz.
+- **Sınır:** Kadran'ın kurduğu Vynk yalnız Kadran'dan açılır. Dizinindeki `Vynk.bat` doğrudan çalıştırılırsa kendi klasöründe boş, ayrı bir kasa açar.
 
 **Ölçülen (Windows, Vynk 1.0.0 `3ba192d`, uydurma kasalı ayrı kopya):** Aç 0,3 sn sürdü, başlatan süreç bitince Vynk yaşamaya devam etti. Kaydet, al,
 ikisinin reddi ve kilitliyken ikisi beklenen sonucu verdi; onaylanmayan istek 60,1 sn'de "süre doldu" oldu. İçinde `"%TEMP%"^&|ğ\n` geçen parola
 bozulmadan kaydedildi, benzer bir değer bozulmadan okundu. Kaydedilen parola ve anahtar köprü listesinde görünmedi. `kadran vault save`
 WSL'deki geçici bir sshd'den, uydurma anahtarla denendi: Vynk'e giden anahtar sunucudakiyle aynıydı ve `age` ile mühürlenmiş bir değeri açtı; anahtar ne
 komutun çıktısında ne de iki programın dosyalarında düz yazı olarak bulundu. **Ölçülmeyen:** kurulu bir Kadran sunucusundan `vault save`, `-sudo` ile.
+
+**Ölçülen (Vynk 1.1.0'ın GitHub paketi, geçici dizin, uydurma kasa):** indirme, denetim ve kurulum 4 sn, çalışırken güncelleme 4,6 sn sürdü. Kasa güncellemeden
+sonra açıldı, kaldırmadan sonra `vault.db` bayt bayt aynıydı, yeniden kurulunca içindeki kayıt yerindeydi. **Ölçülmeyen:** iki gerçek Vynk sürümü arasında
+güncelleme; eski sürüm aynı programın adı değiştirilmiş kopyasıydı.

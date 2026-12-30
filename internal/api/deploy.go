@@ -168,7 +168,7 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 		params["build"] = kind
 	}
 	if buildErr == nil {
-		imageID, buildErr = s.exec.ImageBuild(ctx, build, output)
+		imageID, buildErr = s.buildImage(ctx, app, build, output)
 	}
 
 	var images map[string]string

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -33,6 +35,12 @@ func buildServer(t *testing.T, fe *fakeExec, build *kadranv1.AppBuild) (*Server,
 
 func TestDeployBuildsWithTheStagedDockerfile(t *testing.T) {
 	fe := okBuild()
+	fe.build = func(_ context.Context, _ *kadranv1.ImageBuildRequest, sink execclient.BuildSink) (string, error) {
+		return "sha256:" + strings.Repeat("a", 64), errors.Join(
+			sink([]byte("Step 1/2 : FROM node\n"), false),
+			sink([]byte("Step 2/2 : CMD [\"bash\",\"-c\",\"node GIZ"), false),
+			sink([]byte("LI.js\"]\n ---> son satır"), false))
+	}
 	srv, db, git := buildServer(t, fe, &kadranv1.AppBuild{Auto: true, Kind: "node", Start: "node GIZLI.js"})
 	st, err := deployBlog(srv)
 	if err != nil || st.succeeded() == nil {
@@ -45,7 +53,8 @@ func TestDeployBuildsWithTheStagedDockerfile(t *testing.T) {
 	if req := fe.lastReq; req.GetDockerfilePath() != buildPath || req.GetSource().GetOwner() != "erkanrzgc" || req.GetBuildArgs()["VITE_B"] != "gizli-deger" {
 		t.Errorf("derleme isteği %v", req)
 	}
-	if !strings.HasPrefix(st.outputs(), "No Dockerfile: building as Node.js · start: your own command\n") || strings.Contains(st.outputs(), "GIZLI") {
+	if !strings.HasPrefix(st.outputs(), "No Dockerfile: building as Node.js · start: your own command\n") || strings.Contains(st.outputs(), "GIZ") ||
+		!strings.Contains(st.outputs(), "Step 1/2 : FROM node\nStep 2/2 : CMD (your own command)\n ---> son satır") {
 		t.Errorf("çıktı %q", st.outputs())
 	}
 	all := ""
@@ -54,6 +63,28 @@ func TestDeployBuildsWithTheStagedDockerfile(t *testing.T) {
 	}
 	if strings.Contains(all, "GIZLI") || !strings.Contains(all, `"build_start":"set"`) || !strings.Contains(all, `"build":"node"`) {
 		t.Errorf("denetim: %s", all)
+	}
+}
+
+// Satır sonu hiç gelmezse çıktı bellekte birikmez; hata çıktısı beklemez.
+func TestHideStartPassesTheRest(t *testing.T) {
+	var got strings.Builder
+	sink, flush := hideStart(func(data []byte, isStderr bool) error {
+		if isStderr {
+			got.WriteString("!")
+		}
+		got.Write(data)
+		return nil
+	})
+	long := strings.Repeat("x", maxHeldOutput+1)
+	if err := errors.Join(sink([]byte("yarım"), false), sink([]byte("hata\n"), true), sink([]byte("\nCMD a\n"+long), false)); err != nil {
+		t.Fatal(err)
+	}
+	if want := "!hata\nyarım\nCMD a\n" + long; got.String() != want {
+		t.Errorf("çıktı %.60q", got.String())
+	}
+	if err := errors.Join(sink([]byte("Step 9/9 : CMD GIZLI"), false), flush()); err != nil || !strings.HasSuffix(got.String(), "Step 9/9 : CMD (your own command)") {
+		t.Errorf("%v, son %.60q", err, got.String()[len(got.String())-40:])
 	}
 }
 

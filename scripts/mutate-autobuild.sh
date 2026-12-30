@@ -161,6 +161,12 @@ EOF
 mutate "kullanıcının komutu dağıtım çıktısında" internal/api/autobuild.go ./internal/api/ 'TestDeployBuildsWithTheStagedDockerfile' <<'EOF'
 s = s.replace('" · start: your own command"', '" · start: " + app.Build.Start', 1)
 EOF
+mutate "Docker'ın CMD satırı komutu yazıyor" internal/api/autobuild.go ./internal/api/ 'TestDeployBuildsWithTheStagedDockerfile' <<'EOF'
+s = s.replace('app.Build.Start == "" || req.GetDockerfilePath() == "" {', 'app.Build.Start != "" || req.GetDockerfilePath() == "" {', 1)
+EOF
+mutate "parça parça gelen CMD satırı sızıyor" internal/api/autobuild.go ./internal/api/ 'TestDeployBuildsWithTheStagedDockerfile|TestHideStart' <<'EOF'
+s = s.replace("return pass(bytes.LastIndexByte(held, '\\n') + 1)", 'return pass(len(held) + 0*bytes.Count(held, nil))', 1)
+EOF
 mutate "komut denetim günlüğünde" internal/api/deploycommand.go ./internal/api/ 'TestDeployBuildsWithTheStagedDockerfile' <<'EOF'
 s = s.replace('auditCommand(params, "build_start", b.GetStart())', 'params["build_start"] = b.GetStart()', 1)
 EOF

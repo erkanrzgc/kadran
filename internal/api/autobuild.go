@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -88,6 +90,49 @@ func (s *Server) prepareBuild(ctx context.Context, app store.App, req *kadranv1.
 		}
 	}
 	return plan.Kind, output([]byte(line+"\n\n"), false)
+}
+
+// maxHeldOutput, satır sonu beklenirken tutulan en çok çıktı. Docker'ın CMD satırı
+// bundan çok kısadır: komut en çok 1024 bayt.
+const maxHeldOutput = 64 << 10
+
+var commandStep = regexp.MustCompile(`(?m)^(Step \d+/\d+ : CMD ).*`)
+
+// hideStart, Docker'ın derleme çıktısındaki CMD adımından kullanıcının komutunu
+// çıkarır. Satırın biçimine bakar, komutu aramaz: Docker onu JSON olarak kaçırıp
+// yazar. Çıktı satır satır geçer; flush yarım kalan son satırı gönderir.
+func hideStart(output func([]byte, bool) error) (sink func([]byte, bool) error, flush func() error) {
+	var held []byte
+	pass := func(n int) error {
+		ready := commandStep.ReplaceAll(held[:n], []byte("${1}(your own command)"))
+		held = held[n:]
+		if len(ready) == 0 {
+			return nil
+		}
+		return output(ready, false)
+	}
+	sink = func(data []byte, isStderr bool) error {
+		if isStderr {
+			return output(data, true)
+		}
+		held = append(held, data...)
+		if len(held) > maxHeldOutput {
+			return pass(len(held))
+		}
+		return pass(bytes.LastIndexByte(held, '\n') + 1)
+	}
+	return sink, func() error { return pass(len(held)) }
+}
+
+// buildImage, imajı derletir. Dockerfile'ı kullanıcının komutuyla Kadran yazdıysa
+// çıktı komuttan arınır.
+func (s *Server) buildImage(ctx context.Context, app store.App, req *kadranv1.ImageBuildRequest, output func([]byte, bool) error) (string, error) {
+	if !app.Build.Auto || app.Build.Start == "" || req.GetDockerfilePath() == "" {
+		return s.exec.ImageBuild(ctx, req, output)
+	}
+	sink, flush := hideStart(output)
+	id, err := s.exec.ImageBuild(ctx, req, sink)
+	return id, cmp.Or(err, flush())
 }
 
 // stageBuild, kadran-git'in yanıtını denetler: yol yalnız onun yazdığı dosyayı

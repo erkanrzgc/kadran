@@ -14651,12 +14651,13 @@ Dockerfile'ı olmayan github.com deposu da yayınlanır: `kadran-git` projenin t
 - **Komut `bash` ile açılır.** Debian'ın `sh`'ı yerini uygulamaya bırakmıyor, kapanış sinyali uygulamaya ulaşmıyordu: durdurma 10,3 sn sürüp zorla
   bitiyordu, `bash` ile 0,3 sn. npm ve pnpm `start` betiğini kendi kabuğunda açtığı için ona da `bash` söylenir.
 - **Komut sır olabilir.** Denetim kaydına yalnız "set" yazılır, `kadran mcp` göstermez, dağıtım çıktısı kullanıcının komutunu yazmaz (CI anahtarı onu
-  herkese açık bir günlüğe taşıyabilir). `app show` yöneticiye gösterir; imajın içinde de durur.
+  herkese açık bir günlüğe taşıyabilir): Docker'ın kendi `Step … : CMD …` satırı da yazıyordu (ölçüldü), kadrand o satırı değiştirerek geçirir. `app show` yöneticiye gösterir; imajın içinde de durur.
 - **Aynı commit'i derleyen iki uygulama** birbirinin Dockerfile'ını arşivde görür, çünkü yürütücü yol söylemeden arşiv ister. Şablonlar `.kadran`ı
   depodaki kod çalışmadan siler.
 - **Eski sunucu** alanı sessizce atar; CLI ve masaüstü cevaba bakar ve kaydedilmediyse söyler.
 - **Masaüstü** uygulama kurulmadan önce sorar (`InspectBuild`, yalnız yönetici). Commit'i istemci çözer, çözemezse dalı sunucu GitHub uygulamasıyla.
-- **Bedeller.** Herkese açık depo da `kadran-git`ten geçer. Arşiv 128 MiB, açılmışı 512 MiB, 100.000 dosyadır; sembolik bağ taşıyan depo kurulmaz. Bağımlılıklar her
+- **Bedeller.** Kadran imaj silmediği için (K-089) her derleme diskte kalır; Go derleme aşamasının etiketsiz imajları deneme makinesinde 1,91 GB göründü
+  (katmanlar paylaşıldığı için gerçek pay daha az, ölçülmedi). Herkese açık depo da `kadran-git`ten geçer. Arşiv 128 MiB, açılmışı 512 MiB, 100.000 dosyadır; sembolik bağ taşıyan depo kurulmaz. Bağımlılıklar her
   kaynak değişiminde değil, kendi dosyaları değişince yeniden iner.
 
 **Ölçülen** (WSL deneme makinesi, Docker 29.1.3, klasik derleyici, konteyner uid 1000 ve bütün yetkiler düşük). Taban imajların bir bölümü önceden inmişti, üçer
@@ -14673,4 +14674,4 @@ derleme birlikte koştu; süre oluşturma ve yayına alma dahildir:
 `heroku/python-getting-started` (Django) kendi `ALLOWED_HOSTS` ayarı yüzünden sağlık kapısında 400 ile durdu ve trafik taşınmadı; `DYNO=1` verilince yayına çıktı. Tek
 sayfa sitede derin adres açıldı; düz sitede olmayan sayfa ve `.gitignore` 404 döndü. Aynı commit iki ayrı komutla aynı anda derlendi, ikisi de kendi komutuyla
 açıldı. Eski sürüme dönüş çalıştı; Dockerfile'lı depo kendi dosyasıyla kuruldu, tanınmayan depo derleme başlamadan reddedildi.
-**Ölçülmeyen:** arm64, 1 GB'lık sunucuda Node derlemesi, özel depo ve otomatik dağıtımla canlı deneme, GitHub'ın jetonsuz indirme sınırı.
+**Ölçülmeyen:** komutu gizlenmiş derleme çıktısı gerçek Docker'la, `pnpm`in sinyali iletmesi, PHP reddi gerçek depoyla, arm64, 1 GB'lık sunucuda Node derlemesi, özel depo ve otomatik dağıtımla canlı deneme, GitHub'ın jetonsuz indirme sınırı.

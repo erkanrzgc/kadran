@@ -29,9 +29,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
 - **Desktop management has explicit limits.** Every state-changing action (create,
   change, deploy, rollback, delete, backup) asks for a native confirmation in the main
   process that defaults to Cancel, one dialog at a time. Logs are bounded snapshots,
-  and build output is shown after completion. The desktop prepares automatic deploy changes
-  and live app deletion in the console. You run the command there. Restore, pruning and advanced integrations remain
-  documented CLI/admin flows.
+  and build output is shown after completion. The desktop prepares automatic deploy changes,
+  live app deletion, cleanup of old versions and restores in the console. You run the command there.
 - **Some stored values are still in Turkish.** The CLI, the install output, the errors the
   server sends back, its journal lines and alarm texts are English. The desktop app is English
   by default and can switch to Turkish. Alarms and audit records saved by older versions keep
@@ -51,7 +50,7 @@ Tracked in the open rather than hidden. Each is a real limitation today.
   branch also require a fresh code. Tokens cannot be revoked one by one: `logout` deletes the local copy, and invalidating
   all of them takes a re-enroll, a different sign-in length or `totp reset`. The desktop asks for
   codes in its console.
-- **Single node.** An app runs on one server. No rate limiting on app traffic. The Cloudflare connection only adds missing DNS records (K-198).
+- **Single node.** An app runs on one server. The request limit counts single visitors, it is not protection against DDoS (K-210). The Cloudflare connection only adds missing DNS records (K-198).
 - **Removed previews leave their images.** The images a deleted branch preview was built into stay on the server's disk (K-202).
 - **Not measured on a live server yet:** app databases and Redis (K-171, K-172), sleeping apps (K-204) and branch previews with a wildcard domain (K-202).
   All of them were tested with real Docker on test machines.

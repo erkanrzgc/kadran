@@ -41,7 +41,7 @@ var dispatchedLeaves = []string{
 	"app files", "app backup", "app backups", "app restore", "app upgrade",
 	"status", "catalog", "app create", "app install", "app update", "app auto-deploy", "app list", "app show", "app delete",
 	"deploy", "rollback", "logs", "prune", "alarms",
-	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
+	"backup create", "backup list", "backup restore", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
 	"redis create", "redis status", "redis backup", "redis backups", "redis restore", "redis upgrade", "redis delete", "domain check",
 	"audit list", "audit verify",
 	"server add", "server list", "server rm", "server rename",

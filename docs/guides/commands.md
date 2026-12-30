@@ -14,7 +14,8 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 | `logs [-f] [-part name] <app>` | Stream the output of the live release, or of one of its side services |
 | `prune [-dry-run] <app>\|-all` | Remove old releases' containers |
 | `alarms` | List active failure conditions |
-| `backup create\|list` | Database snapshots |
+| `backup create\|list` | Snapshots of Kadran's own database |
+| `backup restore <backup> root@server` | Put one back: apps, settings, history and two-step sign-in go back to that time ([details](operations.md)). App data is not touched |
 | `app backup\|backups\|restore\|upgrade <app>` | Back up or restore app and side-service disks and managed databases, or upgrade a store app. Backups stop the app. Enable nightly backups with `app update -daily-backup <app>` (03:00–05:00 UTC) |
 | `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them) |
 | `app files <app> [/folder]` | List a folder of the live release, or download a file with `-get /path` (read-only, at most 5 MB) |

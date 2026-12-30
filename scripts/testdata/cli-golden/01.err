@@ -13,7 +13,7 @@ Commands:
   logs [-f] <app> [target]                                                                         streams the live release's output
   prune [-dry-run] <app>|-all [target]                                                             removes old releases' containers
   alarms [target]                                                                                  lists active fault conditions
-  backup <create|list> [target]                                                                    takes and lists database backups
+  backup <create|list|restore> …                                                                   backs up Kadran's own database and restores it
   db <create|status|backup|backups|restore|upgrade|delete> <app> …                                 gives an app its own Postgres database
   redis <create|status|backup|backups|restore|upgrade|delete> <app> …                              gives an app its own Redis server
   domain check <domain> [target]                                                                   checks a domain's DNS, ports and certificate

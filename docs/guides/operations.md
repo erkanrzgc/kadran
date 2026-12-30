@@ -25,7 +25,7 @@ Veritabanı dosyaları uygulama çalışırken değişebilir. `pg_dump` veya SQL
 
 Proxy onarımında `kadran-proxy.socket/service` de gerekir. Ham Caddy soketini daemon grubuna açmak bir onarım yöntemi değildir. Docker ağ havuzunun `172.16.0.0/12` sınırına uygun olduğunu kontrol et. Broker dışarı dial edemez; Caddy uygulama trafiği ve ACME bağlantılarını kurar.
 
-Kontrol veritabanını geri yüklemeden önce daemon'u durdur, mevcut dosyanın ve gerekli anahtarların güvenli kopyasını al; sürüme uygun README/backup kurtarma adımlarını uygula. Docker'daki durum ile veritabanındaki geçmişi birlikte doğrula. Bu yükseltmede canlı kurtarma denemesi yapılmış sayılmaz.
+Kontrol veritabanını geri yüklemek için: `kadran backup list <hedef>`, sonra `kadran backup restore <dosya adı> root@sunucu` (masaüstünde sunucunun Backups sekmesi, K-211). Komut kadrand'yi kısa süre durdurur, şimdiki durumu `pre-restore-…db` adıyla saklar ve kadrand bu yedekle açılmazsa onu geri koyar; aynı komut o dosyayla geri dönüş yoludur. Yedekten sonra değişen uygulamayı yeniden dağıt. Yedekten sonra kurulan uygulama listede olmaz ve adresi kapanır; konteyneri sunucuda çalışmaya devam eder. Aynı adla yeniden oluşturup dağıtınca toplanır. Yedekten sonra eklenen uygulama veritabanının parolası da kaybolur.
 
 ## Docker adres havuzu
 

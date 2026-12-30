@@ -45,6 +45,17 @@ export function limitLine(id: string, perMinute: number): string {
   return `app update -rate-limit ${perMinute} ${appId(id)}`;
 }
 
+/** Eski sürümlerin konteynerleri; `check` yalnız neyin silineceğini yazdırır. */
+export function pruneLine(id: string, check: boolean): string {
+  return `prune ${check ? "-dry-run " : ""}${appId(id)}`;
+}
+
+/** Kadran'ın kendi yedeği (K-211): komut yolu değil dosya adını alır. */
+export function backupRestoreLine(path: string): string | null {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return /^kadran-\d{8}T\d{6}Z\.db$/.test(name) ? `backup restore ${name}` : null;
+}
+
 export function filesLine(id: string, path: string): string {
   if (!path.startsWith("/")) throw new Error("invalid path");
   return `app files ${appId(id)} ${quoteWord(path)}`;

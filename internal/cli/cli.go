@@ -112,6 +112,8 @@ type cli struct {
 	cloudflareAPI string
 	// `totp reset`: root yolundan sıfırlama (nil: gerçek ssh).
 	totpReset func(ctx context.Context, opts bootstrap.KeyOptions, out io.Writer) error
+	// `backup restore`: root yolundan geri yükleme (nil: gerçek ssh).
+	restoreBackup restoreBackupFn
 	// `vault save`: sunucudan okuma ve Vynk (nil: gerçekleri).
 	vault vaultKeeper
 

@@ -129,10 +129,11 @@ func tree() []Command {
 			Class: ClassDanger, run: (*cli).runPrune, flags: fsOnly((*cli).pruneFlags), refine: refinePrune},
 		{Name: "alarms", Args: "[target]", Summary: "lists active fault conditions",
 			Class: ClassRead, run: (*cli).runAlarms, flags: fsOnly((*cli).alarmsFlags)},
-		{Name: "backup", Args: "<create|list> [target]", Summary: "takes and lists database backups",
+		{Name: "backup", Args: "<create|list|restore> …", Summary: "backs up Kadran's own database and restores it",
 			run: (*cli).runBackup, Subs: []Command{
 				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).backupCreateFlags)},
 				{Name: "list", Class: ClassRead, flags: fsOnly((*cli).backupListFlags)},
+				{Name: "restore", Class: ClassRoot, flags: fsOnly((*cli).backupRestoreFlags)},
 			}},
 		{Name: "db", Args: "<create|status|backup|backups|restore|upgrade|delete> <app> …", Summary: "gives an app its own Postgres database",
 			run: (*cli).runDB, Subs: []Command{

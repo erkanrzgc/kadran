@@ -45,6 +45,8 @@ const (
 	fakeTOTPResetRCEnv = "KADRAN_TEST_FAKE_TOTP_RESET_RC"
 	fakeVaultKeyEnv    = "KADRAN_TEST_FAKE_VAULT_KEY"
 	fakeVaultKeyRCEnv  = "KADRAN_TEST_FAKE_VAULT_KEY_RC"
+	fakeRestoreEnv     = "KADRAN_TEST_FAKE_RESTORE"
+	fakeRestoreRCEnv   = "KADRAN_TEST_FAKE_RESTORE_RC"
 	fakeReportedDir    = "/home/sahte/.kadran-upload"
 )
 
@@ -293,6 +295,15 @@ func fakeSSHMain() {
 		fakeLog("vault-key" + tag)
 		fmt.Println(os.Getenv(fakeVaultKeyEnv))
 		if rc := os.Getenv(fakeVaultKeyRCEnv); rc != "" {
+			n, _ := strconv.Atoi(rc)
+			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
+			os.Exit(n)
+		}
+
+	case remoteBackupRestore:
+		fakeLog("restore" + tag + " " + strings.Join(args, " "))
+		fmt.Println(os.Getenv(fakeRestoreEnv))
+		if rc := os.Getenv(fakeRestoreRCEnv); rc != "" {
 			n, _ := strconv.Atoi(rc)
 			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
 			os.Exit(n)

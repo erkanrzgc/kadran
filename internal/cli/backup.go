@@ -13,7 +13,7 @@ import (
 // runBackup, `backup` alt komutlarını dağıtır.
 func (c *cli) runBackup(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usageError("`backup` needs a subcommand: create or list")
+		return c.usageError("`backup` needs a subcommand: create, list or restore")
 	}
 
 	switch args[0] {
@@ -21,9 +21,11 @@ func (c *cli) runBackup(ctx context.Context, args []string) int {
 		return c.runBackupCreate(ctx, args[1:])
 	case "list":
 		return c.runBackupList(ctx, args[1:])
+	case "restore":
+		return c.runBackupRestore(ctx, args[1:])
 	default:
 		return c.usageError(
-			"unknown backup subcommand %q — create or list", args[0])
+			"unknown backup subcommand %q — create, list or restore", args[0])
 	}
 }
 
@@ -145,10 +147,7 @@ func (c *cli) runBackupList(ctx context.Context, args []string) int {
 		len(backups), resp.GetKeep())
 	printVolumeScopeWarning(c, true)
 	fmt.Fprintln(c.stdout,
-		"restore on the server, with the daemon STOPPED:\n"+
-			"  systemctl stop kadrand\n"+
-			"  sudo -u kadran /usr/local/lib/kadran/kadrand --restore <path>\n"+
-			"  systemctl start kadrand")
+		"restore one with: kadran backup restore <file name> root@server")
 	return ExitOK
 }
 

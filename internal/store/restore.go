@@ -196,6 +196,10 @@ func safetyCopy(ctx context.Context, dbPath string) (string, error) {
 			"could not take the safety copy before restoring (%s) — "+
 				"NOT continuing without a way back: %w", dest, err)
 	}
+	// VACUUM INTO dosyayı umask'e göre açar; içinde uygulama ayarları var.
+	if err := os.Chmod(dest, 0o600); err != nil {
+		return "", fmt.Errorf("could not close the safety copy to other users (%s): %w", dest, err)
+	}
 	return dest, nil
 }
 

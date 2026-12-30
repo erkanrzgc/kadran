@@ -213,6 +213,10 @@ async function sleeping(win: Page) {
   await screenshot(win, "app-limit");
   await evaluate(win, `(() => { const el = ${q(limit)}; el.value = "120"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await prepared(win, "app update -rate-limit 120 hello", "fake");
+  await click(win, id("cleanup-check"));
+  await prepared(win, "prune -dry-run hello", "fake");
+  await click(win, id("cleanup-run"));
+  await prepared(win, "prune hello", "fake");
   await evaluate(win, `void (window.siteChange = null, ${q(id("sites-refresh"))}.click())`);
   await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "an ordinary app is checked again");
 }

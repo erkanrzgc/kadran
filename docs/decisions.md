@@ -14697,3 +14697,20 @@ aralık 30–100.000. Dağıtım beklemeden geçerli olur; masaüstünde uygulam
 **Ölçülen:** gerçek Caddy'de Kadran'ın ürettiği rotayla 10 yanlış parola ve 20 doğru istek geçti, sonraki 429 aldı ve uygulamaya ulaşmadı; araya giren yapılandırma yüklemesi sayacı
 sıfırlamadı. 18 mutant yakalandı.
 **Ölçülmeyen:** gerçek sunucuda ve gerçek Cloudflare arkasında deneme, yük altında gecikme.
+
+## K-211 — Kadran'ın veritabanı ve eski sürümler masaüstünden (2026-12-30)
+
+`kadran backup restore <yedek> root@sunucu`; masaüstünde sunucunun yedek satırındaki **Restore** ve uygulama sayfasındaki **Old versions** aynı komutları konsola yazar.
+
+- **Sunucuda yeni yetkili kod yok.** Geri yükleme kadrand kapalıyken koşmak zorunda, durdurup başlatmak root ister. Komut `key` ve `vault save` gibi kullanıcının kendi root
+  SSH'ı ya da parolasız sudo'suyla gider; yedeği root değil, kadran kullanıcısı olarak kadrand'nin eski `--restore` seçeneği yerine koyar. Masaüstünde yönetici ayarı
+  açık olmalı ve sunucunun adı yazılmalı.
+- **Kadran kapalı kalmaz.** Bozuk yedekte veritabanı değişmez ve kadrand yeniden açılır. Yedek yerine konup kadrand açılmazsa önceki durum geri konur. SSH'ın kopması betiği kesmez.
+- **Yeni sürümün numarası sunucuda duran konteynerleri atlar** (`SkipReleases`). Ölçülünce çıktı: geri yüklenen kayıt r1'de kalıyor, sunucuda r2 duruyordu; sonraki
+  dağıtım r2 adını alıp "ad kullanımda" diye düşüyordu. Artık konteynerleri var olan boşaltma adımı (`drainStale`) toplar.
+- **Güvenlik kopyası 0600.** SQLite dosyayı umask'e göre 0644 açıyordu; dizin 0700 olduğu için başkası okuyamıyordu.
+- **Bedel:** yedekten sonra kurulan uygulama listeden düşer ve adresi kapanır, konteyneri çalışır kalır. Komut bunu yazar. Denetim zinciri de o ana döner (`-anchors-since`).
+
+**Ölçülen (deneme makinesi, sunucudaki betik gerçek Kadran'la):** değişen ayar geri geldi, kadrand açık kaldı, iki denetim zinciri geçerliydi; olmayan ve bozuk yedekte
+hiçbir şey değişmedi; yedekten sonra kurulan uygulamanın rotası kalktı, ötekilerinki kaldı. Açılmayan yedekten dönüş gerçek bash ve sahte systemctl ile sınandı. 13 mutant yakalandı.
+**Ölçülmeyen:** komutun SSH üzerinden gerçek sunucuda koşması; numara atlamanın gerçek Docker'la denenmesi.

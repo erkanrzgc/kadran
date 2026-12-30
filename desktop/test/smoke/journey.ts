@@ -661,6 +661,11 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="backup-result"]'), "backup success");
   await waitFor(win, `document.querySelectorAll('[data-testid="backup-row"]').length === 2`, "backup refreshed list");
   await noHorizontalOverflow(win, "backups at 760x520");
+  await evaluate(win, `void ${q('[data-testid="backup-restore"]')}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "backup-restore");
+  await click(win, '[data-testid="backup-row"]:last-child [data-testid="backup-restore"]');
+  await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "backup restore kadran-20261010T120000Z.db"`, "restore prepared");
+  await fill(win, '[data-testid="console-input"]', "");
   // K-177: sunucu taze kod isterse hiçbir şey olmaz, komut konsola yazılır; seçenek kartı da öyle.
   const line = '[data-testid="console-input"]';
   await click(win, '[data-testid="backup-create"]');

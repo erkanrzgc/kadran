@@ -95,7 +95,7 @@ export function isRootLine(line: string): boolean {
   const words = splitWords(line);
   if (words[0] === "kadran") words.shift();
   if (words[0] === "key") return ["list", "add", "remove"].includes(words[1] ?? "");
-  return (words[0] === "totp" && words[1] === "reset") || (words[0] === "vault" && words[1] === "save");
+  return (words[0] === "totp" && words[1] === "reset") || (words[0] === "vault" && words[1] === "save") || (words[0] === "backup" && words[1] === "restore");
 }
 
 /**

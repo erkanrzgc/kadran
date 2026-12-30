@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -155,6 +156,10 @@ func TestRestoreTakesSafetyCopy(t *testing.T) {
 	if safety == "" {
 		t.Fatal("güvenlik kopyası alınmadı — yanlış yedeği seçen " +
 			"operatörün dönüş yolu YOK")
+	}
+
+	if fi, err := os.Stat(safety); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Errorf("güvenlik kopyası başkasına açık: %v, %v", fi, err)
 	}
 
 	// Güvenlik kopyası, geri yüklemeden ÖNCEKİ hâli taşımalı.

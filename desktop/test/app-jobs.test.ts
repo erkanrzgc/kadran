@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deployCommandLine, filesLine, limitLine, MAX_COMMAND, quoteWord, sleepLine, validCommand } from "../src/renderer/lib/app-jobs.ts";
+import { backupRestoreLine, deployCommandLine, filesLine, limitLine, MAX_COMMAND, pruneLine, quoteWord, sleepLine, validCommand } from "../src/renderer/lib/app-jobs.ts";
 
 /** internal/console/line.go'daki sözcük ayırma: tırnak içi olduğu gibi, yan yana parçalar tek sözcük. */
 function words(line: string): string[] {
@@ -48,4 +48,12 @@ test("uyutma satırı sunucunun kabul ettiği süreyi yazar", () => {
   assert.equal(limitLine("blog", 0), "app update -rate-limit 0 blog");
   for (const n of [29, 100_001, 60.5, -60, NaN]) assert.throws(() => limitLine("blog", n), /invalid/);
   assert.throws(() => limitLine("-x", 60), /invalid/);
+});
+
+test("cleanup and restore lines", () => {
+  assert.equal(pruneLine("blog", true), "prune -dry-run blog");
+  assert.equal(pruneLine("blog", false), "prune blog");
+  assert.throws(() => pruneLine("-all", false), /invalid/);
+  assert.equal(backupRestoreLine("/var/lib/kadran/backups/kadran-20261230T120000Z.db"), "backup restore kadran-20261230T120000Z.db");
+  for (const path of ["", "/x/kadran.db", "/x/kadran-20261230T120000Z.db root@other", "/x/kadran-20261230T120000Z.db/"]) assert.equal(backupRestoreLine(path), null);
 });

@@ -3,6 +3,7 @@ import { isCancelled } from "../../shared/management.ts";
 import { bridge } from "../bridge.ts";
 import { AppIcon, PlaceLabel } from "../components/AppIcon.tsx";
 import { AppFolders, DeployCommands } from "../components/AppJobs.tsx";
+import { AppCleanup } from "../components/AppCleanup.tsx";
 import { AppLimit } from "../components/AppLimit.tsx";
 import { AppSleep } from "../components/AppSleep.tsx";
 import { AppPreviews } from "../components/AppPreviews.tsx";
@@ -200,6 +201,7 @@ export function ApplicationDetail(props: Props) {
       && <DeployCommands key={"jobs" + row.key} spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
     {fresh && row.domain && data?.app && !preview && <AppSleep app={data.app} prepare={line => props.prepare(row.label, line)} />}
     {fresh && row.domain && data?.app && !preview && <AppLimit spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
+    {fresh && row.live && row.profile && data?.app && <AppCleanup app={data.app.spec.app_id} prepare={line => props.prepare(row.label, line)} />}
     {fresh && row.live && data?.app && <AppFolders spec={data.app.spec} prepare={line => props.prepare(row.label, line)} />}
     {row.app && <>
       <div className="sites-source"><SourceTile image={fromImage(row.app)} size="sm" />

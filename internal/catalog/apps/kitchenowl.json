@@ -1,0 +1,48 @@
+{
+  "name": "KitchenOwl",
+  "about": {
+    "en": "Shared shopping lists and recipes",
+    "tr": "Ortak alışveriş listesi ve tarifler"
+  },
+  "category": "home",
+  "site": "https://kitchenowl.org",
+  "image": "tombursch/kitchenowl:latest",
+  "pin": {
+    "digest": "sha256:e7526a4df44c779dfd70da6e46d9ec77b2d934fbafd1e7ebbcab75e4d49d8ac1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./entrypoint.sh"
+    ],
+    "cmd": [
+      "--ini",
+      "wsgi.ini:web",
+      "--gevent",
+      "200",
+      "--max-fd",
+      "1048576"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 340,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "secrets": {
+    "JWT_SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 180
+}

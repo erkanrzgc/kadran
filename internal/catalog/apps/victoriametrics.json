@@ -1,0 +1,41 @@
+{
+  "name": "VictoriaMetrics",
+  "about": {
+    "en": "Stores Prometheus metrics in little space",
+    "tr": "Prometheus ölçümlerini az yerde saklar"
+  },
+  "category": "monitoring",
+  "site": "https://victoriametrics.com",
+  "image": "victoriametrics/victoria-metrics:latest",
+  "pin": {
+    "digest": "sha256:96d3d5b7f49e031b9fab57f4972ac792486fa0efa562bcc3b3113dffb6e1ea14",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/victoria-metrics-prod"
+    ],
+    "cmd": [],
+    "version": "v1.159.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8428,
+  "health": "/health",
+  "user": 1000,
+  "memory": 512,
+  "download": 18,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/storage"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "-storageDataPath=/storage",
+    "-retentionPeriod=1y"
+  ]
+}

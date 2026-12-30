@@ -1,0 +1,41 @@
+{
+  "name": "SnappyMail",
+  "about": {
+    "en": "Light and fast webmail",
+    "tr": "Hafif ve hızlı web e-posta"
+  },
+  "category": "communication",
+  "site": "https://snappymail.eu",
+  "image": "djmaze/snappymail:latest",
+  "pin": {
+    "digest": "sha256:fde20b42f6f9fcfdba0b7304abd6d341cb4461943e657e6c5110ca3ef6e3e28f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/entrypoint.sh"
+    ],
+    "version": "v3.3.3.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8888,
+  "health": "/",
+  "user": 82,
+  "memory": 256,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/snappymail"
+    }
+  ],
+  "login": {
+    "kind": "public"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /usr/local/etc/php-fpm.d /usr/local/etc/php/conf.d /etc/nginx /var/lib/nginx /var/log/nginx /run && chown -R 82:82 /usr/local/etc/php-fpm.d /usr/local/etc/php/conf.d /etc/nginx /var/lib/nginx /var/log/nginx /run",
+    "RUN sed -i 's|su - www-data -s /bin/sh -c|sh -c|' /entrypoint.sh && sed -i '/^user=root/d' /supervisor.conf"
+  ]
+}

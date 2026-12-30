@@ -48,20 +48,20 @@ func (c *cli) afterRedirectReply(ctx context.Context, spec *kadranv1.AppSpec, as
 	return true
 }
 
-// oldServerRejectedNames, yalnız ad alanı (-www/-no-www/-redirect/-redirect-rm)
-// taşıyan bir güncellemenin ESKİ sunucuda reddedildiğini tanır: alanları
+// oldServerRejected, yalnız yeni alan (-www/-no-www/-redirect/-redirect-rm,
+// -protect/-no-protect) taşıyan bir güncellemenin ESKİ sunucuda reddedildiğini tanır: alanları
 // bilmeyen sunucu isteği boş sayar ve "no field given" ile InvalidArgument
 // döner. Yeni sunucunun doğrulama hataları (dokuzuncu ad, geçersiz ad) da
 // InvalidArgument; onlar METİNLERİYLE ayrılır ve olduğu gibi basılır.
-func oldServerRejectedNames(req *kadranv1.UpdateAppRequest, err error) bool {
-	if req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 {
+func oldServerRejected(req *kadranv1.UpdateAppRequest, err error) bool {
+	if req.Www == nil && len(req.GetRedirectAdd()) == 0 && len(req.GetRedirectRemove()) == 0 && req.Gate == nil {
 		return false
 	}
 	rest, ok := proto.Clone(req).(*kadranv1.UpdateAppRequest)
 	if !ok {
 		return false
 	}
-	rest.Www, rest.RedirectAdd, rest.RedirectRemove = nil, nil, nil
+	rest.Www, rest.RedirectAdd, rest.RedirectRemove, rest.Gate = nil, nil, nil, nil
 	if !isEmptyUpdate(rest) {
 		return false
 	}
@@ -93,10 +93,11 @@ func (c *cli) checkRedirectNames(ctx context.Context, names []string, rawTarget 
 	wg.Wait()
 
 	// Yazım tek goroutine'de ve ad sırasıyla: çıktı kararlı kalır.
-	for i, rep := range reports {
+	for i, name := range names {
+		rep := c.fixAtCloudflare(ctx, reports[i], server)
 		switch rep.Verdict {
 		case domaincheck.Stop:
-			fmt.Fprintf(c.stderr, progName+": warning: %s does not point at the server yet; it is redirected once it does and gets its own certificate\n", names[i])
+			fmt.Fprintf(c.stderr, progName+": warning: %s does not point at the server yet; it is redirected once it does and gets its own certificate\n", name)
 			writeDNSGuide(c.stderr, rep)
 		case domaincheck.Warn:
 			// Warn "göstermiyor" demek değil: DNS firması sunucuyu zaten
@@ -104,9 +105,9 @@ func (c *cli) checkRedirectNames(ctx context.Context, names []string, rawTarget 
 			// `domain check`'in gerekçeleri olduğu gibi basılır; gerekçe adı
 			// anmadığı için ad başa yazılır.
 			for _, r := range rep.Reasons {
-				fmt.Fprintf(c.stderr, progName+": warning: %s: %s\n", names[i], r)
+				fmt.Fprintf(c.stderr, progName+": warning: %s: %s\n", name, r)
 			}
-			fmt.Fprintf(c.stderr, "  %s is redirected and gets its own certificate once it resolves to the server; old answers cached elsewhere expire on their own\n", names[i])
+			fmt.Fprintf(c.stderr, "  %s is redirected and gets its own certificate once it resolves to the server; old answers cached elsewhere expire on their own\n", name)
 		}
 	}
 }

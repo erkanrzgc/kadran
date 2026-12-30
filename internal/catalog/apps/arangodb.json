@@ -1,0 +1,61 @@
+{
+  "name": "ArangoDB",
+  "about": {
+    "en": "Documents, graphs and search in one database",
+    "tr": "Belge, çizge ve arama tek veritabanında"
+  },
+  "category": "databases",
+  "site": "https://arangodb.com",
+  "image": "arangodb:latest",
+  "pin": {
+    "digest": "sha256:057850a585157fb7d70817a39ee42242155780379573e5d8638d1f2ce593b38e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "arangod"
+    ],
+    "version": "3.12.15"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8529,
+  "health": "/_db/_system/_admin/aardvark/index.html",
+  "user": 1000,
+  "memory": 1024,
+  "download": 272,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/arangodb3"
+    },
+    {
+      "name": "apps",
+      "path": "/var/lib/arangodb3-apps"
+    }
+  ],
+  "env": {
+    "ARANGODB_OVERRIDE_DETECTED_TOTAL_MEMORY": "1G",
+    "ARANGODB_OVERRIDE_DETECTED_NUMBER_OF_CORES": "2"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /var/lib/arangodb3 /var/lib/arangodb3-apps /var/log/arangodb3 /etc/arangodb3 /tmp/arangodb3 && chown -R 1000:1000 /var/lib/arangodb3 /var/lib/arangodb3-apps /var/log/arangodb3 /etc/arangodb3 /tmp/arangodb3"
+  ],
+  "entrypoint": [
+    "arangod"
+  ],
+  "cmd": [
+    "--server.endpoint",
+    "http://0.0.0.0:8529",
+    "--server.authentication",
+    "false",
+    "--log.output",
+    "-"
+  ]
+}

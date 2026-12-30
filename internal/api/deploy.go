@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -10,9 +11,11 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
 	"github.com/erkanrzgc/kadran/internal/deploy"
+	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -64,11 +67,18 @@ func (s *Server) Deploy(
 	req *kadranv1.DeployRequest,
 	stream grpc.ServerStreamingServer[kadranv1.DeployResponse],
 ) error {
+	if digest := req.GetImageDigest(); digest != "" {
+		if req.GetCommitSha() != "" {
+			return s.denied(stream.Context(), "app.deploy", appTarget(req.GetAppId()), map[string]string{"commit_sha": req.GetCommitSha()},
+				errors.New("give either a commit or an image digest, not both"))
+		}
+		return s.deployImage(stream.Context(), req.GetAppId(), digest, stream.Send)
+	}
 	return s.deployCommit(stream.Context(), req.GetAppId(), req.GetCommitSha(), stream.Send)
 }
 
 // deployCommit, Deploy'un akıştan bağımsız çekirdeği. send her olayı alır;
-// hatası dağıtımı durdurur (alıcı gitmiştir).
+// hatası trafik taşınmadan önce dağıtımı durdurur.
 func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(*kadranv1.DeployResponse) error) error {
 	const action = "app.deploy"
 
@@ -84,15 +94,23 @@ func (s *Server) deployCommit(ctx context.Context, appID, sha string, send func(
 	}
 	defer release()
 
-	_, err = s.deployLocked(ctx, appID, sha, actorFromContext(ctx), send)
+	_, err = s.deployLocked(ctx, appID, deploySource{sha: sha}, actorFromContext(ctx), send)
 	return err
 }
 
-// deployLocked doğrulanmış SHA ile uygulama sırasının içinde çalışır.
-func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audit.Actor, send func(*kadranv1.DeployResponse) error) (autodeploy.Outcome, error) {
+// deploySource, dağıtılacak sürüm: commit ya da kadran-git'in hazırladığı imaj
+// kaynağının kimliği. image yalnız imajda doludur ("ad:etiket@sha256:…").
+type deploySource struct{ sha, image string }
+
+// deployLocked doğrulanmış kaynakla uygulama sırasının içinde çalışır.
+func (s *Server) deployLocked(ctx context.Context, appID string, src deploySource, actor audit.Actor, send func(*kadranv1.DeployResponse) error) (autodeploy.Outcome, error) {
 	const action = "app.deploy"
 	tgt := appTarget(appID)
+	sha := src.sha
 	params := map[string]string{"commit_sha": sha}
+	if src.image != "" {
+		params["image"] = src.image
+	}
 	result := autodeploy.Failed
 	if send == nil {
 		send = func(*kadranv1.DeployResponse) error { return nil }
@@ -105,6 +123,9 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 		_ = s.recordAs(ctx, actor, action, tgt, params, auditFailure, "app not found")
 		return result, appError(err)
 	}
+	if src.image == "" && app.Image != "" {
+		return result, s.completedAs(ctx, actor, action, tgt, params, errImageApp)
+	}
 	params["source"] = app.GitHost + "/" + app.GitOwner + "/" + app.GitRepo
 	if err := s.refuseDatabaseCommit(ctx, appID, sha); err != nil {
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
@@ -113,7 +134,7 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 	// Sürüm kaydı derleme BAŞLAMADAN açılır: istemci düşse bile sürüm
 	// veritabanında adreslenebilir kalmalı ve hostta oluşabilecek bir
 	// imajın karşılığı bulunmalı.
-	rel, err := s.store.StartRelease(ctx, appID, sha)
+	rel, err := s.store.StartImageRelease(ctx, appID, sha, src.image)
 	if err != nil {
 		_ = s.recordAs(ctx, actor, action, tgt, params, auditFailure, "could not open a release")
 		return result, appError(err)
@@ -132,16 +153,25 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 		return result, s.completedAs(ctx, actor, action, tgt, params, err)
 	}
 
-	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, sha),
-		func(data []byte, isStderr bool) error {
-			return send(&kadranv1.DeployResponse{
-				Event: &kadranv1.DeployResponse_Output{Output: &kadranv1.BuildOutput{
-					Data:     data,
-					IsStderr: isStderr,
-				}},
-			})
+	output := func(data []byte, isStderr bool) error {
+		return send(&kadranv1.DeployResponse{
+			Event: &kadranv1.DeployResponse_Output{Output: &kadranv1.BuildOutput{
+				Data:     data,
+				IsStderr: isStderr,
+			}},
 		})
+	}
+	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, sha), output)
 
+	var images map[string]string
+	if buildErr == nil {
+		images, buildErr = s.buildParts(ctx, app, sha, output)
+	}
+	// Döngünün kapanışta yarım bıraktığı denemeyi dal hatası diye
+	// mühürleme. Süre aşımı ve istemci iptali bu istisnaya girmez.
+	previewShutdown := func() bool {
+		return actor.Origin == "preview" && ctx.Err() == context.Canceled
+	}
 	if buildErr != nil {
 		// ⚠ Hata METNİ sürüm satırına yazılır ama denetim zincirine
 		// YAZILMAZ. Ayrım kasıtlı ve önemli: zincir ekle-sadece'dir, bir
@@ -149,7 +179,9 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 		// değiştirilebilir ve kullanıcının kendi derleme çıktısıdır —
 		// hata sebebini orada görmesi gerekir.
 		result = autodeploy.BuildFailed
-		s.sealFailed(ctx, rel, buildErr.Error())
+		if !previewShutdown() {
+			s.sealFailed(ctx, rel, buildErr.Error())
+		}
 		return result, s.completedAs(ctx, actor, action, tgt, params, buildErr)
 	}
 
@@ -162,32 +194,77 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 	//
 	// Sürüm BUILT olarak mühürlendi ve öyle KALIYOR: imaj gerçekten
 	// üretildi ve bu, dağıtımın devamı başarısız olsa bile doğru.
-	// Başarısızlık hâlinde değişmeyen şey TRAFİK — eski sürüm canlıda
-	// kalır ve istemci hata alır.
+	// Önizlemede sonuçsuz kalan derlemeyi gerçek bir hatadan ayır.
+	beforeLive := func(err error) (autodeploy.Outcome, error) {
+		if app.PreviewOf != "" && !previewShutdown() {
+			s.noteRelease(ctx, rel, "Preview deployment failed before activation.")
+		}
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+	}
+	if err := s.store.RememberVolumes(ctx, app); err != nil {
+		return beforeLive(err)
+	}
+	parts := deploy.Parts{Exec: s.exec, Store: s.store}
+	if err := parts.Apply(ctx, app, sha, images); err != nil {
+		sendLastOutput(err, output)
+		return beforeLive(err)
+	}
 	rel.CommitSHA = sha
+	if err := s.deployCommand(ctx, app, rel, preDeploy, output); err != nil {
+		return autodeploy.PreDeployFailed, s.completedAs(ctx, actor, action, tgt, params, err)
+	}
+	var liveErr error
 	if err := s.rollout.Run(ctx, app, rel); err != nil {
+		sendLastOutput(err, output)
 		skipped, warningOnly := unrelatedSkippedRoutes(err, app.ID)
-		if !warningOnly {
-			var drain deploy.DrainError
-			var proxy deploy.ProxyError
-			switch {
-			case errors.As(err, &drain):
-				result = autodeploy.DrainFailed
-			case errors.As(err, &proxy):
-				result = autodeploy.ProxyPending
+		var drain deploy.DrainError
+		var proxy deploy.ProxyError
+		switch {
+		case errors.As(err, &drain):
+			result = autodeploy.DrainFailed
+			liveErr = err
+		case errors.As(err, &proxy):
+			result = autodeploy.ProxyPending
+			if app.PostDeploy != "" {
+				s.noteRelease(ctx, rel, "The post-deploy command was skipped because the proxy switch could not be confirmed.")
 			}
 			return result, s.completedAs(ctx, actor, action, tgt, params, err)
+		case !warningOnly:
+			return beforeLive(err)
+		default:
+			slog.Warn("deploy finished but some apps could not be routed",
+				"app", app.ID, "release", rel.ID, "detail", skipped.Error())
+			params["skipped_routes"] = skipped.Error()
 		}
-		// Bu sürüm canlıya ÇIKTI; rotalanamayan BAŞKA uygulamalar var.
-		// Dağıtımı başarısız saymak yanlış olurdu ama sessiz kalmak da:
-		// operatörün bunu görmesi gerekiyor.
-		slog.Warn("deploy finished but some apps could not be routed",
-			"app", app.ID, "release", rel.ID, "detail", skipped.Error())
-		params["skipped_routes"] = skipped.Error()
 	}
 
+	if liveErr == nil {
+		if err := parts.RemoveRetired(ctx, app); err != nil {
+			liveErr = fmt.Errorf("app is live but part removal failed; deploy again: %w", err)
+		}
+	}
+	// Trafik taşındı. Çıktıyı iletememek komutu yarıda bırakmamalı.
+	var streamErr error
+	write := output
+	output = func(data []byte, stderr bool) error {
+		if streamErr == nil {
+			streamErr = write(data, stderr)
+		}
+		return nil
+	}
+	postErr := s.deployCommand(ctx, app, rel, postDeploy, output)
+	if liveErr != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, errors.Join(liveErr, postErr, streamErr))
+	}
 	result = autodeploy.Success
-	s.clearAutoAlarm(ctx, appID)
+	if postErr != nil {
+		result = autodeploy.PostDeployFailed
+	} else {
+		s.clearAutoAlarm(ctx, appID)
+	}
+	if streamErr != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, errors.Join(postErr, streamErr))
+	}
 	if err := send(&kadranv1.DeployResponse{
 		Event: &kadranv1.DeployResponse_Succeeded{Succeeded: &kadranv1.DeploySucceeded{
 			ReleaseId: rel.ID,
@@ -196,9 +273,21 @@ func (s *Server) deployLocked(ctx context.Context, appID, sha string, actor audi
 	}); err != nil {
 		// İmaj gerçekten üretildi ve sürüm BUILT: bunu geri almıyoruz.
 		// Yalnızca istemciye ulaştıramadık ve denetim bunu böyle yazar.
-		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+		return result, s.completedAs(ctx, actor, action, tgt, params, errors.Join(postErr, err))
 	}
-	return result, s.completedAs(ctx, actor, action, tgt, params, nil)
+	return result, s.completedAs(ctx, actor, action, tgt, params, postErr)
+}
+
+// sendLastOutput, açılamayan konteynerin son satırlarını derleme çıktısının
+// ardına ekler. Yalnız dağıtımı isteyene gider, kayda yazılmaz.
+func sendLastOutput(err error, output func([]byte, bool) error) {
+	var gate deploy.GateError
+	if !errors.As(err, &gate) || len(gate.Output) == 0 {
+		return
+	}
+	if output([]byte("\nLast output before it was stopped:\n"), true) == nil {
+		_ = output(gate.Output, true)
+	}
 }
 
 // refuseDatabaseCommit, uygulamanın veritabanı imajıyla aynı commit'i reddeder
@@ -286,4 +375,27 @@ func (s *Server) sealBuilt(ctx context.Context, rel store.Release, imageID strin
 
 func releaseTarget(appID, releaseID string) string {
 	return "app/" + appID + "/release/" + releaseID
+}
+
+// buildParts, kaynağı belirtilmeyen parçaları uygulamanın commit'inden derler.
+// Uygulamanın derleme argümanları parçaya VERİLMEZ.
+func (s *Server) buildParts(ctx context.Context, app store.App, sha string, output execclient.BuildSink) (map[string]string, error) {
+	images := make(map[string]string, len(app.Parts))
+	for _, p := range app.Parts {
+		req := buildRequest(app, store.Release{ID: appdb.PartPrefix + p.Name}, sha)
+		if src := p.Source; src != nil {
+			req.Source = &kadranv1.GitSource{Host: "github.com", Owner: src.GitOwner, Repo: src.GitRepo, CommitSha: src.CommitSHA}
+		}
+		req.DockerfilePath = p.DockerfilePath
+		req.BuildArgs = nil
+		image, err := s.exec.ImageBuild(ctx, req, output)
+		if err != nil {
+			return nil, fmt.Errorf("could not build part %s: %w", p.Name, err)
+		}
+		if image == "" {
+			return nil, fmt.Errorf("could not build part %s: no image", p.Name)
+		}
+		images[p.Name] = image
+	}
+	return images, nil
 }

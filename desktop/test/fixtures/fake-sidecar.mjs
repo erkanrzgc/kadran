@@ -50,8 +50,8 @@ const notify = { report: "NOTIFY_REPORT_FRESH", checked_unix: "1790000000", chan
 ] };
 // Güvenlik kaydı (K-188): optional sayılar yalnız okunabildiyse var, 64 bitler metin.
 const security = { report: "SECURITY_REPORT_FRESH", checked_unix: "1790000000", rejected_logins: 1610, fail2ban: "FAIL2BAN_STATE_RUNNING", banned: 1, bans: 12, updates: 21, security_updates: 18, reboot_required: true, lists_unix: "1789990000", ports_known: true, ports: [
-  { protocol: "tcp", number: 22 }, { protocol: "tcp", number: 80 }, { protocol: "tcp", number: 443 }, { protocol: "udp", number: 443 },
-], more_ports: 0 };
+  { protocol: "tcp", number: 22 }, { protocol: "tcp", number: 80 }, { protocol: "tcp", number: 443 }, { protocol: "tcp", number: 8080 }, { protocol: "udp", number: 443 },
+], more_ports: 0, closed_checked_unix: "1790000000", closed_ports: [{ protocol: "tcp", number: 3306 }] };
 // Çalışan ama engellemeyen fail2ban ve okunamayan güncelleme sayısı.
 const brokenSecurity = { ...security, fail2ban: "FAIL2BAN_STATE_BROKEN", banned: 0, bans: 0, reboot_required: false, updates: undefined, security_updates: undefined };
 const healthyStatus = { ...status, executor_reachable: true, notify, security };
@@ -87,7 +87,7 @@ const flakyConnected = new Set();
 let verificationCalls = 0;
 let backupCalls = 0;
 const resourceCalls = new Map();
-const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
+const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, pre_deploy: id === "hello" ? "npm run migrate" : "", post_deploy: "", parts: id === "hello" ? { items: [{ name: "mysql", source: { git_owner: "erkanrzgc", git_repo: "kadran", commit_sha: "a".repeat(40) } }] } : null, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
 const off = { enabled: false, branch: "", paused: false, seen_sha: "", checked_at: null, attempt_sha: "", release_id: "", outcome: "", detail: "", attempted_at: null, check_error: "" };
 const on = { ...off, enabled: true, branch: "main", seen_sha: "b".repeat(40), checked_at: "2026-10-10T13:00:00Z" };
 const buildError = "Build failed. Check the release and deploy manually.";
@@ -332,6 +332,16 @@ rl.on("line", (line) => {
       ] : [] } });
       return;
     }
+    case "apps.backups": {
+      if (params.target === "fake@noalarms") { reply({ result: { supported: false, apps: [] } }); return; }
+      const backup = { name: "20261226T031500Z", size: "7340032", kind: "daily", postgres: true, redis: false };
+      reply({ result: { supported: true, apps: params.target === "fake@test" ? [
+        { id: "hello", daily: true, state: "read", backups: [backup, { ...backup, name: "20261225T120000Z", kind: "manual", postgres: false }] },
+        { id: "draft", daily: false, state: "read", backups: [] },
+        { id: "paused", daily: false, state: "failed", backups: [] },
+      ] : [] } });
+      return;
+    }
     case "databases.backups":
       reply({ result: { backups: [{ name: "20261226T223000Z", size: "4096" }] } });
       return;
@@ -356,8 +366,13 @@ rl.on("line", (line) => {
       return;
     case "apps.create":
       if (apps.has(params.spec.app_id)) { reply(rpcFail("call", "application already exists")); return; }
+      if (params.spec.image) {
+        // Sunucunun yaptığı (K-200): root imaj numara ister, port imajdan okunur, depo alanlarını sunucu doldurur.
+        if (params.spec.image.includes("rootful") && !params.spec.image_user) { reply(rpcFail("call", "this image runs as root, and Kadran gives containers no root rights")); return; }
+        Object.assign(params.spec, { git_host: "github.com", git_owner: "kadran.image", git_repo: params.spec.app_id, git_branch: "image", container_port: params.spec.container_port || 8080 });
+      }
       apps.set(params.spec.app_id, { ...app(params.spec), release_count: 0 });
-      reply({ result: { app: publicApp(apps.get(params.spec.app_id)) } });
+      reply({ result: { app: publicApp(apps.get(params.spec.app_id)), ...(params.spec.image ? { volume_detail: "The image keeps data in /data, and it is lost on every deploy without a persistent disk." } : {}) } });
       return;
     case "apps.update": {
       const current = apps.get(params.app_id);

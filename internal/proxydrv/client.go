@@ -303,7 +303,7 @@ func verifyApplied(want, live *Config) error {
 		}
 		if !sameStrings(wantDials, liveDials) {
 			return fmt.Errorf("upstreams of %q differ: sent %v, live %v",
-				host, wantDials, liveDials)
+				host, hideGate(wantDials), hideGate(liveDials))
 		}
 	}
 
@@ -433,7 +433,13 @@ func routesByHost(cfg *Config) map[string][]string {
 				// hedef kaymasını da görsün. Adres olmadığından LiveUpstreams
 				// bunu eler.
 				if h.Handler == trafficHandler {
+					if h.Wake {
+						dials = append(dials, "asleep")
+					}
 					dials = append(dials, "traffic "+h.Key)
+				}
+				if h.Handler == gateHandler {
+					dials = append(dials, gatePrefix+h.SHA256)
 				}
 				if h.Handler == "static_response" {
 					for _, loc := range h.Headers["Location"] {

@@ -1,0 +1,41 @@
+{
+  "name": "Opengist",
+  "about": {
+    "en": "Your own GitHub Gist",
+    "tr": "Kendi GitHub Gist'iniz"
+  },
+  "category": "development",
+  "site": "https://opengist.io",
+  "image": "ghcr.io/thomiceli/opengist:latest",
+  "pin": {
+    "digest": "sha256:a6f90c5ce5f62b484e40646c84518fcb45b16da86e653913f7faef0f7f9509f0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./docker/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "1"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 6157,
+  "health": "/healthcheck",
+  "user": 1000,
+  "memory": 256,
+  "download": 47,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opengist"
+    }
+  ],
+  "env": {
+    "OG_EXTERNAL_URL": "{{url}}",
+    "OG_SSH_GIT_ENABLED": "false"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

@@ -41,3 +41,6 @@ LogLevelMax=notice
 TimeoutStartSec=2min
 Nice=10
 IOSchedulingClass=idle
+# systemd bu sinyali varsayılan olarak yok sayar; o zaman "journalctl | head -n 1"
+# ilk satırda durmaz, günlüğün tamamını okur (Hetzner'de 1,9 GB, koşu başına 10 sn).
+IgnoreSIGPIPE=no

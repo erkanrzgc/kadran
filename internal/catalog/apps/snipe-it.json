@@ -1,0 +1,89 @@
+{
+  "name": "Snipe-IT",
+  "about": {
+    "en": "Tracks a company's hardware and licences",
+    "tr": "Şirketin cihaz ve lisanslarını takip eder"
+  },
+  "category": "business",
+  "site": "https://snipeitapp.com",
+  "image": "snipe/snipe-it:latest",
+  "pin": {
+    "digest": "sha256:7461f822025d66a5d5463abe365a0159207991bf5e2df7e4b245688acf4da08d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/startup.sh"
+    ],
+    "version": "latest"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/health",
+  "user": 33,
+  "memory": 512,
+  "download": 299,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/snipeit"
+    }
+  ],
+  "env": {
+    "APP_ENV": "production",
+    "APP_URL": "{{url}}",
+    "APP_TRUSTED_PROXIES": "*",
+    "APP_FORCE_TLS": "false",
+    "DB_CONNECTION": "mysql",
+    "DB_HOST": "mysql",
+    "DB_PORT": "3306",
+    "DB_DATABASE": "app",
+    "DB_USERNAME": "app",
+    "SECURE_COOKIES": "true"
+  },
+  "secrets": {
+    "DB_PASSWORD": 24,
+    "APP_KEY": 16
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{DB_PASSWORD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ],
+  "start_seconds": 150,
+  "dockerfile": [
+    "RUN sed -i \"s#^logfile=.*#logfile=/dev/null#;s#^user=.*##\" /supervisord.conf; mkdir -p /var/lib/snipeit && chown -R 33:33 /var/www/html /var/lib/snipeit /var/run /run /var/log /etc/apache2"
+  ]
+}

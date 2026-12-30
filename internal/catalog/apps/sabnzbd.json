@@ -1,0 +1,49 @@
+{
+  "name": "SABnzbd",
+  "about": {
+    "en": "Usenet downloader",
+    "tr": "Usenet indiricisi"
+  },
+  "category": "media",
+  "site": "https://sabnzbd.org",
+  "image": "ghcr.io/home-operations/sabnzbd:rolling",
+  "pin": {
+    "digest": "sha256:ad31f86a7bcbdb6503ccef8e1df94b02271106de9d857de4ce9f303f3a46b810",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "5.2.0"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8080,
+  "health": "/",
+  "user": 65534,
+  "memory": 512,
+  "download": 46,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "env": {
+    "KADRAN_HOST": "{{host}}"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "start": [
+    "[ -f /config/sabnzbd.ini ] || printf '[misc]\\nhost_whitelist = %s,\\n' \"$KADRAN_HOST\" > /config/sabnzbd.ini"
+  ]
+}

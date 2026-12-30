@@ -28,9 +28,14 @@ CF=internal/domaincheck/cloudflare.go
 AUTH=internal/domaincheck/authoritative.go
 RDAP=internal/domaincheck/rdap.go
 GUIDE=internal/cli/domainguide.go
-PKGS=(./internal/domaincheck/ ./internal/cli/)
-TESTS='TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
-FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE")
+CFCLI=internal/cli/cloudflare.go
+CFAPI=internal/cloudflare/cloudflare.go
+AUTO=internal/cli/autodomain.go
+MOVE=internal/catalog/address/address.go
+REF=internal/gitref/commit.go
+PKGS=(./internal/domaincheck/ ./internal/cli/ ./internal/cloudflare/ ./internal/catalog/address/ ./internal/gitref/)
+TESTS='Cloudflare|TestStoreAppRedeploys|AutoDomain|TestMove|StoreAppsOwnAddress|TestRedirectIsRefused|TestRecordsKeeps|PartialRecordList|TestDomainCheck|TestCheck|TestALookupError|TestWrappedNotFound|StopsOnWrongDNS|SkipFlag|MatchingDNS|RemovingTheDomain|LocalhostDomain|DNSWarning|SSHAlias|ParseSSHHostname|Provider|AWSPattern|CleanName|CommandFor|FindZone|GuessRecordName|Cloudflare|AskAuthoritative|DefaultExchange|CheckerRules|CheckerBudget|DNSHost|OnlyTheCache|ProxiedCloudflare|StaysOffline|Registrar|WaitsUntil|WaitGivesUp|WriteDNSGuide|ShowsTheDNSHost|SplitOrLookalike|DnsWaitInterval|StopHint|WaitHint'
+FILES=("$DC" "$CLI" "$APP" "$UPD" "$DOM" "$JUDGE" "$PROV" "$ZONE" "$CF" "$AUTH" "$RDAP" "$GUIDE" "$CFCLI" "$CFAPI" "$AUTO" "$MOVE" "$REF")
 
 # ⚠ Yedek adı TAM YOLDAN türetiliyor: internal/domaincheck/domaincheck.go
 # ile internal/cli/domaincheck.go'nun dosya adı aynı. Betiğin ilk sürümü
@@ -253,13 +258,13 @@ mutate_in "$CLI" "uyarı stdout'a yazılıyor" \
 
 # Boş ad (vekilden çıkarma) denetlenirse kaldırma imkânsızlaşır.
 mutate_in "$CLI" "boş alan adı da denetleniyor" \
-    "s=s.replace('\tif domain == \"\" {\n\t\treturn nil\n\t}\n','',1)"
+    "s=s.replace('\tif domain == \"\" {\n\t\treturn noFinish, nil\n\t}\n','',1)"
 
 mutate_in "$APP" "app create denetlemiyor" \
-    "s=s.replace('\tif err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {\n\t\treturn c.fail(err)\n\t}\n','\t_ = o.skipDNS\n',1)"
+    "s=s.replace('finish, err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS)','finish, err := c.checkDomain(ctx, \"\", fs.Arg(1), *o.skipDNS)',1)"
 
 mutate_in "$UPD" "app update denetlemiyor" \
-    "s=s.replace('\tif req.Domain != nil {\n\t\tif err := c.checkDomain','\tif req.Domain != nil && false {\n\t\tif err := c.checkDomain',1)"
+    "s=s.replace('\tif req.Domain != nil {\n\t\tdomain, err := c.readyDomain','\tif req.Domain != nil && false {\n\t\tdomain, err := c.readyDomain',1)"
 
 echo "== kadran domain check =="
 
@@ -280,6 +285,53 @@ mutate_in "$DOM" "kapalı port yalnızca uyarıyor" \
 # Yanlış DNS'te sonraki ✓ satırları başka sunucuyu ölçüyor; söylenmeli.
 mutate_in "$DOM" "başka sunucu ölçüldüğü söylenmiyor" \
     "s=s.replace('if rep.Verdict == domaincheck.Stop {','if rep.Verdict == domaincheck.Verdict(99) {',1)"
+
+echo "== Cloudflare'de kayıt ekleme (K-198) =="
+
+# Kullanıcının kaydını ezmek geri alınamaz.
+mutate_in "$CFCLI" "var olan kaydın yanına ekleniyor" \
+    "s=s.replace('if r.Type == \"A\" ||','if false && r.Type == \"A\" ||',1).replace('r.Type == \"AAAA\" || r.Type == \"CNAME\" {','r.Type == \"-\" {',1)"
+
+mutate_in "$CFCLI" "başka DNS firmasındaki ad için deneniyor" \
+    "s=s.replace('rep.Verdict != domaincheck.Stop || !rep.AtCloudflare() ||','rep.Verdict != domaincheck.Stop ||',1)"
+
+# Sunucunun geri çevireceği komut geride kayıt bırakmamalı.
+mutate_in "$CLI" "kayıt sunucuya sorulmadan ekleniyor" \
+    "s=s.replace('\treturn func() error { return c.judgeDomain(add(), rawTarget) }, nil','\trep = add()\n\treturn func() error { return c.judgeDomain(rep, rawTarget) }, nil',1)"
+
+mutate_in "$CFCLI" "hiçbir alan adı görmeyen anahtar saklanıyor" \
+    "s=s.replace('if len(zones) == 0 {','if len(zones) < 0 {',1)"
+
+# Turuncu bulut açık kalırsa Caddy sertifika alamaz.
+mutate_in "$CFAPI" "kayıt vekil arkasında ekleniyor" \
+    "s=s.replace('\"proxied\": false','\"proxied\": true',1)"
+
+mutate_in "$CFAPI" "yönlendirme izleniyor" \
+    "s=s.replace('return errors.New(\"refusing a redirect\")','return nil',1)"
+
+mutate_in "$CFAPI" "başka adın kaydı bu adınki sayılıyor" \
+    "s=s.replace('if strings.EqualFold(r.Name, name) {','if r.Name != \"\" {',1)"
+
+mutate_in "$CFAPI" "yarım kayıt listesi tam sayılıyor" \
+    "s=s.replace('env.Info.TotalPages > 1','env.Info.TotalPages > 99',1)"
+
+echo "== Hazır adres (K-199) =="
+
+mutate_in "$AUTO" "sunucuyu göstermeyen hazır ad seçiliyor" \
+    "s=s.replace('if v == domaincheck.OK {','if v != domaincheck.Verdict(99) {',1)"
+
+mutate_in "$AUTO" "denetlenemeyen ad doğrulananın önüne geçiyor" \
+    "s=s.replace('if v == domaincheck.OK {','if v == domaincheck.OK || v == domaincheck.Warn {',1)"
+
+mutate_in "$MOVE" "uygulamanın kendi adresi eski adda kalıyor" \
+    "s=s.replace('req.Env[key], moved = value, true','moved = value != \"\"',1)"
+
+# Dalın ucu yeni sürüm olabilir: yedeksiz ve habersiz yükseltme.
+mutate_in "$REF" "ayar için yapılan dağıtım başka sürümü kuruyor" \
+    "s=s.replace('if r.GetReleaseId() == resp.GetActiveReleaseId() &&','if r.GetReleaseId() != \"\" &&',1)"
+
+mutate_in "$MOVE" "kullanıcının verdiği değer eziliyor" \
+    "s=s.replace('; given || !present','; given && false || !present',1)"
 
 restore
 # Geri yükleme kanıtlanıyor: her dosya kendi yedeğiyle bayt bayt aynı ve

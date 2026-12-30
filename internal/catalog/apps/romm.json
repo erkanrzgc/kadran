@@ -1,0 +1,97 @@
+{
+  "name": "RomM",
+  "about": {
+    "en": "Your retro game collection in the browser",
+    "tr": "Retro oyun koleksiyonunuz tarayıcıda"
+  },
+  "category": "games",
+  "site": "https://romm.app",
+  "image": "rommapp/romm:latest",
+  "pin": {
+    "digest": "sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/init"
+    ],
+    "version": "5.5.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/api/heartbeat",
+  "user": 1000,
+  "memory": 1024,
+  "download": 516,
+  "volumes": [
+    {
+      "name": "library",
+      "path": "/romm/library"
+    },
+    {
+      "name": "assets",
+      "path": "/romm/assets"
+    },
+    {
+      "name": "resources",
+      "path": "/romm/resources"
+    },
+    {
+      "name": "config",
+      "path": "/romm/config"
+    },
+    {
+      "name": "redis",
+      "path": "/redis-data"
+    }
+  ],
+  "env": {
+    "DB_HOST": "mysql",
+    "DB_NAME": "app",
+    "DB_USER": "app"
+  },
+  "secrets": {
+    "DB_PASSWD": 24,
+    "ROMM_AUTH_SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{DB_PASSWD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ],
+  "start_seconds": 180
+}

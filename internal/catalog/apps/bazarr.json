@@ -1,0 +1,44 @@
+{
+  "name": "Bazarr",
+  "about": {
+    "en": "Finds subtitles for Sonarr and Radarr",
+    "tr": "Sonarr ve Radarr için altyazı bulur"
+  },
+  "category": "media",
+  "site": "https://www.bazarr.media",
+  "image": "ghcr.io/home-operations/bazarr:rolling",
+  "pin": {
+    "digest": "sha256:5afbb62d26aab61e98f0e238176d0d0e06618c17f48e02a7c201262de2bfe1a9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "v1.6.3"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 6767,
+  "health": "/",
+  "user": 65534,
+  "memory": 512,
+  "download": 134,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "start_seconds": 150
+}

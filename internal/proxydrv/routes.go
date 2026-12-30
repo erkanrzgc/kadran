@@ -25,11 +25,15 @@ type ProxyRedirect struct {
 	To   string `json:"to"`
 }
 type ProxyRoute struct {
+	Asleep    bool            `json:"asleep,omitempty"`
 	Domain    string          `json:"domain"`
-	Upstreams []ProxyUpstream `json:"upstreams"`
+	Upstreams []ProxyUpstream `json:"upstreams,omitempty"`
 	// Traffic, trafik sayaçlarının anahtarı. Redirects gibi omitempty: anahtarsız
 	// küme eski aracının okuduğu JSON'dur.
 	Traffic string `json:"traffic,omitempty"`
+	// Gate, parolanın özeti. Onu tanımayan eski aracı bütün kümeyi reddeder:
+	// uygulama parolasız açılmaz.
+	Gate string `json:"gate,omitempty"`
 }
 type ProxyUpstream struct {
 	IP   string `json:"ip"`
@@ -38,7 +42,9 @@ type ProxyUpstream struct {
 
 // MaxRouteRequest: trafik anahtarları (rota başına 45 bayt) eklenmeden önce 1 MiB
 // idi; o sınıra dayanan bir küme anahtarlarla da sığmalı.
-const MaxRouteRequest = 1<<20 + MaxRoutes*64
+//
+// Parola özeti (rota başına 74 bayt) için de aynı pay.
+const MaxRouteRequest = 1<<20 + MaxRoutes*(64+80)
 const MaxRoutes = 1024
 const MaxRouteUpstreams = 64
 const MaxRedirects = 1024
@@ -61,7 +67,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 		if !ValidDomain(r.Domain) {
 			return nil, fmt.Errorf("invalid proxy domain %q", r.Domain)
 		}
-		if len(r.Upstreams) == 0 || len(r.Upstreams) > MaxRouteUpstreams {
+		if (!r.Asleep && len(r.Upstreams) == 0) || len(r.Upstreams) > MaxRouteUpstreams {
 			return nil, fmt.Errorf("invalid upstream count for %q", r.Domain)
 		}
 		upstreams := make([]Upstream, 0, len(r.Upstreams))
@@ -84,7 +90,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 			seen[dial.Dial] = true
 			upstreams = append(upstreams, dial)
 		}
-		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic})
+		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate, Asleep: r.Asleep})
 		routeIndex[r.Domain] = i
 	}
 	// kadrand güvenilmez: hedef kümedeki bir domain olmalı, kaynak hiçbir
@@ -111,22 +117,20 @@ func FixedConfig(set RouteSet) (*Config, error) {
 	return BuildConfig(BuildOptions{Admin: Admin{Listen: "fd/3", Origins: []string{"localhost"}}, Routes: routes})
 }
 
-// isDockerNetworkInfrastructure, Docker köprü ağının ağ adresini (x.y.0.0),
-// ağ geçidini (x.y.0.1 = HOST'un kendisi) ve yayın adresini (x.y.255.255)
-// tanır. Docker'ın varsayılan havuzu /16 bloklara bölünüyor; bu üç adres hiçbir
-// zaman konteynere verilmez, yani upstream olmaları yalnızca ele geçmiş bir
-// kadrand'ın Caddy'yi host'a yönlendirmesine yarar (B2/I6).
+// isDockerNetworkInfrastructure, Docker köprü ağının ağ adresini, ağ geçidini
+// (HOST'un kendisi) ve yayın adresini tanır: son sayısı 0, 1 ya da 255 olan
+// adres. Upstream olmaları yalnızca ele geçmiş bir kadrand'ın Caddy'yi host'a
+// yönlendirmesine yarar (B2/I6).
 //
-// Bilinçli sınır: yalnızca /16 granülünü bilir. Daha küçük özel havuzların
-// (ör. /24) ağ geçidi x.y.z.1 burada yakalanmaz; o, "hangi alt ağlar geçerli"
-// ürün kararına bağlı (bkz. SECURITY.md).
+// Kural hem Kadran'ın yazdığı /24 havuzunu hem eski /16 ağlarını kapsar
+// (K-205). /16'da x.y.0.255 ve x.y.1.0 gibi adresler konteynere verilebilir,
+// ama Docker en küçük boş adresi seçer: ağda 250'den çok konteyner gerekir.
 func isDockerNetworkInfrastructure(addr netip.Addr) bool {
 	if !addr.Is4() {
 		return false
 	}
-	b := addr.As4()
-	low := uint16(b[2])<<8 | uint16(b[3])
-	return low == 0 || low == 1 || low == 0xFFFF
+	last := addr.As4()[3]
+	return last == 0 || last == 1 || last == 255
 }
 
 // ValidDomain, vekilin kabul ettiği alan adı kuralının TEK tanımıdır.
@@ -194,6 +198,10 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				set.Redirects = append(set.Redirects, ProxyRedirect{From: from, To: to})
 				continue
 			}
+			if asleep, ok := sleepRoute(r); ok {
+				set.Routes = append(set.Routes, asleep)
+				continue
+			}
 			handle, traffic := r.Handle, ""
 			if len(handle) > 0 && handle[0].Handler == trafficHandler {
 				// Boş anahtar "sayılmıyor" demek; öyle bir işleyici üretilmez.
@@ -202,10 +210,17 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				}
 				handle = handle[1:]
 			}
+			gate := ""
+			if len(handle) > 0 && handle[0].Handler == gateHandler {
+				if gate = handle[0].SHA256; gate == "" {
+					return set, fmt.Errorf("unsupported proxy route/handler")
+				}
+				handle = handle[1:]
+			}
 			if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(handle) != 2 || handle[0].Handler != "encode" || handle[1].Handler != "reverse_proxy" {
 				return set, fmt.Errorf("unsupported proxy route/handler")
 			}
-			route := ProxyRoute{Domain: r.Match[0].Host[0], Traffic: traffic}
+			route := ProxyRoute{Domain: r.Match[0].Host[0], Traffic: traffic, Gate: gate}
 			for _, u := range handle[1].Upstreams {
 				addr, err := netip.ParseAddrPort(u.Dial)
 				if err != nil {
@@ -224,4 +239,18 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 		return set, fmt.Errorf("proxy config contains unsupported admin, ports, logging or handler options")
 	}
 	return set, nil
+}
+
+// SafeRoutes kalan bütün alanları yeniden üretilmiş yapılandırmayla karşılaştırır.
+func sleepRoute(r Route) (ProxyRoute, bool) {
+	h := r.Handle
+	gate := ""
+	if len(h) == 3 && h[0].Handler == gateHandler {
+		gate = h[0].SHA256
+		h = h[1:]
+	}
+	if len(r.Match) != 1 || len(r.Match[0].Host) != 1 || len(h) != 2 || !h[0].Wake || h[1].Handler != "static_response" {
+		return ProxyRoute{}, false
+	}
+	return ProxyRoute{Domain: r.Match[0].Host[0], Asleep: true, Traffic: h[0].Key, Gate: gate}, true
 }

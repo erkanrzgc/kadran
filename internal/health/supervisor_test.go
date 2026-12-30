@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -451,6 +452,11 @@ func TestConstructorRejectsIncompleteWiring(t *testing.T) {
 			o.HealsBeforeAlarm = 0
 			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
 		},
+		"çökme penceresi sıfır": func() (*Supervisor, error) {
+			o := DefaultOptions
+			o.CrashWindow = 0
+			return New(ok, noDatabases{}, noDatabases{}, st, au, al, cl, o)
+		},
 		"tavan tabandan küçük": func() (*Supervisor, error) {
 			o := DefaultOptions
 			o.BackoffMax = time.Second
@@ -772,5 +778,131 @@ func TestCanceledCycleCountsNothing(t *testing.T) {
 	}
 	if st := h.sup.state[testApp]; st != nil && st.failures != 0 {
 		t.Errorf("iptal edilmiş ölçüm başarısızlık sayıldı: %d", st.failures)
+	}
+}
+
+// crashOnce, uygulamayı bir kez düşürüp gözetmene ayağa kaldırtır.
+func (h *harness) crashOnce(t *testing.T, healer *fakeHealer) {
+	t.Helper()
+	before := healer.heals
+	healer.healthy = false
+	h.cycles(DefaultOptions.FailuresBeforeHeal)
+	if healer.heals != before+1 {
+		t.Fatalf("%d iyileştirme, %d bekleniyordu", healer.heals, before+1)
+	}
+	healer.healthy = true
+	h.cycles(1)
+}
+
+func (h *harness) alarmCount(kind string) (raised, cleared int) {
+	for _, a := range h.alarms.raised {
+		if a.Kind == kind {
+			raised++
+		}
+	}
+	for _, id := range h.alarms.cleared {
+		if id == kind+":"+testApp {
+			cleared++
+		}
+	}
+	return raised, cleared
+}
+
+// Her seferinde ayağa kalkan uygulama heal_exhausted'a hiç ulaşmaz; bu alarm
+// olmasa çöküp durduğunu kimse bilmezdi.
+func TestAppThatKeepsCrashingRaisesAnAlarm(t *testing.T) {
+	healer := &fakeHealer{healthy: true}
+	h := newHarness(t, healer)
+
+	for range DefaultOptions.CrashesBeforeAlarm - 1 {
+		h.crashOnce(t, healer)
+		h.clock.now = h.clock.now.Add(10 * time.Minute)
+	}
+	if raised, _ := h.alarmCount("app_crashing"); raised != 0 {
+		t.Fatal("eşikten önce alarm açıldı")
+	}
+	h.crashOnce(t, healer)
+	if raised, _ := h.alarmCount("app_crashing"); raised == 0 {
+		t.Fatal("eşikte alarm açılmadı")
+	}
+	got := h.alarms.raised[0]
+	if got.Target != testApp || got.Severity != store.SeverityWarning || !strings.Contains(got.Detail, "3 times within 60 minutes") {
+		t.Errorf("alarm: %+v", got)
+	}
+
+	// Sağlıklı görünmek yetmez; pencere boyunca çökmeyince kapanır.
+	h.alarms.cleared = nil
+	h.clock.now = h.clock.now.Add(DefaultOptions.CrashWindow / 2)
+	h.cycles(3)
+	if _, cleared := h.alarmCount("app_crashing"); cleared != 0 {
+		t.Fatal("pencere dolmadan kapandı")
+	}
+	h.clock.now = h.clock.now.Add(DefaultOptions.CrashWindow)
+	h.cycles(3)
+	if _, cleared := h.alarmCount("app_crashing"); cleared == 0 {
+		t.Fatal("pencere dolunca kapanmadı")
+	}
+}
+
+func TestRareCrashesRaiseNoAlarm(t *testing.T) {
+	healer := &fakeHealer{healthy: true}
+	h := newHarness(t, healer)
+	for range 6 {
+		h.crashOnce(t, healer)
+		h.clock.now = h.clock.now.Add(DefaultOptions.CrashWindow/2 + time.Minute)
+	}
+	if raised, _ := h.alarmCount("app_crashing"); raised != 0 {
+		t.Errorf("saatte ikiden az çöken uygulama alarm açtı: %d", raised)
+	}
+}
+
+// Kaldırılamayan uygulamanın kendi alarmı var; ikisi birden çalmasın.
+func TestFailedRepairsAreNotCountedAsCrashes(t *testing.T) {
+	healer := &fakeHealer{healErr: errors.New("imaj yok")}
+	h := newHarness(t, healer)
+	h.healUntil(DefaultOptions.CrashesBeforeAlarm + 1)
+	if raised, _ := h.alarmCount("app_crashing"); raised != 0 {
+		t.Errorf("%d çökme alarmı", raised)
+	}
+}
+
+type flakyCrashStore struct {
+	alarm.Store
+	writes, deletes int
+}
+
+func (f *flakyCrashStore) RaiseAlarm(_ context.Context, a store.Alarm) (bool, error) {
+	if a.Kind == alarm.KindAppCrashing {
+		f.writes++
+		if f.writes == 1 {
+			return false, errors.New("yazılamadı")
+		}
+	}
+	return false, nil
+}
+func (f *flakyCrashStore) ClearAlarm(_ context.Context, id string) (bool, error) {
+	if id == alarm.KindAppCrashing+":"+testApp {
+		f.deletes++
+		if f.deletes == 1 {
+			return false, errors.New("silinemedi")
+		}
+	}
+	return false, nil
+}
+func TestRetryCrashAlarmOnHealthyCycle(t *testing.T) {
+	healer := &fakeHealer{healthy: true}
+	h := newHarness(t, healer)
+	f := &flakyCrashStore{}
+	h.sup.alarms = alarm.New(f, nil)
+	for range DefaultOptions.CrashesBeforeAlarm {
+		h.crashOnce(t, healer)
+	}
+	if f.writes < 2 {
+		t.Errorf("yazma: %d", f.writes)
+	}
+	h.clock.now = h.clock.now.Add(DefaultOptions.CrashWindow)
+	h.cycles(3)
+	if f.deletes < 2 {
+		t.Errorf("silme: %d", f.deletes)
 	}
 }

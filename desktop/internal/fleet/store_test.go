@@ -68,7 +68,7 @@ func TestSnapshot(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
-	save("apps.overview", `{"apps":[{"name":"blog","domain":"a.example.org","repository":"web","branch":"main","replicas":1,"state":"never","releaseCount":0,"env":{"ENV_KEY":"ENV_VALUE"},"build_args":{"BUILD_KEY":"BUILD_VALUE"}}]}`)
+	save("apps.overview", `{"apps":[{"name":"blog","domain":"a.example.org","repository":"web","branch":"main","replicas":1,"state":"never","releaseCount":0,"sleepAfter":30,"asleep":true,"previewOf":"site","env":{"ENV_KEY":"ENV_VALUE"},"build_args":{"BUILD_KEY":"BUILD_VALUE"}}]}`)
 	save("alarms.list", `{"alarms":[{"kind":"database_down","target":"blog","severity":"ALARM_SEVERITY_WARNING","since_unix":"123","detail":"DETAIL"}]}`)
 	save("databases.list", `{"apps":[{"id":"blog","db":{"state":"running","memory":"123"},"redis":{"state":"absent","memory":"0"}}]}`)
 	for _, word := range []string{"ENV_KEY", "ENV_VALUE", "BUILD_KEY", "BUILD_VALUE", "DETAIL"} {
@@ -77,7 +77,7 @@ func TestSnapshot(t *testing.T) {
 		}
 	}
 	v := s.Read("a")
-	if v.Apps == nil || v.Alarms == nil || v.Databases == nil || len(v.Databases.Rows) != 1 || v.Apps.Seen.IsZero() {
+	if v.Apps == nil || v.Apps.Rows[0].SleepAfter != 30 || v.Apps.Rows[0].PreviewOf != "site" || v.Alarms == nil || v.Databases == nil || len(v.Databases.Rows) != 1 || v.Apps.Seen.IsZero() {
 		t.Fatal(plain)
 	}
 	save("apps.overview", `{"apps":[{"name":"blog","state":"failed"}]}`)

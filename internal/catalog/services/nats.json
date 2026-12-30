@@ -1,0 +1,50 @@
+{
+  "name": "nats",
+  "title": "NATS",
+  "about": {
+    "en": "Lightweight messaging with streams and queues.",
+    "tr": "Akış ve kuyruk destekli hafif mesajlaşma."
+  },
+  "image": "nats:2-alpine",
+  "pin": {
+    "digest": "sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "nats-server",
+      "--config",
+      "/etc/nats/nats-server.conf"
+    ],
+    "version": "2-alpine"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 4222,
+  "user": 1000,
+  "memory": 256,
+  "download": 11,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "NATS_PASSWORD": "{{NATS_PASSWORD}}"
+  },
+  "secrets": {
+    "NATS_PASSWORD": 24
+  },
+  "connect": {
+    "NATS_URL": "nats://app:{{NATS_PASSWORD}}@nats:4222"
+  },
+  "entrypoint": [
+    "/bin/sh",
+    "-c",
+    "exec nats-server -js -sd /data --user app --pass \"$NATS_PASSWORD\""
+  ]
+}

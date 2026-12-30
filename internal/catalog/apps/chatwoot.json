@@ -1,0 +1,96 @@
+{
+  "name": "Chatwoot",
+  "about": {
+    "en": "Customer support inbox and live chat",
+    "tr": "Müşteri desteği kutusu ve canlı sohbet"
+  },
+  "category": "communication",
+  "site": "https://www.chatwoot.com",
+  "image": "chatwoot/chatwoot:latest",
+  "pin": {
+    "digest": "sha256:dd401384192b651d8d48555eacf521ea25291d30526fff9466dfab219c9888bd",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "irb"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api",
+  "user": 1000,
+  "memory": 2048,
+  "download": 442,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/app/storage"
+    }
+  ],
+  "env": {
+    "POSTGRES_HOST": "postgres",
+    "POSTGRES_USERNAME": "app",
+    "POSTGRES_DATABASE": "app",
+    "RAILS_ENV": "production",
+    "NODE_ENV": "production",
+    "INSTALLATION_ENV": "docker",
+    "FRONTEND_URL": "{{url}}",
+    "ENABLE_ACCOUNT_SIGNUP": "true",
+    "RAILS_LOG_TO_STDOUT": "true",
+    "ACTIVE_STORAGE_SERVICE": "local"
+  },
+  "secrets": {
+    "POSTGRES_PASSWORD": 24,
+    "SECRET_KEY_BASE": 64
+  },
+  "needs": [
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "postgres",
+      "title": "Postgres",
+      "image": "pgvector/pgvector:pg17",
+      "pin": {
+        "digest": "sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "17.12-1.pgdg13+1"
+      },
+      "port": 5432,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/postgresql/data"
+        }
+      ],
+      "env": {
+        "POSTGRES_DB": "app",
+        "POSTGRES_USER": "app",
+        "POSTGRES_PASSWORD": "{{POSTGRES_PASSWORD}}",
+        "PGDATA": "/var/lib/postgresql/data/db"
+      },
+      "download": 164
+    }
+  ],
+  "start_seconds": 120,
+  "dockerfile": [
+    "RUN mkdir -p /app/tmp /app/log /app/storage && chown -R 1000:1000 /app/tmp /app/log /app/storage"
+  ],
+  "cmd": [
+    "sh",
+    "-c",
+    "bundle exec rails db:chatwoot_prepare && (bundle exec sidekiq -C config/sidekiq.yml &) && exec bundle exec rails s -p 3000 -b 0.0.0.0"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "name": "File Browser",
+  "about": {
+    "en": "Manage the files on a disk from the browser",
+    "tr": "Diskteki dosyaları tarayıcıdan yönetin"
+  },
+  "category": "files",
+  "site": "https://filebrowser.org",
+  "image": "filebrowser/filebrowser:latest",
+  "pin": {
+    "digest": "sha256:a469ea076d4a1b4b1d86a41d130f2f536cd9da996a2b1fb39c0d7635f9d89b9a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "/init.sh"
+    ],
+    "cmd": [],
+    "version": "2.63.23"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 16,
+  "volumes": [
+    {
+      "name": "files",
+      "path": "/srv"
+    },
+    {
+      "name": "database",
+      "path": "/database"
+    },
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "env": {
+    "FB_PORT": "8080"
+  },
+  "login": {
+    "kind": "logs",
+    "user": "admin"
+  }
+}

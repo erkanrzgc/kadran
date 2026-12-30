@@ -1,8 +1,9 @@
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { formatTime, humanDuration, relativeTime } from "../lib/format.ts";
+import { fromImage } from "../lib/applications.ts";
 import type { Deployment } from "../lib/overview.ts";
-import { PlaceTile } from "../screens/ApplicationDetail.tsx";
-import { BrandTile } from "./BrandTile.tsx";
+import { AppIcon } from "../components/AppIcon.tsx";
+import { SourceTile } from "./BrandTile.tsx";
 import { ReleaseState } from "./ReleaseState.tsx";
 
 interface Props {
@@ -19,10 +20,10 @@ export function DeploymentRows({ items, now, onOpen }: Props) {
     <div className="dep-rows">
       {items.map(({ row, release }, i) => (
         <button type="button" className="dep-row" key={`${row.key}:${release.time}:${i}`} onClick={() => onOpen(row.key)} data-testid="deployment-row" data-name={row.name} data-place={row.place}>
-          <PlaceTile row={row} size="sm" />
+          <AppIcon row={row} size="sm" />
           <span className="dep-app"><strong>{row.name}</strong><span>{row.label}</span></span>
           <span className="dep-commit" title={release.commit || undefined}>
-            {release.commit ? <><BrandTile icon="github" color="#24292f" size="xs" /><span className={row.platform ? undefined : "mono"} dir="auto">{release.commit}</span></> : null}
+            {release.commit ? <><SourceTile image={fromImage(row.app)} size="xs" /><span className={row.platform ? undefined : "mono"} dir="auto">{release.commit}</span></> : null}
           </span>
           <ReleaseState state={release.state} />
           <span className="dep-time">

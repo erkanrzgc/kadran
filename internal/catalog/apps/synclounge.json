@@ -1,0 +1,40 @@
+{
+  "name": "SyncLounge",
+  "about": {
+    "en": "Watch Plex together, in sync",
+    "tr": "Plex'i birlikte, eş zamanlı izleyin"
+  },
+  "category": "media",
+  "site": "https://github.com/synclounge/synclounge",
+  "image": "lscr.io/linuxserver/synclounge:latest",
+  "pin": {
+    "digest": "sha256:bde0b96a6788076b7cd22cf9f7912efdb84ff5f96e5ab2f7d792a38f4aa68ab1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "5.2.35-ls188"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8088,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 53,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "public"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "name": "Directus",
+  "about": {
+    "en": "Turns a database into an API and an admin app",
+    "tr": "Veritabanını API'ye ve yönetim paneline çevirir"
+  },
+  "category": "cms",
+  "site": "https://directus.io",
+  "image": "directus/directus:latest",
+  "pin": {
+    "digest": "sha256:6bb943bdbcbce928bde9e58c7c66c93e939f2178b4731eba3e6ca2d1aeae5365",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "docker-entrypoint.cjs"
+    ],
+    "version": "12.8.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8055,
+  "health": "/server/ping",
+  "user": 1000,
+  "memory": 1024,
+  "download": 207,
+  "volumes": [
+    {
+      "name": "uploads",
+      "path": "/directus/uploads"
+    }
+  ],
+  "env": {
+    "PUBLIC_URL": "{{url}}",
+    "ADMIN_EMAIL": "admin@example.com",
+    "DB_CLIENT": "pg"
+  },
+  "secrets": {
+    "SECRET": 32,
+    "ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin@example.com",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "connect": {
+    "DB_CONNECTION_STRING": "${db_url}"
+  }
+}

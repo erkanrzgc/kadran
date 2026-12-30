@@ -1,0 +1,32 @@
+{
+  "name": "Redlib",
+  "about": {
+    "en": "Reads Reddit without tracking",
+    "tr": "Reddit'i izlenmeden okuyun"
+  },
+  "category": "communication",
+  "site": "https://github.com/redlib-org/redlib",
+  "image": "quay.io/redlib/redlib:latest",
+  "pin": {
+    "digest": "sha256:37f624d87ce6cdd90d945af3688fdf0c195a0251d3b5ba62047792e8be2390df",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "redlib"
+    ],
+    "version": "latest"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/settings",
+  "user": 1000,
+  "memory": 128,
+  "download": 11,
+  "open": "/settings",
+  "login": {
+    "kind": "public"
+  }
+}

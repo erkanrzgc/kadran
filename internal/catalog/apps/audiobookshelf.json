@@ -1,0 +1,56 @@
+{
+  "name": "Audiobookshelf",
+  "about": {
+    "en": "Server for audiobooks and podcasts",
+    "tr": "Sesli kitap ve podcast sunucusu"
+  },
+  "category": "media",
+  "site": "https://www.audiobookshelf.org",
+  "image": "ghcr.io/advplyr/audiobookshelf:latest",
+  "pin": {
+    "digest": "sha256:75bb72d40f0bc36791f24c3a1aef95cd4ddab3e1e39ad5eab9ea4fca91a9ef69",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--"
+    ],
+    "cmd": [
+      "node",
+      "dist-server/index.js"
+    ],
+    "version": "3.0.1"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/healthcheck",
+  "user": 1000,
+  "memory": 512,
+  "download": 145,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "metadata",
+      "path": "/metadata"
+    },
+    {
+      "name": "audiobooks",
+      "path": "/audiobooks"
+    },
+    {
+      "name": "podcasts",
+      "path": "/podcasts"
+    }
+  ],
+  "env": {
+    "PORT": "8080"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

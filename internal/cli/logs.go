@@ -6,8 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/client"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -27,7 +29,7 @@ func (c *cli) runLogs(ctx context.Context, args []string) int {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran logs [-f] [-tail n] <app> " +
+		return c.argCountError("usage: kadran logs [-f] [-tail n] [-part name] <app> " +
 			"[target] — options go BEFORE the app name")
 	}
 
@@ -43,8 +45,15 @@ func (c *cli) runLogs(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
+	if *o.part != "" {
+		if err := checkPart(ctx, conn, fs.Arg(0), *o.part); err != nil {
+			return c.fail(err)
+		}
+	}
+
 	stream, err := conn.RPC().StreamLogs(ctx, &kadranv1.StreamLogsRequest{
 		AppId:     fs.Arg(0),
+		Part:      *o.part,
 		TailLines: uint32(*o.tail), //nolint:gosec // bayrak uint, sunucu ayrıca sınırlıyor
 		Follow:    *o.follow,
 	})
@@ -54,10 +63,31 @@ func (c *cli) runLogs(ctx context.Context, args []string) int {
 	return c.consumeLogs(ctx, stream)
 }
 
+// checkPart, adı sunucudaki parçalarla karşılaştırır. Parçaları bilmeyen eski
+// bir sunucu `part` alanını atlayıp uygulamanın kendi günlüğünü yollardı.
+func checkPart(ctx context.Context, conn *client.Client, app, part string) error {
+	resp, err := conn.RPC().GetApp(ctx, &kadranv1.GetAppRequest{AppId: app, ReleaseLimit: 1})
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(resp.GetParts()))
+	for _, p := range resp.GetParts() {
+		if p.GetName() == part {
+			return nil
+		}
+		names = append(names, p.GetName())
+	}
+	if len(names) == 0 {
+		return fmt.Errorf("%s has no side services", app)
+	}
+	return fmt.Errorf("%s has no side service named %q; it has: %s", app, part, strings.Join(names, ", "))
+}
+
 // logsOpts, `logs` komutunun bayrak değerleri.
 type logsOpts struct {
 	follow  *bool
 	tail    *uint
+	part    *string
 	timeout *time.Duration
 }
 
@@ -66,6 +96,7 @@ func (c *cli) logsFlags() (*flag.FlagSet, *logsOpts) {
 	fs := c.newFlagSet("logs")
 	follow := fs.Bool("f", false, "keep the stream open (Ctrl-C to quit)")
 	tail := fs.Uint("tail", defaultTailLines, "how many lines of history")
+	part := fs.String("part", "", "show a side service of the app instead, e.g. mysql")
 
 	// ── ⚠ Varsayılan sınır YOK ve bu KASITLI ────────────────────────
 	//
@@ -76,7 +107,7 @@ func (c *cli) logsFlags() (*flag.FlagSet, *logsOpts) {
 	// Sınırsız bırakmak sorumsuzluk değil: bağlantı kurma aşamasının
 	// kendi sınırı var (ssh ConnectTimeout) ve komut SIGINT'e duyarlı.
 	timeout := fs.Duration("timeout", 0, "overall time limit (0 = none)")
-	return fs, &logsOpts{follow: follow, tail: tail, timeout: timeout}
+	return fs, &logsOpts{follow: follow, tail: tail, part: part, timeout: timeout}
 }
 
 // consumeLogs, akışı okuyup uygun akıma yazar.

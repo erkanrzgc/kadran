@@ -1,0 +1,49 @@
+{
+  "name": "EMQX",
+  "about": {
+    "en": "MQTT server for connected devices",
+    "tr": "Bağlı cihazlar için MQTT sunucusu"
+  },
+  "category": "home",
+  "site": "https://www.emqx.com",
+  "image": "emqx/emqx:5.8.6",
+  "pin": {
+    "digest": "sha256:a1e3d10fa1dcc8c94325b815a93b5b5974253a97cb36470b44e47d5d3ef9cd13",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/opt/emqx/bin/emqx",
+      "foreground"
+    ],
+    "version": "5.8.6"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 18083,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 100,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opt/emqx/data"
+    }
+  ],
+  "env": {
+    "EMQX_NODE__NAME": "emqx@127.0.0.1",
+    "EMQX_DASHBOARD__DEFAULT_USERNAME": "admin"
+  },
+  "secrets": {
+    "EMQX_DASHBOARD__DEFAULT_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "EMQX_DASHBOARD__DEFAULT_PASSWORD"
+  }
+}

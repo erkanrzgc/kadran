@@ -13,13 +13,11 @@ function Prompt({ size }: { size: number }) {
   );
 }
 
-/** Arayüz simgesi (Reicon): yer ve konu dolu, yön ve eylem işaretleri ince. Rengi yazıdan gelir. */
+/** Sayfa içindeki simge (Phosphor, ince çizim). Rengi yazıdan gelir. */
 export function LineIcon({ name, size = 16 }: { name: LineIconName; size?: number }) {
   if (name === "terminal") return <Prompt size={size} />;
   return (
-    <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true" style={{ flex: "none" }}>
-      {ICONS[name].map((path) => <path key={path.d} {...path} />)}
-    </svg>
+    <svg viewBox="0 0 256 256" width={size} height={size} fill="currentColor" aria-hidden="true" style={{ flex: "none" }}><path d={ICONS[name]} /></svg>
   );
 }
 

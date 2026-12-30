@@ -1,0 +1,41 @@
+{
+  "name": "Mailpit",
+  "about": {
+    "en": "Catches test e-mails",
+    "tr": "Deneme e-postalarını yakalar"
+  },
+  "category": "development",
+  "site": "https://mailpit.axllent.org",
+  "image": "axllent/mailpit:latest",
+  "pin": {
+    "digest": "sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/mailpit"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8025,
+  "health": "/readyz",
+  "user": 1000,
+  "memory": 128,
+  "download": 14,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "MP_DATABASE": "/data/mailpit.db",
+    "MP_MAX_MESSAGES": "5000"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

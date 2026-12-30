@@ -1,0 +1,46 @@
+{
+  "name": "ZincSearch",
+  "about": {
+    "en": "Light alternative to Elasticsearch",
+    "tr": "Elasticsearch'e hafif seçenek"
+  },
+  "category": "databases",
+  "site": "https://zincsearch-docs.zinc.dev",
+  "image": "public.ecr.aws/zinclabs/zincsearch:latest",
+  "pin": {
+    "digest": "sha256:fd865f7d0393428479726117c9f3b827e26eaee7f2fb21a22d8bc894e8f8f40e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/go/bin/zincsearch"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4080,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 512,
+  "download": 21,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "ZINC_DATA_PATH": "/data",
+    "ZINC_FIRST_ADMIN_USER": "admin"
+  },
+  "secrets": {
+    "ZINC_FIRST_ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ZINC_FIRST_ADMIN_PASSWORD"
+  }
+}

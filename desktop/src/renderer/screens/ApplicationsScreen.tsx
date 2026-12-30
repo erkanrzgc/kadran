@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { Profile } from "../bridge.ts";
 import { useNarrow } from "../hooks/useNarrow.ts";
+import { AppIcon, PlaceLabel } from "../components/AppIcon.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { Notices } from "../components/Notices.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
@@ -10,10 +11,10 @@ import type { FleetCard } from "../lib/fleet.ts";
 import type { Inventory } from "../hooks/useApplications.ts";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
-import { tone, visibleRows, type Row } from "../lib/applications.ts";
+import { previewsOf, tone, visibleRows, type Row } from "../lib/applications.ts";
 import { relativeTime } from "../lib/format.ts";
 import { PLATFORMS, type Platform } from "../lib/providers.ts";
-import { ApplicationDetail, PlaceTile } from "./ApplicationDetail.tsx";
+import { ApplicationDetail } from "./ApplicationDetail.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 
 interface Props {
@@ -24,6 +25,7 @@ interface Props {
   prepare: (name: string, line: string) => void;
   onLogin: (name: string) => void;
   onServers: () => void;
+  onStore: () => void;
   onSettings: (target: string, app: string) => void;
   onTraffic: (target: string, app: string) => void;
   platforms: readonly Platform[];
@@ -71,15 +73,17 @@ function List({ rows, selected, site, select, cards }: {
       return <button className="sites-row" key={row.key} data-key={row.key} data-testid="fleet-app-row"
         data-place={row.place} data-name={row.name} aria-pressed={selected?.key === row.key}
         onKeyDown={e => move(e, i)} onClick={() => select(row, true)}>
-        <PlaceTile row={row} />
+        <AppIcon row={row} />
         <span className="sites-row-label"><strong title={row.name}>{row.name}</strong>
-          <span className="meta" title={row.label}>{row.label}</span>
+          <span className="meta"><PlaceLabel row={row} /></span>
+          {row.app?.previewOf && <span className="badge is-muted" title={row.app.branch}><LineIcon name="branch" size={13} />{row.app.branch}</span>}
           <AutoDeployMark mark={mark(row)} />
+          {row.asleep && <span className="badge is-muted">{t("sites.asleep")}</span>}
           {row.seen && <span className="meta">{t("sites.seen", { age: relativeTime(row.seen, site.now, lang) })}</span>}
         </span>
         <span className="sites-age meta">
           {row.locked && <LineIcon name="lock" size={13} />}
-          <i className={"dot is-" + state} role="img" aria-label={t(`sites.${state}`)} />
+          <i className={"dot is-" + state} role="img" aria-label={t(row.asleep ? "sites.asleep" : `sites.${state}`)} />
           <time title={t("sites.last")}>{age}</time>
         </span>
       </button>;
@@ -135,6 +139,7 @@ export function ApplicationsScreen(props: Props) {
     <PageHead icon="layers" parents={single ? [{ label: t("nav.apps"), onOpen: back, testId: "sites-back" }] : []} title={single ? selected.name : t("nav.apps")} note={single ? undefined : String(rows.length)}>
       <div className="head-actions">
         <RefreshButton ref={data.ops.refresh} onClick={data.refresh} testId="sites-refresh" />
+        <button type="button" className="btn btn-primary" onClick={props.onStore} data-testid="sites-store"><LineIcon name="plus" />{t("store.open")}</button>
       </div>
     </PageHead>
     <Feedback data={data} onLogin={props.onLogin} />
@@ -147,7 +152,7 @@ export function ApplicationsScreen(props: Props) {
           <LineIcon name="server" />{t("nav.servers")}</button>}
       </section>}
       {row && (!narrow || single) && <ApplicationDetail key={JSON.stringify([row.key, row.seen, row.locked])}
-        revision={`${data.version}:${server?.revisions?.get(row.key) ?? 0}`} {...props} {...data.site} row={row} result={data.site.checks.get(row.key)} busy={data.ops.busy.has(row.key)}
+        revision={`${data.version}:${server?.revisions?.get(row.key) ?? 0}`} {...props} {...data.site} row={row} previews={previewsOf(row, data.rows)} onPreview={r => select(r, true)} result={data.site.checks.get(row.key)} busy={data.ops.busy.has(row.key)}
         links={server?.links.filter(d => d.id === row.name) ?? []} />}
     </div>
   </div>;

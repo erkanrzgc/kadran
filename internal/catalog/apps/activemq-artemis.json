@@ -1,0 +1,48 @@
+{
+  "name": "ActiveMQ Artemis",
+  "about": {
+    "en": "Message broker for your services",
+    "tr": "Servisleriniz için mesaj aracısı"
+  },
+  "category": "development",
+  "site": "https://activemq.apache.org/components/artemis/",
+  "image": "apache/activemq-artemis:latest-alpine",
+  "pin": {
+    "digest": "sha256:1bce124d2324faeb1253e2db4bb68d64decf46412ecfd8d9ef46c08b1b4af5b4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-run.sh"
+    ],
+    "cmd": [
+      "run"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8161,
+  "health": "/console",
+  "user": 1001,
+  "memory": 1024,
+  "download": 117,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/artemis-instance"
+    }
+  ],
+  "env": {
+    "ARTEMIS_USER": "admin",
+    "EXTRA_ARGS": "--http-host 0.0.0.0 --relax-jolokia --no-autotune"
+  },
+  "secrets": {
+    "ARTEMIS_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ARTEMIS_PASSWORD"
+  }
+}

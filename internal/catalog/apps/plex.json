@@ -1,0 +1,44 @@
+{
+  "name": "Plex",
+  "about": {
+    "en": "Streams your media to every screen",
+    "tr": "Medyanızı her ekrana yayınlar"
+  },
+  "category": "media",
+  "site": "https://www.plex.tv",
+  "image": "ghcr.io/home-operations/plex:rolling",
+  "pin": {
+    "digest": "sha256:afd4533e19711e14c95f2f39d2fefe73076e4959a130f8bde8bbb048e2ad2821",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "1.43.6.11212-fa660d0cd"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 32400,
+  "health": "/identity",
+  "user": 65534,
+  "memory": 1024,
+  "download": 144,
+  "open": "/web/index.html",
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

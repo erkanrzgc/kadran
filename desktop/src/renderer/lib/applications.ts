@@ -18,11 +18,20 @@ interface SavedApp {
   branch: string;
   replicas: number;
   releaseCount: number;
+  /** Bu kadar dakika istek gelmezse uygulama uyur (K-204). */
+  sleepAfter?: number;
+  /** Dal önizlemesiyse asıl uygulama (K-202); dalı `branch`tir. */
+  previewOf?: string;
   last?: Release;
 }
+/** Uygulama hazır bir imajdan mı kurulu (K-200)? İmajın tam adında hep "/" vardır, depo adında hiç. */
+export const fromImage = (app?: { repository: string }) => !!app?.repository.includes("/");
+/** Uygulama mağazadan mı kurulu? Mağaza tarifleri tek depoda, tek dalda durur (internal/catalog). */
+export const fromStore = (repository: string, branch: string) => repository === "kadran" && branch === "catalog";
 export interface OverviewApp extends SavedApp {
   state: "live" | "never" | "unknown" | "inactive" | "outside_history" | "failed";
   live?: Release;
+  asleep?: boolean;
 }
 export interface Link { id: string; engine: Engine; state: string; seen?: string }
 /** Bu bilgisayarda saklanan son veritabanı bilgisi; içerik ya da parola yok. */
@@ -83,6 +92,9 @@ export interface Row {
   service?: string;
   app?: SavedApp;
   checkable?: boolean;
+  /** Uyuyabilen uygulamaya kendiliğinden istek atılmaz: istek onu uyanık tutar. */
+  sleeps?: boolean;
+  asleep?: boolean;
   locked?: boolean;
 }
 
@@ -99,6 +111,7 @@ export function serverRows(profile: Profile, apps: OverviewApp[] | null, snapsho
     return {
       key: JSON.stringify(["server", profile.target, name]), place: "server:" + profile.target,
       label: profile.name, name, domain: app?.domain ?? "", profile, app, seen, locked, checkable,
+      sleeps: !!app?.sleepAfter, asleep: !!fresh?.asleep,
       state: fresh?.state ?? (seen ? "stored" : "failed"), live: fresh?.live, last: app?.last,
     };
   });
@@ -157,6 +170,7 @@ export function tone(row: Row, result?: SiteResult): Tone {
   // Kayıtlı durum eskidir ama sitenin yanıtı şimdi ölçüldü.
   if (row.locked || row.seen) return result?.state === "open" ? "ok" : result ? "warn" : "muted";
   if (bad.has(row.state)) return "bad";
+  if (row.asleep) return "muted";
   if (row.last?.state === "failed" || result?.state === "responds") return "warn";
   if (row.state === "live" || row.state === "READY" || row.state === "SUCCESS" || result) return "ok";
   return "muted";
@@ -170,6 +184,19 @@ export function visibleRows(rows: readonly Row[], checks: ReadonlyMap<string, Si
   return rows.filter(r => (!place || place === r.place) &&
     [r.name, r.domain, r.label, r.app?.repository ?? ""].some(v => v.toLowerCase().includes(query)))
     .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || a.label.localeCompare(b.label));
+}
+
+/** Uygulamanın dal önizlemeleri: aynı sunucuda, ona bağlı satırlar. */
+export const previewsOf = (row: Row, rows: readonly Row[]): Row[] => rows.filter(r => r.place === row.place && r.app?.previewOf === row.name);
+
+/** Site denetimi bu satıra istek atar mı? */
+export const watched = (row: Row) => !!row.checkable && !row.sleeps;
+
+/** Sonucu olmayan sitede ne yazar: uyuyor, uyuyabildiği için bakılmıyor, ölçülüyor ya da `unknown`. */
+export function siteNote(row: Row, ready: boolean, unknown: string): string {
+  if (row.asleep) return "sites.asleep";
+  if (row.sleeps) return "sites.sleeps";
+  return row.checkable && !ready ? "sites.checking" : unknown;
 }
 
 /** Ölçülecek site ve son ölçülen sonucu. */

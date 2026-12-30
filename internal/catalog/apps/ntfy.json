@@ -1,0 +1,48 @@
+{
+  "name": "ntfy",
+  "about": {
+    "en": "Push notifications with a simple HTTP call",
+    "tr": "Basit bir HTTP çağrısıyla bildirim"
+  },
+  "category": "communication",
+  "site": "https://ntfy.sh",
+  "image": "binwiederhier/ntfy:latest",
+  "pin": {
+    "digest": "sha256:d8d5029228fea8cbb61feb0b1e1cc83d4efbf883912adf2c89faeb76cc8ea757",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "ntfy"
+    ],
+    "cmd": [],
+    "version": "2.40.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/v1/health",
+  "user": 1000,
+  "memory": 128,
+  "download": 35,
+  "volumes": [
+    {
+      "name": "cache",
+      "path": "/var/cache/ntfy"
+    }
+  ],
+  "env": {
+    "NTFY_LISTEN_HTTP": ":8080",
+    "NTFY_BASE_URL": "{{url}}",
+    "NTFY_CACHE_FILE": "/var/cache/ntfy/cache.db",
+    "NTFY_AUTH_FILE": "/var/cache/ntfy/user.db",
+    "NTFY_ATTACHMENT_CACHE_DIR": "/var/cache/ntfy/attachments",
+    "NTFY_BEHIND_PROXY": "true"
+  },
+  "login": {
+    "kind": "public"
+  },
+  "cmd": [
+    "serve"
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "name": "Emby",
+  "about": {
+    "en": "Streams your films, shows and music",
+    "tr": "Film, dizi ve müziğinizi yayınlar"
+  },
+  "category": "media",
+  "site": "https://emby.media",
+  "image": "ghcr.io/home-operations/emby:rolling",
+  "pin": {
+    "digest": "sha256:495b218cd125a5503af8754069b55d56df6474ba7749dc5980f2beeb512ffde5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "4.10.3.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8096,
+  "health": "/emby/System/Ping",
+  "user": 65534,
+  "memory": 1024,
+  "download": 373,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

@@ -202,3 +202,33 @@ func TestStreamLogsPropagatesExecutorFailure(t *testing.T) {
 		t.Errorf("sebep taşınmıyor: %v", err)
 	}
 }
+
+// Parçanın günlüğü, uygulama hiç yayına çıkmamışken de okunur: uygulama
+// çoğu zaman parçası açılmadığı için yayında değildir.
+func TestStreamLogsReadsAPart(t *testing.T) {
+	exec := &fakeExec{logs: []logLine{{data: "ready for connections\n"}}}
+	srv, db := newDeployServer(t, exec)
+	mustCreateApp(t, srv, partSpec())
+	if _, err := db.ActiveDeployment(context.Background(), "blog"); err == nil {
+		t.Fatal("test kurulumu bozuk: canlı sürüm var")
+	}
+
+	st := newLogStream()
+	if err := srv.StreamLogs(&kadranv1.StreamLogsRequest{AppId: "blog", Part: "mysql", TailLines: maxTailLines + 1, Follow: true}, st); err != nil {
+		t.Fatal(err)
+	}
+	if o := exec.lastLogs; o.AppID != "blog" || o.ReleaseID != "part-mysql" || o.TailLines != maxTailLines || !o.Follow {
+		t.Errorf("istek: %+v", o)
+	}
+	if len(st.sent) != 1 {
+		t.Errorf("%d kare", len(st.sent))
+	}
+
+	exec.lastLogs.ReleaseID = ""
+	for _, bad := range []string{"db", "redis", "MySQL", "../mysql", "yok"} {
+		err := srv.StreamLogs(&kadranv1.StreamLogsRequest{AppId: "blog", Part: bad}, newLogStream())
+		if status.Code(err) != codes.NotFound || exec.lastLogs.ReleaseID != "" {
+			t.Errorf("%q: %v, okunan %q", bad, err, exec.lastLogs.ReleaseID)
+		}
+	}
+}

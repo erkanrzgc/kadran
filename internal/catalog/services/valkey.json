@@ -1,0 +1,50 @@
+{
+  "name": "valkey",
+  "title": "Valkey",
+  "about": {
+    "en": "The open fork of Redis for caches, queues and sessions.",
+    "tr": "Önbellek, kuyruk ve oturumlar için Redis'in açık sürümü."
+  },
+  "image": "valkey/valkey:8-alpine",
+  "pin": {
+    "digest": "sha256:082126f460d612af52b7266ca1b20e870a2f03487c680fabd1d6c053f6d2d6b1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "valkey-server"
+    ],
+    "version": "8-alpine"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 6379,
+  "user": 999,
+  "memory": 256,
+  "download": 17,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "VALKEY_PASSWORD": "{{VALKEY_PASSWORD}}"
+  },
+  "secrets": {
+    "VALKEY_PASSWORD": 24
+  },
+  "connect": {
+    "VALKEY_URL": "redis://:{{VALKEY_PASSWORD}}@valkey:6379/0"
+  },
+  "entrypoint": [
+    "/bin/sh",
+    "-c",
+    "exec valkey-server --requirepass \"$VALKEY_PASSWORD\" --dir /data --appendonly yes"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "name": "Radicale",
+  "about": {
+    "en": "Small calendar and contacts server",
+    "tr": "Küçük takvim ve kişi sunucusu"
+  },
+  "category": "productivity",
+  "site": "https://radicale.org",
+  "image": "ghcr.io/kozea/radicale:latest",
+  "pin": {
+    "digest": "sha256:6a0245a08c2fb1a76f4d961059d1771474f019702653f1019fc04491c803220b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/bin/python",
+      "/app/bin/radicale"
+    ],
+    "cmd": [
+      "--hosts",
+      "0.0.0.0:5232,[::]:5232"
+    ],
+    "version": "nightly-20261229"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5232,
+  "health": "/",
+  "user": 1000,
+  "memory": 128,
+  "download": 38,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/radicale"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

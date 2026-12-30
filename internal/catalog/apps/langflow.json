@@ -1,0 +1,56 @@
+{
+  "name": "Langflow",
+  "about": {
+    "en": "Visual builder for AI flows",
+    "tr": "Yapay zekâ akışları için görsel araç"
+  },
+  "category": "ai",
+  "site": "https://www.langflow.org",
+  "image": "langflowai/langflow:latest",
+  "pin": {
+    "digest": "sha256:dc6cfd3439a5996644bfccc0a4ef6cc14c6a1006378a8ebb6a6b4d3353ae1f33",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "langflow",
+      "run"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 7860,
+  "health": "/health",
+  "user": 1000,
+  "memory": 2048,
+  "download": 797,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/langflow"
+    }
+  ],
+  "env": {
+    "LANGFLOW_CONFIG_DIR": "/app/langflow",
+    "LANGFLOW_AUTO_LOGIN": "false",
+    "LANGFLOW_SUPERUSER": "admin"
+  },
+  "secrets": {
+    "LANGFLOW_SUPERUSER_PASSWORD": 16,
+    "LANGFLOW_SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "LANGFLOW_SUPERUSER_PASSWORD"
+  },
+  "start_seconds": 690,
+  "connect": {
+    "LANGFLOW_DATABASE_URL": "${db_url}"
+  }
+}

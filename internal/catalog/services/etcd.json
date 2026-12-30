@@ -1,0 +1,42 @@
+{
+  "name": "etcd",
+  "title": "etcd",
+  "about": {
+    "en": "Small, consistent key-value store for configuration.",
+    "tr": "Yapılandırma için küçük ve tutarlı anahtar-değer deposu."
+  },
+  "image": "quay.io/coreos/etcd:v3.6.5",
+  "pin": {
+    "digest": "sha256:3397341272b9e0a6f44d7e3fc7c321c6efe6cbe82ce866b9b01d0c704bfc5bf3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "cmd": [
+      "/usr/local/bin/etcd"
+    ],
+    "version": "v3.6.5"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 2379,
+  "user": 1000,
+  "memory": 256,
+  "download": 22,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "connect": {
+    "ETCD_ENDPOINTS": "http://etcd:2379"
+  },
+  "entrypoint": [
+    "/usr/local/bin/etcd"
+  ],
+  "cmd": [
+    "--data-dir=/data/etcd",
+    "--listen-client-urls=http://0.0.0.0:2379",
+    "--advertise-client-urls=http://etcd:2379"
+  ]
+}

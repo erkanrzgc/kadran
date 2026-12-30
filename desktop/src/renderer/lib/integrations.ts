@@ -11,7 +11,7 @@ import { errorText } from "./errors.ts";
 import { classifyFailure, type FleetCard } from "./fleet.ts";
 import { githubFailure, rejectedNotice, type GitHubConnection } from "./github.ts";
 
-export const CHANNELS = ["telegram", "gmail"] as const;
+export const CHANNELS = ["telegram", "gmail", "discord", "slack"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
 /**
@@ -140,3 +140,16 @@ export const notifyLine = {
   test: (channel: Channel) => `notify test ${channel}`,
   off: (channel: Channel) => `notify off ${channel}`,
 } as const;
+
+/** Cloudflare anahtarı sunucuda değil bu bilgisayarda durur (K-198). */
+export interface CloudflareState {
+  state: "off" | "ok" | "refused" | "unreachable";
+  domains: string[];
+}
+
+export const CLOUDFLARE_TEXT = {
+  off: { tone: "muted", text: "integrations.off" },
+  ok: { tone: "ok", text: "integrations.ok" },
+  refused: { tone: "bad", text: "integrations.auth" },
+  unreachable: { tone: "warn", text: "integrations.network" },
+} as const satisfies Record<CloudflareState["state"], { tone: string; text: string }>;

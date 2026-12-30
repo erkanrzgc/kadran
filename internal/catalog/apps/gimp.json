@@ -1,0 +1,40 @@
+{
+  "name": "GIMP",
+  "about": {
+    "en": "Photo editing in the browser",
+    "tr": "Tarayıcıda fotoğraf düzenleme"
+  },
+  "category": "media",
+  "site": "https://www.gimp.org",
+  "image": "lscr.io/linuxserver/gimp:latest",
+  "pin": {
+    "digest": "sha256:adcbc77eccd643e10969610494d823317759f00dd21f0312952dfeba5b143dc1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "7a24b59a-ls162"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 1536,
+  "download": 661,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
+  ]
+}

@@ -76,6 +76,7 @@ func (w *runtimeWorld) stop(app, rel string, index *uint32) (uint32, error) {
 func (w *runtimeWorld) StopRelease(_ context.Context, app, rel string, _ time.Duration) (uint32, error) {
 	return w.stop(app, rel, nil)
 }
+func (w *runtimeWorld) RemoveReplica(context.Context, string, string, uint32) error { return nil }
 func (w *runtimeWorld) StopReplica(_ context.Context, app, rel string, index uint32, _ time.Duration) (uint32, error) {
 	return w.stop(app, rel, &index)
 }

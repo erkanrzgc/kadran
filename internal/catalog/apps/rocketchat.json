@@ -1,0 +1,77 @@
+{
+  "name": "Rocket.Chat",
+  "about": {
+    "en": "Team chat with channels and calls",
+    "tr": "Kanallı, aramalı ekip sohbeti"
+  },
+  "category": "communication",
+  "site": "https://www.rocket.chat",
+  "image": "rocketchat/rocket.chat:latest",
+  "pin": {
+    "digest": "sha256:1c6164e0587097b6942d4f4aae32150775cfa18d1b2508e24b195fca08a9cc4b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "main.js"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/info",
+  "user": 65533,
+  "memory": 2048,
+  "download": 309,
+  "env": {
+    "MONGO_URL": "mongodb://mongodb:27017/rocketchat?replicaSet=rs0",
+    "ROOT_URL": "{{url}}",
+    "PORT": "3000",
+    "DEPLOY_METHOD": "docker"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mongodb",
+      "title": "MongoDB",
+      "image": "mongo:8.0",
+      "pin": {
+        "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "24.04"
+      },
+      "port": 27017,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data/db"
+        },
+        {
+          "name": "config",
+          "path": "/data/configdb"
+        }
+      ],
+      "cmd": [
+        "mongod --replSet rs0 --bind_ip_all --wiredTigerCacheSizeGB 0.25 & until mongosh --quiet --eval 'try { rs.status().ok } catch (e) { rs.initiate({_id:\"rs0\",members:[{_id:0,host:\"mongodb:27017\"}]}).ok }'; do sleep 1; done; wait"
+      ],
+      "entrypoint": [
+        "/bin/sh",
+        "-c"
+      ],
+      "download": 306
+    }
+  ],
+  "start_seconds": 180
+}

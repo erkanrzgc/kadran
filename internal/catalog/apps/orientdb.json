@@ -1,0 +1,47 @@
+{
+  "name": "OrientDB",
+  "about": {
+    "en": "Graphs and documents in one database",
+    "tr": "Çizge ve belge tek veritabanında"
+  },
+  "category": "databases",
+  "site": "https://orientdb.dev",
+  "image": "orientdb:latest",
+  "pin": {
+    "digest": "sha256:3fd370323ee7abff95d7863ff9713ab4cae88ff452f33fc763370647f1ea89a4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/__cacert_entrypoint.sh"
+    ],
+    "cmd": [
+      "server.sh"
+    ],
+    "version": "26.04"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 2480,
+  "health": "/studio/index.html",
+  "user": 1000,
+  "memory": 1024,
+  "download": 181,
+  "volumes": [
+    {
+      "name": "databases",
+      "path": "/orientdb/databases"
+    }
+  ],
+  "env": {
+    "ORIENTDB_OPTS_MEMORY": "-Xms256m -Xmx512m"
+  },
+  "secrets": {
+    "ORIENTDB_ROOT_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "root",
+    "secret": "ORIENTDB_ROOT_PASSWORD"
+  }
+}

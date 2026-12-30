@@ -1,0 +1,45 @@
+{
+  "name": "Grist",
+  "about": {
+    "en": "Spreadsheet with the power of a database",
+    "tr": "Veritabanı gücünde hesap tablosu"
+  },
+  "category": "productivity",
+  "site": "https://www.getgrist.com",
+  "image": "gristlabs/grist:latest",
+  "pin": {
+    "digest": "sha256:2045430df9b9448311641654af130045c6ce0c22e4c27428770d11004388e54c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./sandbox/docker_entrypoint.sh"
+    ],
+    "cmd": [
+      "./sandbox/run.sh"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8484,
+  "health": "/status",
+  "user": 1001,
+  "memory": 1024,
+  "download": 326,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/persist"
+    }
+  ],
+  "env": {
+    "APP_HOME_URL": "{{url}}"
+  },
+  "secrets": {
+    "GRIST_SESSION_SECRET": 32
+  },
+  "login": {
+    "kind": "none"
+  }
+}

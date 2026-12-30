@@ -1,0 +1,48 @@
+{
+  "name": "Jellyfin",
+  "about": {
+    "en": "Stream your own films, series and music",
+    "tr": "Kendi film, dizi ve müziğinizi izleyin"
+  },
+  "category": "media",
+  "site": "https://jellyfin.org",
+  "image": "jellyfin/jellyfin:latest",
+  "pin": {
+    "digest": "sha256:fea863d0cd9ec445985d9c75fc6ed64e38a1d2766cf0c250a33d553f4fc1b771",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/jellyfin/jellyfin"
+    ],
+    "cmd": [],
+    "version": "12.4"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8096,
+  "health": "/health",
+  "user": 1000,
+  "memory": 2048,
+  "download": 716,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "cache",
+      "path": "/cache"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "env": {
+    "JELLYFIN_PublishedServerUrl": "{{url}}"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

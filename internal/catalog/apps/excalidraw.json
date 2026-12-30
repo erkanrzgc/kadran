@@ -1,0 +1,38 @@
+{
+  "name": "Excalidraw",
+  "about": {
+    "en": "Whiteboard with a hand-drawn look",
+    "tr": "El çizimi görünümlü beyaz tahta"
+  },
+  "category": "tools",
+  "site": "https://excalidraw.com",
+  "image": "excalidraw/excalidraw:latest",
+  "pin": {
+    "digest": "sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "nginx",
+      "-g",
+      "daemon off;"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 80,
+  "health": "/",
+  "user": 101,
+  "memory": 128,
+  "download": 41,
+  "login": {
+    "kind": "public"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /var/cache/nginx /run && chown -R 101:101 /var/cache/nginx /run /etc/nginx"
+  ]
+}

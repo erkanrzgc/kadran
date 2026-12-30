@@ -1,0 +1,39 @@
+{
+  "name": "Jackett",
+  "about": {
+    "en": "One search for many torrent trackers",
+    "tr": "Birçok torrent sitesinde tek arama"
+  },
+  "category": "media",
+  "site": "https://github.com/Jackett/Jackett",
+  "image": "ghcr.io/home-operations/jackett:rolling",
+  "pin": {
+    "digest": "sha256:7c222a51c2fae26bf27372571158886924ab77ac50ba9d423ad65ba83bb24d20",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "v0.25.307"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9117,
+  "health": "/UI/Login",
+  "user": 65534,
+  "memory": 512,
+  "download": 75,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

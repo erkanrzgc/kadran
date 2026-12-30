@@ -16,7 +16,7 @@ import { useT } from "./i18n/I18nProvider.tsx";
 import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
-import { bump, isLoginLine, isGitHubLine, isSecurityLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
+import { bump, isLoginLine, isConnectionLine, isSecurityLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useApplications } from "./hooks/useApplications.ts";
 import { useFleet } from "./hooks/useFleet.ts";
 import { useFleetFollow } from "./hooks/useFleetFollow.ts";
@@ -48,6 +48,7 @@ import { RailwayScreen } from "./screens/RailwayScreen.tsx";
 import { SecurityScreen } from "./screens/SecurityScreen.tsx";
 import { ServersScreen } from "./screens/ServersScreen.tsx";
 import { SettingsScreen } from "./screens/SettingsScreen.tsx";
+import { StoreScreen } from "./screens/StoreScreen.tsx";
 import { StatusScreen } from "./screens/StatusScreen.tsx";
 import { useToast } from "./toast/ToastProvider.tsx";
 
@@ -263,7 +264,7 @@ export function App() {
       if (prepared) setConsoleRevisions((all) => bump(all, name));
       if (isSignInLine(line)) setSignInRevisions((all) => bump(all, name));
       if (isSessionLine(line)) setSessionRevisions((all) => bump(all, name));
-      if (isGitHubLine(line) || isSessionLine(line)) setGitHubRevision((n) => n + 1);
+      if (isConnectionLine(line) || isSessionLine(line)) setGitHubRevision((n) => n + 1);
       if (isSecurityLine(line)) refreshCards();
       if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevisions((all) => bump(all, name));
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.
@@ -383,7 +384,7 @@ export function App() {
               ) : view === "domains" ? (
                 <DomainsScreen onApp={openApp} />
               ) : view === "backups" ? (
-                <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} />
+                <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} prepare={prepare} />
               ) : view === "help" ? (
                 <HelpScreen />
               ) : view === "integrations" ? (
@@ -393,7 +394,9 @@ export function App() {
               ) : view === "servers" ? (
                 <ServersScreen profiles={profiles} cards={cards} clientVersion={clientVersion} {...fleetActions} platforms={installedPlatforms} onPlatform={openPlatform} />
               ) : view === "apps" ? (
-                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} prepare={prepare} onSettings={requestApp} onTraffic={openTraffic} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
+                <ApplicationsScreen key={focusApp?.pick ?? 0} {...listProps} prepare={prepare} onSettings={requestApp} onTraffic={openTraffic} onStore={() => navigate("store")} focus={focusApp?.key ?? null} platforms={installedPlatforms} onPlatform={openPlatform} />
+              ) : view === "store" ? (
+                <StoreScreen profiles={profiles} cards={cards} prepare={prepare} onApps={() => navigate("apps")} onServers={() => navigate("servers")} />
               ) : view === "databases" ? (
                 <DatabasesScreen {...listProps} revision={consoleRevision} prepare={prepare} onApps={() => navigate("apps")} />
               ) : view === "vercel" ? (
@@ -403,7 +406,7 @@ export function App() {
               ) : view === "traffic" ? (
                 <TrafficScreen key={focusTraffic?.pick ?? 0} focus={focusTraffic} profiles={profiles} cards={cards} sessions={sessionRevisions} onLogin={onLogin} onServers={listProps.onServers} />
               ) : view === "alarms" ? (
-                <FleetAlarms {...listProps} />
+                <FleetAlarms {...listProps} onIntegrations={() => navigate("integrations")} />
               ) : view === "audit" ? (
                 <FleetAudit {...listProps} />
               ) : (

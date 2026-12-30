@@ -95,3 +95,14 @@ func TestRejectTarget(t *testing.T) {
 		})
 	}
 }
+
+func TestLocalServiceList(t *testing.T) {
+	words, err := Normalize([]string{"service", "list", "mongo"}, "dev")
+	if err != nil || len(words) != 3 || len(withoutInjected(words, "dev")) != 3 {
+		t.Fatal(words, err)
+	}
+	words, err = Normalize([]string{"service", "add", "blog", "mysql"}, "dev")
+	if err != nil || len(words) != 6 || len(withoutInjected(words, "dev")) != 4 {
+		t.Fatal(words, err)
+	}
+}

@@ -30,6 +30,7 @@ var (
 		kinds: map[string]string{
 			"auto_deploy_failed": "Auto-deploy needs attention",
 			"heal_exhausted":     "Kadran could not keep it running",
+			"app_crashing":       "It keeps crashing",
 			"backup_failed":      "The server backup failed",
 			"proxy_unreconciled": "The traffic settings could not be applied",
 			"disk_low":           "The disk is almost full",
@@ -37,6 +38,8 @@ var (
 			"database_backup":    "The Postgres backup is missing",
 			"redis_down":         "Redis is not running",
 			"redis_backup":       "The Redis backup is missing",
+			"app_backup":         "The app backup is missing or overdue",
+			"part_down":          "A side service is not running",
 			"login_lockout":      "Too many wrong sign-in codes",
 			"login_recovery":     "A recovery code was used",
 		},
@@ -46,6 +49,7 @@ var (
 		kinds: map[string]string{
 			"auto_deploy_failed": "Otomatik dağıtımı kontrol edin",
 			"heal_exhausted":     "Kadran uygulamayı ayakta tutamadı",
+			"app_crashing":       "Uygulama sürekli çöküyor",
 			"backup_failed":      "Sunucu yedeği alınamadı",
 			"proxy_unreconciled": "Trafik ayarları uygulanamadı",
 			"disk_low":           "Disk dolmak üzere",
@@ -53,6 +57,8 @@ var (
 			"database_backup":    "Postgres yedeği eksik",
 			"redis_down":         "Redis çalışmıyor",
 			"redis_backup":       "Redis yedeği eksik",
+			"app_backup":         "Uygulama yedeği eksik veya gecikti",
+			"part_down":          "Yan servis çalışmıyor",
 			"login_lockout":      "Çok fazla yanlış giriş kodu",
 			"login_recovery":     "Kurtarma kodu kullanıldı",
 		},
@@ -61,7 +67,7 @@ var (
 
 // appKinds, hedefi uygulama adı olan türler. Ötekilerin hedefi (parmak izi,
 // iç adlar) kilit ekranında da görünebilen bildirime yazılmaz.
-var appKinds = map[string]bool{"auto_deploy_failed": true, "heal_exhausted": true, "database_down": true, "database_backup": true, "redis_down": true, "redis_backup": true}
+var appKinds = map[string]bool{"auto_deploy_failed": true, "heal_exhausted": true, "app_crashing": true, "database_down": true, "database_backup": true, "redis_down": true, "redis_backup": true, "app_backup": true, "part_down": true}
 
 func dictionary(language string) words {
 	if language == "tr" {

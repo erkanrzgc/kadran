@@ -1,0 +1,48 @@
+{
+  "name": "OpenSearch",
+  "about": {
+    "en": "Search and analytics engine",
+    "tr": "Arama ve analiz motoru"
+  },
+  "category": "databases",
+  "site": "https://opensearch.org",
+  "image": "opensearchproject/opensearch:3",
+  "pin": {
+    "digest": "sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./opensearch-docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "opensearch"
+    ],
+    "version": "3.10.1"
+  },
+  "commit": "67f5a41f38d47afe9dfec411555fd8f19ff16ad4",
+  "port": 9200,
+  "health": "/_cluster/health",
+  "user": 1000,
+  "memory": 2048,
+  "download": 1106,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/usr/share/opensearch/data"
+    }
+  ],
+  "env": {
+    "DISABLE_SECURITY_PLUGIN": "true",
+    "DISABLE_INSTALL_DEMO_CONFIG": "true",
+    "OPENSEARCH_JAVA_OPTS": "-Xms1g -Xmx1g"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "start_seconds": 150,
+  "dockerfile": [
+    "RUN echo 'discovery.type: single-node' >> /usr/share/opensearch/config/opensearch.yml"
+  ]
+}

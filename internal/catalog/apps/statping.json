@@ -1,0 +1,39 @@
+{
+  "name": "Statping-ng",
+  "about": {
+    "en": "Status page for your services",
+    "tr": "Servisleriniz için durum sayfası"
+  },
+  "category": "monitoring",
+  "site": "https://github.com/statping-ng/statping-ng",
+  "image": "adamboutcher/statping-ng:latest",
+  "pin": {
+    "digest": "sha256:e32bd2e50ca023f37b0650e1942d51cb9269a2caab11042bc0cc53fac0474a2b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/bin/sh",
+      "-c",
+      "statping --port $PORT"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 20,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

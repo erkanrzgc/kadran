@@ -1,0 +1,43 @@
+/** Dağıtım komutları (K-201) ve uygulama dosyaları (K-203) için konsola yazılan satırlar. */
+
+export type When = "pre" | "post";
+
+/** Konsol satırı 4096 bayt (internal/console/line.go); kalanı bayrak ve uygulama adı. */
+export const MAX_COMMAND = 3800;
+
+// Uygulama adı bayrak ya da ikinci sözcük olamaz.
+const appId = (id: string) => {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error("invalid app");
+  return id;
+};
+
+/** Konsolun ayrıştırıcısı ters bölü tanımaz; tırnaklar yan yana gelince birleşir. */
+export function quoteWord(word: string): string {
+  if (/^[\w./:=@%+,-]+$/.test(word)) return word;
+  if (!word.includes("'")) return `'${word}'`;
+  return word.includes('"') ? `'${word.replaceAll("'", `'"'"'`)}'` : `"${word}"`;
+}
+
+/** Kaydedilebilir komut mu: tek satır, boş değil, konsola sığar. */
+export function validCommand(command: string): boolean {
+  return command.trim() !== "" && !/[\p{Cc}\p{Cf}\u2028\u2029]/u.test(command) && new TextEncoder().encode(quoteWord(command)).length <= MAX_COMMAND;
+}
+
+/** Boş komut, kayıtlı komutu kaldırır. */
+export function deployCommandLine(id: string, when: When, command: string): string {
+  if (command !== "" && !validCommand(command)) throw new Error("invalid command");
+  return `app update -${when}-deploy${command === "" ? "=" : ` ${quoteWord(command)}`} ${appId(id)}`;
+}
+
+/** Uyutma seçenekleri, dakika; sunucu 5 dakika ile 7 gün arasını kabul eder. */
+export const SLEEP_MINUTES = [0, 15, 30, 60, 240, 1440];
+
+export function sleepLine(id: string, minutes: number): string {
+  if (!Number.isInteger(minutes) || (minutes !== 0 && (minutes < 5 || minutes > 10080))) throw new Error("invalid sleep time");
+  return `app update -sleep-after ${minutes === 0 ? "0" : `${minutes}m`} ${appId(id)}`;
+}
+
+export function filesLine(id: string, path: string): string {
+  if (!path.startsWith("/")) throw new Error("invalid path");
+  return `app files ${appId(id)} ${quoteWord(path)}`;
+}

@@ -1,0 +1,40 @@
+{
+  "name": "Quickwit",
+  "about": {
+    "en": "Search engine for logs",
+    "tr": "Günlükler için arama motoru"
+  },
+  "category": "databases",
+  "site": "https://quickwit.io",
+  "image": "quickwit/quickwit:latest",
+  "pin": {
+    "digest": "sha256:7c3f5061ea7c00921205c295833f152871d057ec1a9e4c9b1d36131dacc420bd",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "quickwit"
+    ],
+    "cmd": [],
+    "version": "v0.9.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 7280,
+  "health": "/health/livez",
+  "user": 1000,
+  "memory": 1024,
+  "download": 98,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/quickwit/qwdata"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "run"
+  ]
+}

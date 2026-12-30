@@ -1,0 +1,54 @@
+{
+  "name": "Shlink",
+  "about": {
+    "en": "Short links with statistics",
+    "tr": "İstatistikli kısa bağlantılar"
+  },
+  "category": "tools",
+  "site": "https://shlink.io",
+  "image": "shlinkio/shlink:stable",
+  "pin": {
+    "digest": "sha256:541d6ac3d3465e82588b716a48b3aa0d43ae5fec7c8b01ec78e8b185bef651f1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/sh",
+      "./docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "5.2.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/rest/health",
+  "user": 1001,
+  "memory": 512,
+  "download": 98,
+  "open": "/rest/health",
+  "env": {
+    "DEFAULT_DOMAIN": "{{host}}",
+    "IS_HTTPS_ENABLED": "true",
+    "DB_DRIVER": "postgres",
+    "WEB_WORKER_NUM": "4",
+    "TASK_WORKER_NUM": "4"
+  },
+  "secrets": {
+    "INITIAL_API_KEY": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "secret": "INITIAL_API_KEY"
+  },
+  "connect": {
+    "DB_PASSWORD": "${db_password}",
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "DB_USER": "${db_user}",
+    "DB_NAME": "${db_name}"
+  }
+}

@@ -27,6 +27,11 @@ async function channels(win: Page) {
   expect((await evaluate<string>(win, `${row("gmail", `integration-connect-gmail-${CONNECTED}`)}.textContent`)).includes("Key refused"), "a refused key has no reason");
   await click(win, id(`integration-connect-gmail-${CONNECTED}`));
   await prepared(win, "notify gmail", name);
+  for (const service of ["discord", "slack"]) {
+    await click(win, id(`integration-connect-${service}-${CONNECTED}`));
+    await prepared(win, `notify ${service}`, name);
+    expect(await evaluate<boolean>(win, `${q(`${id(`integration-${service}`)} img`)}?.naturalWidth > 0`), `the ${service} card has no logo`);
+  }
 }
 
 const enter = (win: Page) => evaluate(win, `void ${q(INPUT)}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }))`);
@@ -67,17 +72,49 @@ async function hiddenAnswer(win: Page) {
   await click(win, id("console-close"));
 }
 
+/** Cloudflare: bağlı değilken nasıl bağlanacağı, bağlıyken alan adları ve ayırma (K-198). */
+async function cloudflare(win: Page, theme: string) {
+  const card = id("integration-cloudflare");
+  const states = {
+    off: `{ state: "off", domains: [] }`,
+    ok: `{ state: "ok", domains: ["example.com", "a.dev", "b.dev", "c.dev", "d.dev", "e.dev", "a-very-long-domain-name-that-must-not-push-the-card-open.example.org"] }`,
+    refused: `{ state: "refused", domains: [] }`,
+  };
+  const show = async (state: keyof typeof states, then: () => Promise<void>) => withStubs(win, `{ Cloudflare: () => () => (${states[state]}) }`, async () => {
+    await click(win, id("integrations-refresh"));
+    await waitFor(win, `${q(`${card} .integration-row`)}?.dataset.state === "${state}"`, `Cloudflare ${state}`);
+    await then();
+  });
+  const name = await evaluate<string>(win, `${q(`${id("integration-telegram")} .integration-server`)}.textContent`);
+  await show("off", async () => {
+    expect((await text(win, card)).includes("Edit zone DNS"), "the card does not say which token to create");
+    expect(await evaluate<boolean>(win, `${q(`${card} img`)}?.naturalWidth > 0`), "the Cloudflare card has no logo");
+    await click(win, id("integration-cloudflare-connect"));
+    await prepared(win, "cloudflare connect", name);
+  });
+  await show("ok", async () => {
+    expect((await text(win, id("integration-cloudflare-domains"))).includes("+1"), "the domains past the sixth are not counted");
+    await noHorizontalOverflow(win, `integrations with long domains ${theme}`);
+    await evaluate(win, `void ${q(card)}.scrollIntoView({ block: "center" })`);
+    await screenshot(win, `integrations-cloudflare-${theme}`);
+    await click(win, id("integration-cloudflare-off"));
+    await prepared(win, "cloudflare disconnect", name);
+  });
+  await show("refused", async () => expect((await text(win, card)).includes("Key refused"), "a refused token has no reason"));
+}
+
 export async function integrationsJourney(win: Page, theme: string) {
   await open(win);
   await waitFor(win, q(id(`integration-github-${OLD}`)), "GitHub state of a server");
   await noHorizontalOverflow(win, `integrations ${theme}`);
   await screenshot(win, `integrations-${theme}`);
   await channels(win);
+  await cloudflare(win, theme);
   await hiddenAnswer(win);
   await typedDisconnect(win, "Integrations");
-  await withStubs(win, "{ GitHubStatus: null, Status: null }", async () => {
+  await withStubs(win, "{ GitHubStatus: null, Status: null, Cloudflare: null }", async () => {
     await click(win, id("integrations-refresh"));
-    await waitFor(win, `["GitHubStatus", "Status"].every((method) => window.calls.some(([name]) => name === method))`, "refresh reads GitHub and the channels again");
+    await waitFor(win, `["GitHubStatus", "Status", "Cloudflare"].every((method) => window.calls.some(([name]) => name === method))`, "refresh reads GitHub and the channels again");
   });
   for (const service of ["github", "telegram"]) {
     await waitFor(win, q(id(`integration-login-${service}-fake@totp`)), "sign-in button");

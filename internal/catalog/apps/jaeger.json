@@ -1,0 +1,31 @@
+{
+  "name": "Jaeger",
+  "about": {
+    "en": "Follows requests across services",
+    "tr": "İstekleri servisler arasında izler"
+  },
+  "category": "monitoring",
+  "site": "https://www.jaegertracing.io",
+  "image": "jaegertracing/jaeger:latest",
+  "pin": {
+    "digest": "sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/cmd/jaeger/jaeger-linux"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 16686,
+  "health": "/",
+  "user": 10001,
+  "memory": 512,
+  "download": 54,
+  "login": {
+    "kind": "none"
+  }
+}

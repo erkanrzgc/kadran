@@ -1,0 +1,54 @@
+{
+  "name": "Parseable",
+  "about": {
+    "en": "Stores and searches logs cheaply",
+    "tr": "Günlükleri ucuza saklar ve arar"
+  },
+  "category": "monitoring",
+  "site": "https://www.parseable.com",
+  "image": "parseable/parseable:latest",
+  "pin": {
+    "digest": "sha256:add48449673591516f6ec86e019f015edc9f83c06481899d219f54779cb6ac37",
+    "arch": [
+      "amd64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/usr/bin/parseable"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/api/v1/liveness",
+  "user": 1000,
+  "memory": 512,
+  "download": 51,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/parseable/data"
+    },
+    {
+      "name": "staging",
+      "path": "/parseable/staging"
+    }
+  ],
+  "env": {
+    "P_USERNAME": "admin",
+    "P_FS_DIR": "/parseable/data",
+    "P_STAGING_DIR": "/parseable/staging"
+  },
+  "secrets": {
+    "P_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "P_PASSWORD"
+  },
+  "cmd": [
+    "parseable",
+    "local-store"
+  ]
+}

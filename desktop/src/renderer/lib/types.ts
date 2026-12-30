@@ -95,17 +95,31 @@ export interface AppSpec {
   dockerfile_path: string; build_args: Record<string, string>; container_port: number;
   replicas: number; health_path: string; domain: string; limits: ResourceLimits;
   env: Record<string, string>; volumes: AppVolume[];
+  /** Hazır imaj (K-200); boşsa uygulama depodan derlenir. */
+  image?: string; image_user?: string;
+  /** Dağıtım komutları (K-201); eski sunucuda da boştur. */
+  pre_deploy?: string; post_deploy?: string;
+  /** Bu kadar dakika istek gelmezse uygulama uyur (K-204); 0 hiç. */
+  sleep_after_minutes?: number;
+  /** Dal önizlemeleri (K-202); kapalıysa ya da eski sunucuda boş. */
+  previews?: { branches: string; domain: string; env_keys: string[] } | null;
+  preview_of?: string; preview_branch?: string;
+  /** Uygulamanın yanındaki konteynerler (K-194); eski sunucuda yoktur. */
+  parts?: { items: AppPart[] } | null;
 }
+/** Kaynağı boş parça uygulamanın kendi deposundan derlenir. */
+export interface AppPart { name: string; source?: { git_owner: string; git_repo: string } | null }
 export interface AppUpdate {
   domain?: string; git_branch?: string; health_path?: string; replicas?: number;
   env?: Record<string, string>; env_remove?: string[]; volumes?: AppVolume[]; volume_remove?: string[];
+  image?: string; image_user?: string;
 }
 export interface AutoDeploy {
   enabled: boolean; paused: boolean; branch: string; seen_sha: string; checked_at: string | null;
   attempt_sha: string; release_id: string; outcome: string; detail: string; attempted_at: string | null; check_error: string;
 }
-export interface ManagedApp { spec: AppSpec; created_at: string | null; updated_at: string | null; release_count: number; auto_deploy?: AutoDeploy | null }
-export interface AppRelease { release_id: string; app_id: string; commit_sha: string; status: string; image_id: string; started_at: string | null; finished_at: string | null; detail: string }
+export interface ManagedApp { spec: AppSpec; created_at: string | null; updated_at: string | null; release_count: number; auto_deploy?: AutoDeploy | null; asleep_since_unix?: U64 }
+export interface AppRelease { release_id: string; app_id: string; commit_sha: string; status: string; image_id: string; started_at: string | null; finished_at: string | null; detail: string; image?: string }
 export interface AppsListPayload { apps: ManagedApp[] }
 export interface AppGetPayload { app: ManagedApp; releases: AppRelease[]; active_release_id?: string }
 export interface AppWritePayload { app: ManagedApp; proxy_detail?: string; env_detail?: string; volume_detail?: string }

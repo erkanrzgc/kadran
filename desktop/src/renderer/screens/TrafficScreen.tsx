@@ -7,7 +7,7 @@ import { LineIcon } from "../components/LineIcon.tsx";
 import { Segmented } from "../components/Segmented.tsx";
 import { ShareList, type ShareRow } from "../components/ShareList.tsx";
 import { Tile } from "../components/Tile.tsx";
-import { TrafficChart } from "../components/TrafficChart.tsx";
+import { RequestColumns } from "../components/RequestColumns.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { Th } from "../components/Th.tsx";
@@ -165,7 +165,7 @@ export function TrafficScreen({ focus, profiles, cards, sessions, onLogin, onSer
           {state === "failed" ? <p className="fleet-note" role="status" data-testid="traffic-stale"><LineIcon name="alert" />{t("traffic.stale", { age: relativeTime(new Date(readAt!).toISOString(), Date.now(), language) })}</p> : null}
           <Tiles traffic={traffic} />
           <Panel icon="activity" title={t("traffic.chart")} actions={state === "live" ? <span className="res-live" data-testid="traffic-live"><i className="live-dot is-on" aria-hidden="true" />{t("res.live")}</span> : null}>
-            <TrafficChart traffic={traffic} testId="traffic-chart" />
+            <RequestColumns requests={traffic.requests} errors={traffic.errors} testId="traffic-chart" step={1} size="lg" />
           </Panel>
           <Lists traffic={traffic} app={app} visitors={<Visitors traffic={traffic} app={app} live={state === "live"} shown={shown} onShow={(visitorIps) => update({ visitorIps })} />} />
           <p className="meta">{t("traffic.hint")}</p>

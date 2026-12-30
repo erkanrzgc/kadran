@@ -1,0 +1,33 @@
+{
+  "name": "Kroki",
+  "about": {
+    "en": "Makes diagrams from text",
+    "tr": "Metinden diyagram üretir"
+  },
+  "category": "development",
+  "site": "https://kroki.io",
+  "image": "yuzutech/kroki:latest",
+  "pin": {
+    "digest": "sha256:e60f29057e7446c709c200671b324903ea042bad8c0603580e7b546d18062a3e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/sh",
+      "-c",
+      "exec java   -XX:+DisableAttachMechanism   -Dlogback.configurationFile=/etc/kroki/logback.xml   -Dvertx.logger-delegate-factory-class-name=io.vertx.core.logging.SLF4JLogDelegateFactory   $JAVA_OPTS   -jar /usr/local/kroki/kroki-server.jar"
+    ],
+    "cmd": [],
+    "version": "26.04"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8000,
+  "health": "/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 1084,
+  "login": {
+    "kind": "public"
+  }
+}

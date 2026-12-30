@@ -1,0 +1,112 @@
+{
+  "name": "Immich",
+  "about": {
+    "en": "Photo and video backup from your phone",
+    "tr": "Telefondan fotoğraf ve video yedeği"
+  },
+  "category": "media",
+  "site": "https://immich.app",
+  "image": "ghcr.io/immich-app/immich-server:release",
+  "pin": {
+    "digest": "sha256:f77527b0defb6cb2a031913d654664096258383d80888cae77c15661b9593907",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "/bin/bash",
+      "-c"
+    ],
+    "cmd": [
+      "start.sh"
+    ],
+    "version": "v4.0.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 2283,
+  "health": "/api/server/ping",
+  "user": 1000,
+  "memory": 2048,
+  "download": 690,
+  "volumes": [
+    {
+      "name": "library",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "DB_HOSTNAME": "postgres",
+    "DB_USERNAME": "app",
+    "DB_DATABASE_NAME": "app",
+    "IMMICH_MACHINE_LEARNING_URL": "http://ml:3003"
+  },
+  "secrets": {
+    "DB_PASSWORD": 24
+  },
+  "needs": [
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "postgres",
+      "title": "Postgres",
+      "image": "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0",
+      "pin": {
+        "digest": "sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "14-vectorchord0.4.3-pgvector0.8.1-pgvectors0.2.0"
+      },
+      "port": 5432,
+      "user": 999,
+      "memory": 1024,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/postgresql/data"
+        }
+      ],
+      "env": {
+        "POSTGRES_DB": "app",
+        "POSTGRES_USER": "app",
+        "POSTGRES_PASSWORD": "{{DB_PASSWORD}}",
+        "PGDATA": "/var/lib/postgresql/data/db"
+      },
+      "download": 196
+    },
+    {
+      "name": "ml",
+      "title": "Immich machine learning",
+      "image": "ghcr.io/immich-app/immich-machine-learning:release",
+      "pin": {
+        "digest": "sha256:0d8d2f2fcb6da353f4b1ed033300f96748b4a22153bea0d7c47f95053637ccc5",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "v4.0.1"
+      },
+      "port": 3003,
+      "user": 1000,
+      "memory": 2048,
+      "volumes": [
+        {
+          "name": "cache",
+          "path": "/cache"
+        }
+      ],
+      "download": 253
+    }
+  ],
+  "connect": {
+    "REDIS_HOSTNAME": "${redis_host}",
+    "REDIS_PASSWORD": "${redis_password}"
+  }
+}

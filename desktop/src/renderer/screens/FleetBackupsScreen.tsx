@@ -1,10 +1,13 @@
+import { useState } from "react";
 import type { Profile } from "../bridge.ts";
+import { AppBackups } from "../components/AppBackups.tsx";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { useFleetBackups, type ServerBackups } from "../hooks/useFleetBackups.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
+import type { Prepare } from "../lib/databases.ts";
 import { formatTime, humanBytes, relativeTime } from "../lib/format.ts";
 import { providerView } from "../lib/providers.ts";
 
@@ -17,6 +20,7 @@ interface Props {
   onOpen: (target: string) => void;
   onLogin: (name: string) => void;
   onDatabases: () => void;
+  prepare: Prepare;
 }
 
 function When({ at, bytes, now }: { at: string; bytes: string | number; now: number }) {
@@ -61,20 +65,21 @@ function ServerCard({ server, onOpen, onLogin, onDatabases }: { server: ServerBa
   );
 }
 
-/** Bütün sunucuların yedekleri. Yeni yedek, sunucunun kendi sayfasında alınır. */
-export function FleetBackupsScreen({ profiles, revision, onOpen, onLogin, onDatabases }: Props) {
+/** Bütün sunucuların ve uygulamaların yedekleri. Kadran'ın kendi yedeği sunucunun sayfasında alınır. */
+export function FleetBackupsScreen({ profiles, revision, onOpen, onLogin, onDatabases, prepare }: Props) {
   const t = useT();
   const { data, loading, reload } = useFleetBackups(profiles, String(revision));
+  const [refreshes, setRefreshes] = useState(0);
   return (
     <div className="screen" data-testid="screen-fleet-backups">
       <PageHead icon="archive" title={t("nav.backups")} note={t("backups.fleet_subtitle")}>
         <div className="head-actions">
-          <RefreshButton disabled={loading} onClick={() => void reload()} testId="backups-refresh" />
+          <RefreshButton disabled={loading} onClick={() => { setRefreshes(refreshes + 1); void reload(); }} testId="backups-refresh" />
         </div>
       </PageHead>
       {loading ? <p className="meta" role="status">{t("resource.loading")}</p> : profiles.length === 0 ? <p className="meta">{t("settings.no_servers")}</p>
         : <div className="izgara">{data?.map((server) => <ServerCard key={server.profile.target} server={server} onOpen={onOpen} onLogin={onLogin} onDatabases={onDatabases} />)}</div>}
-      <p className="meta">{t("backups.volumes_note")}</p>
+      {profiles.length > 0 ? <AppBackups profiles={profiles} revision={`${revision} ${refreshes}`} prepare={prepare} /> : null}
     </div>
   );
 }

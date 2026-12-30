@@ -96,15 +96,29 @@ func tree() []Command {
 	return []Command{
 		{Name: "status", Args: "[target]", Summary: "shows server and daemon status",
 			Class: ClassRead, run: (*cli).runStatus, flags: fsOnly((*cli).statusFlags)},
-		{Name: "app", Args: "<create|update|auto-deploy|list|show|delete> …", Summary: "manages app definitions",
+		{Name: "app", Args: "<create|install|update|auto-deploy|list|show|files|backup|backups|restore|upgrade|delete> …", Summary: "manages app definitions",
 			run: (*cli).runApp, Subs: []Command{
 				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).appCreateFlags)},
+				{Name: "install", Class: ClassChange, flags: fsOnly((*cli).appInstallFlags)},
 				{Name: "auto-deploy", Args: "on|off <app> [target]", Summary: "deploys future pushes to the app branch", Class: ClassChange, flags: plainFlags("app auto-deploy")},
 				{Name: "update", Class: ClassChange, flags: fsOnly((*cli).appUpdateFlagSet)},
 				{Name: "list", Class: ClassRead, flags: fsOnly((*cli).appListFlags)},
 				{Name: "show", Class: ClassRead, flags: fsOnly((*cli).appShowFlags)},
+				{Name: "files", Args: "<app> [/folder] [target]", Summary: "lists and downloads the files of the live release", Class: ClassChange, flags: fsOnly((*cli).appFilesFlags)},
+				{Name: "backup", Class: ClassChange, flags: plainFlags("app backup")},
+				{Name: "backups", Class: ClassRead, flags: plainFlags("app backups")},
+				{Name: "restore", Class: ClassDanger, flags: plainFlags("app restore")},
+				{Name: "upgrade", Class: ClassChange, flags: plainFlags("app upgrade")},
 				{Name: "delete", Class: ClassDanger, flags: fsOnly((*cli).appDeleteFlags)},
 			}},
+		{Name: "service", Args: "<list|add|remove> …", Summary: "manages ready-made services for an app",
+			run: (*cli).runService, Subs: []Command{
+				{Name: "list", Args: "[word]", Class: ClassRead, NoTarget: true, flags: plainFlags("service list")},
+				{Name: "add", Args: "<app> <service> [target]", Class: ClassChange, flags: fsOnly((*cli).serviceAddFlags)},
+				{Name: "remove", Args: "<app> <service> [target]", Class: ClassDanger, flags: fsOnly((*cli).serviceRemoveFlags)},
+			}},
+		{Name: "catalog", Args: "[word]", Summary: "lists the apps Kadran can install",
+			Class: ClassRead, NoTarget: true, run: (*cli).runCatalog, flags: fsOnly((*cli).catalogFlags)},
 		{Name: "deploy", Args: "<app> [target]", Summary: "builds a commit and switches traffic to it",
 			Class: ClassChange, run: (*cli).runDeploy, flags: fsOnly((*cli).deployFlags)},
 		{Name: "rollback", Args: "<app> [target]", Summary: "switches traffic back to the previous release",
@@ -156,6 +170,8 @@ func tree() []Command {
 				{Name: "rm", Class: ClassBanned, flags: plainFlags("server rm")},
 				{Name: "rename", Class: ClassBanned, flags: plainFlags("server rename")},
 			}},
+		{Name: "mcp", Args: "[target]", Summary: "lets an AI assistant read this server (read-only, over stdio)",
+			Class: ClassBanned, run: (*cli).runMCP, flags: fsOnly((*cli).mcpFlags)},
 		{Name: "sidecar", Summary: "stdio JSON-RPC server for the desktop app",
 			Class: ClassBanned, NoTarget: true, run: (*cli).runSidecar, flags: fsOnly((*cli).sidecarFlags)},
 		{Name: "bootstrap", Args: "root@server | -sudo user@server", Summary: "installs or upgrades the server",
@@ -166,21 +182,32 @@ func tree() []Command {
 				{Name: "status", Class: ClassRead, flags: githubLeaf("github status")},
 				{Name: "disconnect", Class: ClassDanger, flags: githubLeaf("github disconnect")},
 			}},
+		{Name: "cloudflare", Args: "<connect|status|disconnect>", Summary: "adds missing DNS records for your domains at Cloudflare",
+			NoTarget: true, run: (*cli).runCloudflare, Subs: []Command{
+				{Name: "connect", Class: ClassChange, flags: plainFlags("cloudflare connect")},
+				{Name: "status", Class: ClassRead, flags: plainFlags("cloudflare status")},
+				{Name: "disconnect", Class: ClassChange, flags: plainFlags("cloudflare disconnect")},
+			}},
 		{Name: "key", Args: "<list|add|remove> … root@server", Summary: "manages deploy-only keys",
 			run: (*cli).runKey, Subs: []Command{
 				{Name: "list", Class: ClassRoot, flags: fsOnly((*cli).keyListFlags)},
 				{Name: "add", Class: ClassRoot, flags: fsOnly((*cli).keyAddFlags)},
 				{Name: "remove", Class: ClassRoot, flags: fsOnly((*cli).keyRemoveFlags)},
 			}},
-		{Name: "notify", Args: "<telegram|gmail|test|off> … root@server", Summary: "sends alarms to Telegram or Gmail",
+		{Name: "notify", Args: "<telegram|gmail|discord|slack|test|off> … root@server", Summary: "sends alarms to Telegram, Gmail, Discord or Slack",
 			run: (*cli).runNotify, Subs: []Command{
 				{Name: "telegram", Class: ClassRoot, flags: fsOnly((*cli).notifyTelegramFlags)},
 				{Name: "gmail", Class: ClassRoot, flags: fsOnly((*cli).notifyGmailFlags)},
+				{Name: "discord", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("discord") })},
+				{Name: "slack", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("slack") })},
 				{Name: "test", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("test") })},
 				{Name: "off", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.notifyChannelFlags("off") })},
 			}},
-		{Name: "security", Args: "<bans|unban|fail2ban|updates> … root@server", Summary: "manages SSH bans and server updates",
+		{Name: "security", Args: "<ports|close|open|bans|unban|fail2ban|updates> … root@server", Summary: "manages ports, SSH bans and server updates",
 			run: (*cli).runSecurity, Subs: []Command{
+				{Name: "ports", Class: ClassRoot, flags: securityLeaf("ports")},
+				{Name: "close", Class: ClassRoot, flags: securityLeaf("close")},
+				{Name: "open", Class: ClassRoot, flags: securityLeaf("open")},
 				{Name: "bans", Class: ClassRoot, flags: securityLeaf("bans")},
 				{Name: "unban", Class: ClassRoot, flags: securityLeaf("unban")},
 				{Name: "fail2ban", Class: ClassRoot, flags: securityLeaf("fail2ban")},
@@ -248,6 +275,9 @@ func lastBool(values []string) bool {
 
 // isNoTarget, üst düzey komutun hedef almadığını söyler (-s orada hata).
 func isNoTarget(name string) bool {
+	if leaf, _, _, err := resolveLeaf(strings.Fields(name)); err == nil && leaf.NoTarget {
+		return true
+	}
 	for _, cmd := range tree() {
 		if cmd.Name == name {
 			return cmd.NoTarget

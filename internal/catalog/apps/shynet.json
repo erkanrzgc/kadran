@@ -1,0 +1,55 @@
+{
+  "name": "Shynet",
+  "about": {
+    "en": "Web statistics without cookies",
+    "tr": "Çerezsiz site istatistiği"
+  },
+  "category": "analytics",
+  "site": "https://github.com/milesmcc/shynet",
+  "image": "milesmcc/shynet:latest",
+  "pin": {
+    "digest": "sha256:ba54f7797a6bd8bcdbe6906aeed3d55e5c62e9de00aedd1d2a6b3cd8e4c17379",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "./entrypoint.sh"
+    ],
+    "version": ""
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8080,
+  "health": "/healthz/",
+  "user": 1000,
+  "memory": 512,
+  "download": 743,
+  "env": {
+    "ALLOWED_HOSTS": "*",
+    "CSRF_TRUSTED_ORIGINS": "{{url}}",
+    "ADMIN_EMAIL": "admin@{{host}}"
+  },
+  "secrets": {
+    "DJANGO_SECRET_KEY": 32,
+    "ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin@{{host}}",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "connect": {
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "DB_USER": "${db_user}",
+    "DB_PASSWORD": "${db_password}",
+    "DB_NAME": "${db_name}"
+  },
+  "start": [
+    "( until python manage.py shell -c \"import os, uuid; from core.models import User; User.objects.exists() or User.objects.create_superuser(str(uuid.uuid4()), email=os.environ['ADMIN_EMAIL'], password=os.environ['ADMIN_PASSWORD'])\"; do sleep 3; done ) &"
+  ]
+}

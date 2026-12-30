@@ -1,0 +1,91 @@
+{
+  "name": "Mautic",
+  "about": {
+    "en": "Marketing e-mails and campaigns",
+    "tr": "Pazarlama e-postaları ve kampanyalar"
+  },
+  "category": "business",
+  "site": "https://mautic.org",
+  "image": "mautic/mautic:latest",
+  "pin": {
+    "digest": "sha256:b163d05f9e87abff2696a948d23197699acaac0593a1a5cd9ca02ca872a2cb99",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 1024,
+  "download": 374,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/var/www/html/config"
+    },
+    {
+      "name": "logs",
+      "path": "/var/www/html/var/logs"
+    },
+    {
+      "name": "files",
+      "path": "/var/www/html/docroot/media/files"
+    },
+    {
+      "name": "images",
+      "path": "/var/www/html/docroot/media/images"
+    }
+  ],
+  "env": {
+    "MAUTIC_DB_HOST": "mysql",
+    "MAUTIC_DB_PORT": "3306",
+    "MAUTIC_DB_USER": "app",
+    "MAUTIC_DB_DATABASE": "app",
+    "DOCKER_MAUTIC_ROLE": "mautic_web"
+  },
+  "secrets": {
+    "MAUTIC_DB_PASSWORD": 24
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{MAUTIC_DB_PASSWORD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ]
+}

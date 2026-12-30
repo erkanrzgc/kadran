@@ -1,0 +1,86 @@
+{
+  "name": "BookStack",
+  "about": {
+    "en": "Documentation in books, chapters and pages",
+    "tr": "Kitap, bölüm ve sayfa düzeninde belge"
+  },
+  "category": "productivity",
+  "site": "https://www.bookstackapp.com",
+  "image": "solidnerd/bookstack:latest",
+  "pin": {
+    "digest": "sha256:2b6469f1f969369edea26f8f161e6cfaf28dbb1c559ab7b41e2fd538d6ec4e5d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "26.12.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/login",
+  "user": 33,
+  "memory": 512,
+  "download": 251,
+  "volumes": [
+    {
+      "name": "uploads",
+      "path": "/var/www/bookstack/public/uploads"
+    },
+    {
+      "name": "files",
+      "path": "/var/www/bookstack/storage/uploads"
+    }
+  ],
+  "env": {
+    "APP_URL": "{{url}}",
+    "DB_HOST": "mysql:3306",
+    "DB_DATABASE": "app",
+    "DB_USERNAME": "app"
+  },
+  "secrets": {
+    "DB_PASSWORD": 24,
+    "APP_KEY": 16
+  },
+  "login": {
+    "kind": "default",
+    "user": "admin@admin.com",
+    "password": "password"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{DB_PASSWORD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ],
+  "start_seconds": 150
+}

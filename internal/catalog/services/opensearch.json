@@ -1,0 +1,45 @@
+{
+  "name": "opensearch",
+  "title": "OpenSearch",
+  "about": {
+    "en": "Open search and analytics engine, a fork of Elasticsearch.",
+    "tr": "Elasticsearch'ten ayrılan açık arama ve analiz motoru."
+  },
+  "image": "opensearchproject/opensearch:3",
+  "pin": {
+    "digest": "sha256:e4376b22e50c281676aba06a35eefcb28c6481d956ac751c71f2a4551eb4a108",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./opensearch-docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "opensearch"
+    ],
+    "version": "3"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 9200,
+  "user": 1000,
+  "memory": 1536,
+  "download": 1107,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/usr/share/opensearch/data"
+    }
+  ],
+  "env": {
+    "OPENSEARCH_JAVA_OPTS": "-Xms512m -Xmx512m",
+    "DISABLE_SECURITY_PLUGIN": "true",
+    "DISABLE_INSTALL_DEMO_CONFIG": "true"
+  },
+  "connect": {
+    "OPENSEARCH_URL": "http://opensearch:9200"
+  },
+  "dockerfile": [
+    "RUN echo 'discovery.type: single-node' >> /usr/share/opensearch/config/opensearch.yml"
+  ]
+}

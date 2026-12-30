@@ -1,0 +1,66 @@
+{
+  "name": "PeerTube",
+  "about": {
+    "en": "Your own video site",
+    "tr": "Kendi video siteniz"
+  },
+  "category": "media",
+  "site": "https://joinpeertube.org",
+  "image": "chocobozzz/peertube:production",
+  "pin": {
+    "digest": "sha256:e679f996b82bc1c42524c5ac9c8b5fba82bd19b26f8cac9c32c1b3b0d2b0bdf0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "dist/server"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9000,
+  "health": "/api/v1/ping",
+  "user": 999,
+  "memory": 2048,
+  "download": 669,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    },
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "env": {
+    "PEERTUBE_WEBSERVER_HOSTNAME": "{{host}}",
+    "PEERTUBE_ADMIN_EMAIL": "admin@example.com"
+  },
+  "secrets": {
+    "PEERTUBE_SECRET": 32,
+    "PT_INITIAL_ROOT_PASSWORD": 16
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "root",
+    "secret": "PT_INITIAL_ROOT_PASSWORD"
+  },
+  "connect": {
+    "PEERTUBE_DB_HOSTNAME": "${db_host}",
+    "PEERTUBE_DB_USERNAME": "${db_user}",
+    "PEERTUBE_DB_PASSWORD": "${db_password}",
+    "PEERTUBE_DB_NAME": "${db_name}",
+    "PEERTUBE_REDIS_HOSTNAME": "${redis_host}",
+    "PEERTUBE_REDIS_AUTH": "${redis_password}"
+  }
+}

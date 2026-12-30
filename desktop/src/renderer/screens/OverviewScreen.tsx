@@ -25,7 +25,7 @@ import { formatCount, formatUnix, humanBytes, relativeTime } from "../lib/format
 import { answerTimes, dailyDeployments, mergeTraffic, missingTraffic, statusBar } from "../lib/overview-detail.ts";
 import { alarmTile, attention, certificate, deploymentsOf, deploysTile, serversTile, sitesTile, siteSummary, stillChecking, type Destination } from "../lib/overview.ts";
 import type { Platform } from "../lib/providers.ts";
-import { PlaceTile } from "./ApplicationDetail.tsx";
+import { AppIcon } from "../components/AppIcon.tsx";
 
 const METER_POLL_MS = 5_000;
 /** Seri bir dakikalık: bu aralıkta okununca hiçbir saniye kaçmaz. */
@@ -82,7 +82,7 @@ function Certificates({ onApp }: { onApp: (key: string) => void }) {
   if (list.length === 0) return <p className="meta">{t(site.ready ? "domains.no_certificates" : "sites.checking")}</p>;
   return <div className="ov-list">{list.map(({ row, cert }) => (
     <button type="button" className="ov-line" key={row.key} onClick={() => onApp(row.key)} data-testid="overview-certificate">
-      <PlaceTile row={row} size="sm" /><span className="ov-line-name">{row.domain}</span>
+      <AppIcon row={row} size="sm" /><span className="ov-line-name">{row.domain}</span>
       <span className={`ov-line-note is-${cert.tone}`}>{t(cert.days < 0 ? "domains.expired" : "domains.days_left", { count: Math.max(0, cert.days) })}</span>
     </button>
   ))}</div>;
@@ -134,7 +134,7 @@ export function OverviewScreen(props: Props) {
   const ms = (value: number) => `${formatCount(value, language)} ms`;
   const deployments = (
     <Panel title={t("overview.recent")} icon="deploy" view="deployments" onNavigate={onNavigate}>
-      {recent.length > 0 ? <DeploymentRows items={recent.slice(0, traffic ? RECENT_ROWS : Math.min(RECENT_ROWS, Math.max(RECENT_BESIDE_NEEDS, needs.length)))} now={site.now} onOpen={props.onApp} />
+      {recent.length > 0 ? <DeploymentRows items={recent.slice(0, traffic ? RECENT_BESIDE_NEEDS : Math.min(RECENT_ROWS, Math.max(RECENT_BESIDE_NEEDS, needs.length)))} now={site.now} onOpen={props.onApp} />
         : <p className="meta">{t(loading ? "resource.loading" : blind > 0 ? "overview.sites_unread" : "overview.deploys_none", { count: blind })}</p>}
     </Panel>
   );
@@ -170,9 +170,12 @@ export function OverviewScreen(props: Props) {
           </Stat>
         </div>
         <div className="ov-pair">
+          <div className="ov-stack">
           <Panel title={t("overview.needs")} icon="alert" note={needs.length > 0 ? String(needs.length) : undefined}>
             <Needs items={needs} checking={stillChecking(unread, cards, rows, site.checks, site.ready)} blind={blind} onGo={props.onGo} />
           </Panel>
+          {traffic ? deployments : null}
+          </div>
           {traffic ? (
             <Panel title={t("overview.traffic")} icon="activity" note={traffic.stale ? t("overview.traffic_stale") : t("overview.traffic_scope", { count: traffic.servers })} view="traffic" onNavigate={onNavigate}>
               <LiveTraffic traffic={traffic} profiles={profiles} />
@@ -189,7 +192,6 @@ export function OverviewScreen(props: Props) {
         </Panel>
         {traffic || ready.length > 0 ? (
           <div className="ov-pair">
-            {traffic ? deployments : null}
             <Panel title={t("overview.activity")} icon="shield" view="audit" onNavigate={onNavigate}><Activity recent={activity} profiles={profiles} now={site.now} /></Panel>
           </div>
         ) : null}

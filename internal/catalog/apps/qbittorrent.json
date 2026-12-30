@@ -1,0 +1,44 @@
+{
+  "name": "qBittorrent",
+  "about": {
+    "en": "Torrent client in the browser",
+    "tr": "Tarayıcıda torrent istemcisi"
+  },
+  "category": "media",
+  "site": "https://www.qbittorrent.org",
+  "image": "ghcr.io/home-operations/qbittorrent:rolling",
+  "pin": {
+    "digest": "sha256:521b3d7d413eef94113ae9fde15c7589fc83480754a279d2da87d45b4d8b53f3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "5.3.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 65534,
+  "memory": 512,
+  "download": 57,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "downloads",
+      "path": "/downloads"
+    }
+  ],
+  "login": {
+    "kind": "logs",
+    "user": "admin"
+  }
+}

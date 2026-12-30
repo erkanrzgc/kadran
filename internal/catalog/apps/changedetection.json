@@ -1,0 +1,46 @@
+{
+  "name": "changedetection.io",
+  "about": {
+    "en": "Tells you when a web page changes",
+    "tr": "Bir web sayfası değişince haber verir"
+  },
+  "category": "monitoring",
+  "site": "https://changedetection.io",
+  "image": "ghcr.io/dgtlmoon/changedetection.io:latest",
+  "pin": {
+    "digest": "sha256:ec6510a6f983c9e472f88ab063c2b74b50d498b39ca57d0a1dd9c6051222b9be",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "python",
+      "./changedetection.py",
+      "-d",
+      "/datastore"
+    ],
+    "version": "0.71.5"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 5000,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 404,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/datastore"
+    }
+  ],
+  "env": {
+    "BASE_URL": "{{url}}",
+    "USE_X_SETTINGS": "1"
+  },
+  "login": {
+    "kind": "none"
+  }
+}

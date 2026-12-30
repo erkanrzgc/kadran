@@ -1,0 +1,42 @@
+{
+  "name": "SFTPGo",
+  "about": {
+    "en": "File server with a web page",
+    "tr": "Web sayfalı dosya sunucusu"
+  },
+  "category": "files",
+  "site": "https://sftpgo.com",
+  "image": "drakkan/sftpgo:latest",
+  "pin": {
+    "digest": "sha256:0696fa76dce518256ab2defbe64be3a2cc8ec3c64e419069ba35a877cc3f236a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "sftpgo",
+      "serve"
+    ],
+    "version": "v2.8.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 256,
+  "download": 63,
+  "volumes": [
+    {
+      "name": "files",
+      "path": "/srv/sftpgo"
+    },
+    {
+      "name": "data",
+      "path": "/var/lib/sftpgo"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

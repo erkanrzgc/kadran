@@ -1,0 +1,48 @@
+{
+  "name": "surrealdb",
+  "title": "SurrealDB",
+  "about": {
+    "en": "One database for documents, graphs and tables.",
+    "tr": "Belge, çizge ve tabloyu bir arada tutan veritabanı."
+  },
+  "image": "surrealdb/surrealdb:latest",
+  "pin": {
+    "digest": "sha256:e6be8b4861a993cf2a6214723540c090716efb95c205e8be10904d56327467dc",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/surreal"
+    ]
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 8000,
+  "user": 1000,
+  "memory": 256,
+  "download": 93,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "SURREAL_USER": "root",
+    "SURREAL_PASS": "{{SURREALDB_PASSWORD}}",
+    "SURREAL_PATH": "rocksdb:/data/db"
+  },
+  "secrets": {
+    "SURREALDB_PASSWORD": 24
+  },
+  "connect": {
+    "SURREALDB_URL": "ws://surrealdb:8000",
+    "SURREALDB_USER": "root",
+    "SURREALDB_PASSWORD": "{{SURREALDB_PASSWORD}}"
+  },
+  "cmd": [
+    "start",
+    "--bind",
+    "0.0.0.0:8000"
+  ]
+}

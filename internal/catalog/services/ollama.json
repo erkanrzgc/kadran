@@ -1,0 +1,42 @@
+{
+  "name": "ollama",
+  "title": "Ollama",
+  "about": {
+    "en": "Runs open AI models on your own server.",
+    "tr": "Açık yapay zekâ modellerini kendi sunucunuzda çalıştırır."
+  },
+  "image": "ollama/ollama:latest",
+  "pin": {
+    "digest": "sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/ollama"
+    ],
+    "cmd": [
+      "serve"
+    ],
+    "version": "24.04"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 11434,
+  "user": 1000,
+  "memory": 4096,
+  "download": 3352,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "HOME": "/data",
+    "OLLAMA_MODELS": "/data/models",
+    "OLLAMA_HOST": "0.0.0.0:11434"
+  },
+  "connect": {
+    "OLLAMA_URL": "http://ollama:11434"
+  }
+}

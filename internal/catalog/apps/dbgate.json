@@ -1,0 +1,49 @@
+{
+  "name": "DbGate",
+  "about": {
+    "en": "Database client for SQL and NoSQL",
+    "tr": "SQL ve NoSQL için veritabanı istemcisi"
+  },
+  "category": "databases",
+  "site": "https://dbgate.io",
+  "image": "dbgate/dbgate:alpine",
+  "pin": {
+    "digest": "sha256:c86f82f493f935e11a56243748f5ebe483bd337b429247b9496f7978e0836577",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/home/dbgate-docker/entrypoint.sh"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 149,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/home/dbgate-docker/.dbgate"
+    }
+  ],
+  "env": {
+    "LOGINS": "admin",
+    "LOGIN": "admin",
+    "HOME": "/home/dbgate-docker"
+  },
+  "secrets": {
+    "PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "PASSWORD"
+  }
+}

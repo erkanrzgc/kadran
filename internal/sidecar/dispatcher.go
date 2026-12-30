@@ -26,6 +26,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/client"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/registry"
 	"github.com/erkanrzgc/kadran/internal/servers"
 	"github.com/erkanrzgc/kadran/internal/version"
 )
@@ -59,6 +60,9 @@ type Deps struct {
 	LoadSession func(rawTarget string) (string, error)
 	// ResolveCommit, apps.deploy'un dal ya da commit'ini tam sha'ya çevirir.
 	ResolveCommit func(ctx context.Context, rpc kadranv1.KadranServiceClient, appID, commit, branch string) (string, error)
+	// Registry, imajdan kurulan uygulamanın imajını okur (K-200); nil ise
+	// gerçek kayıt defterleri.
+	Registry *registry.Client
 	// Warn, çağrıyı durdurmayan sorunlar (okunamayan oturum dosyası).
 	Warn func(message string)
 	// HideConsole, Windows'ta ssh'ye konsol penceresi açtırmaz (masaüstü;
@@ -99,7 +103,7 @@ type targetParams struct {
 // Dispatch, bir yöntemi çalıştırır. Sonuç JSON'a çevrilebilir bir değerdir.
 func (d *Dispatcher) Dispatch(ctx context.Context, method string, params json.RawMessage) (any, *Error) {
 	switch method {
-	case "apps.overview", "databases.list", "databases.backups", "apps.list", "apps.get", "apps.create", "apps.update", "apps.autoDeploy", "apps.delete", "apps.deploy", "apps.rollback", "apps.logs", "alarms.list", "backups.list", "backups.create":
+	case "apps.overview", "apps.backups", "databases.list", "databases.backups", "apps.list", "apps.get", "apps.create", "apps.update", "apps.autoDeploy", "apps.delete", "apps.deploy", "apps.rollback", "apps.logs", "alarms.list", "backups.list", "backups.create":
 		return d.dispatchManagement(ctx, method, params)
 	case "github.status", "github.connect", "github.disconnect":
 		return d.dispatchGitHub(ctx, method, params)

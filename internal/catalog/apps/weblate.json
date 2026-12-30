@@ -1,0 +1,71 @@
+{
+  "name": "Weblate",
+  "about": {
+    "en": "Translates software as a team",
+    "tr": "Yazılımı ekipçe çevirin"
+  },
+  "category": "development",
+  "site": "https://weblate.org",
+  "image": "weblate/weblate:latest",
+  "pin": {
+    "digest": "sha256:16900ec3e38ca194e097cb68af140a04a40b803b85f81f83db29a6e641d2bf39",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/bin/start"
+    ],
+    "cmd": [
+      "runserver"
+    ],
+    "version": "2026.12.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/healthz/",
+  "user": 1000,
+  "memory": 2560,
+  "download": 443,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    },
+    {
+      "name": "cache",
+      "path": "/app/cache"
+    }
+  ],
+  "env": {
+    "WEBLATE_SITE_DOMAIN": "{{host}}",
+    "WEBLATE_ENABLE_HTTPS": "1",
+    "WEBLATE_ADMIN_NAME": "admin",
+    "WEBLATE_ADMIN_EMAIL": "admin@example.com",
+    "WEBLATE_REGISTRATION_OPEN": "0",
+    "WEBLATE_SECURE_PROXY_SSL_HEADER": "HTTP_X_FORWARDED_PROTO,https"
+  },
+  "secrets": {
+    "WEBLATE_ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "WEBLATE_ADMIN_PASSWORD"
+  },
+  "start_seconds": 600,
+  "connect": {
+    "POSTGRES_HOST": "${db_host}",
+    "POSTGRES_PORT": "${db_port}",
+    "POSTGRES_DB": "${db_name}",
+    "POSTGRES_USER": "${db_user}",
+    "POSTGRES_PASSWORD": "${db_password}",
+    "REDIS_HOST": "${redis_host}",
+    "REDIS_PORT": "${redis_port}",
+    "REDIS_PASSWORD": "${redis_password}"
+  }
+}

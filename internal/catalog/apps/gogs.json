@@ -1,0 +1,40 @@
+{
+  "name": "Gogs",
+  "about": {
+    "en": "Tiny and simple Git server",
+    "tr": "Küçük ve sade Git sunucusu"
+  },
+  "category": "development",
+  "site": "https://gogs.io",
+  "image": "gogs/gogs:next-latest",
+  "pin": {
+    "digest": "sha256:dc851ca1cf1c168e5b6e544a8af911835d94a68b40787ec42a2cb1a562aa673c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/gogs/start.sh"
+    ],
+    "cmd": [
+      "/app/gogs/gogs",
+      "web"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 87,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

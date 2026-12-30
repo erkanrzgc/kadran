@@ -2,18 +2,20 @@ import { useMemo, useState } from "react";
 import { bridge, type Profile } from "../bridge.ts";
 import { DatabaseCard, DatabaseDialog, StoredDatabaseCard } from "../components/DatabaseCard.tsx";
 import { FleetResults } from "../components/FleetResults.tsx";
+import { ReadyServices } from "../components/ReadyServices.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { useInventory } from "../hooks/useInventory.ts";
 import { useManagementQuery } from "../hooks/useManagementQuery.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { databaseReader, engines, type AppRow, type Prepare } from "../lib/databases.ts";
 import { errorText } from "../lib/errors.ts";
-import { classifyFailure, type UnreadServer } from "../lib/fleet.ts";
+import { classifyFailure, type FleetCard, type UnreadServer } from "../lib/fleet.ts";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 
 interface Props {
   profiles: readonly Profile[];
+  cards: readonly FleetCard[];
   revision: number;
   prepare: Prepare;
   onLogin: (name: string) => void;
@@ -85,6 +87,7 @@ export function DatabasesScreen(props: Props) {
       </FleetResults>
       {data && !apps.length && !data.unread.length && props.profiles.length > 0 && <div><button className="btn btn-ghost" onClick={props.onApps} data-testid="db-apps"><LineIcon name="layers" />{t("db.apps")}</button></div>}
       <p className="meta">{t("db.hint")}</p>
+      <ReadyServices cards={props.cards} prepare={props.prepare} />
       {adding && available.length > 0 && <DatabaseDialog apps={available} prepare={props.prepare} close={() => setAdding(false)} />}
     </div>
   );

@@ -1,0 +1,54 @@
+/* Uygulama mağazası: solda kategoriler, sağda logolu uygulamalar. */
+.store-search { position: relative; display: flex; align-items: center; }
+.store-search svg { position: absolute; left: 12px; color: var(--fg-dim); pointer-events: none; }
+.store-search input { width: 100%; height: 40px; padding-left: 36px; font-size: 14px; }
+.store-split { display: grid; grid-template-columns: 188px minmax(0, 1fr); gap: 24px; align-items: start; }
+.store-groups { position: sticky; top: calc(var(--head-height) + var(--page-gap)); display: grid; gap: 1px; }
+.store-groups button { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; font: inherit; font-size: 13px; color: var(--fg-dim); text-align: left; background: transparent; border: 0; border-radius: var(--radius); cursor: pointer; }
+.store-groups button:hover { background: var(--flat); color: var(--fg); }
+.store-groups button[aria-pressed="true"] { background: var(--flat-on); color: var(--fg); }
+.store-groups .meta { font-size: 12px; font-variant-numeric: tabular-nums; }
+.store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.store-app { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 10px 12px; padding: 14px; font: inherit; color: inherit; text-align: left; background: var(--inner); border: 1px solid var(--line-soft); border-radius: var(--radius-card); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 148px; }
+.store-app:hover { border-color: var(--line); background: var(--flat); }
+.store-app:focus-visible, .store-groups button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.store-logo { width: 44px; height: 44px; border-radius: 11px; font-size: 18px; }
+.store-logo img { width: 74%; height: 74%; }
+.store-name { display: grid; align-content: center; gap: 1px; min-width: 0; }
+.store-name strong { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store-name .meta, .store-facts { font-size: 12px; }
+.store-about { grid-column: 1 / -1; font-size: 13px; line-height: 1.45; color: var(--fg-dim); }
+.store-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 6px; font-variant-numeric: tabular-nums; }
+.store-facts span::before { content: "· "; }
+
+.store-dialog { width: min(560px, calc(100vw - 32px)); }
+.store-dialog form { display: grid; gap: 14px; }
+.store-dialog .form-field { margin: 0; }
+.store-dialog .form-field .meta { font-size: 12px; }
+.store-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.store-head .title, .store-head .meta { margin: 0; }
+.store-table { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px 14px; background: var(--flat); border-radius: var(--radius); }
+.store-table dt { font-size: 12px; color: var(--fg-dim); }
+.store-table dd { margin: 2px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.store-login { display: flex; gap: 8px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--fg-dim); }
+.store-login svg { flex: none; margin-top: 1px; }
+.store-fit { margin: -8px 0 0; font-size: 12px; color: var(--fg-dim); }
+.store-fit[data-level="ok"] { color: var(--ok); }
+.store-fit[data-level="bad"] { color: var(--bad); }
+
+@media (width < 1050px) {
+  .store-split { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .store-groups { position: static; display: flex; overflow-x: auto; scrollbar-width: none; }
+  .store-groups button { flex: none; }
+  .store-table { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.services { display: grid; gap: 12px; margin-top: 12px; }
+.services > .meta { margin: 0; }
+.services > .store-search { max-width: 420px; }
+.service-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+.service-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; background: var(--inner); border: 1px solid var(--line-soft); border-radius: var(--radius-card); }
+.store-update { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 14px; background: var(--flat); border-radius: var(--radius); }
+.store-update > div { flex: 1 1 220px; display: grid; gap: 2px; font-size: 13px; }
+.store-free { display: flex; align-items: center; gap: 8px; margin-top: -4px; font-size: 13px; color: var(--fg-dim); cursor: pointer; }
+.store-free input { width: 15px; height: 15px; margin: 0; accent-color: var(--fg); cursor: pointer; }
+.store-free:hover, .store-free:has(input:checked) { color: var(--fg); }

@@ -1,0 +1,42 @@
+{
+  "name": "Actual Budget",
+  "about": {
+    "en": "Private budgeting with envelopes and bank sync",
+    "tr": "Zarf yöntemiyle kişisel bütçe takibi"
+  },
+  "category": "finance",
+  "site": "https://actualbudget.org",
+  "image": "actualbudget/actual-server:latest",
+  "pin": {
+    "digest": "sha256:8d54b6672b0f006b24280899baa16feb84f68b4e79b14040aaaed4227ebe3316",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/tini",
+      "-g",
+      "--"
+    ],
+    "cmd": [
+      "node",
+      "app.js"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 5006,
+  "health": "/",
+  "user": 1001,
+  "memory": 512,
+  "download": 116,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

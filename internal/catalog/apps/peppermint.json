@@ -1,0 +1,47 @@
+{
+  "name": "Peppermint",
+  "about": {
+    "en": "Help desk tickets for small teams",
+    "tr": "Küçük ekipler için destek kayıtları"
+  },
+  "category": "business",
+  "site": "https://peppermint.sh",
+  "image": "pepperlabs/peppermint:latest",
+  "pin": {
+    "digest": "sha256:d13932713561c8d69baea49820ba2d42ea145b28193b6a7e33950a05812406fd",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "pm2-runtime",
+      "ecosystem.config.js"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 499,
+  "secrets": {
+    "SECRET": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin@admin.com",
+    "password": "1234"
+  },
+  "connect": {
+    "DB_USERNAME": "${db_user}",
+    "DB_PASSWORD": "${db_password}",
+    "DB_HOST": "${db_host}"
+  }
+}

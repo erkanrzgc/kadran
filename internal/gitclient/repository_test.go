@@ -47,3 +47,16 @@ func TestRepositoryID(t *testing.T) {
 		})
 	}
 }
+
+func (r repoRPC) ListBranches(ctx context.Context, req *kadranv1.ListBranchesRequest, _ ...grpc.CallOption) (*kadranv1.ListBranchesResponse, error) {
+	if _, ok := ctx.Deadline(); !ok || req.Owner != "o" || req.Repo != "r" {
+		r.t.Fatal(req)
+	}
+	return nil, r.err
+}
+func TestListBranchesMapsErrors(t *testing.T) {
+	c := &Client{rpc: repoRPC{t: t, err: status.Error(codes.ResourceExhausted, "secret")}}
+	if _, err := c.ListBranches(t.Context(), "o", "r"); status.Code(err) != codes.ResourceExhausted || status.Convert(err).Message() == "secret" {
+		t.Fatal(err)
+	}
+}

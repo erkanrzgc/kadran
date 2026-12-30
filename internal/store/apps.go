@@ -46,6 +46,12 @@ type VolumeMount struct {
 // dönüştürücüyü oraya koymak, ayrıcalıklı süreçle hiç ilgisi olmayan
 // kodu root bütçesinden harcamak olurdu.
 type App struct {
+	SleepAfterMinutes uint32
+	AsleepSince       int64
+
+	Previews                 Previews
+	PreviewOf, PreviewBranch string
+
 	ID string
 
 	GitHost   string
@@ -86,6 +92,25 @@ type App struct {
 	// yoksa nil).
 	Redirects []string
 
+	// Gate, uygulamanın önündeki Kadran parolasının SHA-256'sı (64 hex); boşsa
+	// herkese açık (K-193).
+	Gate         string
+	Parts        []AppPart
+	PartStates   map[string]PartState
+	StartSeconds uint32
+	StopFirst    bool
+	DailyBackup  bool
+
+	// PreDeploy ve PostDeploy, dağıtımda bir kez çalışan kabuk komutları; boşsa
+	// yok (K-201).
+	PreDeploy  string
+	PostDeploy string
+
+	// Image, hazır bir imajdan kurulan uygulamanın imajı; git alanları o zaman
+	// sunucunun yazdığı yer tutuculardır (K-200).
+	Image     string
+	ImageUser string
+
 	ContainerPort uint32
 	Replicas      uint32
 	HealthPath    string
@@ -107,16 +132,9 @@ type App struct {
 // Zaman damgaları çağırandan alınmaz; sunucu saatinden yazılır. Çağırana
 // bırakmak, geçmişe tarihli kayıtlar üretilebilmesi demekti.
 func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
-	now := time.Now()
-	app.CreatedAt = now
-	app.UpdatedAt = now
-	app.ReleaseSeq = 0
-
-	args, err := json.Marshal(sortedArgs(app.BuildArgs))
-	if err != nil {
-		return App{}, fmt.Errorf("could not serialize build args: %w", err)
+	if app.PreviewOf != "" || app.PreviewBranch != "" {
+		return App{}, errors.New("use CreatePreview for preview slots")
 	}
-
 	// Normalleştirme DÖNEN yapıya da yazılıyor. Yalnızca serileştirmede
 	// yapılsaydı `CreateApp`'in döndürdüğü kayıt ile `GetApp`'in okuduğu
 	// kayıt ayrışırdı: biri nil, diğeri boş harita. Aynı satırı iki farklı
@@ -130,10 +148,28 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		return App{}, err
 	}
 	app.Env = sortedArgs(sealed)
-	env, err := json.Marshal(app.Env)
+
+	return s.insertApp(ctx, app, nil)
+}
+
+func (s *Store) insertApp(ctx context.Context, app App, preview *previewSource) (App, error) {
+	now := time.Now()
+	app.CreatedAt = now
+	app.UpdatedAt = now
+	app.ReleaseSeq = 0
+	app.AsleepSince = 0
+
+	args, err := json.Marshal(sortedArgs(app.BuildArgs))
 	if err != nil {
-		return App{}, fmt.Errorf("could not serialize environment variables: %w", err)
+		return App{}, fmt.Errorf("could not serialize build args: %w", err)
 	}
+
+	parts, rawParts, err := s.sealParts(app.ID, app.Parts)
+	if err != nil {
+		return App{}, err
+	}
+	app.Parts = parts
+	app.PartStates = map[string]PartState{}
 
 	app.Volumes = sortedVolumes(app.Volumes)
 	vols, err := json.Marshal(app.Volumes)
@@ -154,6 +190,17 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if preview != nil {
+		app.Env, err = preview.environment(ctx, tx, app)
+		if err != nil {
+			return App{}, err
+		}
+	}
+	env, err := json.Marshal(app.Env)
+	if err != nil {
+		return App{}, fmt.Errorf("could not serialize environment variables: %w", err)
+	}
+
 	if err := checkNames(ctx, tx, appnames.Owner{
 		AppID: app.ID, Domain: app.Domain, WWW: app.WWW, Redirects: app.Redirects,
 	}); err != nil {
@@ -167,8 +214,9 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 			container_port, replicas, health_path, domain,
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
-			www, redirects_json
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?)`
+			www, redirects_json, gate, start_seconds, stop_first, parts_json,
+			image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, preview_of, preview_branch
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -176,7 +224,8 @@ func (s *Store) CreateApp(ctx context.Context, app App) (App, error) {
 		app.ContainerPort, app.Replicas, app.HealthPath, app.Domain,
 		app.MemoryBytes, app.CPUMillis, app.BlkioWeight,
 		now.UnixNano(), now.UnixNano(),
-		app.WWW, redirects,
+		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
+		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes, app.PreviewOf, app.PreviewBranch,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -231,9 +280,9 @@ func (s *Store) GetApp(ctx context.Context, id string) (App, error) {
 	return app, nil
 }
 
-// ListApps, tanımlı uygulamaları kimlik sırasına göre döner.
+// ListApps uygulamaları kimliğe göre sıralar, önizlemeleri asıl uygulamanın hemen altına koyar.
 func (s *Store) ListApps(ctx context.Context) ([]App, error) {
-	rows, err := s.db.QueryContext(ctx, appSelect+` ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, appSelect+` ORDER BY CASE WHEN preview_of = '' THEN id ELSE preview_of END, id`)
 	if err != nil {
 		return nil, fmt.Errorf("could not read apps: %w", err)
 	}
@@ -259,23 +308,28 @@ func (s *Store) ListApps(ctx context.Context) ([]App, error) {
 // ayrışmasına açık olurdu: `git_owner` ve `git_repo` aynı tipte olduğu
 // için yer değiştirdiklerinde derleme geçer, testler de büyük ihtimalle
 // geçer, ve hata ancak yanlış depo derlendiğinde görülür.
+//
+// Önizlemenin parolası asıl uygulamanınkidir (K-202): kopyası tutulmaz, böylece
+// değişen parola önizlemede eski hâliyle kalamaz. deploymentSelect de öyle.
 const appSelect = `
 	SELECT id, git_host, git_owner, git_repo, git_branch,
 	       dockerfile_path, build_args_json, env_json, volumes_json,
 	       container_port, replicas, health_path, domain,
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
-	       www, redirects_json
+	       www, redirects_json, COALESCE((SELECT p.gate FROM apps p WHERE p.id = apps.preview_of), gate), start_seconds, stop_first, parts_json, part_states_json,
+	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since, preview_of, preview_branch, previews_json
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
 	var (
-		app           App
-		argsJSON      string
-		envJSON       string
-		volsJSON      string
-		created, upd  int64
-		redirectsJSON string
+		app                     App
+		argsJSON                string
+		envJSON                 string
+		volsJSON                string
+		created, upd            int64
+		redirectsJSON           string
+		parts, states, previews string
 	)
 	err := sc.Scan(
 		&app.ID, &app.GitHost, &app.GitOwner, &app.GitRepo, &app.GitBranch,
@@ -283,10 +337,20 @@ func scanApp(sc scanner) (App, error) {
 		&app.ContainerPort, &app.Replicas, &app.HealthPath, &app.Domain,
 		&app.MemoryBytes, &app.CPUMillis, &app.BlkioWeight,
 		&app.ReleaseSeq, &created, &upd,
-		&app.WWW, &redirectsJSON,
+		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
+		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy, &app.SleepAfterMinutes, &app.AsleepSince, &app.PreviewOf, &app.PreviewBranch, &previews,
 	)
 	if err != nil {
 		return App{}, err
+	}
+	if err := json.Unmarshal([]byte(previews), &app.Previews); err != nil {
+		return App{}, fmt.Errorf("could not decode preview settings: %w", err)
+	}
+	if err := json.Unmarshal([]byte(parts), &app.Parts); err != nil {
+		return App{}, errors.New("invalid app parts")
+	}
+	if err := json.Unmarshal([]byte(states), &app.PartStates); err != nil {
+		return App{}, errors.New("invalid part state")
 	}
 	if err := json.Unmarshal([]byte(argsJSON), &app.BuildArgs); err != nil {
 		return App{}, fmt.Errorf("could not decode build args: %w", err)
@@ -363,4 +427,20 @@ func isUniqueViolation(err error) bool {
 		return true
 	}
 	return false
+}
+
+// SetAsleep uyku başlangıcını Unix saniyesi olarak yazar. Sıfır uyandığını gösterir.
+func (s *Store) SetAsleep(ctx context.Context, id string, since int64) error {
+	result, err := s.db.ExecContext(ctx, `UPDATE apps SET asleep_since=? WHERE id=?`, since, id)
+	if err != nil {
+		return fmt.Errorf("could not save sleep state of %s: %w", id, err)
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: %s", ErrAppNotFound, id)
+	}
+	return nil
 }

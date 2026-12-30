@@ -1,0 +1,42 @@
+{
+  "name": "Manticore Search",
+  "about": {
+    "en": "Fast full-text search with SQL",
+    "tr": "SQL ile hızlı metin araması"
+  },
+  "category": "databases",
+  "site": "https://manticoresearch.com",
+  "image": "manticoresearch/manticore:latest",
+  "pin": {
+    "digest": "sha256:759aa5e08594ffd52bc5a5b1f77254794ffe93f893237ed0cad133addca110bf",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "searchd",
+      "-c",
+      "/etc/manticoresearch/manticore.conf.sh",
+      "--nodetach"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9308,
+  "health": "/",
+  "user": 999,
+  "memory": 512,
+  "download": 198,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/manticore"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

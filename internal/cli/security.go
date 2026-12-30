@@ -8,6 +8,9 @@ import (
 )
 
 const securityUsage = "usage:\n" +
+	"  kadran security ports [-sudo] root@server\n" +
+	"  kadran security close [-sudo] <port/proto> root@server\n" +
+	"  kadran security open [-sudo] <port/proto> root@server\n" +
 	"  kadran security bans [-sudo] root@server\n" +
 	"  kadran security unban [-sudo] <address> root@server\n" +
 	"  kadran security fail2ban [-sudo] root@server\n" +
@@ -36,11 +39,11 @@ func (c *cli) runSecurity(ctx context.Context, args []string) int {
 	verb := args[0]
 	n := 1
 	switch verb {
-	case "bans", "fail2ban", "updates":
-	case "unban":
+	case "bans", "fail2ban", "updates", "ports":
+	case "unban", "close", "open":
 		n = 2
 	default:
-		return c.usageError("unknown security subcommand — bans, unban, fail2ban or updates")
+		return c.usageError("unknown security subcommand — ports, close, open, bans, unban, fail2ban or updates")
 	}
 	fs, sudo, install := c.securityFlags(verb)
 	if err := fs.Parse(args[1:]); err != nil {
@@ -59,7 +62,7 @@ func (c *cli) runSecurity(ctx context.Context, args []string) int {
 	}
 	opts.Command = c.command
 	var value string
-	if verb == "unban" {
+	if n == 2 {
 		value = fs.Arg(0)
 	} else if install != nil && *install {
 		value = "install"

@@ -1,0 +1,48 @@
+{
+  "name": "pgAdmin",
+  "about": {
+    "en": "Management tool for Postgres",
+    "tr": "Postgres yönetim aracı"
+  },
+  "category": "databases",
+  "site": "https://www.pgadmin.org",
+  "image": "dpage/pgadmin4:latest",
+  "pin": {
+    "digest": "sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/misc/ping",
+  "user": 5050,
+  "memory": 512,
+  "download": 158,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/pgadmin"
+    }
+  ],
+  "env": {
+    "PGADMIN_DEFAULT_EMAIL": "admin@example.com",
+    "PGADMIN_LISTEN_PORT": "8080",
+    "PGADMIN_DISABLE_POSTFIX": "true"
+  },
+  "secrets": {
+    "PGADMIN_DEFAULT_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin@example.com",
+    "secret": "PGADMIN_DEFAULT_PASSWORD"
+  },
+  "start_seconds": 180
+}

@@ -23,7 +23,7 @@ func (c *cli) runDeploy(ctx context.Context, args []string) int {
 		return ExitUsage
 	}
 	if fs.NArg() < 1 || fs.NArg() > 2 {
-		return c.argCountError("usage: kadran deploy [-commit sha | -branch branch] " +
+		return c.argCountError("usage: kadran deploy [-commit sha | -branch branch | -digest sha256:…] " +
 			"<app> [target] — options go BEFORE the app name")
 	}
 	appID, target := fs.Arg(0), fs.Arg(1)
@@ -40,25 +40,23 @@ func (c *cli) runDeploy(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	sha, err := c.resolveCommit(ctx, conn.RPC(), appID, *o.commit, *o.branch)
+	req, label, err := c.deployRequest(ctx, conn.RPC(), appID, o)
 	if err != nil {
 		return c.fail(err)
 	}
 
-	stream, err := conn.RPC().Deploy(ctx, &kadranv1.DeployRequest{
-		AppId:     appID,
-		CommitSha: sha,
-	})
+	stream, err := conn.RPC().Deploy(ctx, req)
 	if err != nil {
 		return c.fail(fmt.Errorf("could not start the deploy: %w", err))
 	}
-	return c.consumeDeploy(stream)
+	return c.consumeDeployOf(stream, label)
 }
 
 // deployOpts, `deploy` komutunun bayrak değerleri.
 type deployOpts struct {
 	commit  *string
 	branch  *string
+	digest  *string
 	timeout *time.Duration
 }
 
@@ -67,6 +65,7 @@ func (c *cli) deployFlags() (*flag.FlagSet, *deployOpts) {
 	fs := c.newFlagSet("deploy")
 	commit := fs.String("commit", "", "commit to build (full 40-character sha); if empty the branch is resolved")
 	branch := fs.String("branch", "", "branch to resolve; if empty, the app's default branch")
+	digest := fs.String("digest", "", "for apps that run a ready-made image: the exact version (sha256:…); if empty the image's tag is resolved")
 	// ── ⚠ Varsayılan sınır YOK ve bu KASITLI ────────────────────────
 	//
 	// Diğer komutlar defaultTimeout (30 sn) kullanıyor. Derleme onlardan
@@ -80,7 +79,7 @@ func (c *cli) deployFlags() (*flag.FlagSet, *deployOpts) {
 	// kendi sınırı var (ssh ConnectTimeout=10 sn) ve komut SIGINT'e
 	// duyarlı — Ctrl-C akışı iptal eder, sunucu tarafı sürümü mühürler.
 	timeout := fs.Duration("timeout", 0, "overall time limit (0 = none; builds can take long)")
-	return fs, &deployOpts{commit: commit, branch: branch, timeout: timeout}
+	return fs, &deployOpts{commit: commit, branch: branch, digest: digest, timeout: timeout}
 }
 
 // consumeDeploy, dağıtım akışını tüketir ve çıkış kodunu belirler.
@@ -93,6 +92,19 @@ func (c *cli) deployFlags() (*flag.FlagSet, *deployOpts) {
 // Bayrak burada, istemcide de ayrıca denetleniyor: iki uç aynı ölçütü
 // kullanmazsa "başarılı" kelimesinin anlamı ikisinde ayrışır.
 func (c *cli) consumeDeploy(stream kadranv1.KadranService_DeployClient) int {
+	return c.consumeDeployOf(stream, "")
+}
+
+// consumeDeployOf, imajdan dağıtımda commit yerine label'ı gösterir: o sürümün
+// commit alanı depodaki bir commit değildir.
+func (c *cli) consumeDeployOf(stream kadranv1.KadranService_DeployClient, label string) int {
+	if err := c.readDeployment(stream, label); err != nil {
+		return c.fail(err)
+	}
+	return ExitOK
+}
+
+func (c *cli) readDeployment(stream kadranv1.KadranService_DeployClient, label string) error {
 	var (
 		releaseID string
 		succeeded *kadranv1.DeploySucceeded
@@ -103,28 +115,31 @@ func (c *cli) consumeDeploy(stream kadranv1.KadranService_DeployClient) int {
 		if errors.Is(err, io.EOF) {
 			break
 		}
+		if err != nil && succeeded != nil {
+			// Sürüm yayında; ardından düşen dağıtım sonrası komut ya da kayıttır.
+			c.printLive(succeeded)
+			return err
+		}
 		if err != nil {
 			if releaseID != "" {
 				fmt.Fprintf(c.stderr, "\nRelease %s failed.\n", releaseID)
 			}
-			return c.fail(fmt.Errorf("deploy failed: %w", err))
+			return fmt.Errorf("deploy failed: %w", err)
 		}
 
 		switch {
 		case msg.GetAccepted() != nil:
 			acc := msg.GetAccepted()
 			releaseID = acc.GetReleaseId()
-			fmt.Fprintf(c.stderr, "Release %s · commit %s · build starting…\n\n",
-				releaseID, shortSHA(acc.GetCommitSha()))
+			what := label
+			if what == "" {
+				what = "commit " + shortSHA(acc.GetCommitSha())
+			}
+			fmt.Fprintf(c.stderr, "Release %s · %s · build starting…\n\n", releaseID, what)
 
 		case msg.GetOutput() != nil:
-			// Derleyicinin İKİ akışı da stderr'e gider — stdout'a DEĞİL.
-			//
-			// Ayrım burada anlamlı değil: derleme çıktısının tamamı
-			// ilerleme bilgisidir ve stdout borulandığında
-			// (`kadran deploy … | jq`) makine okunabilir çıktıyı bozmamalı.
-			// is_stderr bayrağı yine de taşınıyor; sürüm günlüğünü saklayan
-			// bir tüketici (GUI) iki akışı ayrı renklendirebilsin.
+			// İki derleme akışı da ilerleme bilgisidir. stdout borulandığında
+			// makine okunabilir çıktıyı bozmamak için stderr'e gider.
 			_, _ = c.stderr.Write(msg.GetOutput().GetData())
 
 		case msg.GetSucceeded() != nil:
@@ -133,13 +148,34 @@ func (c *cli) consumeDeploy(stream kadranv1.KadranService_DeployClient) int {
 	}
 
 	if succeeded == nil {
-		return c.fail(errors.New(
-			"the deploy ended without reporting success — there is NO PROOF an image was built"))
+		return errors.New(
+			"the deploy ended without reporting success — there is NO PROOF an image was built")
 	}
 
-	fmt.Fprintf(c.stdout, "\nRelease %s is live · image %s\n",
-		succeeded.GetReleaseId(), shortImage(succeeded.GetImageId()))
-	return ExitOK
+	c.printLive(succeeded)
+	return nil
+}
+
+func (c *cli) printLive(done *kadranv1.DeploySucceeded) {
+	fmt.Fprintf(c.stdout, "\nRelease %s is live · image %s\n", done.GetReleaseId(), shortImage(done.GetImageId()))
+}
+
+// printDeployCommands, istenen dağıtım komutlarını gösterir (K-201).
+func (c *cli) printDeployCommands(s *kadranv1.AppSpec, pre, post bool) {
+	if pre {
+		fmt.Fprintf(c.stdout, "  Before deploy: %s\n", orNone(s.GetPreDeploy()))
+	}
+	if post {
+		fmt.Fprintf(c.stdout, "  After deploy : %s\n", orNone(s.GetPostDeploy()))
+	}
+}
+
+// wanted, istekte verilen değeri, verilmediyse now'ı döndürür.
+func wanted(asked *string, now string) string {
+	if asked == nil {
+		return now
+	}
+	return *asked
 }
 
 // resolveCommit, dağıtılacak commit'i belirler; ilerleme satırı stderr'e

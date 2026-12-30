@@ -61,6 +61,10 @@ out="$(parcala 8 "$hepsi")"
 farkli="$(for b in bootstrapssh desktop desktop-go domaincheck totp; do grep -n "scripts/mutate-$b\.sh" <<<"$out" | cut -d: -f1; done | sort -u | wc -l)"
 if [ "$farkli" -eq 5 ]; then ok "en uzun beş betik ayrı parçalarda"; else no "en uzun beş betik ayrı parçalarda"; fi
 
+# Ağır betik önce yerleşir: totp ötekilerin toplamından uzun, tek başına kalmalı.
+out2="$(parcala 2 "$(printf 'scripts/mutate-%s.sh\n' autodeploy database servers totp)")"
+if grep -qx "scripts/mutate-totp.sh" <<<"$out2"; then ok "ağır betik önce yerleşiyor"; else no "ağır betik önce yerleşiyor"; fi
+
 # LPT sınırı: en ağır parça 4/3 · max(en ağır betik, ortalama) aşmaz.
 toplam=0
 enbuyuk=0

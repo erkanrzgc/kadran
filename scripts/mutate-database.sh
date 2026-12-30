@@ -310,6 +310,9 @@ BT="TestBackup|TestUnproven|TestOneJob|TestDelete|TestInterrupted|TestFinished"
 mutate "bitti satiri olmayan yedek basarili" "$B" ./internal/dbsetup/ "$BT" \
     "s=s.replace('if !out.done {','if !out.done && len(out.lines) == 0 {',1)"
 
+mutate "ayni saniyedeki ikinci yedek ayni adi aliyor" "$B" ./internal/dbsetup/ "TestBackupsInTheSameSecondGetTheirOwnNames" \
+    "s=s.replace('return b.Name == store.DatabaseBackupName(at)','return false',1)"
+
 mutate "bildirilmeyen yeni yedek basarili" "$B" ./internal/dbsetup/ "$BT" \
     "s=s.replace('if taken.Name == \"\" {','if len(list) == 0 {',1)"
 

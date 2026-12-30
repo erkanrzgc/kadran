@@ -1,0 +1,62 @@
+{
+  "name": "Odoo",
+  "about": {
+    "en": "Sales, stock and accounting in one place",
+    "tr": "Satış, stok ve muhasebe tek yerde"
+  },
+  "category": "business",
+  "site": "https://www.odoo.com",
+  "image": "odoo:19",
+  "pin": {
+    "digest": "sha256:ecba90513ed3f4e79e062abd52ce049391a958c2a243084ef12aec2a1d2876e2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "odoo"
+    ],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8069,
+  "health": "/web/health",
+  "user": 100,
+  "memory": 1024,
+  "download": 673,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/odoo"
+    }
+  ],
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "start_seconds": 120,
+  "connect": {
+    "HOST": "${db_host}",
+    "PORT": "${db_port}",
+    "USER": "${db_user}",
+    "PASSWORD": "${db_password}"
+  },
+  "start": [
+    "if [ ! -e /var/lib/odoo/.kadran ]; then",
+    "  /entrypoint.sh odoo -d \"$db_name\" -i base --without-demo=all --no-http --stop-after-init",
+    "  echo \"import os; env.ref('base.user_admin').password = os.environ['ADMIN_PASSWORD']; env.cr.commit()\" | /entrypoint.sh odoo shell -d \"$db_name\" --no-http",
+    "  touch /var/lib/odoo/.kadran",
+    "fi",
+    "set -- \"$@\" -d \"$db_name\" --proxy-mode --no-database-list"
+  ]
+}

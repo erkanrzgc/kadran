@@ -25,9 +25,11 @@ var scopes = caddy.NewUsagePool()
 
 var validKey = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
-// Handler, uygulamanın yolundaki ilk işleyici. İsteği ve yanıtı değiştirmez;
+// Handler, istek ve yanıtı değiştirmeden açık bağlantıları izler,
 // yanıt bitince sayar.
 type Handler struct {
+	Wake  bool `json:"wake,omitempty"`
+	Gated bool `json:"gated,omitempty"`
 	// Key, sayaçların anahtarı. Yapılandırmadan gelir: istekteki Host yeni
 	// sayaç açamaz.
 	Key string `json:"key"`
@@ -68,7 +70,17 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	// Sonraki işleyiciler yolu ve yöntemi değiştirebilir. CONNECT, HTTP/2 ve
 	// HTTP/3 üzerindeki WebSocket'tir.
 	path, tunnel := r.URL.Path, r.Method == http.MethodConnect
-	rec := &recorder{ResponseWriterWrapper: &caddyhttp.ResponseWriterWrapper{ResponseWriter: w}}
+	rec := &recorder{ResponseWriterWrapper: &caddyhttp.ResponseWriterWrapper{ResponseWriter: w}, handler: h}
+	if !h.Gated {
+		rec.BeginActivity()
+	}
+	defer func() {
+		if rec.active {
+			h.scope.mu.Lock()
+			h.scope.active--
+			h.scope.mu.Unlock()
+		}
+	}()
 	// defer: ters vekil yarıda kopan yanıtta panic ile çıkar, o istek de sayılır.
 	defer func() {
 		status := outcome(rec.status, err)
@@ -90,7 +102,24 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 // taşır.
 type recorder struct {
 	*caddyhttp.ResponseWriterWrapper
-	status int
+	status  int
+	handler *Handler
+	active  bool
+}
+
+// BeginActivity, parolalı rotada yalnız kapı izin verdiğinde çağrılır.
+func (w *recorder) BeginActivity() {
+	if w.active {
+		return
+	}
+	w.active = true
+	h := w.handler
+	h.scope.mu.Lock()
+	h.scope.active++
+	if h.Wake {
+		h.scope.last = max(h.scope.last, time.Now().Unix())
+	}
+	h.scope.mu.Unlock()
 }
 
 func (w *recorder) WriteHeader(code int) {

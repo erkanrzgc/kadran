@@ -14082,8 +14082,477 @@ fail2ban kurulu değil, 5 güncelleme.
 Bir koşunun işlemci süresi Hetzner'de 10,6–13,5, GCP'de 5,4–6,2 saniye; Hetzner'de `apt-get -s upgrade` tek başına 3,7 saniye. GCP'de
 bellek tepesi ilk koşuda 301 MB, ikincide 137 MB (sayfa önbelleği dahil). 15 dakikada bir için pahalı; hafifletilecek.
 
+**Nedeni bulundu (2026-12-29, v0.31):** aynı işler Hetzner'de kabuktan 0,6 saniye sürüyor. Fark `SIGPIPE`: systemd onu servislerde yok
+saydığı için günlüğün en eski satırını isteyen `journalctl | head -n 1` ilk satırdan sonra durmuyor, 1,9 GB'ın tamamını okuyordu. Birime
+`IgnoreSIGPIPE=no` eklendi; deneme makinesinde (132 MB günlük) koşu 1600 ms'den 154 ms'ye indi. Hetzner ve GCP'de v0.31 kurulunca ölçülecek.
+
 **Ölçülmeyen:** `kadran security fail2ban`ın systemd'li gerçek bir Debian 13'te koşması.
 
 **Testler:** `scripts/check-guard-status.sh` (sahte journal ve araçlar, gerçek kod), `internal/guardstatus`, `internal/bootstrap` (`TestSecurity…`),
 masaüstünde `test/security.test.ts` ve pencere yolculuğu (`test/smoke/security-journey.ts`: her düğme, eksik ölçüm, komut sonrası yenileme).
 Mutantlar `mutate-guard.sh` ve `mutate-security.sh` içinde.
+
+## K-189 — Port kapatma ve yeni SSH bağlantısıyla onay (2026-12-29)
+
+[Tasarım](specs/2026-12-29-port-kapatma-design.md). Yönetici SSH üzerinden
+`security ports|close|open` çalıştırır. Kadrand ve executor yeni yetki almaz.
+`inet kadran_ports` yalnız seçili protokol ve portu engeller. Gelen TCP için SYN,
+UDP için yeni bağlantı, yönlendirmede DNAT öncesi hedef port kullanılır.
+`open` yalnız bu tablodaki engeli kaldırır.
+
+İlk bağlantı 90 saniyelik öğe ve tek kullanımlık kimlik bırakır. İkinci SSH süreci
+bağlantı paylaşımını kapatır ve korunan portları tekrar bulur. Önce liste aynı dizinde
+yeniden adlandırılarak yazılır, sonra tek nft işleminde ekle, sil, ekle yapılır.
+Çekirdek reddederse liste geri alınır. İki adım arasında ölürse engel süreyle kalkar,
+`ports` "out of sync" der ve kayıt sonraki başarılı `boot` işleminde uygulanır.
+
+**Sınır** — 90 saniyelik onay penceresinde dinleyici değişebilir veya yeni bir `hold`
+bekleyen kaydın yerini alabilir, uygulama sonrası keşif ve eşleşmeyen kayıt için ayrı işlem yapılmaz.
+
+Yalnız loopback dinleyen portlar listelenmez, sshd ise yine korunur. `sshd -T`
+anahtarları küçük harfe çevrilir. Standart SSH soketlerine ek olarak systemd'nin
+listelediği soketler taranır. Tetiklenen hizmetin (`Accept=yes` için şablonun)
+metninde `sshd` geçen TCP soketleri korunur. Liste okunamazsa kapatma reddedilir.
+
+`list`, `hold` ve `keep` bilinen VPN süreçlerinin portlarını ve sahibi görünmeyen
+UDP dinleyicilerini korur. `boot` birimine süreç adlarını görmek için CAP_SYS_PTRACE
+verilmez. Bu yüzden VPN kuralı orada uygulanmaz ve yalnız `sshd -p` ile açılmış
+bir port gözden kaçabilir.
+
+`kadran-ports.timer` açılışta hemen ve 15 dakikada bir `boot` çalıştırmak üzere
+kurulur. Eksik tablo ve kayıtlı engeller geri gelir. 22, 80, 443 ve bulunan SSH
+portları atlanır, canlı engelleri aynı işlemde ekle ve sil ile kaldırılır.
+Kayıtları kalıcı silmenin yolu `open` komutudur. İlk kurulum zamanlayıcıyı açar,
+yükseltme kapalı zamanlayıcıyı açmaz. İki birimden biri maskeliyse ikisi de korunur.
+
+`hold`, `keep`, `open` ve `boot` sonunda nft tekrar okunur. Hem kayıtlı hem canlı
+süresiz çiftlerden en çok 64'ü adres olmadan `/run/kadran-ports-status/kadran-ports.status`
+dosyasına atomik yazılır (root, 0644). Ayrı `RuntimeDirectory` sayesinde yeniden
+adlandırma için tüm `/run` dizinine yazma izni gerekmez.
+
+**ÖLÇÜLDÜ** — Yalnız tasarımdaki deneme makinesi sonuçları (nftables 1.0.9).
+Süre dolunca IPv4 ve IPv6 erişimi döndü. 40 geçişte 722 denemenin hiçbiri geçmedi.
+Süresi dolmuş öğeyi doğrudan silmek işlemi düşürdü, ekle/sil/ekle düşürmedi.
+Conntrack sonradan devreye girince TCP'de yeni durum eşleşmesi bağlantıyı kopardı,
+SYN eşleşmesi koparmadı. Yalnız giriş zincirinde Docker IPv4 yayını açık kaldı.
+Yönlendirme zinciriyle IPv4 ve IPv6 yayını kapandı, makine ve konteynerden uzaktaki
+aynı porta çıkış sürdü. `fib daddr type local` her çekirdekte bulunmadı.
+
+Komutlar aynı makinede gerçek SSH, nft ve Docker ile koştu: Docker'ın yayınladığı port
+IPv4 ve IPv6'da 530 ms'de kapandı ve `open` ile geri açıldı. 22, 80, 443 ve makinenin
+kendi SSH portu (2222) reddedildi. Yalnız ilk adımı yapılan kapatma "waiting for
+confirmation" göründü. Tablo elle silinince liste "out of sync" dedi, birim kısıtlarıyla
+yeniden yükledi.
+
+Claude aynı deneme makinesinde ikinci bağlantı hiç gelmediğinde UDP engelinin
+90. saniyede kalktığını, kalıcı listenin oluşmadığını ve geç onayın reddedildiğini ölçtü.
+
+Aynı makinede gerçek komutlarla (`kadran security ports|close|open`, dışarıyı ayrı bir ağ ad alanı oynuyor): kapatılan Docker portu
+IPv4 ve IPv6'dan yanıt vermeyi kesti, komut 0,8 saniye sürdü. nft tablosu silinince port açıldı ve zamanlayıcı (denemede 4 saniyeye
+indirildi) engeli geri kurdu. Elle 22 numaralı porta konan engeli sonraki `boot` kaldırdı ve atladığını yazdı. Durum dosyası kısıtlı
+birimden 0644 yazıldı, yetkisiz kullanıcı okudu, kilit dizini ona kapalı kaldı. Hiç port kapatılmamışken başlayan zamanlayıcı,
+kayıt sonradan oluşunca da tetiklendi.
+
+**Ölçülmedi** — Özel SSH soketleri ve VPN tespiti (yalnız sahte araçlarla), sudo ile giriş, gerçek yeniden başlatma, gerçek sunucu
+çekirdeğinde Docker yönlendirmesi ve yükseltmede Caddy'nin sürekliliği.
+
+**Sayfada:** kadrand bu kaydı okur (`ReadClosed`; 40 dakikadan eski, tanınmayan ya da eksik kayıt "bilinmiyor" sayılır) ve
+`SecurityStatus.closed_ports` ile gönderir. Security sayfası SSH ve web dışındaki portları düğmeyle gösterir; düğme `security close|open`
+satırını konsola yazar, Enter'a kullanıcı basar. Dinleyicisi görünmeyen kapalı port da listede kalır, yoksa açma düğmesi kaybolurdu.
+
+## K-190 — Bildirim kanalı: Discord ve Slack (2026-12-29)
+
+K-185'in kalıbı: anahtarı yalnız root okur, komut yönetici SSH'ıyla gider, önce deneme mesajı, başarısızsa hiçbir şey kaydedilmez.
+
+- **Webhook adresi hem sır hem ağ hedefidir.** Yalnız `discord.com`/`discordapp.com` `/api/webhooks/<rakam>/<anahtar>` ve
+  `hooks.slack.com/services/T…/B…/…` kabul edilir; port, sorgu, kullanıcı bilgisi yok, yönlendirme izlenmez. Biçim iki yerde denetlenir:
+  CLI'da ve gönderen betikte (dosya elle de yazılabiliyor).
+- **Adres hiçbir çıktıya düşmez.** curl'e standart girdiden gider; curl'ün hata metni ve yanıt gövdesi atılır, yalnız HTTP kodu alınır. Komuta
+  yapıştırılan adres, konsol geçmişine yazılmadan ve bayraklar ayrıştırılmadan reddedilir.
+- **Mesajı `python3` kodlar.** Alarm metni dışarıdan gelir; JSON kaçışını kabukta yazmak yerine standart kütüphane kullanıldı. Python 3 yoksa
+  deneme mesajı düşer ve komut nedenini yazar. Discord'da `allowed_mentions` boş, Slack'te `&<>` kaçışlı ve `link_names` kapalı: metindeki
+  `@everyone` ya da `<!channel>` kimseyi uyarmaz. Sınır Discord'da 2000 UTF-16 birimi, Slack'te kaçıştan sonra 3000 karakter.
+- **Kanallar aynı anda koşar.** Dört kanalda sıralı gönderim, yavaş bir kanalın zaman aşımını (20 sn) öbürlerine ekliyordu. Her kanalın geçici
+  dizini, imleci ve sonucu ayrı.
+- 429 ve 5xx imleci ilerletmez: olay sonraki koşuda yeniden denenir, öbür kanala ikinci kez gitmez.
+
+**Ölçülen (deneme makinesi, Ubuntu 24.04; curl sahte, geri kalanı gerçek kod):** `scripts/check-notify-channels.sh` geçti,
+`mutate-notifychannels.sh` içindeki 36 mutantın hepsi yakalandı. Aynı makinede gerçek komut, gerçek SSH ve sertleştirilmiş gerçek birim:
+uydurma adresle Slack 404 döndü, hiçbir şey kaydedilmedi; Python 3 yokken komut nedenini yazdı; sahte curl ile iki kanal bağlandı,
+zamanlayıcı açıldı, kapatınca durdu; günlükte adres yok. **Ölçülmeyen:** gerçek bir Discord ya da Slack kanalına düşen mesaj (deneme
+makinesinin ağından Discord'a hiç bağlanılamadı).
+
+## K-191 — Sakin görünüm ve uygulamanın kendi ikonu (2026-12-29)
+
+Kullanıcı sayfa içi yazıyı "rezalet", düğme, ikon ve durum etiketlerini "balon gibi, şişmiş hamur gibi", trafik grafiğini "vasat" buldu;
+ölçü olarak cam kenar çubuğunu gösterdi. K-186'nın kabaran düğmesi, çift çerçeveli kartı ve dolu sayfa simgeleri kalktı.
+
+- **Yazı neden kötüydü:** kenar çubuğu ve sayfa aynı yazı tipiyle farklı çiziliyordu. Kenar çubuğu kendi katmanında olduğu için gri tonlu,
+  sayfa ClearType ile renkli saçaklı ve daha kalındı. Pencere görüntüsünde kenar çubuğunun yazı kenarlarında renkli piksel yok, sayfa
+  başlığında %92'ydi. `#root { will-change: transform }` sayfayı da kendi katmanına aldı: aynı pencerede sayfa başlığında renkli
+  kenar kalmadı.
+- **Yazı:** harf aralığı sıfır, kalın 600 → 500. Kimlik ve sayılar arayüz yazısıyla, eş genişlikli rakamlarla; kod yazısı yalnız konsol,
+  günlük ve komut alanında.
+- **Yüzey:** kart tek yüzey (10 px), bölümler ince çizgiyle ayrılır; geçiş rengi ve kabartma gölgesi yok. Durum kutusuz: renkli nokta ve yazı.
+- **Simgeler:** sayfa içi Phosphor'un ince çizimi, cam çerçeve aynı setin dolu çizimi olarak kaldı. Reicon çıktı; tek paket, tek SHA-256.
+- **Uygulama kendi ikonuyla görünür.** Sağlayıcı karesi yerine sitenin `<link rel=icon>` ya da `/favicon.ico` dosyası; ikonu olmayan
+  sitede adın harfi. Uydurma ikon yok. Okuyan masaüstüdür, sunucu değil: yalnız https, port 443, genel adres, en çok 3 yönlendirme,
+  sayfa 512 KB, ikon 256 KB, 8 saniye. Adresi arayüz seçemez: köprü yalnız Kadran'ın kendi okuduğu uygulama listesindeki adrese gider.
+  İçerik türü baytlardan belirlenir; ikon `<img>` içinde `data:` olarak durur, SVG'deki betik orada koşmaz. Sonuç oturum boyunca
+  bellekte kalır, başarısız okuma 5 dakika yinelenmez.
+- **Trafik grafiği sütun oldu:** dakikanın 2 saniyelik (Traffic sayfasında 1 saniyelik) sütunları, hata üstte kırmızı, imleçle sayı.
+- **Dış servis logoları gerçek:** Gmail, Slack, Discord, Telegram ve Cloudflare SVG Logos setinden (CC0-1.0, sabit sürüm ve SHA-256).
+- **Sunucu sayfasının sağ sütunu sekmeleri yinelemez;** yerine güvenlik özeti ve künye var.
+
+**Ölçülen:** eski ve yeni biçim dosyaları 14 sayfa + sunucu sayfasında, koyu/açık/girişsiz ve iki genişlikte 23.775 öğede karşılaştırıldı.
+İkon okuma beş gerçek sitede (kullanıcının üç sitesi, github.com, n8n.io) ikonu getirdi.
+
+## K-192 — Uygulama kataloğu (2026-12-29)
+
+`kadran app install -domain ad.example.com <uygulama>` hazır bir uygulamayı veritabanı ve Redis'iyle kurar; masaüstünde **App store** sayfası
+aynı listeyi gösterir ve komutu konsola yazar. Tasarım: `docs/specs/2026-12-29-uygulama-katalogu-design.md`.
+
+- **Yürütücü değişmedi.** Konteyner açarken imaj adı alan bir alan yok ve eklenmedi. Tarif, resmî imajı özetiyle (`FROM imaj@sha256:…`)
+  sabitleyen küçük bir Dockerfile'dır ve bu deponun `catalog` dalında durur; sunucu onu herhangi bir uygulama gibi derler.
+- **Kaynak JSON'dur** (`internal/catalog/apps/`), dal ondan üretilir (`internal/catalog/gen`). Her tarif kendi klasörünü en son değiştiren
+  commit'e sabitlenir: başka bir tarifin değişmesi kurulu uygulamayı etkilemez.
+- **Hiçbir tarif root çalışmaz** (test `user > 0` ister); docker.sock, host dizini ve host portu isteyen uygulama listeye alınmaz.
+- **Listeye girmenin ölçütü denemedir:** yürütücünün kısıtlarıyla (bütün yetkiler düşük, `no-new-privileges`, bellek ve pid sınırı) derlenir,
+  açılır, konteyner silinip aynı diskle yeniden kurulunca yine açılır.
+- **Üretilen parola iki kez yazılır:** kurulumdan önce ve sonra. Yarıda kalan kurulum aynı komutla sürer.
+- **Logolar gerçektir** (Dashboard Icons, Apache-2.0, sabit commit; orada olmayanlar projenin kendi deposundan). Logosu olmayan proje baş
+  harfiyle görünür; uydurma simge ve kişisel hesap fotoğrafı konmaz. Kaynak ve özet `desktop/scripts/app-logos.json`'da.
+- Mağaza sunucuya sormaz ve kurmaz: liste uygulamanın içindedir, düğme `app install` satırını konsola yazar, Enter'a kullanıcı basar.
+
+- **İlk sayfa hata veriyorsa uygulama listeye girmez.** Deneme önce yalnız sağlık yolunu yokluyordu; alan adıyla açılınca hata veren uygulamalar
+  da geçmişti. Kök adresi boş olanlar `open` ile gerçek sayfasını söyler ve kurulum o adresi yazar.
+- **Kurulum derleme önbelleği bırakmıyor** (önce 0 B, iki kurulumdan sonra 0 B); ayrı bir temizlik gerekmedi.
+
+**Ölçülen (2026-12-29):** 332 uygulama deneme makinesinde (WSL, 32 çekirdek, 23 GB; her uygulamaya 4 çekirdek) açıldı ve aynı diskle yeniden
+kuruldu. Aynı makinedeki gerçek Kadran'a `kadran app install` ile yedisi kuruldu: it-tools, Uptime Kuma, Miniflux, Umami, WordPress, PocketBase
+(15 sn), RabbitMQ (28 sn). **Ölçülmeyen:** kalanların gerçek Kadran'la kurulumu ve uzak bir sunucu.
+
+## K-193 — Uygulamanın önünde Kadran parolası (2026-12-29)
+
+Kendi girişi olmayan uygulama (Adminer, Prometheus…) internete parolasız açılmasın. `app create -protect`, `app update -protect` ve
+`-no-protect`; katalogdaki girişsiz uygulamalarda kendiliğinden açık. Hesabını ilk gelenin açtığı ve parolası herkesçe bilinen uygulamalar da
+parola arkasında kurulur: kullanıcı ilk ayarını bitirip `-no-protect` yazana kadar kimse ondan önce giremez.
+
+- **Parola sunucuya gitmez.** İstemci rastgele 26 karakter üretir, SHA-256'sını yollar. Düz SHA-256 yeterli, çünkü parolayı insan seçmez.
+- **Kapı ters vekildedir** (`build/caddy/gate`). Basic ile bir kez sorar, sonra `__Host-` önekli, yalnız HTTPS çerezi verir: uygulamanın kendi
+  `Authorization` başlığı ve WebSocket bağlantısı çalışmaya devam eder. Parola ve çerez uygulamaya iletilmez, yanıtlar ortak önbelleğe yazılmaz.
+- **Bozuk özet yüklenmez**; kapı sessizce açık kalmaz. Eski sunucu alanı düşürürse komut "parola kondu" demez, uygulama da açılmaz.
+- **Codex'in incelemesi sonrası:** yarım kalan kurulum sunucu yükseltilince parolasız sürmüyor; aynı ayarın yinelenmesi vekili yeniden
+  uzlaştırıyor (kayıt yazılıp vekil düştüyse rota onarılıyor); ikinci bir `Authorization` başlığı reddediliyor; alan adı olmayan uygulamaya
+  parola konmuyor; hata metninde özet yok; denetimde `protection=on|off` okunuyor.
+- **Kabul edilen iki artık:** `-no-protect`'ten sonra tarayıcı eski çerezi 30 güne kadar gönderir ve uygulama onu görebilir; o parola artık hiçbir
+  şeyi açmaz, çünkü her `-protect` yeni parola üretir. Parola konmadan önce bir CDN'in sakladığı kopyalar orada kalır; komut bunu söyler.
+
+**Ölçülen:** gerçek Caddy içinde parolasız istek 401, parolalı istek uygulamaya ulaşıyor. **Ölçülmeyen:** gerçek sunucuda canlı bir uygulama.
+
+## K-194 — Yan servisler, uzun açılış, önce durdur (2026-12-29)
+
+MySQL, MongoDB, arama sunucusu gibi ek bir konteyner isteyen uygulamalar tek tanımla kurulur (`app create -parts dosya.json`). Tasarım:
+`docs/specs/2026-12-29-yan-servisler-design.md`.
+
+- **Parça uygulamanın tanımının içindedir:** aynı depo, aynı commit, aynı dağıtım, aynı silme. Yeni RPC yok, Compose dosyası yok.
+- **Yürütücüde tek yeni kural kimliktir:** `part-<ad>` ağda `<ad>` takma adını ve kendi imaj etiketini alır; `db` ve `redis` Kadran'a ayrılmıştır.
+  Parça, uygulamayla aynı kısıtlarla çalışır (kök olmayan kullanıcı, sıfır yetki, host portu yok); ayrıcalıklı kod 2991 satır (sınır 3000).
+- **Değişmeyen parçaya dokunulmaz.** İmaj ya da ayar değiştiyse eskisi durur, yenisi başlar ve portu cevap verene kadar beklenir; açılmazsa
+  eskisi geri başlatılır ve trafik hiç taşınmaz. Geri alma parçalara dokunmaz: eski sürüm yeni veri dosyasını okuyamayabilir.
+- **Gözetim:** duran parça yeniden başlatılır, `start_seconds` içinde cevap vermezse alarm (`part_down`) açılır. Süresi dolan parça uygulamanın
+  iyileştirilmesini durdurmaz.
+- **Çökme uyarısı (`app_crashing`):** duran uygulama zaten yeniden başlatıldığı için sürekli çöken uygulamayı kimse fark etmiyordu. Bir saatte üç
+  başarılı onarım alarm açar; bir saat çökmezse, yeni sürüm gelirse ya da kadrand yeniden başlarsa kapanır. Deneme makinesinde konteyner üç kez
+  öldürüldü: her seferinde 6 saniyede geri geldi, üçüncüde alarm açıldı.
+- **Parçanın ortam değişkenleri mühürlü saklanır**; denetim kaydına, `app show`a ve MCP'ye yalnız adları gider. Derleme argümanları parçaya verilmez.
+- **`-start-seconds`** (30–900) açılışı 90 saniyeyi aşan uygulamalar, **`-stop-first`** aynı diske iki sürüm birden yazamayanlar içindir:
+  kısa kesinti olur, yenisi açılmazsa eskisi geri gelir.
+
+- **Açılamayan parçanın hatası Docker'ın nedenini taşır** (yer kalmadı, ağ açılamadı), uygulamanın kendi konteynerinde olduğu gibi. Ortam değerleri
+  kadrand'ye mühürlü gelir, hataya giremez.
+- **Mağazanın son turu (29 Aralık, deneme makinesi, x86-64).** 332 tarifin hepsi gerçek `kadran app install` ile kuruldu ve HTTPS adresinden
+  parolasıyla açıldı; sertifikalar makinenin kendi ürettikleriydi. Bulunan ortak sebepler: imajın VOLUME ilan ettiği dizine yapılan `chown` atılıyor (Kanboard), uygulama vekilin başlıklarını
+  kabul etmiyor (Home Assistant 400, Weblate sonsuz yönlendirme), açılırken de 200 dönen sağlık adresi (n8n, Authentik), sorgusu bozulan sağlık adresi (OpenBao,
+  Vault; `deploy.HTTPProber` düzeltildi). arm64'te kurulum denenmedi.
+- **Gerçek kurulum turunun bulduğu tarif hataları (29 Aralık).** Kadran noktalı değişken adı almıyor (K-082), Elasticsearch ve OpenSearch tarifleri
+  `discovery.type` istiyordu: her tarif artık sunucunun kendi doğrulayıcısından geçiriliyor (`internal/api/storeapps_test.go`). Continuwuity 32 çekirdekte
+  1036 iş parçacığı açıp 512 sınırına takılıyordu; disk kuyruğu başına sınırı 8'e indi, aynı makinede 268.
+- **Açılamayan uygulamanın ve parçanın son 40 satırı** (en çok 16 KB) dağıtım akışının sonunda gösterilir (`deploy.GateError`): uygulama yayında
+  olmadığı için `kadran logs` onu veremiyordu. Yalnız dağıtımı isteyene gider; hata metnine ve denetim kaydına girmez.
+- **Parçanın günlüğü** `kadran logs -part <ad>` ile okunur; uygulama yayında olmasa da, çünkü çoğu zaman tam da parçası açılmadığı için yayında
+  değildir. Parçaları bilmeyen eski sunucu alanı atlayıp uygulamanın günlüğünü yollardı; istemci önce sunucudaki parça adlarına bakar.
+
+**Ölçülen (2026-12-29, deneme makinesi, gerçek Kadran):** WordPress + MariaDB `kadran app install` ile 85 saniyede kuruldu, parolasız 401,
+parolayla WordPress'in kurulum sayfası; `logs -part mysql` MariaDB'nin çıktısını verdi. **Ölçülmeyen:** uzak bir sunucuda çalışan parça.
+
+## K-195 — Yapay zekâ yardımcısı için salt okur MCP (2026-12-29)
+
+`kadran mcp [hedef]` stdio üzerinde Model Context Protocol konuşur; Claude Code, Codex gibi araçlar sunucuyu okur.
+
+- **Yalnız okur:** durum, uygulamalar, günlük, alarm, trafik, yedek listesi, mağaza. Değiştiren araç yok; sonraki sürümün ayrı kararı.
+- **Verilmeyenler:** ortam değişkenlerinin ve derleme argümanlarının değerleri (adları kalır), parolanın özeti, sürümlerin hata ayrıntısı, sağlık
+  yolunun `?` sonrası, yedeklerin klasörü, Kadran'ın ziyaretçi listesi.
+- **Günlük olduğu gibi gider:** uygulamanın yazdığı parola ve adres içindeyse yardımcıya ulaşır. Ayıklamaya çalışılmaz, araç açıklaması söyler.
+- **Günlük güvenilmeyen metindir:** uygulama ve ziyaretçi yazar. Araç açıklaması bunu söyler, denetim karakterleri ve görünmez yön işaretleri
+  atılır, 500 satır ve 64 KB sınırı var. Bu, yardımcının kandırılamayacağı anlamına gelmez; zararı, değiştiren araç olmaması sınırlar.
+- **Yeni kütüphane yok:** protokolün araç kısmı küçük (`internal/mcp`); resmî SDK'nın getirdiği bağımlılıklara değmedi.
+- Sunucu tarafında yeni bir şey yok: aynı RPC'ler, aynı oturum, aynı denetim kaydı. Oturum gerekiyorsa `kadran login` ayrı bir terminalde açılır.
+
+**Ölçülen:** protokol, sınırlar ve sızıntı testleri sahte sunucuyla; deneme makinesindeki gerçek Kadran'a karşı sekiz aracın hepsi cevap
+verdi, cevaplarda ortam değeri yoktu. **Ölçülmeyen:** gerçek bir yardımcıyla (Claude Code, Codex) uçtan uca.
+
+## K-198 — Eksik DNS kaydını Kadran ekler: Cloudflare (2026-12-29)
+
+`kadran cloudflare connect` bir API anahtarı sorar. Bundan sonra uygulamaya Cloudflare'deki bir ad verildiğinde ve o adın kaydı yoksa Kadran kaydı
+ekler; `www` gibi yönlendirme adları da içindedir. Tasarım: `docs/specs/2026-12-29-cloudflare-design.md`.
+
+- **Anahtar kullanıcının bilgisayarındadır, sunucuya hiç gitmez.** `kadrand`ın ağı yok; sunucu ele geçse alan adları etkilenmez. Windows'ta DPAPI ile
+  mühürlenir, ötekilerde 0600 dosyadır (`internal/localsecret`). Hata iletisine, `-json` çıktısına ve MCP'ye girmez; yönlendirme izlenmez.
+- **Var olan kayda dokunulmaz.** Adda A, AAAA ya da CNAME varsa Kadran durur ve onu gösterir. Pakette kayıt değiştiren ya da silen işlev yoktur.
+- **Yalnız önkontrolün durduğu yerde çalışır** (K-128): ad sunucuları Cloudflare'in, sunucunun genel adresi biliniyor, `-skip-dns-check` yok.
+  `domain check` yalnız okur.
+- **Denetim bağlanmadan önce, ekleme sunucunun denetimlerinden sonra.** Eski sunucu, yer yetersizliği ya da başka adla yarım kalmış kurulum komutu
+  geri çevirirse geride kayıt kalmaz. Kayıt listesi birden çok sayfaysa eklenmez.
+- **Kayıt "DNS only" eklenir:** turuncu bulut Caddy'nin sertifikasını ve ziyaretçi adresini gizler.
+- **Eklendikten sonra yetkili ad sunucusunun cevabına bakılır** (K-151); bu bilgisayarın önbelleğindeki eski "kayıt yok" beklenmez.
+- **Vazgeçilen:** anahtarı sunucuda tutmak (sızarsa bütün alan adları gider), Wrangler'ın oturumunu kullanmak (DNS yazma yetkisi vermiyor).
+
+**Ölçülen:** sahte Cloudflare ve sahte DNS'le ekleme, var olan kayıt, joker, yetkisiz anahtar, eski önbellek; masaüstü kartı pencere testinde.
+Gerçek Cloudflare'e karşı yalnız ret yolu: bozuk biçimli anahtar 400 (kod 6003), bilinmeyen anahtar 403 (kod 9109) aldı ve kaydedilmedi.
+**Ölçülmeyen:** gerçek bir hesapla kayıt ekleme. "Edit zone DNS" şablonunun alan adlarını listelemeye yettiği certbot'un belgesinden alındı.
+
+## K-199 — Alan adı olmayana hazır HTTPS adresi (2026-12-29)
+
+`-domain auto` uygulamaya sunucunun IP'sinden bir ad verir: `blog.192-0-2-10.sslip.io`. sslip.io ve nip.io içindeki IP'yi cevap olarak veren
+herkese açık DNS hizmetleridir; kayıt açmak gerekmez, sertifikayı Caddy her zamanki gibi alır.
+
+- **Deneme adresidir, kalıcı değildir; Kadran bunu söyler.** İki hizmet Public Suffix List'te yok (29 Aralık 2026'da bakıldı), bu yüzden Let's
+  Encrypt sınırı bütün kullanıcılarına ortaktır. sslip.io'nun sınırı haftada 250.000'e çıkarılmış, daha fazlası reddedilmiş; 7 Mayıs 2026'da
+  dolmuş (nip.io sayfası ve cunnie/sslip.io 110 numaralı konu). Dolunca sertifika alınamaz.
+- **İki hizmet sırayla denenir:** sunucuyu gösterdiği doğrulanan ilki seçilir. İkisi de doğrulanamazsa ilk denetlenemeyen seçilir ve bu söylenir.
+- **Yalnız genel IPv4.** Özel adreste, Tailscale'de ve yerel sokette durur: Let's Encrypt oraya ulaşamaz.
+- **Kendi alan adına geçiş uygulamanın ayarını da taşır.** 106 tarif kendi adresini ortam değişkeninde tutuyor (`{{url}}`, `{{host}}`).
+  `app update -domain` ve masaüstü formu yalnız trafiği taşıyordu; uygulama bağlantılarını ve girişini eski ada göre kuruyordu. Artık o değişkenler
+  de yeni adı alır (`internal/catalog/address`), kullanıcının aynı komutta verdiği değer korunur, sonraki dağıtım gerektiği söylenir. Sunucu
+  yalnız değişken adlarını döndürdüğü için kurulumda elle verilmiş bir adres de yenisiyle değişir.
+- **Mağaza uygulamasında `kadran deploy` çalışan sürümü yeniden kurar**, dalın ucunu değil. Yoksa ayar değişikliği için yapılan dağıtım uygulamayı
+  habersiz ve yedeksiz yükseltirdi. `-branch` ya da `-commit` verilirse eski yol geçerli. Çalışan sürüm okunamazsa dağıtım durur, tarife dönmez;
+  masaüstü bu uygulamalarda dal sormaz.
+- **Vazgeçilen:** Kadran'ın kendi alan adından ad dağıtması. Bir hizmet işletmek, kötüye kullanımla uğraşmak ve bütün kullanıcıları tek alan adına
+  bağlamak demek.
+
+**Ölçülen:** sslip.io gerçek DNS'te çözüldü ve seçildi; ad seçimi ve durma halleri testlerde. Deneme makinesindeki gerçek Kadran'da Miniflux'un
+adresi bir sslip.io adına taşındı: `BASE_URL` yeni ada geçti, `kadran deploy` aynı commit'i 20 saniyede yeniden kurdu. **Ölçülmeyen:** bu adla gerçek
+sertifika (deneme makinesinin genel IP'si yok; sunucu adımı onay ister).
+
+## K-200 — Kendi Docker imajını yayınlama (2026-12-29)
+
+`kadran app create -image ghcr.io/ben/uygulama:1.2 uygulama` herkese açık bir imajı depo ve Dockerfile yazmadan yayınlar; masaüstü formunda "Docker
+imajı" seçimi vardır. Tasarım: `docs/specs/2026-12-29-kendi-imajin-design.md`.
+
+- **Yürütücü değişmedi.** İmaj adı alan bir çağrı `--allow-repo` listesini boşa düşürürdü. `kadran-git` iki satırlık Dockerfile'ı (`FROM ad@özet` ve
+  istenmişse `USER numara`) denetlenmiş alanlardan kendisi yazar; yürütücü onu özel depolar gibi `github.com/kadran.image/<uygulama>` kaynağı olarak
+  alır. GitHub adında nokta olamaz, gerçek bir hesapla karışmaz. Bu sahip adıyla depo uygulaması açılamaz.
+- **Her imaj sürümünün kendi kimliği var:** o Dockerfile'ın SHA-256'sının ilk 40 hanesi. Sabit bir commit kullanılsaydı ikinci sürüm birincinin
+  etiketini ezer, geri alma yanlış imajı açardı. kadrand dönen kimliği kendisi de hesaplar, uymazsa sürüm açmaz.
+- **Etiketi istemci çözer** (`internal/registry`): sunucunun ağa açılan yeni bir parçası yok. İçerik özetiyle doğrulanır; Docker Hub'da özet Hub'dan,
+  içerik kotasız aynadan (`mirror.gcr.io`) gelir.
+- **Çalışmayacak imaj sunucuya varmadan durur:** root ile başlıyorsa (`-user 1000` ile devam edilir, 0 kabul edilmez), kullanıcısı adla yazılmış ve
+  kalıcı disk istenmişse, sunucunun işlemcisini desteklemiyorsa, portunu söylemiyorsa. Kalıcı saydığı dizin diske bağlanmamışsa uyarılır.
+- **Kullanıcı, port ve diskler sunucunun işlemcisine ait imajdan okunur:** amd64 ile arm64 sürümünün ayarı farklı olabilir.
+- **`kadran deploy` etiketi yeniden çözer** ve denetimleri yineler. `-digest sha256:…` CI içindir: tanımı okumaz, kayıt defterine gitmez.
+- **Kapsam dışı:** özel kayıt defteri (parolası yürütücüye alan eklemeyi gerektirir), otomatik dağıtım, yan servis.
+
+**Ölçülen:** 9 gerçek imaj altı kayıt defterinden okundu (Docker Hub, ghcr.io, gcr.io, mcr.microsoft.com, registry.gitlab.com, lscr.io). Deneme
+makinesindeki gerçek Kadran'da nginx 1.27 kuruldu, 1.28'e geçildi, geri alınca 1.27.5 çalıştı, `-digest` ile yeniden 1.28 açıldı; root imaj, adlı
+kullanıcı + disk, olmayan imaj ve commit istekleri durdu; `-user 1000` ile kurulan imaj bütün yetkileri düşürülmüş çalıştı. Masaüstü akışı pencere
+testinde. **Ölçülmeyen:** arm64 sunucu, `--allow-repo` listeli sunucuda imaj, eski sunucuya karşı gerçek deneme (sahte sunucuyla sınandı).
+
+## K-205 — Uygulama ağları için 4096 yer (2026-12-29)
+
+Bootstrap'ın yazdığı Docker adres havuzu (K-150) `172.16.0.0/12` içinden ağ başına `/16` veriyordu: 16 ağ. Her uygulamanın kendi ağı olduğu için
+sunucu yaklaşık 15 uygulamada doluyordu. Mağazanın bütün uygulamalarını gerçek Kadran'a kuran turda ortaya çıktı: kurulum, derleme bittikten sonra
+Docker'ın `all predefined address pools have been fully subnetted` iletisiyle düşüyordu.
+
+- **Ağ başına `/24`, 4096 ağ.** K-150 `/24`'ü aracının ağ geçidi kuralı `/16` varsaydığı için seçmemişti; kural genişledi.
+- **Aracı artık sonu `.0`, `.1` ve `.255` olan her adresi reddeder** (`isDockerNetworkInfrastructure`). Eski kuralın üst kümesidir, `/16` ağları da
+  kapsar. Bedeli: `/16` bir ağda 250'den çok konteyner olsaydı bazıları rota alamazdı.
+- **Kadran'ın kendi yazdığı eski dosya bayt bayt aynıysa genişletilir**, başka `daemon.json`'a ve bağa dokunulmaz. dockerd bunu yeniden başlayınca
+  okur; konteyner olan sunucuda yeniden başlatma operatöre bırakılır ve söylenir (K-150 ile aynı).
+- **Yer kalmadığında dağıtım çareyi yazar** (`internal/execclient`).
+- **Bilinen sınır:** silinen uygulamanın boş ağı Docker'da kalır. Silmek yürütücüye yeni bir çağrı ister ve yürütücünün satır sınırı dolu; aynı adla
+  kurulan uygulama eski ağını kullanır.
+
+## K-196 — Uygulamaya hazır servis ekleme (2026-12-29)
+
+`kadran service list` gömülü tarifleri sunucuya bağlanmadan gösterir. `kadran service add blog mysql` servisi uygulamanın özel ağına ekler.
+Bağlantı değişkenleri zaten varsa durur. Uygulama yayındaysa çalışan commit'i yeniden dağıtır. `-no-deploy` ile veya henüz yayına çıkmamış
+uygulamada yalnız tanımı kaydeder. Hazır imajla kurulan uygulama parça alamaz.
+
+- **Parçanın kendi kaynağı olabilir.** Ayrı uygulamalar birbirinin ağına ulaşamaz. Bu yüzden K-194'ün parçasını kullanıyoruz.
+  Yürütücü servis deposunu da izin listesinden geçirir. Servisin etiketi kendi commit'ini taşır. Tanımı ve commit'i aynı kaldıkça
+  yeniden derleme farklı bir imaj kimliği üretse bile çalışan konteyner korunur.
+- **Tek güncelleme.** İstemci önce `GetApp` yanıtında `kadran-services: 1` başlığını arar. Eski sunucu parçayı atlayıp yalnız ortamı
+  yazabilirdi. Parça ve bağlantı değişkenleri tek işlemde değişir. Yalnız yeni değerler mühürlenir. Yarım kalan ekleme aynı ayarlarla
+  sürer. Servis komutları açılmayan konteynerin parolasını gösterebilecek ham çıktıyı atlar, hata nedenini bildirir.
+- **Kaldırma iki adımlıdır.** `service remove` parçayı ve bağlantı değişkenlerini tanımdan çıkarır. Sonraki başarılı dağıtım konteyneri
+  kaldırana kadar diski başka parçaya vermez. Geri alma servise dokunmaz. Veri diskte kalır.
+- **Disk geçmişi.** kadrand hacim dizinlerini okuyamaz. Göç 0020 mevcut tanımlardaki hacim adlarını alır, dağıtım bağlamadan önce adları
+  kaydeder. Uygulama silinse de geçmiş kalır. Boş bir disk için de `-reuse-data` gerekebilir. Göçten önce tanımdan çıkarılan veya elle
+  oluşturulan dizinler görülemez. `-reuse-data` gereken eski parolayı gizli sorar. `kadran-reuse-data` başlığı yalnız servis adını taşır.
+- **Vazgeçilen** seçenekler her servis için ayrı yürütücü çağrısı ve uygulama ağlarını birleştirmekti. İlki ayrıcalıklı kodu büyütür,
+  ikincisi uygulamalar arasındaki ayrımı kaldırır.
+
+**Ölçülen** 37 tarif sunucu doğrulamasından ve Dockerfile üretim testinden geçti. Sahte yürütücüyle iki farklı uygulama commit'inde
+servis bir kez başladı. Başarısız dağıtımda ve geri almada çalışmayı sürdürdü, sonraki başarılı dağıtımda kaldırıldı. Ayrıcalıklı kod
+2997 satır kaldı. Deneme makinesinde (WSL) çalışan Miniflux'a MariaDB eklendi (29 sn), uygulama ona adıyla ulaştı; kaldırılınca konteyner
+silindi, disk kaldı; aynı parolayla geri eklenince yazılan veri yerindeydi. **Ölçülmeyen** öbür servislerin bu yoldan eklenmesi ve özel depolu uygulama.
+
+## K-197 — Uygulama diski yedeği, geri yükleme ve mağaza güncellemesi (2026-12-29)
+
+`kadran app backup` uygulamanın ve yan servislerinin disklerini aynı duruşta yedekler. `app backups` listeyi, `app restore` seçilen
+yedeği getirir. Tasarım `docs/specs/2026-12-29-uygulama-yedegi-design.md` dosyasında.
+
+- **Tutarlılık için kısa da olsa kesinti var.** Çalışan SQLite veya MariaDB dosyalarını sırayla kopyalamak tutarlı bir görüntü vermez.
+  Dağıtım ve gözetmenle aynı kilit alınır. Disklerde kullanılan alanın toplamı (geri yüklemede iki katı) ve 512 MiB pay sığmadan uygulama
+  durdurulmaz. Arşiv en hızlı gzip düzeyiyle yazılır: küçük arşiv yerine kısa kesinti.
+  İstemci kopsa da parçalar ve uygulama yeniden başlatılır. Uyuyan uygulama ise yedekten ve geri yüklemeden sonra yine durur; geri yüklemede
+  yalnız yeni verinin sağlık denetimi için açılır.
+- **Bir kez hazırlanan diskin sahibine salt okunur iş dokunmaz.** Eksik dizin oluşturulur ve sahiplenir, var olan dizin olduğu gibi kalır.
+- **Yürütücüye dosya okuma yetkisi eklenmedi.** Her iş canlı uygulamanın veya parçanın yerel imajından türetilir, aynı kullanıcıyla
+  çalışır. Hazır imajda da canlı sürümün etiketi kullanılır. Her sahibin işi kendi etiketini alır
+  (`part-kadran-backup`, `-1`, `-2`…), Postgres imajını ezmez; imajların hepsi yer ölçülürken, uygulama çalışırken hazırlanır.
+  Yedek diski için 16 bağlama yerinden biri ayrılır. İşin başarı satırı o işe özel rastgele değeri taşır.
+- **Bağlar olduğu gibi saklanır, yuva ve borular atlanır.** MySQL diskinde mutlak, npm klasöründe `../` bağ durur. Bunları reddeden ilk sürüm o
+  uygulamaları hiç yedekleyemiyordu. Açarken `os.Root` bağ üzerinden disk dışına yazdırmaz. Bozuk UTF-8 taşıyan dosya adı da saklanır.
+- **Yarım arşiv yayımlanmaz.** İş dosyayı eşitledikten sonra adını değiştirir. Kesilen işin `.partial` artığını sonraki yedek siler. Aynı saniyedeki ikinci kayıt ilk boş saniyeyi alır.
+  Geri yükleme önce mevcut veriyi yedekler. İş özeti doğrular, yolları denetleyerek ayrı dizine açar. Sağlık denetimi başarısız
+  olursa eski dosyalar ve veritabanları geri getirilir.
+- **Son 7 elle, 7 gece ve 2 geri yükleme öncesi yedek** ayrı sayılır. Postgres ve Redis dökümlerinin adları da kayda girer.
+  Yeni veritabanı imajları bu kayıtların kullandığı dökümleri budamaz. Eski imajlarda bu koruma için veritabanı imajı güncellenmelidir.
+  Gece yedeği isteğe bağlıdır. Uygulama adına göre 03.00–05.00 UTC arasına dağıtılır. Son gece denemesi yedek bırakmadıysa ya da son
+  yedek 26 saati geçtiyse `app_backup` alarmı açılır. Süre, ayar yeni açıldıysa o andan sayılır: yoksa alarm ilk geceyi beklemeden çalardı.
+- **Mağaza güncellemesi ayrı komut.** `app upgrade` canlı commit ile istemcideki tarifi karşılaştırır. Fark varsa yedek alır,
+  eksik ortam adlarını ve diskleri ekler, sağlık adresini tarifinkine çeker ve tarifin commit'ini açıkça dağıtır. Dağıtım başarısızsa eski ayarlara, sürüme ve yedeğe dönmeyi dener.
+  Ayrı RPC çağrıları arasında istemci kapanırsa kurtarma otomatik tamamlanamaz.
+- **Vazgeçilenler** kesintisiz ve artımlı yedek ile dosya seçerek geri yükleme. Kopyalar aynı sunucuda kalır.
+
+**Ölçülen:** Windows testlerinde yarım yazma, bozuk özet, dizin dışına çıkma, aynı saniye, saklama sayıları, eksik yedek alarmı
+ve hata sonrası yeniden başlatma sınandı. Sağlıksız yükleme ve başarısız güncellemede geri dönüş sahte servislerle sınandı.
+Ayrıcalıklı kod 2997 satır. Deneme makinesinde (WSL, 32 çekirdek) gerçek WordPress + MySQL ile denendi: diskler 307 MB, arşivler 52 MB.
+Yedekten sonra değiştirilen dosya eski hâline döndü, eklenen dosya silindi. Uygulama iki yedekte 9,5 ve 7,9 sn, geri yüklemede 15,1 sn
+yanıt vermedi. İstemci geri yüklemenin ortasında kesildiğinde uygulama yeniden açıldı, yarım klasör kalmadı.
+**Ölçülmeyen:** canlı Postgres ve Redis ile birlikte geri yükleme, küçük sunucudaki süreler ve çok sayıda uygulamanın gece penceresine sığması.
+
+## K-201 — Dağıtım öncesi ve sonrası komut (2026-12-29)
+
+`kadran app update -pre-deploy 'npm run migrate' -post-deploy 'npm run warm' <uygulama>` iki kabuk komutu kaydeder; boş metin siler.
+Tasarım `docs/specs/2026-12-29-uygulama-isleri-design.md` dosyasında.
+
+- **Komut uygulamanın kendi imajıyla, ayrı bir konteynerde çalışır.** Aynı ortam, sınırlar ve ağ; kullanıcı da aynıdır, imaj `ONBUILD USER` ile
+  değiştirmediyse. Komut, uygulama yazarının uygulamaya zaten verebildiği yetkiyi aşmaz. Yürütücü değişmedi: iş, uygulamanın
+  yerel imajından türeyen `deploy/apprun` imajıdır (busybox + `run.sh`). K-197'nin yedek imajıyla birleştirilmedi: o, Go derleyicisiyle
+  derlenen bir arşivci taşıyor ve her dağıtımda onu hazırlamak küçük sunucuda boşuna yük olurdu.
+- **Öncesi düşerse yeni sürüm hiç başlamaz.** Yan servislerin yeni hâli ise başlamış olur: göç komutu ilk dağıtımda da veritabanına ulaşmalı.
+  **Sonrası düşerse sürüm yayında kalır**; dağıtım bunu söyler ve çıkış kodu 0 olmaz. İkisinin nedeni de sürüm satırına yazılır (`app show`).
+  Otomatik dağıtım ikisini ayrı sonuç olarak gösterir ve alarm açar. Geri alma komut çalıştırmaz.
+- **Başarı satırı taklit edilemez.** Yürütücü çıkış kodunu bildirmiyor; sonuç, işe özel rastgele değerle başlayan satırdır. Komut aynı kullanıcıyla
+  koştuğu için `/proc/1/environ`'ı okuyabilir; değer bu yüzden ortamdan boruya alınır ve betik onsuz yeniden başlar.
+- **Diskler bağlanmaz.** Eski sürüm aynı diske yazıyor olabilir. SQLite kullanan uygulama göçünü açılışta yapmalı; diskli uygulamada CLI bunu söyler.
+- **Komut metni denetim zincirine yazılmaz** (yalnız "set"/"removed"), MCP'de ve konsol geçmişinde gizlenir: kabuk komutu sır taşıyabilir.
+- Mağaza uygulamasında reddedilir. Tek satır, en çok 4096 bayt, en çok 10 dakika. `kadran-` ile başlayan yan servis adları artık ayrılmış.
+
+**Ölçülen:** betik gerçek Docker'da (WSL) Alpine ve kabuğu olmayan (`scratch`) imajla koştu: çıkış kodu geldi, satır sonu yazılmayan çıktı sonucu bozmadı.
+Ayrıcalıklı kod 2997 satır kaldı.
+
+## K-202 — Dal önizlemeleri (2026-12-29)
+
+`kadran app update -previews 'feature/*' <uygulama>`: desene uyan en yeni üç dal kendi adresinde çalışır. Tasarım:
+`docs/specs/2026-12-29-onizleme-design.md`.
+
+- **Depodaki dallar yoklanır, PR okunmaz**: yeni GitHub izni gerekmez, çatalların kodu kendiliğinden çalışmaz.
+- **Hata hiçbir şeyi silmez.** Boş, 100'den uzun ya da okunamayan liste atlanır; depo kimliği değişmişse önizleme dağıtılmaz.
+- **Asıl uygulamanın ortamı, diskleri, veritabanları, derleme argümanları ve dağıtım komutları önizlemeye geçmez.** `-preview-env` değeri geldiği anda üç
+  yer için ayrı ayrı mühürlenir; `app show` eksik adları yazar.
+- **Parola asıl uygulamadan okunur, kopyası tutulmaz.** Korunan uygulamanın denenmemiş sürümü herkese açılmaz; değişen parola süren derlemeyi
+  ve GitHub'ı beklemez. Port, sağlık yolu ya da sınır değişince önizleme silinip yeni ayarla kurulur.
+  Sağlık yolunun sorgusu (`?token=…`) önizlemeye verilmez: denenmemiş kod asıl uygulamanın sırrını görmesin.
+- **Yarım kalan deneme yinelenir, biten yinelenmez.** Kadran dağıtım ortasında yeniden başlarsa aynı commit bir daha denenir. Derlenmeyen, açılmayan
+  ya da kullanıcının geri aldığı sürüm denenmez.
+- **Asıl uygulama beklemez.** Döngü yalnız önizlemenin kilidini tutar. Asıl uygulamanın ayarı değişirken derlenen önizleme en çok 5 sn
+  beklenir; kalanı döngü bitirir ve komut bunu söyler.
+- **Bozuk dal alarm üretmez**; sürümünde ve asıl uygulamanın `app show` çıktısında görünür. Masaüstünde Overview'un sayılarına girmez,
+  servis ve veritabanı eklenecek uygulamalar arasında gösterilmez.
+
+**Ölçülen (WSL, Docker 29.1.3):** GitHub bağlı değilken `-previews` hiçbir şey açmadan `kadran github status`'a yönlendirdi; imajdan kurulan
+uygulamada, joker DNS kaydı ya da genel IPv4 yokken reddedildi; `-previews off` kapalıyken de hatasız geçti. Dal sorgusu gerçek GitHub'da altı dalı
+kimlikleri ve tarihleriyle döndürdü.
+
+**Ölçülen (aynı makine, GitHub'a bağlı, özel depo, parolalı uygulama):** açılan dalın konteyneri 12 sn sonra çalışıyordu; ikinci commit 29 sn'de yayına
+çıktı (yoklama yaklaşık dakikada bir, süre ona göre değişir). Önizlemenin ortamında yalnız `-preview-env` ile verilen değer vardı, asıl uygulamanın değeri
+yoktu. Parolasız istek 401 aldı; asıl uygulamanın parolası yenilenince eski parola önizlemede de hemen geçersiz oldu.
+Dal silinince önizlemenin kaydı ve konteynerleri 10 sn'de kalktı. **İmajları ve ağı sunucuda kaldı**: silinen her uygulamada olduğu gibi (K-089),
+çünkü imaj silmek yeni ayrıcalıklı çağrı ister. Ağ aynı yere gelen sonraki önizlemede yeniden kullanılır; imajlar disk doldukça elle temizlenir.
+
+**Ölçülmeyen:** joker alan adına gerçek Let's Encrypt sertifikası (denemede sertifika elle kondu).
+
+## K-203 — Uygulama dosyalarına bakma (2026-12-29)
+
+`kadran app files <uygulama> [/klasör]` listeler, `-get /yol [-o dosya]` indirir. Yalnız okur; `-part` yan servisin içine bakar.
+
+- **Aynı iş imajı, diskler salt okunur.** Diskler uygulamadaki yerlerine bağlanır, işin kullanıcısının (imaj değiştirmediyse uygulamanın
+  kullanıcısı) okuyabildiği görülür. Aynı commit'in daha yeni ve başarısız bir derlemesi imaj etiketini taşıdıysa uygulamanın dosyaları gösterilmez;
+  yan servislerin imaj kimliği kaydedilmediği için onlarda bu ayrım yapılamaz.
+  Uygulamanın ortam değişkenleri işe verilmez; `/proc`, `/sys` ve `/dev` okunmaz. Aygıt, boru ve yuva da okunmaz. Denetimle okuma arasında uygulama bağı
+  değiştirebilir; okunan yine işin kendi konteyneridir.
+- **Uygulamanın sırasında çalışır**: dağıtım sürerken bekler.
+- **İşin imajı aynı sürüm için yeniden kullanılır.** Docker önbellekteki imaj için de depoyu GitHub'dan okuyordu: her bakış 5 sn sürüyordu. Kadran
+  hangi imajdan türediğini bellekte tutar; sürüm değişince ya da imaj budanınca yeniden derler.
+- **Liste en çok 1000 ad**, gösterilmeyenlerin sayısı yazılır. Adlar base64 ile taşınır; denetim ve yön karakterleri ekranda kaçırılır.
+- **Dosya en çok 5 MB.** Konteyner günlüğünden base64 olarak geçer, günlük 3 × 10 MiB'ta dönüyor. SHA-256, gönderilen baytlardan hesaplanır,
+  sunucuda ve istemcide doğrulanır; uymayan dosya diske yazılmaz. Var olan yerel dosyanın üstüne yazılmaz.
+- **Denetim zincirine yol da yazılır**: dosyalar parola içerebilir. Masaüstü onay ister, MCP'de yoktur, `-get` masaüstü konsolunda çalışmaz.
+
+**Ölçülen:** 5 MiB'lık dosya 0,7 sn'de, 1005 dosyalı klasör 0,9 sn'de (WSL, imaj hazırken) geldi; özet tuttu. Boşluklu, satır sonlu, `-` ile
+başlayan adlar doğru okundu; okunamayan dosya, boru, 5 MiB'tan 1 bayt büyük dosya ve `/proc/1/environ` reddedildi.
+
+## K-206 — Ağı silinmiş konteyner yeniden kurulur (2026-12-29)
+
+Durmuş bir uygulamanın ağı silinirse (`docker network prune` durmuş konteynerin ağını da siler) uygulama bir daha açılmıyordu. Konteyner ağa adıyla
+değil kimliğiyle bağlıdır; Kadran aynı adla yeni ağ açsa da başlatma her seferinde 404 veriyordu.
+
+- **Kadran bu iletiyi görünce konteyneri silip aynı imajdan ve disklerden yeniden kurar**: uygulama kopyaları, yan servisler, Postgres ve Redis.
+  Ağı duran konteynere dokunulmaz. Silinen konteynerin eski günlüğü gider.
+- **Docker'ın iletisi okunur** (`internal/execclient/network.go`), yürütücüye satır eklenmedi. Yalnız 64 haneli ağ kimliği geçen ileti sayılır;
+  Docker metni değiştirirse onarım çalışmaz, başka bir konteyner silinmez.
+
+**Ölçülen (Docker 29.1.3, WSL):** daha önce çalışmış konteynerin ağı silinince başlatma `failed to set up container networking: network <kimlik> not
+found` ile 404 verdi; aynı adla yeni ağ açıldıktan sonra da aynı cevap geldi.
+
+## K-204 — Kullanılmayan uygulamayı uyutma (2026-12-29)
+
+Küçük sunucuda seyrek kullanılan bir uygulama, istek yokken de bellek tutar. `kadran app update -sleep-after 30m blog` ile yarım saat
+istek gelmeyince uygulama ve yan servisleri durur. İlk istek onları uyandırır. Tasarım için `docs/specs/2026-12-29-uyuyan-uygulama-design.md`.
+
+- **Varsayılan kapalı.** Alan adı gerekir. Süre 5 dakika ile 7 gün arasındadır. `0` uyandırır ve uyutmayı kapatır. İç ağdan gelen istekleri
+  ve zamanlanmış işleri Caddy göremediği için komut bunlara bağımlı uygulamalarda uyku kullanılmamasını hatırlatır.
+- **Caddy sayar, kadrand karar verir.** Yeni soket ve yürütücü çağrısı gerekmedi. Sayaç yalnız son isteğin zamanını ve süren istek sayısını
+  bildirir. 4xx yanıtı süreyi uzatmaz; parola kapısından dönen istek sürerken de sayılmaz. Açık bağlantı, eksik ya da 30 saniyeden eski ölçüm uyutmayı engeller. Sayaç sıfırsa süre baştan sayılır.
+- **Uyku kaydı kalıcıdır.** Göç 0025 süreyi ve uyku başlangıcını tutar. Uygulama kilidi altında etkinlik yeniden okunur. Uyku rotası
+  doğrulanmadan konteynerler durmaz; rota değiştikten sonra etkinliğe bir kez daha bakılır, istek varsa uykudan vazgeçilir. Postgres ve Redis çalışır. Gözetmen uyuyan uygulamayı ve yan servislerini atlar.
+- **Vazgeçilen seçenekler.** Caddy'nin doğrudan kadrand'a seslenmesi internetteki isteğe denetim düzlemine giden bir yol açardı.
+  İsteği bekletmek de yapılandırma değişince onu yeni hedefe aktaramazdı. Bunun yerine aracı, varsa parola kapısından sonra 503 ve üç
+  saniyede bir yenilenen sabit bir sayfa verir. Tarayıcı dışındaki istemci isteği kendisi yinelemelidir.
+- **Uyandırma.** Önce yan servisler, sonra uygulama başlar. Hazır kapısı düşse de uyku kaydı silinir ve olağan onarım ile alarm yolu açılır.
+  Dağıtım ve geri alma, yeni sürüm etkinleşirken aynı işlemde uyku kaydını siler.
+
+**Ölçülen:** Yerel gerçek Caddy testinde parolasız istek 401 aldı ve sayılmadı. Parolalı istek 503, `Retry-After: 5` ve `no-store` aldı.
+Sahte saatle 5 dakikalık eşikte 299. saniyede uygulama çalışıyordu, 300. saniyede uyudu. Ayrıcalıklı yüzey 2997 satır kaldı.
+
+**Ölçülen (WSL, Docker 29.1.3, 5 dakikalık eşik):** Uygulama son istekten 5 dk 28 sn sonra durdu; Postgres ve Redis çalışmaya devam etti, alarm
+açılmadı. İlk istek 503 ve bekleme sayfası aldı, uygulama 4,7 sn sonra yanıt verdi. Yanına MySQL eklenince makinenin kullandığı bellek uyurken
+1464 MB'tan 1021 MB'a indi, uyanma 7,8 sn sürdü. Parolalı uygulamada yarım dakikada bir gelen parolasız istekler (401) uyumayı geciktirmedi,
+uyuyanı da uyandırmadı. Uyurken makine yeniden başlayınca uygulama uyur kaldı, ilk istek onu uyandırdı.
+Parolalı WordPress + MySQL'de girişli ziyaretçi 20 saniyede bir gelirken uygulama 6,5 dakika uyumadı, yalnız parolasız istek gelirken 297 sn'de uyudu. Uyurken
+alınan yedek (23 sn) ve geri yükleme (30 sn) sonrası uyur kaldı, girişli ilk istekten 9,1 sn sonra uyandı. **Ölçülmeyen:** daha küçük gerçek sunucudaki uyanma süresi.

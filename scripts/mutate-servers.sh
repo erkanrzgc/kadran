@@ -28,8 +28,9 @@ DOM=internal/cli/domain.go
 SCS=internal/sidecar/servers.go
 SDB=internal/sidecar/databases.go
 SOV=internal/sidecar/overview.go
+SAB=internal/sidecar/appbackups.go
 SDI=internal/sidecar/dispatcher.go
-FILES=("$SRV" "$FIL" "$FLG" "$STA" "$MAIN" "$KEY" "$TOT" "$DOM" "$SCS" "$SDB" "$SOV" "$SDI")
+FILES=("$SRV" "$FIL" "$FLG" "$STA" "$MAIN" "$KEY" "$TOT" "$DOM" "$SCS" "$SDB" "$SOV" "$SAB" "$SDI")
 
 BAKDIR=$(mktemp -d)
 bak() { printf '%s/%s' "$BAKDIR" "${1//\//__}"; }
@@ -229,6 +230,17 @@ mutate_in "$SDB" "başka uygulamanın yanıtı kabul ediliyor" \
 
 mutate_in "$SDB" "duran veritabanı çalışıyor görünüyor" \
     "s=s.replace('if d.Running {','if true {',1)"
+
+echo "== Uygulama yedekleri (sidecar, K-197) =="
+
+mutate_in "$SAB" "eski sunucuda yedek yok görünüyor" \
+    "s=s.replace('\"supported\": false','\"supported\": true',1)"
+
+mutate_in "$SAB" "okunamayan yedek listesi boş görünüyor" \
+    "s=s.replace('State: \"failed\"','State: \"read\"',1)"
+
+mutate_in "$SAB" "yan servisin diski yok sayılıyor" \
+    "s=s.replace('len(part.GetVolumes()) > 0','len(part.GetVolumes()) > 99',1)"
 
 echo "== Uygulama özeti ve kapanış (sidecar, K-179) =="
 

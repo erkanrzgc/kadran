@@ -180,6 +180,24 @@ service KadranService {
   // onarır.
   rpc UpgradeDatabase(UpgradeDatabaseRequest) returns (stream UpgradeDatabaseResponse);
 
+  // BackupApp, uygulamanın ve yan servislerinin disklerini yedekler (K-197).
+  // Uygulama yedek süresince durur; her hata yolunda yeniden başlatılır.
+  rpc BackupApp(BackupAppRequest) returns (stream BackupAppResponse);
+
+  // ListAppBackups, yedekleri yeniden eskiye listeler.
+  rpc ListAppBackups(ListAppBackupsRequest) returns (ListAppBackupsResponse);
+
+  // ListAppFiles, çalışan sürümün dosya sisteminde bir dizini listeler;
+  // diskler salt okunur bağlanır (K-203).
+  rpc ListAppFiles(ListAppFilesRequest) returns (ListAppFilesResponse);
+
+  // ReadAppFile, tek bir dosyayı parça parça gönderir (K-203).
+  rpc ReadAppFile(ReadAppFileRequest) returns (stream ReadAppFileResponse);
+
+  // RestoreApp, diskleri seçilen yedekteki haline döndürür. Önce bugünkü hal
+  // yedeklenir; uygulama açılmazsa eski içerik geri konur.
+  rpc RestoreApp(RestoreAppRequest) returns (stream RestoreAppResponse);
+
   // Redis'in çağrıları ayrı (K-172), *Database isteklerine "hangi servis"
   // alanı eklenmedi: onu bilmeyen eski bir sunucu alanı yok sayar ve Redis
   // silme isteği uygulamanın Postgres'ini silerdi.
@@ -331,8 +349,8 @@ message AlarmInfo {
   // Alarmın kimliği: "tür:hedef" (ör. "heal_exhausted:pfprobe").
   string id = 1;
 
-  // Alarm türü: heal_exhausted, auto_deploy_failed, backup_failed, proxy_unreconciled,
-  // disk_low, database_down, database_backup, redis_down, redis_backup, login_lockout,
+  // Alarm türü: heal_exhausted, app_crashing, auto_deploy_failed, backup_failed, proxy_unreconciled,
+  // disk_low, database_down, database_backup, redis_down, redis_backup, app_backup, part_down, login_lockout,
   // login_recovery.
   string kind = 2;
 
@@ -496,6 +514,11 @@ message SecurityStatus {
   repeated ListeningPort ports = 12;
   // Listeye sığmayan port sayısı.
   int32 more_ports = 13;
+  // `security close` ile kapatılan portlar (K-189). Ayrı bir kayıttan gelir:
+  // report FRESH olmasa da dolu olabilir. An yoksa kayıt yok, eski ya da
+  // okunamadı; o zaman boş liste "kapatılmış port yok" demek değildir.
+  optional int64 closed_checked_unix = 14;
+  repeated ListeningPort closed_ports = 15;
 }
 
 // NotifyReport, göndericinin durum satırının okunup okunamadığıdır. Kanallar
@@ -524,7 +547,7 @@ enum NotifyState {
 }
 
 message NotifyChannel {
-  // "telegram" ya da "gmail".
+  // "telegram", "gmail", "discord" ya da "slack".
   string name = 1;
   NotifyState state = 2;
   // Son başarılı gönderim, Unix saniyesi. 0 = kayıt yok.
@@ -826,6 +849,90 @@ message AppSpec {
 
   // Ek yönlendirme adları; domaine 308 ile yönlenir.
   repeated string redirects = 16;
+
+  // Uygulamanın önündeki Kadran parolasının SHA-256'sı (64 hex); boşsa herkese
+  // açık. Parola sunucuya HİÇ gelmez: istemci rastgele üretir, özetini gönderir.
+  // Yanıtta her zaman doludur; yokluğu "eski sunucu" demektir (K-193).
+  optional string gate = 17;
+
+  // Yeni sürümün cevap vermesi için tanınan süre (saniye, 30–900); 0 varsayılan
+  // 90 saniyedir. Yanıtta her zaman doludur; yokluğu "eski sunucu" demektir.
+  optional uint32 start_seconds = 18;
+
+  // Dağıtımda önce eski sürüm durur, sonra yenisi başlar: aynı diske iki sürüm
+  // birden yazamayan uygulamalar için. Kısa kesinti olur; yenisi açılmazsa eskisi
+  // geri başlatılır. Varsayılan kapalı.
+  optional bool stop_first = 19;
+
+  // Uygulamanın yanında çalışan servisler (K-194): MySQL, arama sunucusu gibi.
+  AppParts parts = 20;
+
+  // image, uygulamanın hazır bir Docker imajından kurulduğunu söyler (K-200):
+  // "ghcr.io/ben/web:1.2". Doluysa git alanları istekte BOŞ olmalıdır; sunucu
+  // onları kendisi doldurur. Yalnız herkese açık imajlar.
+  string image = 22;
+  // image_user, imajın kullanıcısını değiştirir: "1000" ya da "1000:1000".
+  // Boşsa imajın kendi kullanıcısı. Root (0) kabul edilmez.
+  string image_user = 23;
+  // Her gece yedeklenir (K-197). Yedek süresince uygulama durur.
+  optional bool daily_backup = 21;
+
+  // pre_deploy, yeni sürüm başlamadan önce yeni imajla bir kez çalışan kabuk
+  // komutu; düşerse dağıtım durur. Boş: yok (K-201).
+  string pre_deploy = 24;
+
+  // post_deploy, trafik yeni sürüme geçtikten sonra bir kez çalışır; düşerse
+  // sürüm geri alınmaz, dağıtım bunu bildirir. Boş: yok (K-201).
+  string post_deploy = 25;
+  // Bu kadar dakika istek gelmezse uygulama uyutulur (K-204); 0 hiç uyutmaz.
+  uint32 sleep_after_minutes = 26;
+  // Dal önizlemeleri (K-202); yoksa kapalı.
+  AppPreviews previews = 27;
+
+  // Yalnız önizlemede dolu ve yalnız sunucu yazar: asıl uygulama ve dalı.
+  string preview_of = 28;
+  string preview_branch = 29;
+}
+
+message AppParts {
+  // En çok 8.
+  repeated AppPart items = 1;
+}
+
+// AppPart, uygulamanın kendi ağında duran ek konteyner. Dışarıya port açmaz,
+// alan adı almaz. Kaynak verilmezse uygulamanın deposu ve commit'i kullanılır.
+message AppPart {
+  // ^[a-z][a-z0-9-]{0,15}$ — uygulama ona bu adla bağlanır ("mysql:3306").
+  // "db" ve "redis" Kadran'ın kendi veritabanlarına ayrılmıştır.
+  string name = 1;
+  // Depo köküne göreli Dockerfile.
+  string dockerfile_path = 2;
+  ResourceLimits limits = 3;
+  // Uygulamanın env'i gibi mühürlü saklanır; denetime yalnız adları yazılır.
+  map<string, string> env = 4;
+  // Diskte uygulamanın hacimleriyle aynı yerde, "<parça>-<ad>" adıyla durur.
+  repeated AppVolume volumes = 5;
+  // Bu TCP portu bağlantı kabul edince parça hazır sayılır.
+  uint32 port = 6;
+  // Parçanın imajının derlendiği yer; boşsa uygulamanın deposu ve commit'i
+  // (K-196). İmaj etiketi bu commit'i taşır: uygulamanın dağıtımı servisi
+  // yeniden başlatmaz.
+  AppPartSource source = 7;
+}
+
+message AppPartSource {
+  string git_owner = 1;
+  string git_repo = 2;
+  // Tam 40 haneli küçük harf onaltılık.
+  string commit_sha = 3;
+}
+
+// AppPartStatus, `app show` için parçanın şu anki durumu.
+message AppPartStatus {
+  string name = 1;
+  bool running = 2;
+  // Çalışmıyorsa kısa neden; sır ve ortam değeri içermez.
+  string detail = 3;
 }
 
 // AppVolume, kullanıcıya görünen hacim tanımıdır.
@@ -861,6 +968,16 @@ message AppVolume {
   bool read_only = 3;
 }
 
+// AppPreviews, asıl uygulamanın dal önizleme ayarları.
+message AppPreviews {
+  // Dal adı deseni; '*' bölü işaretini de kapsar.
+  string branches = 1;
+  // Önizleme adreslerinin alanı: <uygulama>-<dal>.<domain>
+  string domain = 2;
+  // Önizlemelere konmuş değişkenlerin adları; yalnız yanıtta dolar.
+  repeated string env_keys = 3;
+}
+
 // App, AppSpec artı sunucu tarafından üretilen alanlar.
 message App {
   AppSpec spec = 1;
@@ -871,6 +988,9 @@ message App {
   uint32 release_count = 4;
   // Eski sunucuda alan yoktur.
   AutoDeploy auto_deploy = 5;
+
+  // Uyuyorsa uyuduğu an (Unix saniyesi); 0 uyumuyor demektir (K-204).
+  int64 asleep_since_unix = 6;
 }
 
 message SetAutoDeployRequest {
@@ -926,6 +1046,9 @@ message Release {
   google.protobuf.Timestamp started_at = 6;
   google.protobuf.Timestamp finished_at = 7;
   string detail = 8;
+  // İmajdan kurulan sürümde "ad:etiket@sha256:…"; commit_sha o zaman depodaki
+  // bir commit değil, kaynağın kimliğidir.
+  string image = 9;
 }
 
 message CreateAppRequest {
@@ -1025,6 +1148,39 @@ message UpdateAppRequest {
   // çıkarmak sessizdir).
   repeated string redirect_add = 11;
   repeated string redirect_remove = 12;
+
+  // Kadran parolasının özeti (AppSpec.gate); boş değer korumayı kaldırır,
+  // belirtilmezse dokunulmaz.
+  optional string gate = 13;
+
+  // Bkz. AppSpec; belirtilmezse dokunulmaz.
+  optional uint32 start_seconds = 14;
+  optional bool stop_first = 15;
+
+  // Yalnız imajdan kurulmuş uygulamada (K-200); sonraki dağıtımda geçerli olur.
+  optional string image = 20;
+  optional string image_user = 21;
+  // Uygulamaya eklenecek yan servis; var olan ad reddedilir. Parçaların
+  // tamamını değiştiren alan yok: istemci mühürlü ortam değerlerini geri
+  // gönderemez (K-196).
+  AppPart add_part = 16;
+  // Kaldırılacak yan servis; diski yerinde kalır.
+  string remove_part = 17;
+  // Silinecek ortam değişkenlerinin adları.
+  repeated string unset_env = 18;
+  // Bkz. AppSpec; belirtilmezse dokunulmaz.
+  optional bool daily_backup = 19;
+
+  // Verilmediyse değişmez, boş metin siler (K-201).
+  optional string pre_deploy = 22;
+  optional string post_deploy = 23;
+  // Bkz. AppSpec; belirtilmezse dokunulmaz.
+  optional uint32 sleep_after_minutes = 24;
+  // Belirtilmezse dokunulmaz; branches boşsa önizlemeler kapanır ve silinir.
+  AppPreviews previews = 25;
+  // Önizlemelere konacak ortam değişkenleri; sunucu her önizleme yeri için ayrı mühürler.
+  map<string, string> preview_env = 26;
+  repeated string unset_preview_env = 27;
 }
 
 message UpdateAppResponse {
@@ -1063,6 +1219,9 @@ message UpdateAppResponse {
 
   // Yönlendirme adlarının durumu. BOŞ ise adlara dokunulmadı.
   string redirect_detail = 5;
+
+  // Kadran parolasının durumu. BOŞ ise dokunulmadı.
+  string gate_detail = 6;
 }
 
 message ListAppsRequest {}
@@ -1098,6 +1257,9 @@ message GetAppResponse {
   //   alan YOK    → sunucu bilmiyor (eski sürüm), CLI "bilinmiyor" der;
   //   alan boş    → aktif dağıtım yok.
   optional string active_release_id = 3;
+
+  // Tanımdaki sırayla; parçası olmayan uygulamada boş.
+  repeated AppPartStatus parts = 4;
 }
 
 message DeployRequest {
@@ -1107,6 +1269,10 @@ message DeployRequest {
   // EDİLMEZ — bkz. AppSpec'teki "dalı kim çözer" notu ve exec.proto'daki
   // GitSource.commit_sha gerekçesi (tekrarlanabilirlik + fragment kaçışı).
   string commit_sha = 2;
+
+  // İmajdan kurulmuş uygulamada commit_sha YERİNE verilir (K-200): istemcinin
+  // etiketten çözdüğü "sha256:…". İmajın adı istekten değil kayıttan gelir.
+  string image_digest = 3;
 }
 
 // DeployResponse, dağıtım akışının tek bir olayıdır.
@@ -1177,6 +1343,10 @@ message StreamLogsRequest {
   uint32 tail_lines = 2;
   // Akışı açık tut.
   bool follow = 3;
+  // Uygulamanın yan servislerinden biri; boşsa uygulamanın kendisi.
+  // Bu alanı bilmeyen sunucu uygulamanın günlüğünü yollar: istemci önce
+  // GetApp yanıtındaki parçalara bakar.
+  string part = 4;
 }
 
 message StreamLogsResponse {
@@ -1465,6 +1635,58 @@ message DatabaseBackup {
   google.protobuf.Timestamp taken_at = 4;
 }
 
+// AppBackup, bir uygulamanın bütün disklerinin tek andaki kopyasıdır.
+message AppBackup {
+  // Alındığı UTC an, YYYYAAGGTSSDDSSZ; geri yüklemede bununla seçilir.
+  string name = 1;
+  uint64 size_bytes = 2;
+  google.protobuf.Timestamp taken_at = 3;
+  // Yedek anında canlı olan commit.
+  string commit_sha = 4;
+  // "manual", "daily" ya da "before-restore".
+  string kind = 5;
+  // Yedeklenen diskler; parçanınki "<parça>-<ad>".
+  repeated string volumes = 6;
+  // Aynı çağrıda alınan veritabanı yedeklerinin adları; yoksa boş.
+  string database_backup = 7;
+  string redis_backup = 8;
+}
+
+message BackupAppRequest {
+  string app_id = 1;
+}
+
+// BackupAppResponse, akışın tek bir olayıdır: `backup` görmeden biten akış
+// BAŞARISIZDIR.
+message BackupAppResponse {
+  oneof event {
+    string step = 1;
+    AppBackup backup = 2;
+  }
+}
+
+message ListAppBackupsRequest {
+  string app_id = 1;
+}
+
+message ListAppBackupsResponse {
+  repeated AppBackup backups = 1;
+}
+
+message RestoreAppRequest {
+  string app_id = 1;
+  // ListAppBackups'taki ad.
+  string backup_name = 2;
+}
+
+// RestoreAppResponse: `restored` görmeden biten akış BAŞARISIZDIR.
+message RestoreAppResponse {
+  oneof event {
+    string step = 1;
+    AppBackup restored = 2;
+  }
+}
+
 message BackupDatabaseRequest {
   string app_id = 1;
 }
@@ -1631,4 +1853,43 @@ message UpgradeRedisResponse {
     // Son mesaj, YALNIZCA başarıda.
     Database upgraded = 3;
   }
+}
+
+message ListAppFilesRequest {
+  string app_id = 1;
+
+  // path, mutlak yol; boş "/" demektir.
+  string path = 2;
+
+  // part, yan servisin adı; boşsa uygulamanın kendisi.
+  string part = 3;
+}
+
+message ListAppFilesResponse {
+  repeated AppFile files = 1;
+
+  // hidden, sınır aşıldığı için gösterilmeyen satır sayısı.
+  uint32 hidden = 2;
+}
+
+message AppFile {
+  string name = 1;
+
+  // kind: "file", "dir", "link" ya da "other".
+  string kind = 2;
+  uint64 size_bytes = 3;
+  int64 modified_unix = 4;
+}
+
+message ReadAppFileRequest {
+  string app_id = 1;
+  string path = 2;
+  string part = 3;
+}
+
+message ReadAppFileResponse {
+  bytes data = 1;
+
+  // sha256, bütün dosyanın özeti (onaltılık); yalnız son parçada doludur.
+  string sha256 = 2;
 }

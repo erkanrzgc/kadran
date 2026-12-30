@@ -84,6 +84,9 @@ jobs:
       - name: Güvenlik okuyucusu
         run: bash scripts/check-guard-status.sh
 
+      - name: Port engelleri ve SSH koruması
+        run: bash scripts/check-ports.sh
+
       # PR'da hangi mutasyon betiklerinin koşacağını seçen betik (K-160).
       - name: Mutasyon seçicisi
         run: bash scripts/check-mutation-select.sh

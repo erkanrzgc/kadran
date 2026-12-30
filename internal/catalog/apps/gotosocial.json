@@ -1,0 +1,65 @@
+{
+  "name": "GoToSocial",
+  "about": {
+    "en": "Light social server for the Fediverse",
+    "tr": "Fediverse için hafif sosyal ağ sunucusu"
+  },
+  "category": "communication",
+  "site": "https://gotosocial.org",
+  "image": "superseriousbusiness/gotosocial:latest",
+  "pin": {
+    "digest": "sha256:6bf55df3624400b791f33a18eceb4aa6405cefc1f2fdadd1b0092653fdc55aea",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/gotosocial/gotosocial",
+      "server",
+      "start"
+    ],
+    "cmd": [],
+    "version": "0.22.6"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8080,
+  "health": "/readyz",
+  "user": 1000,
+  "memory": 512,
+  "download": 40,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/gotosocial/storage"
+    }
+  ],
+  "env": {
+    "GTS_HOST": "{{host}}",
+    "GTS_DB_TYPE": "sqlite",
+    "GTS_DB_ADDRESS": "/gotosocial/storage/sqlite.db",
+    "GTS_LETSENCRYPT_ENABLED": "false",
+    "GTS_TRUSTED_PROXIES": "172.16.0.0/12",
+    "GTS_WAZERO_COMPILATION_CACHE": "/gotosocial/storage/.cache"
+  },
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin@{{host}}",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "start": [
+    "if [ ! -e storage/.kadran-admin ]; then",
+    "  GTS_BIND_ADDRESS=127.0.0.1 /gotosocial/gotosocial server start & first=$!",
+    "  tries=0",
+    "  until wget -q -O /dev/null http://127.0.0.1:8080/readyz; do",
+    "    tries=$((tries+1)); [ $tries -lt 150 ] || exit 1; sleep 2",
+    "  done",
+    "  /gotosocial/gotosocial admin account create --username admin --email \"admin@$GTS_HOST\" --password \"$ADMIN_PASSWORD\"",
+    "  /gotosocial/gotosocial admin account promote --username admin",
+    "  kill $first; wait $first || true",
+    "  touch storage/.kadran-admin",
+    "fi"
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "Ghostfolio",
+  "about": {
+    "en": "Tracks stocks, funds and crypto",
+    "tr": "Hisse, fon ve kripto takibi"
+  },
+  "category": "finance",
+  "site": "https://ghostfol.io",
+  "image": "ghostfolio/ghostfolio:latest",
+  "pin": {
+    "digest": "sha256:701d6a72eae71960f340da9af250f792eee19dcd8b0397e6977ca899de5e29e3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "/ghostfolio/entrypoint.sh"
+    ],
+    "version": "3.110.1"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3333,
+  "health": "/api/v1/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 327,
+  "env": {
+    "ROOT_URL": "{{url}}"
+  },
+  "secrets": {
+    "ACCESS_TOKEN_SALT": 32,
+    "JWT_SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "REDIS_HOST": "${redis_host}",
+    "REDIS_PORT": "${redis_port}",
+    "REDIS_PASSWORD": "${redis_password}"
+  }
+}

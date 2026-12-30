@@ -1,0 +1,48 @@
+{
+  "name": "GreptimeDB",
+  "about": {
+    "en": "One database for metrics, logs and traces",
+    "tr": "Ölçüm, günlük ve iz için tek veritabanı"
+  },
+  "category": "databases",
+  "site": "https://greptime.com",
+  "image": "greptime/greptimedb:latest",
+  "pin": {
+    "digest": "sha256:efabd0fb50c5986afb2b17a16e8fc96b5fc2236ce2d8886217377696f4cd665e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "sh",
+      "-c",
+      "exec $TARGET_BIN \"$@\"",
+      "--"
+    ],
+    "cmd": [],
+    "version": "22.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4000,
+  "health": "/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 263,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/greptimedb_data"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "standalone",
+    "start",
+    "--http-addr",
+    "0.0.0.0:4000",
+    "--data-home",
+    "/greptimedb_data"
+  ]
+}

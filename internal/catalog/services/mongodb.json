@@ -1,0 +1,53 @@
+{
+  "name": "mongodb",
+  "title": "MongoDB",
+  "about": {
+    "en": "Document database that stores JSON-like records.",
+    "tr": "JSON benzeri kayıtlar tutan belge veritabanı."
+  },
+  "image": "mongo:8.0",
+  "pin": {
+    "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "mongod"
+    ],
+    "version": "8.0"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 27017,
+  "user": 999,
+  "memory": 512,
+  "download": 306,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data/db"
+    },
+    {
+      "name": "config",
+      "path": "/data/configdb"
+    }
+  ],
+  "env": {
+    "MONGO_INITDB_ROOT_USERNAME": "app",
+    "MONGO_INITDB_ROOT_PASSWORD": "{{MONGODB_PASSWORD}}"
+  },
+  "secrets": {
+    "MONGODB_PASSWORD": 24
+  },
+  "connect": {
+    "MONGODB_URL": "mongodb://app:{{MONGODB_PASSWORD}}@mongodb:27017/app?authSource=admin"
+  },
+  "cmd": [
+    "mongod",
+    "--wiredTigerCacheSizeGB",
+    "0.25"
+  ]
+}

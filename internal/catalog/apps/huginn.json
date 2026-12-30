@@ -1,0 +1,56 @@
+{
+  "name": "Huginn",
+  "about": {
+    "en": "Agents that watch the web for you",
+    "tr": "Sizin için interneti izleyen ajanlar"
+  },
+  "category": "automation",
+  "site": "https://github.com/huginn/huginn",
+  "image": "ghcr.io/huginn/huginn:latest",
+  "pin": {
+    "digest": "sha256:eccf50ea2515ef04019a3e588ed9e51cc708fede031a70e125b51a223e500fc5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/scripts/init"
+    ],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/users/sign_in",
+  "user": 1001,
+  "memory": 1024,
+  "download": 1088,
+  "env": {
+    "HUGINN_DATABASE_ADAPTER": "postgresql",
+    "DOMAIN": "{{host}}",
+    "SEED_USERNAME": "admin",
+    "HUGINN_SKIP_INVITATION_CODE": "false",
+    "DO_NOT_CREATE_DATABASE": "true"
+  },
+  "secrets": {
+    "SEED_PASSWORD": 16,
+    "APP_SECRET_TOKEN": 32,
+    "INVITATION_CODE": 12
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "SEED_PASSWORD"
+  },
+  "start_seconds": 150,
+  "connect": {
+    "HUGINN_DATABASE_HOST": "${db_host}",
+    "HUGINN_DATABASE_PORT": "${db_port}",
+    "HUGINN_DATABASE_NAME": "${db_name}",
+    "HUGINN_DATABASE_USERNAME": "${db_user}",
+    "HUGINN_DATABASE_PASSWORD": "${db_password}"
+  }
+}

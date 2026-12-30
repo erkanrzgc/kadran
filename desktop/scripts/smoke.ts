@@ -37,12 +37,12 @@ const PREFIX = "SMOKE ";
 
 /** Go köprüsünün dışa açık yöntemleri (desktop/internal/bridge/bridge_test.go Whitelist). */
 const EXPECTED_BRIDGE = [
-  "AddServer", "AlarmsList", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList", "AppsOverview",
-  "AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "CheckSite", "ClearFleet", "ConsoleCancel",
+  "AddServer", "AlarmsList", "AppBackups", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList", "AppsOverview",
+  "AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "Catalog", "CheckSite", "ClearFleet", "Cloudflare", "ConsoleCancel",
   "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "FleetEnabled",
-  "FleetSnapshot", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenApp", "OpenGitHub", "OpenHelp", "OpenRailway", "OpenRelease",
+  "FleetSnapshot", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenApp", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRailway", "OpenRelease",
   "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
-  "ResourceUsage", "SaveAppearance", "SessionStatus", "SetFleetEnabled", "Status", "TestNotification", "Traffic", "UpdateServer", "VercelDeployments", "VercelInstalled",
+  "ResourceUsage", "SaveAppearance", "Services", "SessionStatus", "SetFleetEnabled", "SiteIcon", "Status", "TestNotification", "Traffic", "UpdateServer", "VercelDeployments", "VercelInstalled",
   "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "WindowControl",
 ];
 
@@ -209,7 +209,7 @@ async function main(): Promise<number> {
   } catch (err) {
     problems.push(`smoke: ${(err as Error).message}`);
     // CI'da pencere görülemiyor: düştüğü andaki ekran günlüğe yazılır.
-    await evaluate<string>(win, `document.title + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 3000)`).then((seen) => console.error("on screen:", seen), () => undefined);
+    await evaluate<string>(win, `document.title + " | " + document.body.innerText.replace(/\\s+/g, " ").slice(0, 6000)`).then((seen) => console.error("on screen:", seen), () => undefined);
   }
   try {
     problems.push(...(await evaluate<string[]>(win, "window.__smokeProblems ?? ['the problem collector is missing']")));

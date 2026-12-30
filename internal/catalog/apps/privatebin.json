@@ -1,0 +1,37 @@
+{
+  "name": "PrivateBin",
+  "about": {
+    "en": "Encrypted notes that delete themselves",
+    "tr": "Kendini silen şifreli notlar"
+  },
+  "category": "tools",
+  "site": "https://privatebin.info",
+  "image": "privatebin/nginx-fpm-alpine:latest",
+  "pin": {
+    "digest": "sha256:f0d26157d148d17669e7af0e4856078929e6b5637dfec9a5c17e8eebeef15abe",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/etc/init.d/rc.local"
+    ],
+    "cmd": [],
+    "version": "2.1.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 65534,
+  "memory": 128,
+  "download": 41,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/srv/data"
+    }
+  ],
+  "login": {
+    "kind": "public"
+  }
+}

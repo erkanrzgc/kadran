@@ -101,7 +101,7 @@ mutate "basarisizlik sayaci basarida sifirlanmiyor" "TestFailureStreakResetsOnRe
 
 mutate "saglikli uygulama da iyilestiriliyor" "TestHealthyAppIsNeverHealed" \
     "s=s.replace('''	if ready >= app.Replicas {
-		s.markHealthy(ctx, d.AppID, st)
+		s.healthyAfterCheck(ctx, d, st)
 		return
 	}''','''	if false {
 		s.markHealthy(ctx, d.AppID, st)
@@ -126,8 +126,8 @@ mutate "denetim kaydi her turda (gecis degil)" "TestUnhealthyAndHealedAreRecorde
 
 mutate "yaris korumasi silindi (eskiyen surum ayaga kaldirilir)" "TestHealIsSkippedWhenActiveReleaseChanged" \
     "s=s.replace('''	cur, err := s.store.ActiveDeployment(ctx, d.AppID)
-	if err != nil || cur.ReleaseID != d.ReleaseID {''','''	cur, err := s.store.ActiveDeployment(ctx, d.AppID)
-	if false && (err != nil || cur.ReleaseID != d.ReleaseID) {''',1)"
+	if err != nil || cur.AsleepSince != 0 || cur.ReleaseID != d.ReleaseID {''','''	cur, err := s.store.ActiveDeployment(ctx, d.AppID)
+	if false && (err != nil || cur.AsleepSince != 0 || cur.ReleaseID != d.ReleaseID) {''',1)"
 
 mutate "surum degisince durum sifirlanmiyor" "TestStateResetsWhenReleaseChanges" \
     "s=s.replace('if !ok || st.releaseID != d.ReleaseID {','if !ok {',1)"
@@ -153,7 +153,7 @@ mutate "iptal edilmis olcum basarisizlik sayiliyor" "TestCanceledCycleCountsNoth
     "s=s.replace('''	if ctx.Err() != nil {
 		return
 	}
-	if ready >= app.Replicas {''','''	if ready >= app.Replicas {''',1)"
+	if why == deploy.Starting {''','''	if why == deploy.Starting {''',1)"
 
 mutate "basarili iyilestirme bildirilmiyor" "TestOnHealedOnlyAfterSuccessfulHeal" \
     "s=s.replace('''	if s.opts.OnHealed != nil {
@@ -180,6 +180,20 @@ mutate "iptalde siradaki uygulamalara baslaniyor" "TestCanceledStartupStopsAdmit
 			break
 		}
 ''','',1)"
+
+# ── Sürekli çöken uygulama ───────────────────────────────────────────
+mutate "cokme sayilmiyor" "TestAppThatKeepsCrashingRaisesAnAlarm" \
+    "s=s.replace('	s.noteCrash(ctx, d.AppID, st)\n','',1)"
+
+mutate "eski cokmeler unutulmuyor" "TestRareCrashesRaiseNoAlarm" \
+    "s=s.replace('!t.After(oldest)','t.IsZero() && oldest.IsZero()',1)"
+
+mutate "cokme alarmi hemen kapaniyor" "TestAppThatKeepsCrashingRaisesAnAlarm" \
+    "s=s.replace('if len(st.repairs) == 0 {','if len(st.repairs) >= 0 {',1)"
+
+# Yazılamayan alarm sağlıklı turda yeniden denenmeli.
+mutate "yazilamayan cokme alarmi kayboluyor" "TestRetryCrashAlarmOnHealthyCycle" \
+    "s=s.replace('	}\n	s.raiseCrash(ctx, appID, st)\n','	}\n',1)"
 
 restore
 echo

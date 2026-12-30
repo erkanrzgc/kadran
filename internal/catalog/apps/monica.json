@@ -1,0 +1,86 @@
+{
+  "name": "Monica",
+  "about": {
+    "en": "Remembers things about people you know",
+    "tr": "Tanıdığınız kişilerle ilgili notları tutar"
+  },
+  "category": "productivity",
+  "site": "https://www.monicahq.com",
+  "image": "monica:4",
+  "pin": {
+    "digest": "sha256:65095821c17843a0af17ddc9d6594084b15d824ca5bc1409037c9ccccb8e8318",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "v4.1.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 33,
+  "memory": 512,
+  "download": 215,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/www/html/storage"
+    }
+  ],
+  "env": {
+    "DB_HOST": "mysql",
+    "DB_DATABASE": "app",
+    "DB_USERNAME": "app",
+    "APP_URL": "{{url}}",
+    "APP_ENV": "production",
+    "APP_TRUSTED_PROXIES": "*",
+    "LOG_CHANNEL": "stderr"
+  },
+  "secrets": {
+    "DB_PASSWORD": 24,
+    "APP_KEY": 16,
+    "HASH_SALT": 16
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mysql",
+      "title": "MariaDB",
+      "image": "mariadb:11.8",
+      "pin": {
+        "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "11.8.10"
+      },
+      "port": 3306,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/var/lib/mysql"
+        }
+      ],
+      "env": {
+        "MARIADB_DATABASE": "app",
+        "MARIADB_USER": "app",
+        "MARIADB_PASSWORD": "{{DB_PASSWORD}}",
+        "MARIADB_RANDOM_ROOT_PASSWORD": "1",
+        "MARIADB_AUTO_UPGRADE": "1"
+      },
+      "download": 99
+    }
+  ],
+  "start_seconds": 180
+}

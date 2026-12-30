@@ -204,3 +204,26 @@ func TestVolumeRulesTable(t *testing.T) {
 		}
 	}
 }
+
+// Hazır imaj (K-200): tek kaynak olmalı; port boş (0) kalabilir.
+func TestImageAppPayload(t *testing.T) {
+	image := with(okSpec(), obj{"git_host": "", "git_owner": "", "git_repo": "", "git_branch": "", "dockerfile_path": "", "build_args": obj{}, "container_port": 0, "image": "ghcr.io/ben/web:1", "image_user": "1000"})
+	if _, err := AppPayload(payload(t, image), Create); err != nil {
+		t.Fatalf("geçerli imaj reddedildi: %v", err)
+	}
+	for _, patch := range []obj{{"git_repo": "web"}, {"git_branch": "main"}, {"dockerfile_path": "Dockerfile"}, {"image": "a b"}, {"image": 5}, {"image_user": "0"}, {"image_user": "node"}, {"image": ""}, {"container_port": 65536}} {
+		if _, err := AppPayload(payload(t, with(image, patch)), Create); err == nil {
+			t.Errorf("kabul edildi: %v", patch)
+		}
+	}
+	for _, patch := range []obj{{"image_user": "1000"}, {"container_port": 0}} {
+		if _, err := AppPayload(payload(t, with(okSpec(), patch)), Create); err == nil {
+			t.Errorf("depo uygulamasında kabul edildi: %v", patch)
+		}
+	}
+	for raw, ok := range map[string]bool{`{"image":"nginx:1.27"}`: true, `{"image_user":""}`: true, `{"image_user":"1000:1000"}`: true, `{"image":""}`: false, `{"image":null}`: false, `{"image_user":"0"}`: false} {
+		if _, err := AppPayload(json.RawMessage(raw), Update); (err == nil) != ok {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}

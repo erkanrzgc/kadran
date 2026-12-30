@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,6 +29,30 @@ func TestCodeCommandsMatchRenderer(t *testing.T) {
 	}
 	if renderer["app auto-deploy"] != 2 || !maps.Equal(renderer, codeCommands) {
 		t.Fatalf("Go=%v TS=%v", codeCommands, renderer)
+	}
+}
+
+// Taze kod isteyen her yöntemin komutu codeCommands'ta: yeni bir komut
+// unutulursa satırına yazılan kod geçmişte açık kalırdı.
+func TestCodeCommandsCoverFreshCodeMethods(t *testing.T) {
+	src, err := os.ReadFile("../../../internal/api/freshcode.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := map[string]string{
+		"DeleteDatabase": "db delete", "BackupDatabase": "db backup", "RestoreDatabase": "db restore", "UpgradeDatabase": "db upgrade",
+		"DeleteRedis": "redis delete", "BackupRedis": "redis backup", "RestoreRedis": "redis restore", "UpgradeRedis": "redis upgrade",
+		"BackupApp": "app backup", "RestoreApp": "app restore", "SetAutoDeploy": "app auto-deploy", "CreateBackup": "backup create",
+		"StartGitHubConnect": "github connect", "DisconnectGitHub": "github disconnect",
+	}
+	methods := regexp.MustCompile(`KadranService_(\w+)_FullMethodName:\s+true`).FindAllStringSubmatch(string(src), -1)
+	if len(methods) != len(commands) {
+		t.Errorf("%d yöntem taze kod istiyor, %d komut yazılı", len(methods), len(commands))
+	}
+	for _, m := range methods {
+		if _, ok := codeCommands[commands[m[1]]]; !ok {
+			t.Errorf("%s: komutu (%q) codeCommands'ta yok", m[1], commands[m[1]])
+		}
 	}
 }
 
@@ -165,6 +190,10 @@ func TestRedactLoginAndTotpPositionals(t *testing.T) {
 		{[]string{"session", "policy", "-recovery=AAAAA-BBBBB", "8h"}, "session policy -recovery=*** ***"},
 		{[]string{"session"}, "session"},
 		{[]string{"login"}, "login"},
+		{[]string{"cloudflare", "connect"}, "cloudflare connect"},
+		{[]string{"cloudflare", "connect", "cf-Anahtar_0123456789"}, "cloudflare connect ***"},
+		{[]string{"kadran", "cloudflare", "connect", "-token", "-cf0123456789"}, "kadran cloudflare connect *** ***"},
+		{[]string{"cloudflare", "cf-Anahtar_0123456789"}, "cloudflare ***"},
 		{[]string{"backup", "create", "123456"}, "backup create ***"},
 		{[]string{"backup", "create", "123", "456"}, "backup create *** ***"},
 		{[]string{"kadran", "github", "disconnect", "ABCDE-FGHIJ"}, "kadran github disconnect ***"},
@@ -240,6 +269,27 @@ func TestRedactDoublePrefix(t *testing.T) {
 		}
 		if got := Redact(words); strings.Contains(got, "123456") {
 			t.Errorf("Redact(%q) = %q", line, got)
+		}
+	}
+}
+
+func TestCloudflareCommandsMatchRenderer(t *testing.T) {
+	src, err := os.ReadFile("../../src/renderer/lib/consoleRedact.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, tail, _ := strings.Cut(string(src), "const CLOUDFLARE_COMMANDS = ")
+	list, _, _ := strings.Cut(tail, ";")
+	var got []string
+	if json.Unmarshal([]byte(list), &got) != nil || !slices.Equal(got, cloudflareCommands) {
+		t.Fatalf("Go=%v TS=%v", cloudflareCommands, list)
+	}
+}
+
+func TestPreviewEnvRedacted(t *testing.T) {
+	for _, args := range [][]string{{"-preview-env", "KEY=private"}, {"--preview-env=KEY=private"}} {
+		if strings.Contains(Redact(append([]string{"app", "update"}, args...)), "private") {
+			t.Fatal("preview secret")
 		}
 	}
 }

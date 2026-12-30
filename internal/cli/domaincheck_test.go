@@ -172,3 +172,32 @@ func TestSSHAliasIsResolvedThroughSSHConfig(t *testing.T) {
 		t.Fatalf("takma ad çözülmedi (bağlantı %d)\n%s", *dials, stderr)
 	}
 }
+
+type slowFirst struct{ cliResolver }
+
+func (s slowFirst) LookupIP(ctx context.Context, network, host string) ([]net.IP, error) {
+	if host == freeSslip {
+		return nil, context.DeadlineExceeded
+	}
+	return s.cliResolver.LookupIP(ctx, network, host)
+}
+
+func TestAutoDomainWarningIsLastChoice(t *testing.T) {
+	for _, ok := range []bool{true, false} {
+		c, _, stderr, _ := dnsTestCLI(nil)
+		res := cliResolver{}
+		want := freeSslip
+		if ok {
+			res["ip4 "+freeNip] = []string{"203.0.113.10"}
+			want = freeNip
+		}
+		c.resolver = slowFirst{res}
+		got, err := c.readyDomain(t.Context(), "auto", "web", "kimse@203.0.113.10")
+		if err != nil || got != want || strings.Contains(stderr.String(), "could not be checked") == ok {
+			t.Errorf("%s: %v %s", got, err, stderr)
+		}
+		if !strings.Contains(stderr.String(), "app.example.com web kimse@203.0.113.10") {
+			t.Errorf("hedef eksik: %s", stderr)
+		}
+	}
+}

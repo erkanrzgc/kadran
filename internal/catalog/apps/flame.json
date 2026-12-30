@@ -1,0 +1,47 @@
+{
+  "name": "Flame",
+  "about": {
+    "en": "Start page with apps and bookmarks",
+    "tr": "Uygulama ve yer imli başlangıç sayfası"
+  },
+  "category": "home",
+  "site": "https://github.com/pawelmalak/flame",
+  "image": "pawelmalak/flame:latest",
+  "pin": {
+    "digest": "sha256:7a5edc859235486a82871eb624f03048e44f603cba42ea3f60dc7cfe60ca6b3f",
+    "arch": [
+      "amd64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "sh",
+      "-c",
+      "chown -R node /app/data && node server.js"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5005,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "secrets": {
+    "PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "PASSWORD"
+  },
+  "dockerfile": [
+    "RUN chown -R 1000:1000 /app"
+  ]
+}

@@ -7,12 +7,12 @@
   transition: border-color var(--fade), background-color var(--fade);
 }
 textarea.field { height: auto; padding: 8px 12px; }
-.field.mono { font-family: var(--font-mono); letter-spacing: 0; font-size: 12px; }
+.field.mono { font-family: var(--font-mono); letter-spacing: 0; font-size: 12px; font-weight: var(--w-mono); }
 .field::placeholder { color: var(--fg-faint); }
 .field:disabled { opacity: 0.62; }
 
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px 0 10px; font: inherit; font-weight: 500; line-height: 20px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 30px; padding: 0 11px; font: inherit; font-weight: 400; line-height: 20px;
   border-radius: var(--radius-sm); cursor: pointer; color: var(--fg); white-space: nowrap;
   transition: color var(--fade), background-color var(--fade), border-color var(--fade), filter var(--fade);
 }
@@ -24,8 +24,9 @@ textarea.field { height: auto; padding: 8px 12px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
 .btn-primary {
   color: var(--accent-fg); border: 1px solid var(--accent-bottom);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%), 0 2px 8px color-mix(in srgb, var(--accent-bottom) 30%, transparent);
-  background: linear-gradient(to bottom, var(--accent-top), var(--accent-bottom));
+  box-shadow: none;
+  background: var(--accent-top);
+  border-color: transparent;
 }
 .btn-ghost { border: 0; background: var(--raise); box-shadow: var(--raise-shadow); --lift: var(--raise-shadow); }
 .btn-danger { color: var(--bad); border: 1px solid currentColor; background: transparent; }
@@ -45,11 +46,12 @@ textarea.field { height: auto; padding: 8px 12px; }
 .sel:hover, .seg button:not(.is-on):hover, .field:hover { background: var(--hover); }
 .seg button.is-on { color: var(--fg); background: var(--raise); box-shadow: var(--raise-shadow); --lift: var(--raise-shadow); }
 
-/* Durum hapı: Coolify'daki gibi nötr; renk noktada. */
-.pill, .badge {
-  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap;
-  border: 1px solid rgb(var(--ov) / 0.16); border-radius: 999px; background: rgb(var(--ov) / 0.08);
-}
+/* Durum: renkli nokta ve düz yazı; kutu yok (K-191). */
+.pill, .badge, .ov-badge { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1; white-space: nowrap; color: var(--fg); }
+.ov-badge.is-bad { color: var(--bad); }
+:is(.pill, .ov-badge).is-ok > :is(.pill-dot, .dot) { color: var(--ok); }
+:is(.pill, .ov-badge).is-warn > :is(.pill-dot, .dot) { color: var(--warn); }
+:is(.pill, .ov-badge).is-bad > :is(.pill-dot, .dot) { color: var(--bad); }
 .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .pill-dot, .dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; display: inline-block; }
 

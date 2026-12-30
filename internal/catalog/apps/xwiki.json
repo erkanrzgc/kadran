@@ -1,0 +1,52 @@
+{
+  "name": "XWiki",
+  "about": {
+    "en": "Wiki platform for companies",
+    "tr": "Şirketler için viki platformu"
+  },
+  "category": "productivity",
+  "site": "https://www.xwiki.org",
+  "image": "xwiki:stable-postgres-tomcat",
+  "pin": {
+    "digest": "sha256:775683ef68ea5766396436503a60950b472b832680321096995708c4d1f8a0f5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "xwiki"
+    ],
+    "version": "26.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 2048,
+  "download": 795,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/usr/local/xwiki"
+    }
+  ],
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 150,
+  "connect": {
+    "DB_USER": "${db_user}",
+    "DB_PASSWORD": "${db_password}",
+    "DB_DATABASE": "${db_name}",
+    "DB_HOST": "${db_host}"
+  },
+  "dockerfile": [
+    "RUN cd /usr/local/tomcat && chown -R 1000:1000 conf logs temp work && chown 1000:1000 webapps/ROOT/WEB-INF webapps/ROOT/WEB-INF/*.*"
+  ]
+}

@@ -1,10 +1,17 @@
 package api
 
 import (
-	"google.golang.org/grpc"
+	"context"
+	"slices"
 
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/erkanrzgc/kadran/internal/appdb"
 	"github.com/erkanrzgc/kadran/internal/execclient"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/store"
 )
 
 // maxTailLines, geçmişten istenebilecek azami satır sayısıdır.
@@ -42,8 +49,23 @@ func (s *Server) StreamLogs(
 	ctx := stream.Context()
 	appID := req.GetAppId()
 
-	if _, err := s.store.GetApp(ctx, appID); err != nil {
+	app, err := s.store.GetApp(ctx, appID)
+	if err != nil {
 		return appError(err)
+	}
+
+	tail := min(req.GetTailLines(), maxTailLines)
+
+	// Parçanın günlüğü canlı sürüm istemez: uygulama çoğu zaman tam da
+	// parçası açılmadığı için yayında değildir.
+	if name := req.GetPart(); name != "" {
+		if !slices.ContainsFunc(app.Parts, func(p store.AppPart) bool { return p.Name == name }) {
+			return status.Errorf(codes.NotFound, "%s has no side service named %q", appID, name)
+		}
+		return s.forwardLogs(ctx, stream, execclient.LogOptions{
+			AppID: appID, ReleaseID: appdb.PartPrefix + name, Replica: app.PartStates[name].Index,
+			TailLines: tail, Follow: req.GetFollow(),
+		})
 	}
 
 	// Canlı sürüm YOKSA bu bir argüman hatası değil, durum hatası:
@@ -54,12 +76,7 @@ func (s *Server) StreamLogs(
 		return appError(err)
 	}
 
-	tail := req.GetTailLines()
-	if tail > maxTailLines {
-		tail = maxTailLines
-	}
-
-	return s.exec.ContainerLogs(ctx, execclient.LogOptions{
+	return s.forwardLogs(ctx, stream, execclient.LogOptions{
 		AppID:     appID,
 		ReleaseID: live.ReleaseID,
 		// Replica 0: bugün varsayılan tek replika. Çoklu replikada doğru
@@ -68,7 +85,15 @@ func (s *Server) StreamLogs(
 		Replica:   0,
 		TailLines: tail,
 		Follow:    req.GetFollow(),
-	}, func(data []byte, isStderr bool) error {
+	})
+}
+
+func (s *Server) forwardLogs(
+	ctx context.Context,
+	stream grpc.ServerStreamingServer[kadranv1.StreamLogsResponse],
+	opts execclient.LogOptions,
+) error {
+	return s.exec.ContainerLogs(ctx, opts, func(data []byte, isStderr bool) error {
 		return stream.Send(&kadranv1.StreamLogsResponse{
 			Data:     data,
 			IsStderr: isStderr,

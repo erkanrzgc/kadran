@@ -1,10 +1,18 @@
 [
+  {"line": "cloudflare connect cf-Token_123456", "want": "cloudflare connect ***"},
+  {"line": "kadran cloudflare connect -token -cf0123456789", "want": "kadran cloudflare connect *** ***"},
+  {"line": "cloudflare cf-Token_123456", "want": "cloudflare ***"},
+  {"line": "cloudflare status xyz", "want": "cloudflare status ***"},
+  {"line": "cloudflare disconnect -key=value", "want": "cloudflare disconnect ***"},
   {"line": "app list", "want": "app list"},
   {"line": "app update -branch feature-12345 web", "want": "app update -branch feature-12345 web"},
   {"line": "app update -env-rm TOKEN web", "want": "app update -env-rm TOKEN web"},
   {"line": "app update -env", "want": "app update -env"},
   {"line": "app update -env TOKEN=dummy web", "want": "app update -env TOKEN=*** web"},
   {"line": "app  update --env=TOKEN=dummy  web", "want": "app update --env=TOKEN=*** web"},
+  {"line": "app update -pre-deploy 'curl -H x:dummy a=b' web", "want": "app update -pre-deploy *** web"},
+  {"line": "app update --post-deploy=dummy web 123456", "want": "app update --post-deploy=*** web ***"},
+  {"line": "app update -pre-deploy \"\" web", "want": "app update -pre-deploy \"\" web"},
   {"line": "app update -env dummy web", "want": "app update -env *** web"},
   {"line": "app update -env 'TOKEN=dummy two' web", "want": "app update -env TOKEN=*** web"},
   {"line": "app update -env TOKEN=\"dummy two\" web", "want": "app update -env TOKEN=*** web"},
@@ -32,6 +40,9 @@
   {"line": "db delete web \"123 456\"", "want": "db delete web ***"},
   {"line": "db 'delete' web 123456", "want": "db delete web ***"},
   {"line": "app auto-deploy on web abcdefghij", "want": "app auto-deploy on web ***"},
+  {"line": "app backup web 123456", "want": "app backup web ***"},
+  {"line": "app restore web 20261226T031500Z abcde-fghij", "want": "app restore web 20261226T031500Z ***"},
+  {"line": "app upgrade web \"123 456\"", "want": "app upgrade web ***"},
   {"line": "github connect -code=123456", "want": "github connect -code=***"},
   { "line": "kadran kadran login 123456", "want": "kadran kadran login ***" }
 ]

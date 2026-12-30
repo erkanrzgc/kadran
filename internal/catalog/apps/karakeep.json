@@ -1,0 +1,50 @@
+{
+  "name": "Karakeep",
+  "about": {
+    "en": "Saves links, notes and images",
+    "tr": "Bağlantı, not ve görsel saklar"
+  },
+  "category": "productivity",
+  "site": "https://karakeep.app",
+  "image": "ghcr.io/karakeep-app/karakeep:release",
+  "pin": {
+    "digest": "sha256:b6edd18580d4db13093fcddc6cd1fafc9787524a265c4060352f34c91ca8c9d2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "0.36.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 466,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "DATA_DIR": "/data",
+    "NEXTAUTH_URL": "{{url}}",
+    "S6_READ_ONLY_ROOT": "0",
+    "HOME": "/tmp"
+  },
+  "secrets": {
+    "NEXTAUTH_SECRET": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /run /data && chown -R 1000:1000 /run /data",
+    "RUN chown -R 1000:1000 /etc/s6-overlay"
+  ]
+}

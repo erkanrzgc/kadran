@@ -1,0 +1,44 @@
+{
+  "name": "qdrant",
+  "title": "Qdrant",
+  "about": {
+    "en": "Vector database for semantic search.",
+    "tr": "Anlamsal arama için vektör veritabanı."
+  },
+  "image": "qdrant/qdrant:latest",
+  "pin": {
+    "digest": "sha256:2cbc4543e574deb7df55e41eea0acfe577765ed5c3eebd850e9b6000466aeb23",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "cmd": [
+      "./entrypoint.sh"
+    ],
+    "version": "v1.21.0"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 6333,
+  "user": 1000,
+  "memory": 512,
+  "download": 72,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/qdrant/storage"
+    }
+  ],
+  "env": {
+    "QDRANT__SERVICE__API_KEY": "{{QDRANT_API_KEY}}"
+  },
+  "secrets": {
+    "QDRANT_API_KEY": 24
+  },
+  "connect": {
+    "QDRANT_URL": "http://qdrant:6333",
+    "QDRANT_API_KEY": "{{QDRANT_API_KEY}}"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /qdrant/snapshots && chown -R 1000:1000 /qdrant"
+  ]
+}

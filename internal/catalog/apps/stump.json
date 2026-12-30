@@ -1,0 +1,41 @@
+{
+  "name": "Stump",
+  "about": {
+    "en": "Comics and book server",
+    "tr": "Çizgi roman ve kitap sunucusu"
+  },
+  "category": "media",
+  "site": "https://www.stumpapp.dev",
+  "image": "aaronleopold/stump:latest",
+  "pin": {
+    "digest": "sha256:50ef96722535f9107a043ee15f95b1fb7059100cfd26151c5dda2576748355cc",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "v1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 10801,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 56,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "name": "WeKan",
+  "about": {
+    "en": "Kanban boards for teams",
+    "tr": "Ekipler için kanban panosu"
+  },
+  "category": "productivity",
+  "site": "https://wekan.fi",
+  "image": "ghcr.io/wekan/wekan:latest",
+  "pin": {
+    "digest": "sha256:6eb666b1751f8d7dda120654fdd3ff13ef8553b2e5e9ee25b7405c1fc307ee7a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/usr/local/bin/node",
+      "/build/wekan-entrypoint.mjs"
+    ],
+    "version": "debian13"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 999,
+  "memory": 1024,
+  "download": 251,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "MONGO_URL": "mongodb://app:{{MONGO_PASSWORD}}@mongodb:27017/wekan?authSource=admin",
+    "ROOT_URL": "{{url}}",
+    "WRITABLE_PATH": "/data",
+    "WITH_API": "true"
+  },
+  "secrets": {
+    "MONGO_PASSWORD": 24
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mongodb",
+      "title": "MongoDB",
+      "image": "mongo:8.0",
+      "pin": {
+        "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "24.04"
+      },
+      "port": 27017,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data/db"
+        },
+        {
+          "name": "config",
+          "path": "/data/configdb"
+        }
+      ],
+      "env": {
+        "MONGO_INITDB_ROOT_USERNAME": "app",
+        "MONGO_INITDB_ROOT_PASSWORD": "{{MONGO_PASSWORD}}"
+      },
+      "cmd": [
+        "mongod",
+        "--wiredTigerCacheSizeGB",
+        "0.25"
+      ],
+      "download": 306
+    }
+  ],
+  "start_seconds": 360
+}

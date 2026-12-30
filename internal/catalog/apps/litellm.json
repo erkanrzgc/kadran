@@ -1,0 +1,46 @@
+{
+  "name": "LiteLLM",
+  "about": {
+    "en": "One API and budget for 100+ AI models",
+    "tr": "100'den fazla model için tek API ve bütçe"
+  },
+  "category": "ai",
+  "site": "https://www.litellm.ai",
+  "image": "ghcr.io/berriai/litellm:main-stable",
+  "pin": {
+    "digest": "sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4000,
+  "health": "/health/liveliness",
+  "user": 1000,
+  "memory": 1536,
+  "download": 533,
+  "env": {
+    "STORE_MODEL_IN_DB": "True",
+    "PROXY_BASE_URL": "{{url}}",
+    "HOME": "/tmp"
+  },
+  "secrets": {
+    "LITELLM_MASTER_KEY": 24,
+    "LITELLM_SALT_KEY": 24
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "LITELLM_MASTER_KEY"
+  },
+  "start_seconds": 300
+}

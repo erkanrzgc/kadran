@@ -1,0 +1,41 @@
+{
+  "name": "Uptime Kuma",
+  "about": {
+    "en": "Watches your sites and alerts you",
+    "tr": "Sitelerinizi izler ve uyarır"
+  },
+  "category": "monitoring",
+  "site": "https://uptime.kuma.pet",
+  "image": "louislam/uptime-kuma:2",
+  "pin": {
+    "digest": "sha256:d4cc60d8f4f2b103425ae4206ddbb2f2cc8f01b3280c7b9f9b4f1a5dc9eb279e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/dumb-init",
+      "--"
+    ],
+    "cmd": [
+      "node",
+      "server/server.js"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3001,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 590,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

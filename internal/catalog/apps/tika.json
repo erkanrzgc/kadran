@@ -1,0 +1,33 @@
+{
+  "name": "Apache Tika",
+  "about": {
+    "en": "Reads text from over 1000 file types",
+    "tr": "1000'den fazla dosya türünden metin okur"
+  },
+  "category": "tools",
+  "site": "https://tika.apache.org",
+  "image": "apache/tika:latest",
+  "pin": {
+    "digest": "sha256:12c38d08541b5cfc5b2da7c1da8f561444fefed96a34ced42d3241c98f073864",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/sh",
+      "-c",
+      "exec java -Dtika.plugins.extraRoots=/tika-plugins -cp \"/opt/tika-server/*:/opt/tika-server/lib/*:/tika-extras/*\" org.apache.tika.server.core.TikaServerCli -h 0.0.0.0 $0 $@"
+    ],
+    "cmd": [],
+    "version": "4.3.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9998,
+  "health": "/version",
+  "user": 35002,
+  "memory": 1024,
+  "download": 187,
+  "login": {
+    "kind": "none"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Apache Answer",
+  "about": {
+    "en": "Questions and answers for a community",
+    "tr": "Topluluklar için soru cevap sitesi"
+  },
+  "category": "communication",
+  "site": "https://answer.apache.org",
+  "image": "apache/answer:latest",
+  "pin": {
+    "digest": "sha256:9ef3a188823fff8e7fb1e3ebc00be7555a9cfd336c59c24c447b2f01ace1c46a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "2.0.4"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 256,
+  "download": 58,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

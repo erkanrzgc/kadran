@@ -1,5 +1,5 @@
 /* İç halka taşma sınırında da görünür. Camda odaklanan öğenin zemini opaktır.
- * --lift: kabarık düğme odaktayken de gölgesini korur. Mor düğmede mavi halka seçilmez, beyazdır. */
+ * --lift: düğme odaktayken de çizgisini korur. Mor düğmede mavi halka seçilmez, beyazdır. */
 :root .live:has(input:focus-visible), :root :focus-visible, :root .field:focus {
   outline: 2px solid var(--focus);
   outline-offset: -3px;

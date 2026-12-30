@@ -1,0 +1,54 @@
+{
+  "name": "Baïkal",
+  "about": {
+    "en": "Light calendar and contacts server",
+    "tr": "Hafif takvim ve kişi sunucusu"
+  },
+  "category": "productivity",
+  "site": "https://sabre.io/baikal/",
+  "image": "ckulka/baikal:nginx",
+  "pin": {
+    "digest": "sha256:1a901125d121a3e414cda87c617bd322c57ae86b9d2aedbff7b3a7ac84bb23aa",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "nginx",
+      "-g",
+      "daemon off;"
+    ],
+    "version": "0.10.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/",
+  "user": 101,
+  "memory": 256,
+  "download": 76,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/var/www/baikal/config"
+    },
+    {
+      "name": "data",
+      "path": "/var/www/baikal/Specific"
+    }
+  ],
+  "env": {
+    "BAIKAL_SKIP_CHOWN": "1"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "start": [
+    "php-fpm8.1 --daemonize"
+  ],
+  "dockerfile": [
+    "RUN mkdir -p /var/cache/nginx /run/php && rm /docker-entrypoint.d/40-php-fpm.sh && chown -R 101:101 /var/cache/nginx /run /var/log /var/www/baikal"
+  ]
+}

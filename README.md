@@ -125,7 +125,8 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Blue-green releases** | Traffic moves only after the new release answers its HTTP health check |
 | **Rollback** | Back to the previous release without rebuilding: ~18 s end to end, 55 of 55 probes returned `200` during the switch |
 | **Automatic HTTPS** | Let's Encrypt through a custom Caddy build with no file server compiled in. Atomic config reloads. A restarted or crashed proxy gets its routes back within 10 s (measured before the typed proxy broker of K-143: 3 s after a restart, 7 s after a crash; not yet re-measured with the broker) |
-| **Live logs** | `kadran logs -f <app>`; container logs are capped at 3 × 10 MiB |
+| **Ready-made services** | Browse with `kadran service list`, attach a private database with `kadran service add blog mysql`, or remove it with `kadran service remove blog mysql` and keep its data |
+| **Live logs** | `kadran logs -f <app>`, `-part mysql` for a side service; container logs are capped at 3 × 10 MiB |
 | **Live traffic** | The desktop's Traffic page: requests per second, errors, answer time, most opened pages and visitors' IP addresses for the last minute. Counted in the proxy's memory (about 2 µs per request, measured), never written to disk; addresses are collected only while the page shows them and up to 30 s after |
 | **Health supervisor** | Restarts failed releases with backoff and works without a connected client. After a reboot the apps come back on their own (sites answer ~19 s after the kernel boots) |
 | **Hang detection** | If the daemon's loops stall or its database pool runs dry, it stops pinging systemd's watchdog (`WatchdogSec=60s`); systemd restarts it and a goroutine dump lands in the journal. Measured under real systemd in CI (K-115) |
@@ -134,10 +135,11 @@ the [quality completion record](docs/quality/2026-10-11-completion.md).
 | **Backups** | Hourly SQLite snapshots with a tested restore path. Optional [encrypted offsite copy](deploy/offsite/README.md) with `age` public-key encryption: the server cannot decrypt its own past backups |
 | **Volume backups** *(optional)* | Nightly, encrypted before anything leaves the unit. It can read every volume but has no network and no sockets. An archive restored from R2 on another machine matched the original file for file (owner, mode, checksum) |
 | **Alarms** | Heal exhausted, backup failed, proxy not reconciled, low disk. Edge-triggered and persisted, so a restart does not fire them again. `kadran alarms` and the journal |
-| **Alarm delivery** *(optional)* | Alarms, offsite failures and core-service crashes go to [Telegram or Gmail](deploy/notify/README.md). The daemon still has no network and cannot read the bot token. A real alarm arrived within 34 s; a killed daemon was reported in 69 s while the site answered 937 of 937 requests |
+| **Alarm delivery** *(optional)* | Alarms, offsite failures and core-service crashes go to [Telegram, Gmail, Discord or Slack](deploy/notify/README.md). The daemon still has no network and cannot read their keys. A real alarm arrived within 34 s; a killed daemon was reported in 69 s while the site answered 937 of 937 requests |
 | **Security checks** | Rejected SSH sign-ins, whether fail2ban really blocks, waiting updates and listening ports, for every server. [Details](#security-checks) |
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
 | **Audit log** | Hash-chained, append-only logs on both sides of the privilege boundary. `kadran audit verify` checks both |
+| **Sleep idle apps** | `kadran app update -sleep-after 30m blog` stops the app and its side services when idle. The next visit wakes them up. Off by default. |
 | **Automatic deploys** | [Watch a GitHub branch](#automatic-deploys-from-github) for new commits without a workflow or webhook. Off by default. |
 | **CI deploys** | Deploy-only SSH keys scoped to named apps and a [GitHub Actions example](#continuous-deployment) |
 | **Glass desktop management** | Apps, definitions, release history, deploy/rollback, bounded log snapshots, alarms, control-database backups, every app's Postgres and Redis, and audit details, starting from a card for every saved server. English/Turkish; light and dark themes, both with a glass sidebar that shows your desktop blurred behind it and content on opaque panels. [Download for Windows](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) (from v0.19.0) or build it in `desktop/`. [Desktop guide](docs/guides/desktop.md) |
@@ -280,17 +282,35 @@ Without `-domain` an app is reachable only from the server's internal network.
 `app create` and `app update` check the domain's DNS before they contact the server
 (K-128): they stop if the A/AAAA records point elsewhere or don't exist, and warn when they
 can't tell (a private or Tailscale address, a failed query). Behind a proxy such as
-Cloudflare, pass `-skip-dns-check`. If a certificate still doesn't arrive,
+Cloudflare, pass `-skip-dns-check`. If your domain's DNS is at Cloudflare, run
+`kadran cloudflare connect` once and Kadran adds missing records itself
+([guide](docs/guides/domains.md#let-kadran-add-the-record-cloudflare), K-198). If a certificate still doesn't arrive,
 `kadran domain check site.example.com kadran-client@your-server` checks DNS, ports 80/443,
 the redirect and the certificate from your machine. Right after changing a record, add
 `-wait 10m` (`kadran domain check -wait 10m site.example.com kadran-client@your-server`) to
 wait until the DNS points at the server.
+
+No domain yet? `-domain auto` gives the app a free test address made from the server's IP, such as
+`blog.192-0-2-10.sslip.io`, with HTTPS (K-199). These names share one certificate limit with everyone
+who uses the service, so move to your own domain for anything that matters.
 
 A root domain also gets its `www` partner by default: `www.example.com` redirects (308, path and query kept) to `example.com`; `-no-www` turns that off and `-redirect <name>` adds more names ([guide](docs/guides/domains.md#www-and-other-names), K-152).
 
 > [!TIP]
 > Flags go **after the command and before positional arguments** (Go's `flag` package
 > stops at the first positional one): `kadran app update -replicas 2 site host`.
+
+**Already have a Docker image?** Publish it without a repository or a Dockerfile (K-200):
+
+```bash
+kadran app create -image ghcr.io/you/app:1.2 -domain app.example.com app
+kadran deploy app
+```
+
+Kadran reads the image first and uses the port it declares. It stops before changing anything when the image would not run: it starts as root
+(name another user with `-user 1000`, or look for an "unprivileged" version), or it has no version for the server's processor. Every `kadran deploy`
+looks the tag up again, each version can be rolled back, and `kadran deploy -digest sha256:… app` deploys an exact one, for example from CI. Only
+public images; no automatic deploys. A server with an `--allow-repo` list needs `kadran.image/<app>` on it.
 
 On `app create` and `app update`, use `-env KEY` to read a variable from the CLI
 process environment without putting its value on the command line. For example,
@@ -311,13 +331,18 @@ variables, visible through `docker inspect` on the host.
 | `app auto-deploy on\|off <app> [target]` | Watch or stop watching the app’s GitHub branch. `app show <app>` reports the last attempt. |
 | `deploy <app>` | Build a commit and switch traffic to it; `-commit <sha>` pins one |
 | `rollback <app>` | Switch traffic back to the previous release |
-| `logs [-f] <app>` | Stream the live release's output |
+| `logs [-f] [-part name] <app>` | Stream the output of the live release, or of one of its side services |
 | `prune [-dry-run] <app>\|-all` | Remove old releases' containers |
 | `alarms` | List active failure conditions |
 | `backup create\|list` | Database snapshots |
+| `app backup\|backups\|restore\|upgrade <app>` | Back up or restore app and side-service disks and managed databases, or upgrade a store app. Backups stop the app. Enable nightly backups with `app update -daily-backup <app>` (03:00–05:00 UTC) |
+| `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them) |
+| `app files <app> [/folder]` | List a folder of the live release, or download a file with `-get /path` (read-only, at most 5 MB) |
+| `app update -pre-deploy\|-post-deploy '<command>' <app>` | Run a command with the new image before it takes over, or once it is live |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
 | `redis create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
+| `cloudflare connect\|status\|disconnect` | Let Kadran add missing DNS records at Cloudflare; the token stays on this computer |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
 | `key add\|list\|remove root@server` | Manage deploy-only keys for CI |
@@ -704,16 +729,43 @@ kadran github disconnect your-server
   also need `systemd-resolved`. The [guide](docs/guides/private-git.md#upgrading) has the
   messages.
 
-## Alerts on Telegram or Gmail
+## Alerts on Telegram, Gmail, Discord or Slack
 
 ```bash
 kadran notify telegram root@your-server   # or -sudo you@your-server
 kadran notify gmail root@your-server      # a Google app password, never your account password
+kadran notify discord root@your-server    # an incoming webhook URL, typed at a hidden prompt
+kadran notify slack root@your-server      # the same for Slack
 ```
 
 Kadran sends a test message first and changes nothing on the server if it fails. Only root can read
-the keys on the server; the daemon never sees them (K-185). Details:
+the keys on the server; the daemon never sees them (K-185, K-190). Details:
 [deploy/notify/README.md](deploy/notify/README.md).
+
+## Ready-made apps
+
+```sh
+kadran catalog monitoring                                   # what can be installed
+kadran app install -domain status.example.com uptime-kuma   # installs it on the current server
+```
+
+Kadran builds each app from a pinned official image, creates the Postgres or Redis it needs, and prints the first sign-in. Apps never run as
+root and get no access to Docker or the host. An app without a login of its own opens behind a password that Kadran creates; put the same
+password in front of any other app with `kadran app update -protect <app>`.
+
+A server that limits its Git sources with `--allow-repo` also has to allow `erkanrzgc/kadran`, where the recipes live.
+
+## Ask an AI assistant
+
+`kadran mcp` gives an AI assistant a read-only view of one server: status, apps, logs, alarms, traffic and backups. Add it to Claude Code with:
+
+```sh
+claude mcp add kadran -- kadran mcp -s my-server
+```
+
+It cannot change anything, and it leaves out the values of environment variables, build errors and Kadran's list of visitor addresses. Logs are
+different: `app_logs` passes them on exactly as the app wrote them, so a password or an address the app prints reaches the assistant, and whoever
+can write to that log can write text it will read.
 
 ## Security checks
 
@@ -722,6 +774,9 @@ kadran security bans root@your-server             # or -sudo you@your-server
 kadran security unban 203.0.113.7 root@your-server
 kadran security fail2ban root@your-server         # set it up or repair it
 kadran security updates root@your-server          # add -install to install them
+kadran security ports root@your-server            # listeners, Docker publications and blocks
+kadran security close 3306/tcp root@your-server
+kadran security open 3306/tcp root@your-server
 ```
 
 A small unprivileged job on the server counts rejected SSH sign-ins, bans, waiting updates and listening ports about every 15 minutes. It
@@ -730,6 +785,15 @@ writes numbers only, never addresses. The desktop's **Security** page and `kadra
 The commands above run over your own admin SSH login, so the Kadran service gets no new rights (K-188). `fail2ban` also installs `nftables` if
 it is missing: without it, fail2ban reports bans that block nothing. `updates -install` refuses a plan that removes packages and never reboots.
 A listening port is not always reachable: your provider's firewall may still close it.
+
+`close` needs nftables. It blocks new external traffic for 90 seconds. A second SSH connection
+confirms the block and saves it for reboot. If that connection cannot be made, the block expires.
+Use `open` to remove Kadran’s block because `kadran-ports.timer` restores saved blocks at boot
+and every 15 minutes, even if you delete the nftables table.
+Ports 22, 80, 443 and detected SSH ports are protected for both TCP and UDP. `close` also
+protects known VPN listeners and UDP ports with no visible owner. **Open a blocked port before
+moving SSH or a VPN to it.** The periodic check can lift a detected SSH block but cannot
+identify VPN processes. Check `ports` for `blocked, but SSH uses it` or `out of sync`.
 
 ## Continuous deployment
 

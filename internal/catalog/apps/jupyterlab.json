@@ -1,0 +1,46 @@
+{
+  "name": "JupyterLab",
+  "about": {
+    "en": "Notebooks for Python and data",
+    "tr": "Python ve veri için defterler"
+  },
+  "category": "development",
+  "site": "https://jupyter.org",
+  "image": "quay.io/jupyter/base-notebook:latest",
+  "pin": {
+    "digest": "sha256:2bd1df600dabe6a33eef6484c39f0ced6583fe088bbe67a7dfd31c3ca91309c2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "-g",
+      "--",
+      "start.sh"
+    ],
+    "cmd": [
+      "start-notebook.py"
+    ],
+    "version": "26.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8888,
+  "health": "/api",
+  "user": 1000,
+  "memory": 1024,
+  "download": 359,
+  "volumes": [
+    {
+      "name": "work",
+      "path": "/home/jovyan/work"
+    }
+  ],
+  "secrets": {
+    "JUPYTER_TOKEN": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "JUPYTER_TOKEN"
+  }
+}

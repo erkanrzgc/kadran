@@ -542,7 +542,7 @@ func dialSSHWith(ctx context.Context, t Target, opts DialOptions) (net.Conn, err
 }
 
 // syncBuffer, alt sürecin stderr'ini eşzamanlı okuma/yazmaya karşı güvenli
-// biçimde biriktirir.
+// biçimde tutar; yalnız son 64 KiB kalır.
 //
 // exec paketi stderr'e ayrı bir goroutine'den yazar; cleanup ise başka bir
 // goroutine'den okuyabilir. Kilitsiz bir bytes.Buffer burada yarış üretirdi.
@@ -554,7 +554,12 @@ type syncBuffer struct {
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.buf.Write(p)
+	const limit = 64 << 10
+	n := len(p)
+	p = p[max(0, n-limit):]
+	b.buf.Next(max(0, b.buf.Len()+len(p)-limit))
+	_, err := b.buf.Write(p)
+	return n, err
 }
 
 func (b *syncBuffer) String() string {

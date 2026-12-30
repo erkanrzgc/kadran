@@ -1,6 +1,6 @@
 /*
  * Sayfa çerçevesi (K-186): üstte yapışkan şerit (yol, düğmeler), sunucuda altında kimlik ve
- * sekmeler, içerikte çift çerçeveli kartlar, sağda özet sütunu. Hepsi kenardan kenara çizgiyle ayrılır.
+ * sekmeler, içerikte kartlar, sağda özet sütunu. Hepsi kenardan kenara çizgiyle ayrılır.
  */
 .page-head { position: sticky; top: 0; z-index: 5; flex: none; display: flex; align-items: center; gap: 16px; height: var(--head-height); margin: 0 calc(var(--page-x) * -1); padding: 0 16px 0 var(--page-x); background: var(--sheet); border-bottom: 1px solid var(--line-soft); }
 .page-path { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--fg-faint); }
@@ -21,7 +21,7 @@
 .server-name.mono { font-size: 18px; letter-spacing: 0; }
 .server-head .rozet, .server-head .ikon { width: 30px; height: 30px; border-radius: var(--radius-sm); }
 .server-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: auto; min-width: 0; }
-.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line-soft); border-radius: 999px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; font-size: 12px; font-weight: 400; white-space: nowrap; color: var(--fg-dim); background: none; border: 0; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); }
 
 .page-tabs { display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 calc(var(--page-x) - 10px); overflow: auto hidden; scrollbar-width: none; border-bottom: 1px solid var(--line-soft); }
 .page-tab { position: relative; flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 10px; font: inherit; font-weight: 500; line-height: 20px; white-space: nowrap; color: var(--fg-faint); background: transparent; border: 0; border-radius: 7px; cursor: pointer; text-shadow: inherit; }
@@ -45,11 +45,6 @@
 .side { display: flex; flex-direction: column; gap: 20px; min-width: 0; margin: calc(var(--page-gap) * -1) 0 -24px; padding: 18px 0 24px 20px; border-left: 1px solid var(--line-soft); }
 .side > section + section { padding-top: 18px; border-top: 1px solid var(--line-soft); }
 .side .section-title { margin-bottom: 12px; }
-.side-links { display: grid; gap: 2px; }
-.side-link { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 -8px; padding: 0 8px; font: inherit; font-weight: 500; text-align: left; color: var(--fg-dim); background: none; border: 0; border-radius: var(--radius-sm); cursor: pointer; text-shadow: inherit; transition: color var(--fade), background-color var(--fade); }
-.side-link > svg { color: var(--icon); }
-.side-link:hover { color: var(--fg); background: var(--flat); }
-.side-note { margin-left: auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--fg-faint); }
 .side-facts { display: grid; gap: 9px; margin: 0; }
 .side-facts > div { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }
 .side-facts dt { flex: none; color: var(--fg-faint); }
@@ -81,6 +76,8 @@
 .ring-value { stroke: var(--ok); transition: stroke-dasharray 500ms var(--ease-out); }
 .ring.is-high .ring-value { stroke: var(--warn); }
 .ring strong { font-weight: 500; color: var(--fg); font-variant-numeric: tabular-nums; }
+.side-facts dd.is-warn { color: var(--warn); }
+.side-facts dd.is-bad { color: var(--bad); }
 
 @media (width < 1180px) {
   .split { grid-template-columns: minmax(0, 1fr); }

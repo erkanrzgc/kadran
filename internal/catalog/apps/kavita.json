@@ -1,0 +1,47 @@
+{
+  "name": "Kavita",
+  "about": {
+    "en": "Reader for books, comics and manga",
+    "tr": "Kitap, çizgi roman ve manga okuyucu"
+  },
+  "category": "media",
+  "site": "https://www.kavitareader.com",
+  "image": "jvmilazz0/kavita:latest",
+  "pin": {
+    "digest": "sha256:699638256eaf484bb634deb9a68dbf93b9aeb77562bfe2f90c9b57dbdfff2571",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/bash"
+    ],
+    "cmd": [
+      "/entrypoint.sh"
+    ],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5000,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 512,
+  "download": 326,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/kavita/config"
+    },
+    {
+      "name": "library",
+      "path": "/manga"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 150,
+  "dockerfile": [
+    "RUN chown -R 1000:1000 /kavita"
+  ]
+}

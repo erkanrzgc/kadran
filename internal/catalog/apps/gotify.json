@@ -1,0 +1,47 @@
+{
+  "name": "Gotify",
+  "about": {
+    "en": "Sends push messages to your phone",
+    "tr": "Telefonunuza anlık mesaj gönderir"
+  },
+  "category": "communication",
+  "site": "https://gotify.net",
+  "image": "gotify/server:latest",
+  "pin": {
+    "digest": "sha256:0d136716127ca81f2ffd451b9aaf98c3e9e335e50c0c16d5a49180b5a40468eb",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./gotify-app"
+    ],
+    "cmd": [
+      "serve"
+    ],
+    "version": "3.2.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/health",
+  "user": 1000,
+  "memory": 128,
+  "download": 53,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "env": {
+    "GOTIFY_SERVER_PORT": "8080"
+  },
+  "secrets": {
+    "GOTIFY_DEFAULTUSER_PASS": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "GOTIFY_DEFAULTUSER_PASS"
+  }
+}

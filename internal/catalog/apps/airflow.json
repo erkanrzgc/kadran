@@ -1,0 +1,49 @@
+{
+  "name": "Apache Airflow",
+  "about": {
+    "en": "Schedules and watches data pipelines",
+    "tr": "Veri akışlarını zamanlar ve izler"
+  },
+  "category": "automation",
+  "site": "https://airflow.apache.org",
+  "image": "apache/airflow:latest",
+  "pin": {
+    "digest": "sha256:027275fd9c9e4a646b4a91e1b2a0cf4cf3bf04b3c6a7f22e7894f1d04ede55f7",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/dumb-init",
+      "--",
+      "/entrypoint"
+    ],
+    "cmd": [],
+    "version": "3.4.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/api/v2/monitor/health",
+  "user": 50000,
+  "memory": 4096,
+  "download": 647,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opt/airflow"
+    }
+  ],
+  "env": {
+    "AIRFLOW__CORE__LOAD_EXAMPLES": "False",
+    "AIRFLOW__API__BASE_URL": "{{url}}",
+    "AIRFLOW__API__WORKERS": "1"
+  },
+  "login": {
+    "kind": "logs",
+    "user": "admin"
+  },
+  "start_seconds": 150,
+  "cmd": [
+    "standalone"
+  ]
+}

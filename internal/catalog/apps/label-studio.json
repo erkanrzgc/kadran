@@ -1,0 +1,52 @@
+{
+  "name": "Label Studio",
+  "about": {
+    "en": "Labels data for machine learning",
+    "tr": "Makine öğrenmesi için veri etiketler"
+  },
+  "category": "ai",
+  "site": "https://labelstud.io",
+  "image": "heartexlabs/label-studio:latest",
+  "pin": {
+    "digest": "sha256:afcc516a22775a39d0d66f4c2ddc95d01be3e3d3862b21fcf4f9de34b4ad4e12",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./deploy/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "label-studio"
+    ],
+    "version": "1.23.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health",
+  "user": 1001,
+  "memory": 1536,
+  "download": 361,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/label-studio/data"
+    }
+  ],
+  "env": {
+    "LABEL_STUDIO_HOST": "{{url}}",
+    "LABEL_STUDIO_USERNAME": "admin@example.com",
+    "LABEL_STUDIO_DISABLE_SIGNUP_WITHOUT_LINK": "true",
+    "CSRF_TRUSTED_ORIGINS": "{{url}}"
+  },
+  "secrets": {
+    "LABEL_STUDIO_PASSWORD": 16,
+    "SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin@example.com",
+    "secret": "LABEL_STUDIO_PASSWORD"
+  },
+  "start_seconds": 300
+}

@@ -1,0 +1,45 @@
+{
+  "name": "Pocket ID",
+  "about": {
+    "en": "Sign in everywhere with a passkey",
+    "tr": "Geçiş anahtarıyla her yere giriş"
+  },
+  "category": "security",
+  "site": "https://pocket-id.org",
+  "image": "ghcr.io/pocket-id/pocket-id:latest",
+  "pin": {
+    "digest": "sha256:020da8d8b8c851c068fde0aa57940dd4cf85570d0970288fe6b838870b54b72b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/app/pocket-id"
+    ],
+    "version": "3.5.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 1411,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 256,
+  "download": 31,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "env": {
+    "APP_URL": "{{url}}",
+    "TRUST_PROXY": "true"
+  },
+  "secrets": {
+    "ENCRYPTION_KEY": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 510
+}

@@ -1,0 +1,37 @@
+{
+  "name": "DokuWiki",
+  "about": {
+    "en": "Simple wiki that needs no database",
+    "tr": "Veritabanı istemeyen sade viki"
+  },
+  "category": "productivity",
+  "site": "https://www.dokuwiki.org",
+  "image": "dokuwiki/dokuwiki:stable",
+  "pin": {
+    "digest": "sha256:389df2d0a6337411aec7e597906ce087f0a41243251e039b31a63982f1a84d97",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/dokuwiki-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/",
+  "user": 33,
+  "memory": 256,
+  "download": 213,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/storage"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

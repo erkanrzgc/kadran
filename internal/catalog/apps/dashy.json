@@ -1,0 +1,41 @@
+{
+  "name": "Dashy",
+  "about": {
+    "en": "Start page for all your services",
+    "tr": "Bütün servisleriniz için başlangıç sayfası"
+  },
+  "category": "home",
+  "site": "https://dashy.to",
+  "image": "lissy93/dashy:latest",
+  "pin": {
+    "digest": "sha256:8bfd927dde60b0dedf3d5184bfd34ec821e19857aaa05e7c2b0832a251328ae2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--"
+    ],
+    "cmd": [
+      "node",
+      "server.js"
+    ],
+    "version": "4.10.11"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 120,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/user-data"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

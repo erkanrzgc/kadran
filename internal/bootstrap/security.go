@@ -20,6 +20,8 @@ func Security(ctx context.Context, opts KeyOptions, verb, value string, stdout i
 	args := []string{verb}
 	limit := 4 * time.Minute
 	switch verb {
+	case "ports", "close", "open":
+		return securityPorts(ctx, opts, verb, value, stdout)
 	case "unban":
 		ip, err := netip.ParseAddr(value)
 		if err != nil || ip.Zone() != "" {

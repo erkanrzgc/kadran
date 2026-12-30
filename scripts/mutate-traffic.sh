@@ -183,7 +183,7 @@ echo "== Okuyan taraf: ele geçmiş Caddy'nin yanıtı =="
 mutate "silinip kurulan uygulama eskisinin sayılarını görüyor" "$VEKIL" \
     "s=s.replace('appID, created.UnixNano())','appID, created.UnixNano()*0)',1)"
 mutate "tanınmayan alan kabul ediliyor" "$VEKIL" \
-    "s=s.replace('\tdec.DisallowUnknownFields()\n','',1)"
+    "s=s.replace('\tdec.DisallowUnknownFields()\n\tif err','\tif err',1)"
 mutate "yanıt boyu sınırsız" "$VEKIL" \
     "s=s.replace('if len(raw) > maxTrafficReport {','if false {',1)"
 mutate "istenmeyen adres kabul ediliyor" "$VEKIL" \

@@ -15,6 +15,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/github"
+	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -45,7 +46,9 @@ type GitAdmin interface {
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
 	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
+	ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error)
 	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
+	StageImage(ctx context.Context, src imageref.Source) (string, error)
 }
 
 // gitAdmin, bagimlilik yoksa FailedPrecondition doner.
@@ -246,7 +249,7 @@ func (s *Server) ResolveGitHubBranch(ctx context.Context, req *kadranv1.ResolveG
 	case err != nil:
 		return nil, status.Errorf(codes.Internal, "could not read the app: %v", err)
 	}
-	if app.GitHost != "github.com" {
+	if app.GitHost != "github.com" || app.Image != "" {
 		return nil, status.Error(codes.FailedPrecondition,
 			"branch resolution through the GitHub app works only for github.com apps")
 	}

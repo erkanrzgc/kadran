@@ -13,6 +13,15 @@ func (b *Bridge) DatabasesList(target string) (any, error) {
 	return b.readFleet(t, "databases.list")
 }
 
+// AppBackups, diski olan uygulamaların yedekleri (K-197).
+func (b *Bridge) AppBackups(target string) (any, error) {
+	t, err := guard.Target(target)
+	if err != nil {
+		return nil, err
+	}
+	return b.dispatch("apps.backups", map[string]any{"target": t})
+}
+
 // SessionStatus, sunucunun oturum seçeneği (K-177).
 func (b *Bridge) SessionStatus(target string) (any, error) {
 	t, err := guard.Target(target)

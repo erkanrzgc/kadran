@@ -32,6 +32,8 @@ interface Measures {
   lists: number | null;
   ports: readonly ListeningPort[] | null;
   morePorts: number;
+  /** Kadran'ın kapattığı portlar; null: bilinmiyor. */
+  closedPorts: readonly ListeningPort[] | null;
 }
 
 export interface SecurityView extends Measures {
@@ -44,7 +46,7 @@ export interface SecurityView extends Measures {
 
 const NOTHING: Measures = {
   checked: null, rejected: null, fail2ban: "unknown", banned: null, bans: null, updates: null, securityUpdates: null,
-  reboot: false, lists: null, ports: null, morePorts: 0,
+  reboot: false, lists: null, ports: null, morePorts: 0, closedPorts: null,
 };
 
 const FAIL2BAN: Readonly<Record<string, Fail2ban>> = {
@@ -69,10 +71,18 @@ function moment(seconds: unknown): number | null {
 const isPort = (v: unknown): v is ListeningPort =>
   isRecord(v) && (v.protocol === "tcp" || v.protocol === "udp") && typeof v.number === "number" && Number.isInteger(v.number) && v.number > 0 && v.number <= MAX_PORT;
 
+const plainPort = ({ protocol, number }: ListeningPort): ListeningPort => ({ protocol, number });
+
 /** Bir satır bile tanınmazsa liste null: eksik liste "hepsi bu" diye gösterilmez. */
 function readPorts(raw: Record<string, unknown>): ListeningPort[] | null {
   if (raw.ports_known !== true || !Array.isArray(raw.ports) || !raw.ports.every(isPort)) return null;
-  return raw.ports.map(({ protocol, number }) => ({ protocol, number }));
+  return raw.ports.map(plainPort);
+}
+
+/** Kaydın anı yoksa liste bilinmiyor: boş liste "kapatılmış port yok" diye okunmaz. */
+function readClosedPorts(raw: Record<string, unknown>): ListeningPort[] | null {
+  if (moment(raw.closed_checked_unix) === null || !Array.isArray(raw.closed_ports) || !raw.closed_ports.every(isPort)) return null;
+  return raw.closed_ports.map(plainPort);
 }
 
 function readMeasures(raw: Record<string, unknown>): Measures {
@@ -89,6 +99,7 @@ function readMeasures(raw: Record<string, unknown>): Measures {
     lists: moment(raw.lists_unix),
     ports: readPorts(raw),
     morePorts: count(raw.more_ports) ?? 0,
+    closedPorts: readClosedPorts(raw),
   };
 }
 
@@ -111,8 +122,10 @@ export function securityView(card: FleetCard): SecurityView {
   const raw = card.status?.security;
   if (raw === undefined) return plain("old");
   if (!isRecord(raw)) return plain("unknown");
-  if (raw.report === "SECURITY_REPORT_MISSING") return plain("missing");
-  if (raw.report !== "SECURITY_REPORT_FRESH") return plain("unknown");
+  // Kapatılan portların kendi kaydı var: güvenlik raporu eskiyken de geçerlidir.
+  const partial = (state: SecurityState): SecurityView => ({ ...plain(state), closedPorts: readClosedPorts(raw) });
+  if (raw.report === "SECURITY_REPORT_MISSING") return partial("missing");
+  if (raw.report !== "SECURITY_REPORT_FRESH") return partial("unknown");
   const measures = readMeasures(raw);
   return { target, name, state: "ready", ...measures, ...verdict(measures) };
 }
@@ -160,6 +173,26 @@ const SERVICES: Readonly<Record<string, string>> = { "tcp/22": "SSH", "tcp/80": 
 /** Portun alışılmış adı; dinleyenin gerçekten o olduğunu söylemez. */
 export const portService = ({ protocol, number }: ListeningPort): string => SERVICES[`${protocol}/${number}`] ?? "";
 
+export interface PortList {
+  /** SSH ve web portları: kapatma düğmesi yok, kapatmak siteyi ya da girişi keser. */
+  basic: readonly ListeningPort[];
+  others: readonly (ListeningPort & { closed: boolean | null })[];
+}
+
+/** Kapatılan port dinleyicisi görünmese de listede kalır: yoksa açma düğmesi kaybolurdu. */
+export function portList({ ports, closedPorts }: Pick<SecurityView, "ports" | "closedPorts">): PortList {
+  const key = ({ protocol, number }: ListeningPort) => `${protocol}/${number}`;
+  const closed = new Set((closedPorts ?? []).map(key));
+  const listening = ports ?? [];
+  const seen = new Set(listening.map(key));
+  const all = [...listening, ...(closedPorts ?? []).filter((port) => !seen.has(key(port)))];
+  const others = all.filter((port) => portService(port) === "" || closed.has(key(port))).map((port) => ({ ...port, closed: closedPorts === null ? null : closed.has(key(port)) }));
+  return { basic: listening.filter((port) => portService(port) !== "" && !closed.has(key(port))), others: others.sort((a, b) => a.number - b.number) };
+}
+
+/** Komutun beklediği yazım: `3306/tcp`. */
+export const portText = ({ protocol, number }: ListeningPort): string => `${number}/${protocol}`;
+
 /** Konsola yazılacak komutlar; hepsi yönetici sınıfında, Enter'a kullanıcı basar. `unban` adresi bekler. */
 export const securityLine = {
   bans: "security bans",
@@ -167,4 +200,6 @@ export const securityLine = {
   fail2ban: "security fail2ban",
   updates: "security updates",
   install: "security updates -install",
+  close: "security close ",
+  open: "security open ",
 } as const;

@@ -8,6 +8,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/bootstrap"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -39,6 +40,16 @@ func (c *cli) runStatus(ctx context.Context, args []string) int {
 		return c.printStatusJSON(conn.Target().String(), ping, info)
 	}
 	c.printStatus(conn.Target().String(), ping, info)
+	apps, err := conn.RPC().ListApps(ctx, &kadranv1.ListAppsRequest{})
+	if err != nil {
+		fmt.Fprintf(c.stderr, "warning: could not list sleeping apps: %v\n", err)
+		return ExitOK
+	}
+	for _, a := range apps.GetApps() {
+		if a.GetAsleepSinceUnix() != 0 {
+			fmt.Fprintf(c.stdout, "Sleeping   %s\n", a.GetSpec().GetAppId())
+		}
+	}
 	return ExitOK
 }
 
@@ -118,13 +129,8 @@ func notifyRows(n *kadranv1.NotifyStatus, row func(string, string)) {
 		return
 	}
 	for _, ch := range n.GetChannels() {
-		var name string
-		switch ch.GetName() {
-		case "telegram":
-			name = "Telegram"
-		case "gmail":
-			name = "Gmail"
-		default:
+		name, ok := channelNames[bootstrap.NotifyChannel(ch.GetName())]
+		if !ok {
 			row("Alerts", "status unknown")
 			continue
 		}

@@ -1,0 +1,47 @@
+{
+  "name": "CrateDB",
+  "about": {
+    "en": "SQL database for large amounts of machine data",
+    "tr": "Büyük makine verisi için SQL veritabanı"
+  },
+  "category": "databases",
+  "site": "https://cratedb.com",
+  "image": "crate:latest",
+  "pin": {
+    "digest": "sha256:7cdd9c4134db19e51ef846d8fb064b0b942663859d92ccb8ec618e1be209fda8",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "crate"
+    ],
+    "version": "6.5.4"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4200,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 254,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "CRATE_HEAP_SIZE": "512m"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "crate",
+    "-Cdiscovery.type=single-node",
+    "-Cnetwork.host=_site_,_local_"
+  ]
+}

@@ -15,15 +15,22 @@ type overview struct {
 }
 
 type overviewRow struct {
-	Name         string           `json:"name"`
-	Domain       string           `json:"domain"`
-	Branch       string           `json:"branch"`
-	Repository   string           `json:"repository"`
-	Replicas     uint32           `json:"replicas"`
-	ReleaseCount uint32           `json:"releaseCount"`
-	State        string           `json:"state"`
-	Live         *overviewRelease `json:"live,omitempty"`
-	Last         *overviewRelease `json:"last,omitempty"`
+	Name         string `json:"name"`
+	Domain       string `json:"domain"`
+	Branch       string `json:"branch"`
+	Repository   string `json:"repository"`
+	Replicas     uint32 `json:"replicas"`
+	ReleaseCount uint32 `json:"releaseCount"`
+	// Uyutma süresi (dakika) ve şimdi uyuyor mu (K-204). Site denetimi uyuyabilen
+	// uygulamaya istek atmaz: her istek onu uyanık tutar.
+	SleepAfter uint32 `json:"sleepAfter,omitempty"`
+	Asleep     bool   `json:"asleep,omitempty"`
+	// Dal önizlemesiyse asıl uygulama ve dalı (K-202).
+	PreviewOf     string           `json:"previewOf,omitempty"`
+	PreviewBranch string           `json:"previewBranch,omitempty"`
+	State         string           `json:"state"`
+	Live          *overviewRelease `json:"live,omitempty"`
+	Last          *overviewRelease `json:"last,omitempty"`
 }
 
 type overviewRelease struct {
@@ -72,9 +79,22 @@ func appsOverview(ctx context.Context, rpc pb.KadranServiceClient) (overview, er
 	return overview{rows}, ctx.Err()
 }
 
+// shortSource, sürümün kısa kimliği: commit ya da imajın özeti (K-200).
+func shortSource(v *pb.Release) string {
+	if _, digest, ok := strings.Cut(v.GetImage(), "@sha256:"); ok && len(digest) == 64 {
+		return digest[:7]
+	}
+	return v.CommitSha[:7]
+}
+
 func projectOverview(id string, r *pb.GetAppResponse) overviewRow {
 	s := r.App.Spec
-	a := overviewRow{Name: id, Domain: s.Domain, Branch: s.GitBranch, Repository: s.GitRepo, Replicas: s.Replicas, ReleaseCount: r.App.ReleaseCount, State: "failed"}
+	a := overviewRow{Name: id, Domain: s.Domain, Branch: s.GitBranch, Repository: s.GitRepo, Replicas: s.Replicas, ReleaseCount: r.App.ReleaseCount, State: "failed",
+		SleepAfter: s.GetSleepAfterMinutes(), Asleep: r.App.GetAsleepSinceUnix() > 0,
+		PreviewOf: s.GetPreviewOf(), PreviewBranch: s.GetPreviewBranch()}
+	if s.GetImage() != "" {
+		a.Repository = s.GetImage()
+	}
 	if len(r.Releases) == 0 {
 		if a.ReleaseCount == 0 && r.GetActiveReleaseId() == "" {
 			a.State = "never"
@@ -88,7 +108,7 @@ func projectOverview(id string, r *pb.GetAppResponse) overviewRow {
 		if v.GetAppId() != id || !fullSHA.MatchString(v.CommitSha) || v.StartedAt.CheckValid() != nil || v.Status < 1 || v.Status > 3 {
 			return nil
 		}
-		return &overviewRelease{v.StartedAt.AsTime(), strings.ToLower(strings.TrimPrefix(v.Status.String(), "RELEASE_STATUS_")), v.CommitSha[:7]}
+		return &overviewRelease{v.StartedAt.AsTime(), strings.ToLower(strings.TrimPrefix(v.Status.String(), "RELEASE_STATUS_")), shortSource(v)}
 	}
 	a.Last = project(r.Releases[0])
 	if a.Last == nil {

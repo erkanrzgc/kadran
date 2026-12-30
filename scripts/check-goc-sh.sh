@@ -246,6 +246,38 @@ dene "maskelenmiş birim (/dev/null'a bağ) olduğu gibi kalıyor, kurulmuyor" \
     "$(sgon y3) secimli_guncelle; [ \"\$(readlink \$KOK/etc/systemd/system/kadran-notify.timer)\" = /dev/null ] && [ ! -e \$KOK/lib/notify ]"
 
 echo
+echo "== ports_kur: port koruması =="
+pg() { sg "$1"; cp deploy/ports/kadran-ports.sh deploy/systemd/kadran-ports.{service,timer} "$KOK/$1/stage/"; }
+pgon() {
+    sgon "$1"
+    printf 'd="$KOK/etc/systemd/system"; kontrol(){ [ -x "$LIB_DIR/ports" ] && cmp "$LIB_DIR/ports" "$STAGE/kadran-ports.sh" && cmp "$d/kadran-ports.service" "$STAGE/kadran-ports.service" && cmp "$d/kadran-ports.timer" "$STAGE/kadran-ports.timer"; }; '
+}
+pg p31
+dene "ilk kurulumda zamanlayıcı hemen açılıyor" \
+    "$(pgon p31) ports_kur; kontrol && [ \"\$(tr '\n' ',' < \$KOK/systemctl.log)\" = 'daemon-reload,enable --now kadran-ports.timer,' ]"
+for birim in kadran-ports.service kadran-ports.timer; do
+    for dizin in etc run; do
+        pg p32
+        mkdir -p "$KOK/p32/$dizin/systemd/system"
+        ln -s /dev/null "$KOK/p32/$dizin/systemd/system/$birim"
+        dene "maske korunuyor, port kurulumu atlanıyor ($dizin/$birim)" \
+            "$(pgon p32) ports_kur; [ -L \$KOK/$dizin/systemd/system/$birim ] && [ ! -e \$LIB_DIR/ports ] && [ ! -e \$KOK/systemctl.log ]"
+        pg p35
+        mkdir -p "$KOK/p35/$dizin/systemd/system"
+        : >"$KOK/p35/$dizin/systemd/system/$birim"
+        dene "boş dosyayla maske korunuyor ($dizin/$birim)" \
+            "$(pgon p35) ports_kur; [ ! -s \$KOK/$dizin/systemd/system/$birim ] && [ ! -e \$LIB_DIR/ports ] && [ ! -e \$KOK/systemctl.log ]"
+    done
+done
+pg p33
+echo ESKİ >"$KOK/p33/etc/systemd/system/kadran-ports.service"
+echo ESKİ >"$KOK/p33/etc/systemd/system/kadran-ports.timer"
+dene "yükseltme dosyaları yeniliyor, zamanlayıcının durumuna dokunmuyor" \
+    "$(pgon p33) ports_kur; kontrol && [ \"\$(cat \$KOK/systemctl.log)\" = daemon-reload ]"
+pg p34; echo ESKİ >"$KOK/p34/etc/systemd/system/kadran-ports.service"
+dene "yalnız hizmet varsa yeni zamanlayıcı açılıyor" \
+    "$(pgon p34) ports_kur; kontrol && grep -Fxq 'enable --now kadran-ports.timer' \$KOK/systemctl.log"
+
 echo "== okuyucu_kur: güvenlik okuyucusu her sunucuya kuruluyor =="
 og() { local f; sg "$1"; for f in kadran-guard.sh kadran-guard.service kadran-guard.timer; do echo "YENİ $f" > "$KOK/$1/stage/$f"; done; }
 og g1

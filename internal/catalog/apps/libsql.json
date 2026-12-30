@@ -1,0 +1,49 @@
+{
+  "name": "libSQL",
+  "about": {
+    "en": "SQLite over the network",
+    "tr": "Ağ üzerinden SQLite"
+  },
+  "category": "databases",
+  "site": "https://turso.tech/libsql",
+  "image": "ghcr.io/tursodatabase/libsql-server:latest",
+  "pin": {
+    "digest": "sha256:df2fc3d8753aa096b0df0d1f2a16d6009442992f62b2bc6292d96b8a3f5f6de9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/docker-wrapper.sh"
+    ],
+    "cmd": [
+      "/bin/sqld"
+    ],
+    "version": "latest"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health",
+  "user": 666,
+  "memory": 256,
+  "download": 64,
+  "open": "/health",
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/sqld"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "entrypoint": [
+    "/bin/sqld"
+  ],
+  "cmd": [
+    "--db-path",
+    "/var/lib/sqld/data.sqld",
+    "--http-listen-addr",
+    "0.0.0.0:8080"
+  ]
+}

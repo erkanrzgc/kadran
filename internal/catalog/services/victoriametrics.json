@@ -1,0 +1,37 @@
+{
+  "name": "victoriametrics",
+  "title": "VictoriaMetrics",
+  "about": {
+    "en": "Fast time series database that understands Prometheus.",
+    "tr": "Prometheus'la uyumlu, hızlı zaman serisi veritabanı."
+  },
+  "image": "victoriametrics/victoria-metrics:latest",
+  "pin": {
+    "digest": "sha256:96d3d5b7f49e031b9fab57f4972ac792486fa0efa562bcc3b3113dffb6e1ea14",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/victoria-metrics-prod"
+    ],
+    "version": "v1.159.0"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 8428,
+  "user": 1000,
+  "memory": 256,
+  "download": 19,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "connect": {
+    "VICTORIAMETRICS_URL": "http://victoriametrics:8428"
+  },
+  "cmd": [
+    "-storageDataPath=/data/vm"
+  ]
+}

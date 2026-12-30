@@ -18,7 +18,7 @@ var fail2banStates = map[Fail2Ban]pb.Fail2BanState{
 
 // Proto, GetSystemInfo'nun güvenlik alanıdır. Okunamayan sayı alanı boş kalır.
 func (s Status) Proto() *pb.SecurityStatus {
-	out := &pb.SecurityStatus{
+	return &pb.SecurityStatus{
 		Report:          reports[s.Report],
 		CheckedUnix:     s.CheckedUnix,
 		RejectedLogins:  count(s.SSH),
@@ -30,10 +30,24 @@ func (s Status) Proto() *pb.SecurityStatus {
 		RebootRequired:  s.Reboot,
 		ListsUnix:       s.ListsUnix,
 		PortsKnown:      s.PortsKnown,
+		Ports:           portsProto(s.Ports),
 		MorePorts:       int32(s.More), //nolint:gosec // ayrıştırıcı 31 bitle sınırlıyor
 	}
-	for _, p := range s.Ports {
-		out.Ports = append(out.Ports, &pb.ListeningPort{Protocol: p.Proto, Number: int32(p.Number)}) //nolint:gosec // 1–65535
+}
+
+// AddClosed, kapatılan portları ayrı kaydından ekler.
+func AddClosed(out *pb.SecurityStatus, c Closed) *pb.SecurityStatus {
+	if c.CheckedUnix == 0 {
+		return out
+	}
+	out.ClosedCheckedUnix = new(c.CheckedUnix)
+	out.ClosedPorts = portsProto(c.Ports)
+	return out
+}
+
+func portsProto(ports []Port) (out []*pb.ListeningPort) {
+	for _, p := range ports {
+		out = append(out, &pb.ListeningPort{Protocol: p.Proto, Number: int32(p.Number)}) //nolint:gosec // 1–65535
 	}
 	return out
 }

@@ -1,0 +1,35 @@
+{
+  "name": "BentoPDF",
+  "about": {
+    "en": "PDF tools that run in the browser",
+    "tr": "Tarayıcıda çalışan PDF araçları"
+  },
+  "category": "tools",
+  "site": "https://www.bentopdf.com",
+  "image": "bentopdf/bentopdf:latest",
+  "pin": {
+    "digest": "sha256:4eb4ec8f5030faf87c29a73d3d5a2781f28a597cf440c3ab111eb96aee550871",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "nginx",
+      "-g",
+      "daemon off;"
+    ],
+    "version": "1.28.0-alpine-slim"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 101,
+  "memory": 128,
+  "download": 178,
+  "login": {
+    "kind": "public"
+  }
+}

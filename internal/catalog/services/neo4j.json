@@ -1,0 +1,50 @@
+{
+  "name": "neo4j",
+  "title": "Neo4j",
+  "about": {
+    "en": "Graph database for connected data.",
+    "tr": "Birbirine bağlı veriler için çizge veritabanı."
+  },
+  "image": "neo4j:5-community",
+  "pin": {
+    "digest": "sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "-g",
+      "--",
+      "/startup/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "neo4j"
+    ],
+    "version": "5-community"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 7687,
+  "user": 7474,
+  "memory": 1536,
+  "download": 324,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "NEO4J_AUTH": "neo4j/{{NEO4J_PASSWORD}}",
+    "NEO4J_server_memory_heap_max__size": "512m",
+    "NEO4J_server_memory_pagecache_size": "256m"
+  },
+  "secrets": {
+    "NEO4J_PASSWORD": 24
+  },
+  "connect": {
+    "NEO4J_URI": "bolt://neo4j:7687",
+    "NEO4J_USER": "neo4j",
+    "NEO4J_PASSWORD": "{{NEO4J_PASSWORD}}"
+  }
+}

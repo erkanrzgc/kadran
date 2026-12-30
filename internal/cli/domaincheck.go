@@ -130,23 +130,35 @@ func plainTarget(s string) bool {
 // checkDomain, `-domain` verildiğinde, sunucuya bağlanmadan ÖNCE alan
 // adının DNS kaydını sunucunun adresiyle karşılaştırır (K-128). Rapor
 // stderr'e gider: stdout `-json` için temiz kalmalı. Açıkça yanlış DNS'te
-// hata döner; belirsiz durumda uyarıp devam eder.
-func (c *cli) checkDomain(ctx context.Context, domain, rawTarget string, skip bool) error {
+// hata döner; belirsiz durumda uyarıp devam eder. Eksik kaydı Cloudflare'e
+// eklemek finish'e kalır: çağıran onu sunucunun denetimleri geçince çalıştırır.
+func (c *cli) checkDomain(ctx context.Context, domain, rawTarget string, skip bool) (finish func() error, err error) {
 	if domain == "" {
-		return nil
+		return noFinish, nil
 	}
 	if skip {
 		fmt.Fprintf(c.stderr, progName+": DNS precheck skipped (-%s)\n", skipDNSCheckFlag)
-		return nil
+		return noFinish, nil
 	}
 	server, ok := c.serverHostFor(ctx, rawTarget)
 	if !ok {
 		// Denetlenecek sunucu yok; connect aynı hatayı kendi mesajıyla
 		// hemen ardından veriyor.
-		return nil
+		return noFinish, nil
 	}
 
 	rep := c.dnsChecker().Check(ctx, domain, server)
+	add := c.planAtCloudflare(ctx, rep, server)
+	if add == nil {
+		return noFinish, c.judgeDomain(rep, rawTarget)
+	}
+	return func() error { return c.judgeDomain(add(), rawTarget) }, nil
+}
+
+func noFinish() error { return nil }
+
+// judgeDomain, raporu komutun sonucuna çevirir: durdurur, uyarır ya da geçer.
+func (c *cli) judgeDomain(rep domaincheck.Report, rawTarget string) error {
 	switch rep.Verdict {
 	case domaincheck.OK:
 		return nil

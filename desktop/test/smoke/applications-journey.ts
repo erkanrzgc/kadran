@@ -34,6 +34,10 @@ export async function installSites(win: Page) {
     });
     stub("CheckSite", () => window.sitesDown ? { state: "no_answer", durationMs: 5000 }
       : { state: "open", durationMs: 24, points: "server", certificateExpires: new Date(Date.now() + 60.5 * 86400000).toISOString() });
+    stub("SiteIcon", (place, ref, name, domain) => {
+      if (!domain.startsWith("icon-")) throw new Error("the site has no usable icon");
+      return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#0c0c0c"/></svg>');
+    });
     for (const name of ["OpenVercel", "OpenRailway"]) stub(name, () => null);
     stub("OpenApp", () => { if (window.noBrowser) throw new Error("no browser"); });
     stub("AppDeploy", () => ({ cancelled: true }));
@@ -103,6 +107,131 @@ async function staleConfirmation(win: Page) {
   await restored();
 }
 
+/** Uygulama kendi sitesinin ikonunu taşır; ikonu olmayan site adının harfini. */
+async function icons(win: Page) {
+  // Yanıt siteye göre saklanır: önceki yolculukların sormadığı bir adres gerekir.
+  const domain = `icon-${await evaluate<number>(win, "Date.now()")}.example.org`;
+  await choose(win, test);
+  await evaluate(win, `void (window.siteCalls.length = 0, window.siteChange = { domain: "${domain}" }, ${q(id("sites-refresh"))}.click())`);
+  const shown = (selector: string) => `document.querySelector('${selector} .app-icon')`;
+  for (const place of [row(test, "hello"), id("sites-detail")])
+    await waitFor(win, `${shown(place)}?.dataset.icon === "site" && ${shown(place)}.dataset.plate === "full" && ${shown(place)}.querySelector("img").naturalWidth > 0`, `the site's own icon in ${place}`);
+  await called(win, "SiteIcon", "server", "fake@test", "hello", domain);
+  expect(await evaluate<boolean>(win, `window.siteCalls.filter(c => c[0] === "SiteIcon" && c[4] === "${domain}").length === 1`), "one site is asked twice for its icon");
+  await evaluate(win, `void (window.siteChange = null, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${detail}.textContent.includes("hello.example.org") && ${shown(id("sites-detail"))}.dataset.icon === "letter" && ${shown(id("sites-detail"))}.textContent === "H"`, "a letter for a site without an icon");
+}
+
+/** Dağıtım komutları (K-201) ve klasörler (K-203): düğmeler komutu konsola yazar, kendileri çalıştırmaz. */
+async function jobsAndFolders(win: Page) {
+  const commands = q(id("deploy-commands"));
+  await waitFor(win, `${commands}?.textContent.includes("npm run migrate") && ${commands}.textContent.includes("No command")`, "saved deploy command");
+  await click(win, id("jobs-remove-pre"));
+  await prepared(win, "app update -pre-deploy= hello", "fake");
+  await click(win, id("jobs-edit-pre"));
+  await waitFor(win, `${q(id("jobs-input"))}?.value === "npm run migrate"`, "the saved command in the dialog");
+  await click(win, id("jobs-cancel"));
+  await waitFor(win, `!${q(id("jobs-input"))}`, "the dialog closes");
+  await click(win, id("jobs-edit-post"));
+  await waitFor(win, `${q(id("jobs-prepare"))}?.disabled`, "an empty command cannot be saved");
+  await fill(win, id("jobs-input"), "curl -s localhost && echo 'ok'");
+  await click(win, id("jobs-prepare"));
+  await prepared(win, `app update -post-deploy "curl -s localhost && echo 'ok'" hello`, "fake");
+  await click(win, id("folders-list"));
+  await prepared(win, "app files hello /app/data", "fake");
+}
+
+/** Dal önizlemeleri (K-202): ayar kutusu, listede dalı ve önizlemenin kendi sayfası. */
+async function branchPreviews(win: Page) {
+  const panel = q(id("app-previews"));
+  await choose(win, test);
+  await click(win, id("previews-edit"));
+  await waitFor(win, `${q(id("previews-pattern"))}?.value === "*"`, "every branch by default");
+  await fill(win, id("previews-pattern"), "off");
+  await waitFor(win, `${q(id("previews-prepare"))}.disabled`, "a pattern that would turn previews off");
+  await fill(win, id("previews-pattern"), "feature/*");
+  await fill(win, id("previews-domain"), "https://preview.example.com/");
+  await screenshot(win, "previews-dialog");
+  await click(win, id("previews-cancel"));
+  await waitFor(win, `!${q(id("previews-pattern"))}`, "the closed previews dialog");
+  await click(win, id("previews-edit"));
+  await fill(win, id("previews-pattern"), "feature/*");
+  await fill(win, id("previews-domain"), "https://preview.example.com/");
+  await click(win, id("previews-prepare"));
+  await prepared(win, "app update -previews 'feature/*' -preview-domain preview.example.com hello", "fake");
+  await evaluate(win, `void (() => { const go = window.go.bridge.Bridge; const real = window.realPreviews = { AppGet: go.AppGet, AppsOverview: go.AppsOverview };
+    go.AppGet = async (target, name) => {
+      const value = await real.AppGet(target, "hello");
+      if (target !== "fake@test") return value;
+      if (name === "hello") value.app.spec.previews = { branches: "feature/*", domain: "preview.example.com", env_keys: ["MODE"] };
+      if (name === "hello-pre1") { Object.assign(value.app.spec, { app_id: name, git_branch: "feature/new-menu", preview_of: "hello", preview_branch: "feature/new-menu" }); value.releases.forEach(r => { r.app_id = name; }); }
+      return value;
+    };
+    go.AppsOverview = async (target) => {
+      const value = await real.AppsOverview(target);
+      if (target === "fake@test") value.apps.push({ ...value.apps[0], name: "hello-pre1", domain: "hello-feature-new-menu.preview.example.com", branch: "feature/new-menu", previewOf: "hello", previewBranch: "feature/new-menu", sleepAfter: 30 });
+      return value;
+    }; })()`);
+  try {
+    await click(win, id("sites-refresh"));
+    await waitFor(win, `${panel}?.querySelector('${id("preview-row")}')?.textContent.includes("feature/new-menu") && ${panel}.textContent.includes("Not given to previews: EMPTY")`, "the open preview and the missing variable");
+    await evaluate(win, `void ${panel}.scrollIntoView({ block: "center" })`);
+    await noHorizontalOverflow(win, "previews");
+    await screenshot(win, "previews");
+    await click(win, id("previews-off"));
+    await prepared(win, "app update -previews off hello", "fake");
+    await click(win, id("preview-open"));
+    await waitFor(win, `${detail}?.dataset.name === "hello-pre1" && ${q(id("preview-of"))}?.textContent.includes("feature/new-menu") && ${q(id("sites-history"))}?.textContent.includes("bbbbbbb")`, "the preview's own page");
+    expect(await evaluate<boolean>(win, `!${q(id("auto-deploy"))} && !${q(id("app-previews"))} && !${q(id("sites-settings"))}`), "a preview offers settings the server refuses");
+    await evaluate(win, `void ${detail}.scrollIntoView()`);
+    await screenshot(win, "preview-app");
+  } finally {
+    await evaluate(win, "void (Object.assign(window.go.bridge.Bridge, window.realPreviews), delete window.realPreviews)");
+  }
+  await click(win, id("sites-refresh"));
+  await choose(win, test);
+}
+
+/** Uyuyan uygulama (K-204): "Uyuyor" yazar ve denetim ona istek atmaz; istek onu uyandırırdı. */
+async function sleeping(win: Page) {
+  const note = q(id("sites-note"));
+  await choose(win, test);
+  await evaluate(win, `void (window.siteChange = { sleepAfter: 30, asleep: true }, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${note}?.textContent === "Sleeping" && ${q(row(test))}.textContent.includes("Sleeping")`, "a sleeping app");
+  await evaluate(win, `void (window.siteCalls.length = 0, window.siteChange = { sleepAfter: 30 }, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${note}?.textContent.includes("so it can sleep")`, "an app that can sleep");
+  // Yeni denetim turu en geç 100 ms sonra başlar.
+  await evaluate(win, "new Promise(done => setTimeout(() => done(true), 400))");
+  expect(await evaluate<boolean>(win, '!window.siteCalls.some(c => (c[0] === "CheckSite" || c[0] === "SiteIcon") && c.includes("fake@test"))'), "a site check keeps the app awake");
+  const choice = id("sleep-after");
+  await evaluate(win, `void ${q(id("app-sleep"))}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "app-sleep");
+  await evaluate(win, `(() => { const el = ${q(choice)}; el.value = "30"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await prepared(win, "app update -sleep-after 30m hello", "fake");
+  await evaluate(win, `void (window.siteChange = null, ${q(id("sites-refresh"))}.click())`);
+  await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "an ordinary app is checked again");
+}
+
+/** Canlı tarifi eski olan mağaza uygulaması güncellemeyi önerir; kendi deposundan kurulan önermez. */
+async function storeUpdate(win: Page) {
+  expect(await evaluate<boolean>(win, `!${q(id("store-update"))}`), "an app from its own repository offers a store update");
+  await evaluate(win, `void (() => { const go = window.go.bridge.Bridge; const real = go.AppGet; go.AppGet = async (...args) => {
+    const value = await real(...args);
+    if (args[1] === "hello") Object.assign(value.app.spec, { git_owner: "erkanrzgc", git_repo: "kadran", git_branch: "catalog", dockerfile_path: "n8n/Dockerfile" });
+    return value; }; window.realAppGet = real; })()`);
+  try {
+    await click(win, id("sites-refresh"));
+    await waitFor(win, q(id("store-update")), "store update");
+    await screenshot(win, "store-update");
+    await click(win, id("store-upgrade"));
+    await prepared(win, "app upgrade hello", "fake");
+  } finally {
+    await evaluate(win, "void (window.go.bridge.Bridge.AppGet = window.realAppGet, delete window.realAppGet)");
+  }
+  await click(win, id("sites-refresh"));
+  await waitFor(win, `${q(id("deploy-commands"))} && !${q(id("store-update"))}`, "the app from its own repository again");
+}
+
 async function serverActions(win: Page, theme: string) {
   await choose(win, test);
   await waitFor(win, `${q(id("sites-status"))}?.textContent.includes("24 ms")`, "site answer time");
@@ -121,6 +250,10 @@ async function serverActions(win: Page, theme: string) {
   await waitFor(win, `${q(id("auto-deploy"))}?.textContent.includes("On · main")`, "back to running application");
   await click(win, id("app-auto-deploy"));
   await prepared(win, "app auto-deploy off hello", "fake");
+  await jobsAndFolders(win);
+  await storeUpdate(win);
+  await sleeping(win);
+  await branchPreviews(win);
   await click(win, id("sites-open"));
   await called(win, "OpenApp", "fake@test", "hello", "hello.example.org");
   await click(win, id("sites-logs"));
@@ -256,6 +389,7 @@ export async function applicationsJourney(win: Page, theme: string) {
     await waitFor(win, q(id("sites-refresh")), "applications page");
     await click(win, id("sites-refresh"));
     await lateHistory(win);
+    await icons(win);
     await serverActions(win, theme);
     await stored(win, theme);
     await forgotten(win);

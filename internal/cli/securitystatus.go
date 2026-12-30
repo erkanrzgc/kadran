@@ -27,6 +27,9 @@ func securityRows(s *kadranv1.SecurityStatus, row func(string, string)) {
 	row("fail2ban", fail2banText(s))
 	row("Updates", updatesText(s))
 	row("Listening", portsText(s))
+	if closed := portNames(s.GetClosedPorts()); len(closed) > 0 {
+		row("Closed", strings.Join(closed, " "))
+	}
 }
 
 func fail2banText(s *kadranv1.SecurityStatus) string {
@@ -76,12 +79,7 @@ func portsText(s *kadranv1.SecurityStatus) string {
 	if !s.GetPortsKnown() {
 		return unknownStatus
 	}
-	var ports []string
-	for _, p := range s.GetPorts() {
-		if proto := p.GetProtocol(); proto == "tcp" || proto == "udp" {
-			ports = append(ports, fmt.Sprintf("%s/%d", proto, p.GetNumber()))
-		}
-	}
+	ports := portNames(s.GetPorts())
 	if len(ports) == 0 {
 		return "none"
 	}
@@ -90,4 +88,14 @@ func portsText(s *kadranv1.SecurityStatus) string {
 		text += fmt.Sprintf(" and %d more", more)
 	}
 	return text
+}
+
+// portNames yalnız bilinen iki protokolü yazar: sunucunun metni terminale gitmez.
+func portNames(list []*kadranv1.ListeningPort) (names []string) {
+	for _, p := range list {
+		if proto := p.GetProtocol(); proto == "tcp" || proto == "udp" {
+			names = append(names, fmt.Sprintf("%s/%d", proto, p.GetNumber()))
+		}
+	}
+	return names
 }

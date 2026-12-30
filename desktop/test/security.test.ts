@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import type { Profile } from "../src/renderer/bridge.ts";
 import { cardOf } from "../src/renderer/lib/fleet.ts";
-import { fleetSecurity, securityLine, securityView } from "../src/renderer/lib/security.ts";
+import { fleetSecurity, portList, securityLine, securityView } from "../src/renderer/lib/security.ts";
 import type { StatusPayload } from "../src/renderer/lib/types.ts";
 
 const profile: Profile = { name: "one", target: "root@one" };
@@ -22,7 +22,7 @@ test("tam kayıt olduğu gibi okunur", () => {
   assert.deepEqual(view(), {
     target: "root@one", name: "one", state: "ready", checked: 1_800_000_000_000, rejected: 1610, fail2ban: "running", banned: 1, bans: 12,
     updates: 21, securityUpdates: 18, reboot: false, lists: 1_799_990_000_000,
-    ports: [{ protocol: "tcp", number: 22 }, { protocol: "udp", number: 443 }], morePorts: 0, tone: "warn", issues: ["updates"],
+    ports: [{ protocol: "tcp", number: 22 }, { protocol: "udp", number: 443 }], morePorts: 0, closedPorts: null, tone: "warn", issues: ["updates"],
   });
 });
 
@@ -92,5 +92,27 @@ test("filo toplamı eksik sunucuyu söyler", () => {
 });
 
 test("düğmelerin yazdığı komutlar", () => {
-  assert.deepEqual(Object.values(securityLine), ["security bans", "security unban ", "security fail2ban", "security updates", "security updates -install"]);
+  assert.deepEqual(Object.values(securityLine), ["security bans", "security unban ", "security fail2ban", "security updates", "security updates -install", "security close ", "security open "]);
+});
+
+test("kapatılan port: kaydın anı yoksa bilinmiyor, dinleyicisi görünmese de listede", () => {
+  const tcp = (number: number) => ({ protocol: "tcp" as const, number });
+  const closed = { closed_checked_unix: "1800000000", closed_ports: [tcp(3306)] };
+  assert.deepEqual(view(closed).closedPorts, [tcp(3306)]);
+  for (const report of ["SECURITY_REPORT_STALE", "SECURITY_REPORT_MISSING"]) {
+    const stale = view({ ...closed, report });
+    assert.equal(stale.ports, null);
+    assert.deepEqual(portList(stale).others, [{ ...tcp(3306), closed: true }]);
+  }
+  assert.deepEqual(view({ ...closed, closed_ports: [] }).closedPorts, []);
+  for (const bad of [{ closed_ports: [tcp(3306)] }, { closed_checked_unix: "1800000000" }, { ...closed, closed_ports: [tcp(3306), tcp(0)] }]) {
+    assert.equal(view(bad).closedPorts, null);
+  }
+  const listed = portList(view({ ...closed, ports: [tcp(22), tcp(443), tcp(8080)] }));
+  assert.deepEqual(listed.basic, [tcp(22), tcp(443)]);
+  assert.deepEqual(listed.others, [{ ...tcp(3306), closed: true }, { ...tcp(8080), closed: false }]);
+  // Kapatılan web portu açılabilir; SSH ve web portuna kapatma düğmesi çıkmaz.
+  assert.deepEqual(portList({ ports: [tcp(80)], closedPorts: [tcp(80)] }), { basic: [], others: [{ ...tcp(80), closed: true }] });
+  assert.deepEqual(portList(view({ ports: [tcp(8080)] })).others, [{ ...tcp(8080), closed: null }]);
+  assert.deepEqual(portList({ ports: null, closedPorts: null }), { basic: [], others: [] });
 });

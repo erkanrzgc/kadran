@@ -73,7 +73,7 @@ func TestMigration0005CarriesExistingDeploymentsForward(t *testing.T) {
 			container_port, replicas, health_path, domain,
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at
-		) VALUES (?,?,?,?,?, ?,?, ?,?,?,?, ?,?,?, 0,?,?)`
+		) VALUES (?,?,?,?,?, ?,?, ?,?,?,?, ?,?,?, 1,?,?)`
 	if _, err := db.ExecContext(ctx, insertOldApp,
 		"portfolio", "github.com", "erkanrzgc", "kadran", "main",
 		"Dockerfile", "{}",
@@ -83,7 +83,14 @@ func TestMigration0005CarriesExistingDeploymentsForward(t *testing.T) {
 	); err != nil {
 		t.Fatalf("eski şemaya uygulama yazılamadı: %v", err)
 	}
-	rel := buildRelease(t, s, "portfolio", hexSHA(3))
+	// Sürüm de ham yazılıyor: buildRelease bugünkü sütunları kullanır.
+	rel := Release{ID: "r1"}
+	if _, err := db.ExecContext(ctx, `
+		INSERT INTO releases (app_id, id, seq, commit_sha, status, image_id, started_at, finished_at)
+		VALUES ('portfolio', 'r1', 1, ?, 2, ?, ?, ?)`,
+		hexSHA(3), "sha256:"+hexSHA(3), activatedAt, activatedAt); err != nil {
+		t.Fatalf("eski şemaya sürüm yazılamadı: %v", err)
+	}
 
 	// ESKİ şemaya doğrudan yazılıyor: bu noktada `deactivated_at` sütunu
 	// YOK, yani SetActiveRelease'in güncel hâli burada çalışamaz. Testin
@@ -103,7 +110,9 @@ func TestMigration0005CarriesExistingDeploymentsForward(t *testing.T) {
 	// göçler yalnızca sütun ekler, bu yüzden veri taşıma iddiası değişmez.
 	for _, m := range []string{
 		"0006_app_env.sql", "0007_app_volumes.sql", "0008_alarms.sql",
-		"0009_env_seal.sql", "0010_app_redirects.sql",
+		"0009_env_seal.sql", "0010_app_redirects.sql", "0017_app_gate.sql", "0018_app_start.sql",
+		"0021_app_backups.sql",
+		"0022_app_image.sql", "0023_deploy_commands.sql", "0024_previews.sql", "0025_app_sleep.sql",
 	} {
 		if err := s.applyMigration(ctx, m); err != nil {
 			t.Fatalf("%s uygulanamadı: %v", m, err)

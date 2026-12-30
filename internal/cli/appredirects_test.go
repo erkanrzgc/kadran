@@ -54,6 +54,9 @@ func (f *fakeRedirectRPC) UpdateApp(_ context.Context, in *kadranv1.UpdateAppReq
 		return nil, f.updateErr
 	}
 	spec := &kadranv1.AppSpec{AppId: in.GetAppId(), Domain: in.GetDomain(), Www: proto.Bool(in.GetWww()), Redirects: in.GetRedirectAdd()}
+	if !f.old {
+		spec.Previews = in.Previews
+	}
 	return &kadranv1.UpdateAppResponse{App: &kadranv1.App{Spec: f.reply(spec)}, RedirectDetail: "redirect detail"}, nil
 }
 

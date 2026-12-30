@@ -1,0 +1,43 @@
+{
+  "name": "Beszel",
+  "about": {
+    "en": "Light server monitoring with history",
+    "tr": "Geçmişi tutan hafif sunucu izleme"
+  },
+  "category": "monitoring",
+  "site": "https://beszel.dev",
+  "image": "henrygd/beszel:latest",
+  "pin": {
+    "digest": "sha256:b0be90bd4aee2993fde763032a5098ce4386fba43cfe5031ec017b8d9e8c97a2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/beszel"
+    ],
+    "cmd": [
+      "serve",
+      "--http=0.0.0.0:8090"
+    ],
+    "version": "0.21.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8090,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 12,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/beszel_data"
+    }
+  ],
+  "env": {
+    "APP_URL": "{{url}}"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

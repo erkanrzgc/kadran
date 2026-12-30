@@ -1,0 +1,89 @@
+{
+  "name": "GrowthBook",
+  "about": {
+    "en": "Feature flags and A/B tests",
+    "tr": "Özellik anahtarları ve A/B testi"
+  },
+  "category": "analytics",
+  "site": "https://www.growthbook.io",
+  "image": "growthbook/growthbook:latest",
+  "pin": {
+    "digest": "sha256:3a69b68198ee496e330fe701d20a90924564009432fec474004a2b4b2139f18a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/usr/local/bin/node",
+      "scripts/run-apps.js",
+      "start",
+      "ecosystem.config.js"
+    ],
+    "version": "a09b680e4224f8a220c254348560c9cde84ca643"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 464,
+  "volumes": [
+    {
+      "name": "uploads",
+      "path": "/usr/local/src/app/packages/back-end/uploads"
+    }
+  ],
+  "env": {
+    "APP_ORIGIN": "{{url}}",
+    "API_HOST": "{{url}}",
+    "NODE_ENV": "production",
+    "MONGODB_URI": "mongodb://app:{{MONGO_PASSWORD}}@mongodb:27017/growthbook?authSource=admin"
+  },
+  "secrets": {
+    "MONGO_PASSWORD": 24,
+    "JWT_SECRET": 32,
+    "ENCRYPTION_KEY": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mongodb",
+      "title": "MongoDB",
+      "image": "mongo:8.0",
+      "pin": {
+        "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "24.04"
+      },
+      "port": 27017,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data/db"
+        },
+        {
+          "name": "config",
+          "path": "/data/configdb"
+        }
+      ],
+      "env": {
+        "MONGO_INITDB_ROOT_USERNAME": "app",
+        "MONGO_INITDB_ROOT_PASSWORD": "{{MONGO_PASSWORD}}"
+      },
+      "cmd": [
+        "mongod",
+        "--wiredTigerCacheSizeGB",
+        "0.25"
+      ],
+      "download": 306
+    }
+  ]
+}

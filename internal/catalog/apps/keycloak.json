@@ -1,0 +1,55 @@
+{
+  "name": "Keycloak",
+  "about": {
+    "en": "Single sign-on for your apps",
+    "tr": "Uygulamalarınız için tek oturum"
+  },
+  "category": "security",
+  "site": "https://www.keycloak.org",
+  "image": "quay.io/keycloak/keycloak:latest",
+  "pin": {
+    "digest": "sha256:d6fa62cdbf02f731d58ecc23d26dc90d3696a7bd839d6452189ad19b454bb165",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/opt/keycloak/bin/kc.sh"
+    ],
+    "cmd": [],
+    "version": "26.8.4"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/realms/master",
+  "user": 1000,
+  "memory": 1536,
+  "download": 253,
+  "env": {
+    "KC_DB": "postgres",
+    "KC_HOSTNAME": "{{url}}",
+    "KC_HTTP_ENABLED": "true",
+    "KC_PROXY_HEADERS": "xforwarded",
+    "KC_BOOTSTRAP_ADMIN_USERNAME": "admin"
+  },
+  "secrets": {
+    "KC_BOOTSTRAP_ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "KC_BOOTSTRAP_ADMIN_PASSWORD"
+  },
+  "start_seconds": 390,
+  "connect": {
+    "KC_DB_URL": "jdbc:postgresql://${db_host}:${db_port}/${db_name}",
+    "KC_DB_USERNAME": "${db_user}",
+    "KC_DB_PASSWORD": "${db_password}"
+  },
+  "cmd": [
+    "start"
+  ]
+}

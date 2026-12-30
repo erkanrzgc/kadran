@@ -163,6 +163,8 @@ backup() {
 prune_backups() {
     local file old=()
     for file in *.rdb; do
+        # Uygulamanın sakladığı dökümler ayrı sayılır (K-197).
+        [[ " ${KADRAN_DB_APP_BACKUPS:-} " == *" ${file%.rdb} "* ]] && continue
         [[ "$file" == "$1.rdb" || "$file" == "$2.rdb" ]] || old+=("${file%.rdb}")
     done
     local i excess=$((${#old[@]} - KEEP_BACKUPS + 1))

@@ -1,0 +1,44 @@
+{
+  "name": "LazyLibrarian",
+  "about": {
+    "en": "Follows authors and finds their books",
+    "tr": "Yazarları izler, kitaplarını bulur"
+  },
+  "category": "media",
+  "site": "https://lazylibrarian.gitlab.io",
+  "image": "lscr.io/linuxserver/lazylibrarian:latest",
+  "pin": {
+    "digest": "sha256:3b86121fe9085744c694797faefc8b652304212c50be178e64dd63821c9c3213",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "3c9824a4-ls433"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 5299,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 237,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "books",
+      "path": "/books"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
+  ]
+}

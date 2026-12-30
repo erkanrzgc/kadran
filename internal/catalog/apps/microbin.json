@@ -1,0 +1,46 @@
+{
+  "name": "MicroBin",
+  "about": {
+    "en": "Shares texts, files and links",
+    "tr": "Metin, dosya ve bağlantı paylaşır"
+  },
+  "category": "tools",
+  "site": "https://microbin.eu",
+  "image": "danielszabo99/microbin:latest",
+  "pin": {
+    "digest": "sha256:8258b32fc6ba9e4e58011c0ae3bed958a018d42c2f308b74bf0276fa6d67b664",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/microbin"
+    ],
+    "cmd": [],
+    "version": "2.2.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 128,
+  "download": 17,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/microbin_data"
+    }
+  ],
+  "env": {
+    "MICROBIN_PUBLIC_PATH": "{{url}}",
+    "MICROBIN_ADMIN_USERNAME": "admin"
+  },
+  "secrets": {
+    "MICROBIN_ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "MICROBIN_ADMIN_PASSWORD"
+  }
+}

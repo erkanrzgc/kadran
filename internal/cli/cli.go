@@ -23,7 +23,9 @@ import (
 	"github.com/erkanrzgc/kadran/internal/bootstrap"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/domaincheck"
+	"github.com/erkanrzgc/kadran/internal/localsecret"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
+	"github.com/erkanrzgc/kadran/internal/registry"
 	"github.com/erkanrzgc/kadran/internal/servers"
 	"github.com/erkanrzgc/kadran/internal/version"
 )
@@ -71,6 +73,7 @@ type cli struct {
 
 	// Testlerin değiştirdiği bağımlılıklar; nil ise gerçekleri kullanılır.
 	resolver    domaincheck.Resolver
+	registry    *registry.Client
 	sshHostname func(ctx context.Context, host string) (string, error)
 	dial        func(ctx context.Context, rawTarget string) (*client.Client, *kadranv1.PingResponse, error)
 	// `domain check`: alan adının portlarına bağlanma ve güvenilen kökler
@@ -97,6 +100,10 @@ type cli struct {
 	sessions client.SessionStore
 	// Kayıtlı sunucu listesi (Path boş: kullanıcının yapılandırma dizini).
 	servers servers.Store
+	// `cloudflare`: anahtarın deposu (Dir boş: kullanıcının yapılandırma
+	// dizini) ve API adresi (boş: gerçeği).
+	secrets       localsecret.Store
+	cloudflareAPI string
 	// `totp reset`: root yolundan sıfırlama (nil: gerçek ssh).
 	totpReset func(ctx context.Context, opts bootstrap.KeyOptions, out io.Writer) error
 
@@ -129,6 +136,11 @@ func (c *cli) run(ctx context.Context, args []string) int {
 	if name == "-h" || name == "--help" || name == "help" {
 		c.usage()
 		return ExitOK
+	}
+
+	// Bayrak hataları ve kayıtlı sunucu araması argümanı aynen gösterebilir.
+	if err := CheckNotifyArgs(args); err != nil {
+		return c.usageError("%s", err)
 	}
 
 	// `-s ad` burada kayıtlı hedefe çevrilir (K-162, serverflag.go).
@@ -208,6 +220,9 @@ func (c *cli) newFlagSet(name string) *flag.FlagSet {
 	fs.Usage = func() {
 		fmt.Fprintf(fs.Output(), "Usage of %s:\n", name)
 		fs.PrintDefaults()
+		if isNoTarget(name) {
+			return
+		}
 		if !isNoTarget(command) {
 			fmt.Fprintln(fs.Output(), "  -s name\n    \ta server saved with `kadran server add`, instead of the target")
 		}

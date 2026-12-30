@@ -1,0 +1,34 @@
+{
+  "name": "Gotenberg",
+  "about": {
+    "en": "Turns HTML and Office files into PDF",
+    "tr": "HTML ve Office dosyalarını PDF yapar"
+  },
+  "category": "tools",
+  "site": "https://gotenberg.dev",
+  "image": "gotenberg/gotenberg:8",
+  "pin": {
+    "digest": "sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/tini",
+      "--"
+    ],
+    "cmd": [
+      "gotenberg"
+    ],
+    "version": "8.40.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/health",
+  "user": 1001,
+  "memory": 1024,
+  "download": 665,
+  "login": {
+    "kind": "none"
+  }
+}

@@ -51,6 +51,14 @@ func TestProbeAcceptsSuccessAndRedirectStatuses(t *testing.T) {
 // 4xx/5xx SAĞLIKSIZ. Özellikle 404 önemli: konteyner ayakta ve cevap
 // veriyor ama sağlık yolu yok — uygulamanın yanlış derlendiğinin en
 // yaygın belirtisi.
+func TestProbeSendsTheQueryAsWritten(t *testing.T) {
+	var got string
+	ip, port := serveOn(t, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.URL.Path + " " + r.URL.RawQuery }))
+	if err := NewHTTPProber(time.Second).Probe(t.Context(), ip, port, "/health?full=1&code=200"); err != nil || got != "/health full=1&code=200" {
+		t.Errorf("sunucu %q gördü (hata: %v)", got, err)
+	}
+}
+
 func TestProbeRejectsClientAndServerErrors(t *testing.T) {
 	for _, status := range []int{400, 404, 500, 502, 503} {
 		t.Run(strconv.Itoa(status), func(t *testing.T) {

@@ -1,0 +1,43 @@
+{
+  "name": "typesense",
+  "title": "Typesense",
+  "about": {
+    "en": "Typo-tolerant search that answers as you type.",
+    "tr": "Siz yazarken yanıt veren, yazım hatasını hoş gören arama."
+  },
+  "image": "typesense/typesense:29.0",
+  "pin": {
+    "digest": "sha256:316b7e71c21f7e5e5caa8daa150e1b3f2be8c876081ee1f77bc2d92cd7f137d0",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/opt/typesense-server"
+    ],
+    "version": "29.0"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 8108,
+  "user": 1000,
+  "memory": 512,
+  "download": 327,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "TYPESENSE_DATA_DIR": "/data",
+    "TYPESENSE_THREAD_POOL_SIZE": "16",
+    "TYPESENSE_API_KEY": "{{TYPESENSE_KEY}}"
+  },
+  "secrets": {
+    "TYPESENSE_KEY": 24
+  },
+  "connect": {
+    "TYPESENSE_URL": "http://typesense:8108",
+    "TYPESENSE_KEY": "{{TYPESENSE_KEY}}"
+  }
+}

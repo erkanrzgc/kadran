@@ -6,15 +6,18 @@
  * tanımlanmazsa test düşer (ve tersi: kaynakta artık olmayan aile de düşer).
  */
 
+import { WATCHED } from "../src/renderer/lib/alarm-kinds.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { BACKUP_KINDS } from "../src/renderer/lib/app-backups.ts";
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
 import { CONTACT, GUIDES, SHORTCUTS } from "../src/renderer/lib/help.ts";
+import { CATEGORIES } from "../src/renderer/lib/catalog.ts";
 import { CHANNELS } from "../src/renderer/lib/integrations.ts";
 import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
@@ -60,17 +63,27 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "sites.${}": ["open", "responds", "error", "certificate_problem", "no_answer", "ok", "warn", "bad", "muted",
       "never", "inactive", "unknown", "outside_history", "failed", "stored"],
     "domains.${}": ["server", "elsewhere", "missing"],
+    "store.category.${}": ["all", ...CATEGORIES],
+    "store.need.${}": ["postgres", "redis"],
+    "services.blocked.${}": ["image", "added", "taken"],
+    "appbackups.kind.${}": BACKUP_KINDS,
+    "store.fit.${}": ["fits", "memory", "disk", "arch", "unknown"],
+    "store.login.${}": ["signup", "secret", "default", "logs", "none", "public"],
     "help.topic.${}": [...GUIDES, ...CONTACT].map((h) => h.topic),
     "help.about.${}": [...GUIDES, ...CONTACT].map((h) => h.topic),
     "help.key.${}": SHORTCUTS.map((s) => s.key),
     "integrations.about.${}": ["github", ...CHANNELS],
     "integrations.action.${}": ["connect", "test", "off"],
+    "security.action.${}": ["close", "open"],
     "security.state.${}": ["loading", "totp", "unreachable", "old", "missing", "unknown"],
     "security.fail2ban.${}": ["none", "stopped", "running", "broken", "unknown"],
     "security.fail2ban_note.${}": ["none", "stopped", "running", "broken", "unknown"],
     "operation.${}_title": actions,
     "operation.${}_body": actions,
     "action.${}": actions,
+    "jobs.${}": ["pre", "post"],
+    "jobs.${}_help": ["pre", "post"],
+    "jobs.${}_none": ["pre", "post"],
     "db.${}": ["db", "redis", "running", "stopped", "creating", "deleting", "upgrade", "delete"],
     "db.resume_${}": ["creating", "deleting"],
     "auto.outcome.${}": outcomes,
@@ -79,6 +92,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "auto.action.${}": ["on", "off", "again"],
     "outcome.${}": [...OUTCOME_KEYS, "unspecified"],
     "alarm.${}": protoEnum(proto, "AlarmSeverity"),
+    "watch.${}": Object.keys(WATCHED),
     "release.${}": protoEnum(proto, "ReleaseStatus"),
     "apps.tab_${}": appTabs(appsSrc),
     "settings.section.${}": SETTINGS_SECTIONS.map(({ key }) => key),

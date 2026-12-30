@@ -1,0 +1,50 @@
+{
+  "name": "rustfs",
+  "title": "RustFS (S3 storage)",
+  "about": {
+    "en": "S3-compatible file storage for uploads and backups.",
+    "tr": "Yüklemeler ve yedekler için S3 uyumlu dosya deposu."
+  },
+  "image": "rustfs/rustfs:latest",
+  "pin": {
+    "digest": "sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/etc/rustfs/entrypoint.sh"
+    ],
+    "cmd": [
+      "rustfs"
+    ]
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 9000,
+  "user": 10001,
+  "memory": 512,
+  "download": 273,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "RUSTFS_ACCESS_KEY": "app",
+    "RUSTFS_SECRET_KEY": "{{S3_SECRET_KEY}}",
+    "RUSTFS_VOLUMES": "/data",
+    "RUSTFS_ADDRESS": ":9000",
+    "RUSTFS_CONSOLE_ENABLE": "false",
+    "RUSTFS_OBS_LOG_DIRECTORY": "/data/.logs"
+  },
+  "secrets": {
+    "S3_SECRET_KEY": 24
+  },
+  "connect": {
+    "S3_ENDPOINT": "http://rustfs:9000",
+    "S3_ACCESS_KEY": "app",
+    "S3_SECRET_KEY": "{{S3_SECRET_KEY}}",
+    "S3_REGION": "us-east-1"
+  }
+}

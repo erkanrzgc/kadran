@@ -16,11 +16,14 @@ import (
 	"os/signal"
 	"os/user"
 	"strconv"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/api"
+	"github.com/erkanrzgc/kadran/internal/appbackup"
+	"github.com/erkanrzgc/kadran/internal/apprun"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
 	"github.com/erkanrzgc/kadran/internal/dbsetup"
@@ -34,6 +37,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/logutil"
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
 	"github.com/erkanrzgc/kadran/internal/sdnotify"
+	"github.com/erkanrzgc/kadran/internal/sleep"
 	"github.com/erkanrzgc/kadran/internal/sockets"
 	"github.com/erkanrzgc/kadran/internal/store"
 	"github.com/erkanrzgc/kadran/internal/vault"
@@ -52,6 +56,7 @@ const (
 	defaultCaddySocket = "/run/kadran-proxy/proxy.sock"
 	notifyStatusPath   = "/run/kadran-notify.status"
 	securityStatusPath = "/run/kadran-guard.status"
+	closedPortsPath    = "/run/kadran-ports-status/kadran-ports.status"
 	// defaultGitAdminSocket, kadran-git yönetim soketi (K-167). Bayrak yok:
 	// birim dosyasına yazılmaz. Soket yoksa kadrand yine başlar.
 	defaultGitAdminSocket = "/run/kadran-git/admin.sock"
@@ -260,12 +265,18 @@ func run() error {
 	}
 
 	coordinator := deploy.NewCoordinator()
+	appBackups := &appbackup.Manager{Store: db, Exec: exec, Sealer: sealer, SourceCommit: sourceCommit,
+		Coordinator: coordinator, Rollout: rollout, Postgres: databases, Redis: redis, Alarms: alarms}
+	parts := deploy.Parts{Exec: exec, Store: db}
+	sleeper := sleep.New(db, proxy, reconciler, deploy.Power{Rollout: rollout, Parts: parts}, coordinator)
 	// Alarm yöneticisi API'ye de veriliyor: TOTP kilidi ve kurtarma kodu
 	// kullanımı alarm üretir (K-155).
 	service, err := api.NewServer(api.ServerOptions{
-		Store: db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
-		Coordinator: coordinator, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
-		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath,
+		AppBackups: appBackups,
+		AppJobs:    apprun.Runner{Exec: exec, Sealer: sealer, SourceCommit: sourceCommit, Images: new(sync.Map)},
+		Store:      db, Executor: exec, Rollout: rollout, Reconciler: reconciler,
+		Coordinator: coordinator, Wake: sleeper.Wake, Alarms: alarms, Git: git, Databases: databases, Redis: redis,
+		Traffic: proxy, NotifyStatusPath: notifyStatusPath, SecurityStatusPath: securityStatusPath, ClosedPortsPath: closedPortsPath,
 	})
 	if err != nil {
 		return err
@@ -317,6 +328,7 @@ func run() error {
 	// kaldıran yok (K-169).
 	shutdown, stopSignals := signal.NotifyContext(
 		context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	service.CancelPostDeployOn(shutdown)
 
 	// Her döngü BAŞLAMADAN kaydediliyor: damga kayıt anında taze başlıyor
 	// ve watchdog ilk turundan itibaren hepsini görüyor (K-115).
@@ -327,6 +339,12 @@ func run() error {
 		return fmt.Errorf("could not recover interrupted auto-deploys: %w", err)
 	}
 	autoBeat := registerLoop(beats, "auto-deploy", autodeploy.Interval)
+	previewBeat := registerLoop(beats, "previews", autodeploy.Interval)
+	previewDone := make(chan struct{})
+	go func() {
+		defer close(previewDone)
+		service.PreviewLoop(auto).Run(shutdown, previewBeat.Mark)
+	}()
 	autoDone := make(chan struct{})
 	go func() {
 		defer close(autoDone)
@@ -336,6 +354,7 @@ func run() error {
 	defer func() {
 		stopSignals()
 		<-autoDone
+		<-previewDone
 	}()
 
 	// Tampon erken bildirimi saklar. İzleyici recordProxyAlarm'dan
@@ -343,6 +362,7 @@ func run() error {
 	proxyWake, onHealed := newProxyWake()
 	supOpts := health.DefaultOptions
 	supOpts.OnHealed = onHealed
+	supOpts.Parts = parts
 	supOpts.Coordinator = coordinator
 	supOpts.Progress = registerLoop(beats, "supervisor", supOpts.Interval).Mark
 	supervisor, err := health.New(
@@ -350,6 +370,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	go sleeper.Run(shutdown, registerLoop(beats, "sleep", sleep.Interval).Mark)
 	go func() { _ = supervisor.Run(shutdown) }()
 
 	// Ters vekil açılışta uzlaştırılamadıysa TRAFİK AKMIYOR demektir.
@@ -377,6 +398,16 @@ func run() error {
 
 	databases.CancelJobsOn(shutdown)
 	redis.CancelJobsOn(shutdown)
+	// Durdurulan uygulama yeniden başlamadan yürütücü bağlantısını kapatma.
+	backupDone := make(chan struct{})
+	go func() {
+		defer close(backupDone)
+		appBackups.Nightly(shutdown)
+	}()
+	defer func() {
+		stopSignals()
+		<-backupDone
+	}()
 	go dbsetup.RunNightly(shutdown,
 		registerLoop(beats, "database-backup", dbsetup.NightlyPoll).Mark,
 		dbsetup.NewNightly(databases, alarms), dbsetup.NewNightly(redis, alarms))
@@ -517,7 +548,7 @@ func reconcileAtStartup(rc startupReconciler) string {
 			deploy.WarnSkippedRedirects(res.SkippedRedirects)
 			if len(res.Skipped) > 0 {
 				slog.Warn("some apps could not be routed", "detail", res.Error())
-				return "some apps could not be routed: " + res.Error()
+				return skippedAtStartup + res.Error()
 			}
 			slog.Info("reverse proxy reconciled", "routed", res.Routed)
 			return ""

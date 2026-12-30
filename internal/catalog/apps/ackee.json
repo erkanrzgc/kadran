@@ -1,0 +1,87 @@
+{
+  "name": "Ackee",
+  "about": {
+    "en": "Privacy-friendly visitor counts",
+    "tr": "Gizliliğe saygılı ziyaretçi sayımı"
+  },
+  "category": "analytics",
+  "site": "https://ackee.electerious.com",
+  "image": "electerious/ackee:latest",
+  "pin": {
+    "digest": "sha256:6cdda049480a7154362ba7466ed2495e07f5b7f528a5fed259d9ab786ccabf3f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "npm",
+      "run",
+      "start"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 69,
+  "env": {
+    "ACKEE_MONGODB": "mongodb://app:{{MONGO_PASSWORD}}@mongodb:27017/ackee?authSource=admin",
+    "ACKEE_USERNAME": "admin",
+    "ACKEE_ALLOW_ORIGIN": "*"
+  },
+  "secrets": {
+    "MONGO_PASSWORD": 24,
+    "ACKEE_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ACKEE_PASSWORD"
+  },
+  "parts": [
+    {
+      "name": "mongodb",
+      "title": "MongoDB",
+      "image": "mongo:8.0",
+      "pin": {
+        "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "24.04"
+      },
+      "port": 27017,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data/db"
+        },
+        {
+          "name": "config",
+          "path": "/data/configdb"
+        }
+      ],
+      "env": {
+        "MONGO_INITDB_ROOT_USERNAME": "app",
+        "MONGO_INITDB_ROOT_PASSWORD": "{{MONGO_PASSWORD}}"
+      },
+      "cmd": [
+        "mongod",
+        "--wiredTigerCacheSizeGB",
+        "0.25"
+      ],
+      "download": 306
+    }
+  ],
+  "dockerfile": [
+    "RUN mkdir -p /srv/app/dist && chown -R 1000:1000 /srv/app/dist"
+  ]
+}

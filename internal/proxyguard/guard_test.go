@@ -346,3 +346,29 @@ func TestTrafficDoesNotWaitForALoad(t *testing.T) {
 	close(a.release)
 	<-done
 }
+
+func (a *recordingAdmin) Activity(context.Context) (*proxydrv.Activity, error) {
+	return &proxydrv.Activity{At: 1000}, nil
+}
+
+func TestOnlyPlainActivityGet(t *testing.T) {
+	for _, tc := range []struct {
+		method, path string
+		ok           bool
+	}{{"GET", "/v1/activity", true}, {"GET", "/v1/activity?", false}, {"GET", "/v1/activity?ips=1", false}, {"POST", "/v1/activity", false}} {
+		w := httptest.NewRecorder()
+		Handler(&recordingAdmin{}).ServeHTTP(w, httptest.NewRequest(tc.method, tc.path, nil))
+		if (w.Code == 200) != tc.ok {
+			t.Error(tc, w.Code)
+		}
+	}
+}
+
+func TestSleepCannotSupplyPage(t *testing.T) {
+	a := &recordingAdmin{}
+	w := httptest.NewRecorder()
+	Handler(a).ServeHTTP(w, httptest.NewRequest("POST", "/v1/routes", strings.NewReader(`{"routes":[{"domain":"a.example","traffic":"0123456789abcdef0123456789abcdef","asleep":true,"body":"{env.PATH}"}]}`)))
+	if w.Code != 400 || a.calls != 0 {
+		t.Fatal(w.Code)
+	}
+}

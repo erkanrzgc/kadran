@@ -7,6 +7,7 @@ import (
 
 	"github.com/erkanrzgc/kadran/desktop/internal/guard"
 	"github.com/erkanrzgc/kadran/desktop/internal/site"
+	"github.com/erkanrzgc/kadran/internal/imageref"
 )
 
 type Snapshot struct {
@@ -21,13 +22,17 @@ type List[T any] struct {
 }
 
 type App struct {
-	Name         string   `json:"name"`
-	Domain       string   `json:"domain"`
-	Branch       string   `json:"branch"`
-	Repository   string   `json:"repository"`
-	Replicas     uint32   `json:"replicas"`
-	ReleaseCount uint32   `json:"releaseCount"`
-	Last         *Release `json:"last,omitempty"`
+	Name         string `json:"name"`
+	Domain       string `json:"domain"`
+	Branch       string `json:"branch"`
+	Repository   string `json:"repository"`
+	Replicas     uint32 `json:"replicas"`
+	ReleaseCount uint32 `json:"releaseCount"`
+	// Uyuyabilen uygulama kayıtlı listede de denetlenmez (K-204).
+	SleepAfter uint32 `json:"sleepAfter,omitempty"`
+	// Asıl uygulama; doluysa satır bir dal önizlemesidir (K-202).
+	PreviewOf string   `json:"previewOf,omitempty"`
+	Last      *Release `json:"last,omitempty"`
 }
 
 type Release struct {
@@ -57,13 +62,23 @@ type Alarm struct {
 }
 
 var repo = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$`)
+
+// source, uygulamanın depo adı ya da hazır imajının tam adıdır (K-200).
+func source(s string) bool {
+	if repo.MatchString(s) {
+		return true
+	}
+	ref, err := imageref.Parse(s)
+	return err == nil && ref.String() == s
+}
+
 var commit = regexp.MustCompile(`^[0-9a-f]{7}$`)
 var fingerprint = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
 
 func validID(id string) bool { v, e := guard.AppID(id); return e == nil && v == id }
 
 func (a App) valid() bool {
-	if !validID(a.Name) || a.Domain != "" && !site.Valid(a.Domain) || !guard.BranchPattern.MatchString(a.Branch) || !repo.MatchString(a.Repository) || a.Replicas < 1 || a.Replicas > 64 {
+	if !validID(a.Name) || a.PreviewOf != "" && !validID(a.PreviewOf) || a.Domain != "" && !site.Valid(a.Domain) || !guard.BranchPattern.MatchString(a.Branch) || !source(a.Repository) || a.Replicas < 1 || a.Replicas > 64 {
 		return false
 	}
 	r := a.Last
@@ -99,7 +114,7 @@ func (a Alarm) valid() bool {
 		return fingerprint.MatchString(a.Target)
 	case "auto_deploy_failed":
 		return validID(a.Target)
-	case "heal_exhausted", "backup_failed", "proxy_unreconciled", "disk_low", "database_down", "database_backup", "redis_down", "redis_backup":
+	case "heal_exhausted", "app_crashing", "backup_failed", "proxy_unreconciled", "disk_low", "database_down", "database_backup", "redis_down", "redis_backup", "app_backup", "part_down":
 		return validID(a.Target) || a.Target == "kadran.db"
 	}
 	return false
@@ -167,7 +182,7 @@ func (s *Snapshot) project(method string, raw []byte, now time.Time) bool {
 			default:
 				return false
 			}
-			row := App{Name: a.Name, Domain: a.Domain, Branch: a.Branch, Repository: a.Repository, Replicas: a.Replicas, ReleaseCount: *a.Count}
+			row := App{Name: a.Name, Domain: a.Domain, Branch: a.Branch, Repository: a.Repository, Replicas: a.Replicas, ReleaseCount: *a.Count, SleepAfter: a.SleepAfter, PreviewOf: a.PreviewOf}
 			if r := a.Last; r != nil {
 				row.Last = &Release{Time: r.Time, State: r.State, Commit: r.Commit}
 			}

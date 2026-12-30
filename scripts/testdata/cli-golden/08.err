@@ -10,19 +10,27 @@ Usage of app create:
   -dockerfile string
     	Dockerfile path relative to the repository root
   -domain string
-    	domain to serve the app on; if empty the app is reachable only from the internal network
+    	domain to serve the app on, or "auto" for a free test address; if empty the app is reachable only from the internal network
   -env value
-    	environment variable KEY=VALUE (repeatable); sealed at rest, but the running container gets it as a plain variable that docker inspect shows
+    	Set KEY=VALUE (repeatable). In the CLI, KEY alone reads the process environment. Unset is an error, empty is allowed. Sealed at rest, but the running container gets a plain variable visible in docker inspect.
   -health-path string
     	health check path (default "/")
+  -image string
+    	run a ready-made public Docker image instead of a repository (e.g. ghcr.io/user/app:1.2)
   -json
     	machine-readable JSON output
   -memory string
     	memory limit (e.g. 512Mi, 2Gi) (default "512Mi")
+  -no-stop-first
+    	keep the old release running until the new one is ready
   -no-www
     	do not also serve and redirect the www partner of the domain
+  -parts string
+    	path to an AppParts JSON file with an items array
   -port uint
-    	port the app listens on inside the container (default 8080)
+    	port the app listens on inside the container; with -image the image's own port is used if it names one (default 8080)
+  -protect
+    	ask visitors for a password that Kadran generates
   -redirect value
     	extra name that redirects (308) to the domain (repeatable)
   -replicas uint
@@ -31,8 +39,14 @@ Usage of app create:
     	source repository: host/owner/name (e.g. github.com/user/blog)
   -skip-dns-check
     	continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)
+  -start-seconds value
+    	startup time in seconds (30-900, 0 = default 90)
+  -stop-first
+    	stop the old release before starting the new one
   -timeout duration
     	overall time limit (default 30s)
+  -user string
+    	with -image: the user number to run as, e.g. 1000 (needed for images that start as root)
   -volume value
     	persistent volume NAME:/mount/point[:ro] (repeatable)
   -s name

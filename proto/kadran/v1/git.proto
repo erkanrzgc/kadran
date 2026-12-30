@@ -38,6 +38,15 @@ service GitAdminService {
   // kimliğini döner. Ad başka bir depoya geçebilir, kimlik değişmez.
   // Çağıran: kadrand (otomatik dağıtım, K-182); jeton asla dönmez.
   rpc GetRepositoryID(GetRepositoryIDRequest) returns (GetRepositoryIDResponse);
+
+  // ListBranches, deponun dallarını ve uçlarını verir (K-202); en çok 100.
+  rpc ListBranches(ListBranchesRequest) returns (ListBranchesResponse);
+
+  // StageImage, imajdan kurulan uygulamanın kaynağını hazırlar (K-200).
+  // Dockerfile'ı kadran-git bu alanlardan kendisi yazar; serbest metin
+  // almaz. Çağıran: kadrand, her derlemeden hemen önce. Kaynak bellekte
+  // kalır ve FetchArchive onu owner "kadran.image" ile verir.
+  rpc StageImage(StageImageRequest) returns (StageImageResponse);
 }
 
 // GitFetchService, yürütücünün kaynak arşivi aldığı sözleşmedir.
@@ -138,6 +147,22 @@ message DisconnectGitRequest {}
 
 message DisconnectGitResponse {}
 
+message ListBranchesRequest {
+  string owner = 1;
+  string repo = 2;
+}
+
+message ListBranchesResponse {
+  repeated GitBranch branches = 1;
+  // truncated, 100'den çok dal olduğunu söyler: eksik listeyle önizleme silinmez.
+  bool truncated = 2;
+}
+
+message GitBranch {
+  string name = 1;
+  string commit_sha = 2;
+}
+
 message ResolveBranchRequest {
   string owner = 1;
   string repo = 2;
@@ -155,6 +180,20 @@ message GetRepositoryIDRequest {
 
 message GetRepositoryIDResponse {
   int64 repository_id = 1;
+}
+
+message StageImageRequest {
+  // Etiketsiz tam ad: "ghcr.io/ben/web".
+  string name = 1;
+  // "sha256:" ve 64 onaltılık hane.
+  string digest = 2;
+  // "1000" ya da "1000:1000"; boşsa imajın kendi kullanıcısı. Root olamaz.
+  string user = 3;
+}
+
+message StageImageResponse {
+  // Kaynağın 40 haneli kimliği: Dockerfile'ın özetinden türer.
+  string commit_sha = 1;
 }
 
 message FetchArchiveRequest {

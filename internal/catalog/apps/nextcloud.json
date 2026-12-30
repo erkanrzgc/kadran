@@ -1,0 +1,61 @@
+{
+  "name": "Nextcloud",
+  "about": {
+    "en": "Files, calendar and contacts, like Google Drive",
+    "tr": "Google Drive benzeri dosya, takvim ve kişiler"
+  },
+  "category": "files",
+  "site": "https://nextcloud.com",
+  "image": "nextcloud:apache",
+  "pin": {
+    "digest": "sha256:8c1f902eaa3790823facb734357a6697d606ef483a19a9db2b4999635085cfe1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "35.0.4"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/robots.txt",
+  "user": 33,
+  "memory": 1024,
+  "download": 493,
+  "volumes": [
+    {
+      "name": "html",
+      "path": "/var/www/html"
+    }
+  ],
+  "env": {
+    "NEXTCLOUD_ADMIN_USER": "admin",
+    "NEXTCLOUD_TRUSTED_DOMAINS": "{{host}}",
+    "OVERWRITEPROTOCOL": "https",
+    "OVERWRITECLIURL": "{{url}}",
+    "TRUSTED_PROXIES": "172.16.0.0/12"
+  },
+  "secrets": {
+    "NEXTCLOUD_ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "NEXTCLOUD_ADMIN_PASSWORD"
+  },
+  "start_seconds": 390,
+  "connect": {
+    "POSTGRES_HOST": "${db_host}",
+    "POSTGRES_DB": "${db_name}",
+    "POSTGRES_USER": "${db_user}",
+    "POSTGRES_PASSWORD": "${db_password}"
+  }
+}

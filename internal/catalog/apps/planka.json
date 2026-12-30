@@ -1,0 +1,55 @@
+{
+  "name": "PLANKA",
+  "about": {
+    "en": "Boards for teams, like Trello",
+    "tr": "Trello benzeri ekip panoları"
+  },
+  "category": "productivity",
+  "site": "https://planka.app",
+  "image": "ghcr.io/plankanban/planka:latest",
+  "pin": {
+    "digest": "sha256:f767ab97b878265ea1fff826867718d6ffa95dac04cd979fb5db82489806fb51",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "./start.sh"
+    ],
+    "version": "2.3.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 1337,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 127,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "env": {
+    "BASE_URL": "{{url}}",
+    "TRUST_PROXY": "true",
+    "DEFAULT_ADMIN_EMAIL": "admin@example.com",
+    "DEFAULT_ADMIN_NAME": "Admin",
+    "DEFAULT_ADMIN_USERNAME": "admin"
+  },
+  "secrets": {
+    "SECRET_KEY": 32,
+    "DEFAULT_ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin@example.com",
+    "secret": "DEFAULT_ADMIN_PASSWORD"
+  }
+}

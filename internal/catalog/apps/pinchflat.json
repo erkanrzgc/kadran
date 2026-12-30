@@ -1,0 +1,40 @@
+{
+  "name": "Pinchflat",
+  "about": {
+    "en": "Downloads YouTube channels as they publish",
+    "tr": "YouTube kanallarını yayınladıkça indirir"
+  },
+  "category": "media",
+  "site": "https://github.com/kieraneglin/pinchflat",
+  "image": "ghcr.io/kieraneglin/pinchflat:latest",
+  "pin": {
+    "digest": "sha256:01b4f98aabaf3f5fe394213f7a32578c9e84e42080f52e2f8334021a4473b202",
+    "arch": [
+      "amd64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/app/bin/docker_start"
+    ],
+    "version": "latest"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8945,
+  "health": "/healthcheck",
+  "user": 1000,
+  "memory": 512,
+  "download": 369,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "downloads",
+      "path": "/downloads"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

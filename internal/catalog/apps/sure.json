@@ -1,0 +1,64 @@
+{
+  "name": "Sure",
+  "about": {
+    "en": "Personal finance and net worth",
+    "tr": "Kişisel finans ve net varlık takibi"
+  },
+  "category": "finance",
+  "site": "https://sure.am",
+  "image": "ghcr.io/we-promise/sure:stable",
+  "pin": {
+    "digest": "sha256:e0b7770bfcbeb6ea02a9508bd53b12ee20822c1c43111c7e73a204210ab99d67",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/rails/bin/docker-entrypoint"
+    ],
+    "cmd": [
+      "./bin/rails",
+      "server"
+    ],
+    "version": "2026.12.9"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/up",
+  "user": 1000,
+  "memory": 1536,
+  "download": 330,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/rails/storage"
+    }
+  ],
+  "env": {
+    "SELF_HOSTED": "true",
+    "RAILS_FORCE_SSL": "false",
+    "RAILS_ASSUME_SSL": "true",
+    "APP_DOMAIN": "{{host}}"
+  },
+  "secrets": {
+    "SECRET_KEY_BASE": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 150,
+  "connect": {
+    "DB_HOST": "${db_host}",
+    "DB_PORT": "${db_port}",
+    "POSTGRES_DB": "${db_name}",
+    "POSTGRES_USER": "${db_user}",
+    "POSTGRES_PASSWORD": "${db_password}"
+  },
+  "start": [
+    "bundle exec sidekiq &"
+  ]
+}

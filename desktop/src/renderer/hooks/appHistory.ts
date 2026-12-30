@@ -1,6 +1,7 @@
 import { bridge } from "../bridge.ts";
 import type { ManagedApp } from "../lib/types.ts";
 import type { Release, Row } from "../lib/applications.ts";
+import { releaseVersion } from "../lib/management.ts";
 
 const SECOND_MS = 1000;
 
@@ -20,8 +21,8 @@ export async function readApp(target: string, appId: string) {
   return data;
 }
 
-// Geçmiş ve otomatik dağıtım tek AppGet yanıtından gelir.
-export async function readDetail(row: Row): Promise<{ app?: ManagedApp; releases: Release[] }> {
+// Geçmiş ve otomatik dağıtım tek AppGet yanıtından gelir. `live`, yayındaki sürümün tam commit'i.
+export async function readDetail(row: Row): Promise<{ app?: ManagedApp; releases: Release[]; live?: string }> {
   if (row.platform) {
     const deployments = row.platform === "railway" ? await bridge.railwayDeployments(row.service!) : await bridge.vercelDeployments(row.name);
     return { releases: deployments.map((d) => ({ time: new Date(d.createdAt).toISOString(), state: d.state, commit: d.commitMessage })) };
@@ -30,9 +31,10 @@ export async function readDetail(row: Row): Promise<{ app?: ManagedApp; releases
   const releases = data.releases.filter((r) => r.app_id === row.name).map((r) => {
     const seconds = took(r.started_at, r.finished_at);
     return {
-      time: r.started_at ?? "", state: r.status.replace("RELEASE_STATUS_", "").toLowerCase(), commit: r.commit_sha.slice(0, 7),
+      time: r.started_at ?? "", state: r.status.replace("RELEASE_STATUS_", "").toLowerCase(), commit: releaseVersion(r).slice(0, 7),
       ...(seconds === undefined ? {} : { took: seconds }),
     };
   });
-  return { app: data.app, releases };
+  const live = data.releases.find((r) => r.release_id === data.active_release_id)?.commit_sha;
+  return { app: data.app, releases, ...(live ? { live } : {}) };
 }

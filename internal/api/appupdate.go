@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/appnames"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/deploy"
@@ -43,7 +45,7 @@ func (s *Server) UpdateApp(
 	params := updateAuditParams(req)
 	upd := updateFromProto(req)
 
-	if upd.IsEmpty() {
+	if upd.IsEmpty() && !previewChange(req) {
 		return nil, s.denied(ctx, action, tgt, params, errors.New(
 			"no field given — this call would only advance the timestamp, "+
 				"that is, a silent no-op"))
@@ -53,7 +55,7 @@ func (s *Server) UpdateApp(
 	// belirlemiş durumda (önce yaz, sonra sil), yani çelişki buraya
 	// ulaşırsa sessizce silme kazanırdı. Kullanıcının iki zıt niyetinden
 	// birini sessizce seçmek, seçimi ondan gizlemek demektir.
-	if err := validateEnvRemove(req.GetEnv(), req.GetEnvRemove()); err != nil {
+	if err := validateEnvRemove(upd.Env, upd.EnvRemove); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
 	if err := validateVolumeRemove(req.GetVolumes(), req.GetVolumeRemove()); err != nil {
@@ -64,6 +66,14 @@ func (s *Server) UpdateApp(
 	}
 	if err := validateRedirectChange(req.GetRedirectAdd(), req.GetRedirectRemove()); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
+	}
+
+	if upd.Image != nil {
+		image, err := canonicalImage(*upd.Image)
+		if err != nil {
+			return nil, s.denied(ctx, action, tgt, params, err)
+		}
+		upd.Image = &image
 	}
 
 	release, err := s.acquireApp(ctx, appID)
@@ -81,26 +91,45 @@ func (s *Server) UpdateApp(
 		return nil, appError(err)
 	}
 
-	if upd.GitBranch != nil && *upd.GitBranch != current.GitBranch {
-		a, err := s.store.AutoDeploy(ctx, appID)
+	if current.PreviewOf != "" {
+		return nil, s.denied(ctx, action, tgt, params, errors.New("update the parent app to change a preview"))
+	}
+	if err := s.checkPartChange(ctx, current, upd); err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
+	if err := s.checkPreviewSession(ctx, current, req); err != nil {
+		return nil, err
+	}
+	if previewChange(req) {
+		upd.Previews, err = s.previewSettings(ctx, current, req)
 		if err != nil {
-			return nil, appError(err)
-		}
-		if a.Enabled {
-			caller, _ := callerFromContext(ctx)
-			if err := s.CheckSession(ctx, caller.Identity, kadranv1.KadranService_SetAutoDeploy_FullMethodName); err != nil {
-				return nil, err
-			}
+			return nil, appError(s.completed(ctx, action, tgt, params, err))
 		}
 	}
-	merged := appToProto(upd.Apply(current)).GetSpec()
+	next := upd.Apply(current)
+	if err := validateRetiredVolumes(next); err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
+	merged := appToProto(next).GetSpec()
 	view, err := envForValidation(appID, current.Env, upd)
 	if err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
 	merged.Env = view
+	// Dönüşüm değerleri gizler. Yeni parçanın gerçek boyutunu da doğrula.
+	if req.AddPart != nil {
+		items := merged.Parts.Items
+		items[len(items)-1].Env = req.AddPart.Env
+	}
 	if err := validateAppSpec(merged); err != nil {
-		return nil, s.denied(ctx, action, tgt, params, err)
+		// checkPartChange yeni ayrılmış adları zaten reddetti.
+		if !errors.Is(err, errReservedPart) {
+			return nil, s.denied(ctx, action, tgt, params, err)
+		}
+	}
+	if upd.Gate != nil && *upd.Gate != "" && merged.GetDomain() == "" {
+		return nil, s.denied(ctx, action, tgt, params,
+			status.Error(codes.InvalidArgument, "gate: the app has no domain, so there is nothing to protect"))
 	}
 
 	// Alan adının ve replika sayısının GERÇEKTEN değişip değişmediği
@@ -124,6 +153,10 @@ func (s *Server) UpdateApp(
 	// www ve yönlendirme adları da rota kümesinin parçası (appnames.Names):
 	// değişirse ters vekil yeniden uzlaştırılmalı.
 	namesChanged := upd.ChangesNames(current)
+	// Parola AYNI kalsa da vekil uzlaştırılır: kayıt yazılıp vekil yüklemesi
+	// düştüyse aynı isteğin yinelenmesi açık kalan rotayı onarmalı.
+	gateGiven := upd.Gate != nil
+	gateChanged := gateGiven && *upd.Gate != current.Gate
 
 	// Env, ters vekili İLGİLENDİRMİYOR — uzlaştırma tetiklemiyor.
 	// Konteynerin ortamı rota tablosundan değil, oluşturma anından
@@ -137,6 +170,21 @@ func (s *Server) UpdateApp(
 		return nil, appError(s.completed(ctx, action, tgt, params, opErr))
 	}
 
+	if upd.RemovePart != "" && s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindPartDown+":"+appID+":"+upd.RemovePart)
+	}
+	if upd.DailyBackup != nil && !app.DailyBackup && s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindAppBackup+":"+appID)
+	}
+	if app.AsleepSince != 0 && app.SleepAfterMinutes == 0 {
+		if s.wake == nil {
+			return nil, s.completed(ctx, action, tgt, params, errors.New("sleep disabled but the wake service is unavailable"))
+		}
+		if err := s.wake(ctx, appID); err != nil {
+			return nil, s.completed(ctx, action, tgt, params, fmt.Errorf("sleep disabled but wake failed: %w", err))
+		}
+		app.AsleepSince = 0
+	}
 	item, err := s.appWithAuto(ctx, app)
 	if err != nil {
 		return nil, appError(err)
@@ -146,14 +194,29 @@ func (s *Server) UpdateApp(
 	// adlar yeni hedefe gider): ad varsa ya da vardıysa cevap onları anlatır,
 	// yoksa taşınırken atlanan bir eş sessiz kalırdı.
 	reportNames := namesChanged || (domainMoved && hasNames(current, app))
-	if domainMoved || replicasChanged || namesChanged {
+	if domainMoved || replicasChanged || namesChanged || gateGiven {
 		proxy, redirect, err := s.moveTraffic(ctx, appID, current, app,
-			domainMoved || replicasChanged, reportNames)
+			domainMoved || replicasChanged, reportNames, gateGiven)
 		if err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)
 		}
 		resp.ProxyDetail = proxy
 		resp.RedirectDetail = redirect
+		if gateChanged {
+			resp.GateDetail = gateDetail(app)
+		}
+	}
+	// Trafikten SONRA: önizlemeler temizlenemese de asıl uygulamanın adresi ve
+	// parolası uygulanmış olur.
+	if upd.Previews != nil || app.Previews.Branches != "" {
+		if err := s.cleanPreviews(ctx, app); err != nil {
+			// Yeni parola yalnız cevapla birlikte yazdırılıyor. Önizleme parolayı
+			// asıl uygulamanın satırından okur, eski ayarlısını döngü kaldırır.
+			if !gateGiven {
+				return nil, s.completed(ctx, action, tgt, params, err)
+			}
+			slog.Warn("previews could not be cleaned after the update", "app", appID, "error", err)
+		}
 	}
 	if envChanged {
 		resp.EnvDetail = envNeedsRedeploy(appID)
@@ -165,6 +228,16 @@ func (s *Server) UpdateApp(
 		return nil, err
 	}
 	return resp, nil
+}
+
+// gateDetail, geçerli kuralı söyler. Rotalanmayan uygulama için de doğrudur:
+// uygulama açıldığında rotası bu kuralla kurulur, taşınan canlı rota da onu
+// taşır (deploy.plan.carrySkippedRoutes).
+func gateDetail(app store.App) string {
+	if app.Gate == "" {
+		return "the password was removed — anyone who knows the address can open the app"
+	}
+	return "visitors now need the password; the old one no longer works"
 }
 
 // envForValidation, birleşik tanımın ortamını doğrulama için kurar (K-123).
@@ -236,7 +309,7 @@ func envNeedsRedeploy(appID string) string {
 // (reportNames) redirect cevabı döner. Yalnız adlar değiştiyse proxy cevabı
 // BOŞ kalır.
 func (s *Server) moveTraffic(
-	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames bool,
+	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateGiven bool,
 ) (proxy, redirect string, err error) {
 	from, to := before.Domain, after.Domain
 	res, err := s.reconciler.Reconcile(ctx)
@@ -247,6 +320,14 @@ func (s *Server) moveTraffic(
 		what := fmt.Sprintf("domain %q → %q", from, to)
 		if !routeChanged {
 			what = "redirect names"
+		}
+		if gateGiven {
+			if after.Gate != "" {
+				return "", "", status.Errorf(codes.Unavailable,
+					"the password is saved but NOT active yet. The site is still open. "+
+						"Run the same command again to apply protection. Reverse proxy reload failed: %v", err)
+			}
+			what = "password setting"
 		}
 		return "", "", status.Errorf(codes.Unavailable,
 			"%s SAVED, but the reverse proxy "+
@@ -370,6 +451,40 @@ func namesNotIn(a, b []string) []string {
 // çağrı bittikten sonra gRPC tarafından yeniden kullanılabilir.
 func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	var upd store.AppUpdate
+	upd.RemovePart = req.GetRemovePart()
+	if req.AddPart != nil {
+		part := partFromProto(req.AddPart)
+		upd.AddPart = &part
+	}
+	upd.DailyBackup = req.DailyBackup
+	if req.SleepAfterMinutes != nil {
+		v := req.GetSleepAfterMinutes()
+		upd.SleepAfterMinutes = &v
+	}
+	if req.StartSeconds != nil {
+		v := req.GetStartSeconds()
+		upd.StartSeconds = &v
+	}
+	if req.StopFirst != nil {
+		v := req.GetStopFirst()
+		upd.StopFirst = &v
+	}
+	if req.Image != nil {
+		v := req.GetImage()
+		upd.Image = &v
+	}
+	if req.ImageUser != nil {
+		v := req.GetImageUser()
+		upd.ImageUser = &v
+	}
+	if req.PreDeploy != nil {
+		v := req.GetPreDeploy()
+		upd.PreDeploy = &v
+	}
+	if req.PostDeploy != nil {
+		v := req.GetPostDeploy()
+		upd.PostDeploy = &v
+	}
 	if req.Domain != nil {
 		v := req.GetDomain()
 		upd.Domain = &v
@@ -400,6 +515,7 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	if len(req.GetEnvRemove()) > 0 {
 		upd.EnvRemove = append([]string(nil), req.GetEnvRemove()...)
 	}
+	upd.EnvRemove = append(upd.EnvRemove, req.GetUnsetEnv()...)
 	if len(req.GetVolumes()) > 0 {
 		upd.Volumes = volumesFromProto(req.GetVolumes())
 	}
@@ -416,6 +532,10 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	if len(req.GetRedirectRemove()) > 0 {
 		upd.RedirectRemove = append([]string(nil), req.GetRedirectRemove()...)
 	}
+	if req.Gate != nil {
+		v := req.GetGate()
+		upd.Gate = &v
+	}
 	return upd
 }
 
@@ -426,6 +546,52 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 // Zincir ekle-sadece: bir kez yazılan yanlış bilgi düzeltilemez.
 func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	params := map[string]string{}
+	if p := req.GetAddPart(); p != nil {
+		params["add_part"] = p.Name
+		for key := range p.Env {
+			params["part.env."+key] = "[REDACTED]"
+		}
+	}
+	if req.RemovePart != "" {
+		params["remove_part"] = req.RemovePart
+	}
+	for _, key := range req.UnsetEnv {
+		params["env_remove."+key] = "removed"
+	}
+	if req.DailyBackup != nil {
+		params["daily_backup"] = strconv.FormatBool(req.GetDailyBackup())
+	}
+	if req.SleepAfterMinutes != nil {
+		params["sleep_after_minutes"] = strconv.FormatUint(uint64(req.GetSleepAfterMinutes()), 10)
+	}
+	if req.Previews != nil {
+		params["previews"] = req.Previews.Branches
+		params["preview_domain"] = req.Previews.Domain
+	}
+	for k := range req.PreviewEnv {
+		params["preview_env."+k] = "[REDACTED]"
+	}
+	for _, k := range req.UnsetPreviewEnv {
+		params["preview_env_remove."+k] = "[REDACTED]"
+	}
+	if req.StartSeconds != nil {
+		params["start_seconds"] = strconv.FormatUint(uint64(req.GetStartSeconds()), 10)
+	}
+	if req.StopFirst != nil {
+		params["stop_first"] = strconv.FormatBool(req.GetStopFirst())
+	}
+	if req.PreDeploy != nil {
+		params["pre_deploy"] = commandState(req.GetPreDeploy())
+	}
+	if req.PostDeploy != nil {
+		params["post_deploy"] = commandState(req.GetPostDeploy())
+	}
+	if req.Image != nil {
+		params["image"] = auditImage(req.GetImage())
+	}
+	if req.ImageUser != nil {
+		params["image_user"] = req.GetImageUser()
+	}
 	if req.Domain != nil {
 		params["domain"] = req.GetDomain()
 	}
@@ -466,6 +632,9 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	if len(req.GetRedirectRemove()) > 0 {
 		params["redirect_remove"] = strings.Join(req.GetRedirectRemove(), ",")
 	}
+	if req.Gate != nil {
+		params["protection"] = map[bool]string{true: "on", false: "off"}[req.GetGate() != ""]
+	}
 	return params
 }
 
@@ -485,4 +654,25 @@ func volumesNeedRedeploy(appID string) string {
 		"\u26a0 volume definition SAVED but RUNNING CONTAINERS still run with the old "+
 			"mounts -- a disk is mounted when the container is created. "+
 			"Apply it: kadran deploy %s", appID)
+}
+
+// Önizlemeler de kendiliğinden kod çalıştırır. Aynı istekte dal ve
+// önizleme değişse bile oturumun taze kodunu yalnız bir kez tüket.
+func (s *Server) checkPreviewSession(ctx context.Context, current store.App, req *kadranv1.UpdateAppRequest) error {
+	needsCode := previewChange(req)
+	if !needsCode && req.GitBranch != nil && req.GetGitBranch() != current.GitBranch {
+		a, err := s.store.AutoDeploy(ctx, current.ID)
+		if err != nil {
+			return appError(err)
+		}
+		if a.Enabled {
+			needsCode = true
+		}
+		needsCode = needsCode || current.Previews.Branches != ""
+	}
+	if !needsCode {
+		return nil
+	}
+	caller, _ := callerFromContext(ctx)
+	return s.CheckSession(ctx, caller.Identity, kadranv1.KadranService_SetAutoDeploy_FullMethodName)
 }

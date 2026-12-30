@@ -83,9 +83,8 @@ func (c *Client) NetworkEnsure(ctx context.Context, appID string) (string, error
 }
 
 // checkNetworkSubnet, ağın her IPv4 alt ağının appSubnetPool içinde olduğunu
-// ve en az bir IPv4 alt ağ bulunduğunu doğrular. /16'dan küçük alt ağ kabul:
-// bootstrap'ın yazdığı havuz /16 verir, ama operatörün kendi /24 havuzu da
-// çalışır (aracının ağ geçidi kuralı /16 varsayıyor; SECURITY.md, K-148).
+// ve en az bir IPv4 alt ağ bulunduğunu doğrular. Boyutuna bakılmaz:
+// bootstrap'ın yazdığı havuz /24 verir (K-205), eski sunucudaki ağlar /16'dır.
 func (c *Client) checkNetworkSubnet(ctx context.Context, name string) error {
 	// `GET /networks/{ad}` yanıtının okunan kısmı.
 	var n struct {

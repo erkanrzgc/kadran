@@ -250,16 +250,19 @@ mutate_in "$INST" "CR taşıyan anahtar kabul ediliyor" \
 echo "== Docker adres havuzu (K-150) =="
 
 mutate_in "$INST" "var olan daemon.json eziliyor" \
-    "s=s.replace('    if [ -e \"\$f\" ] || [ -L \"\$f\" ]; then','    if false; then',1)"
+    "s=s.replace('    elif [ -e \"\$f\" ] || [ -L \"\$f\" ]; then','    elif false; then',1)"
 
 mutate_in "$INST" "kırık bağın hedefine yazılıyor (-L yok)" \
-    "s=s.replace('    if [ -e \"\$f\" ] || [ -L \"\$f\" ]; then','    if [ -e \"\$f\" ]; then',1)"
+    "s=s.replace('    elif [ -e \"\$f\" ] || [ -L \"\$f\" ]; then','    elif [ -e \"\$f\" ]; then',1)"
 
-mutate_in "$INST" "ağ başına /24 yazılıyor (aracının /16 varsayımı)" \
-    "s=s.replace('\"size\": 16}'+chr(39),'\"size\": 24}'+chr(39),1)"
+mutate_in "$INST" "ağ başına /16 yazılıyor (16 uygulamada dolar)" \
+    "s=s.replace('docker_havuzu_metni 24 >','docker_havuzu_metni 16 >',1)"
+
+mutate_in "$INST" "Kadran'ın eski dosyası genişletilmiyor" \
+    "s=s.replace('= \\\"\$(docker_havuzu_metni 16)\\\"','= \\\"-\\\"',1)"
 
 mutate_in "$INST" "havuz 192.168'e sabitleniyor" \
-    "s=s.replace('\"base\": \"172.16.0.0/12\", \"size\": 16}'+chr(39),'\"base\": \"192.168.0.0/16\", \"size\": 16}'+chr(39),1)"
+    "s=s.replace('\"base\": \"172.16.0.0/12\", \"size\": %s}','\"base\": \"192.168.0.0/16\", \"size\": %s}',1)"
 
 echo "== kadran-git ön koşulları: resolved yoksa atla, kuruluysa dur (K-167, I1) =="
 

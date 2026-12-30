@@ -1,0 +1,45 @@
+{
+  "name": "postgis",
+  "title": "Postgres with PostGIS",
+  "about": {
+    "en": "Postgres 17 with maps and location data.",
+    "tr": "Harita ve konum verisi destekli Postgres 17."
+  },
+  "image": "postgis/postgis:17-3.5",
+  "pin": {
+    "digest": "sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6",
+    "arch": [
+      "amd64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "postgres"
+    ],
+    "version": "17-3.5"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 5432,
+  "user": 999,
+  "memory": 512,
+  "download": 208,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/postgresql/data"
+    }
+  ],
+  "env": {
+    "POSTGRES_DB": "app",
+    "POSTGRES_USER": "app",
+    "POSTGRES_PASSWORD": "{{POSTGIS_PASSWORD}}",
+    "PGDATA": "/var/lib/postgresql/data/db"
+  },
+  "secrets": {
+    "POSTGIS_PASSWORD": 24
+  },
+  "connect": {
+    "POSTGIS_URL": "postgresql://app:{{POSTGIS_PASSWORD}}@postgis:5432/app"
+  }
+}

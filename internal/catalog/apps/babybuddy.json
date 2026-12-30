@@ -1,0 +1,42 @@
+{
+  "name": "Baby Buddy",
+  "about": {
+    "en": "Tracks a baby's sleep, feeding and nappies",
+    "tr": "Bebeğin uyku, beslenme ve bezini takip eder"
+  },
+  "category": "home",
+  "site": "https://github.com/babybuddy/babybuddy",
+  "image": "lscr.io/linuxserver/babybuddy:latest",
+  "pin": {
+    "digest": "sha256:0797c5d21e353813c3dbfad0c26ac9ceac38684b5c4e35e732205fb20b7f3418",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "v2.11.0-ls266"
+  },
+  "commit": "282ecd9c5264d88df5dbf1dd0c42ee525d9ec3b2",
+  "port": 8000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 134,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "admin"
+  },
+  "dockerfile": [
+    "RUN groupmod -o -g 1000 abc && usermod -o -u 1000 abc && mkdir -p -m 1777 /tmp/.X11-unix && for d in /run /app /config /defaults /etc/xdg /usr/share/selkies/web /var/lib/nginx /var/log/nginx; do [ ! -e $d ] || chown -R abc:abc $d; done && rm -f /command/s6-setuidgid && printf '#!/bin/sh\\nshift\\nexec \"$@\"\\n' > /command/s6-setuidgid && printf '#!/bin/sh\\nexit 0\\n' > /usr/bin/lsiown && chmod 755 /command/s6-setuidgid /usr/bin/lsiown && chmod -R a+rx /etc/s6-overlay && for f in /docker-mods /migrations; do [ ! -e $f ] || chmod -R a+rx $f; done"
+  ]
+}

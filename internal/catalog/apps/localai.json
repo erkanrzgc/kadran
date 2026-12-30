@@ -1,0 +1,57 @@
+{
+  "name": "LocalAI",
+  "about": {
+    "en": "Runs open models behind an OpenAI-style API",
+    "tr": "Açık modelleri OpenAI benzeri API ile çalıştırır"
+  },
+  "category": "ai",
+  "site": "https://localai.io",
+  "image": "localai/localai:latest",
+  "pin": {
+    "digest": "sha256:f0f8ec6b36a5987277f6c063210f9d52dc08bc8896f124254b8fff00b7885c42",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "v5.3.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/readyz",
+  "user": 1000,
+  "memory": 3072,
+  "download": 319,
+  "volumes": [
+    {
+      "name": "models",
+      "path": "/models"
+    },
+    {
+      "name": "data",
+      "path": "/data"
+    },
+    {
+      "name": "backends",
+      "path": "/backends"
+    }
+  ],
+  "env": {
+    "HOME": "/data",
+    "LOCALAI_MODELS_PATH": "/models",
+    "LOCALAI_BACKENDS_PATH": "/backends"
+  },
+  "secrets": {
+    "LOCALAI_API_KEY": 24
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "LOCALAI_API_KEY"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /configuration /models /backends /data /tmp/generated && chown -R 1000:1000 /configuration /models /backends /data /tmp/generated"
+  ]
+}

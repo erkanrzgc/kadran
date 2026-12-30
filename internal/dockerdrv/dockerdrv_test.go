@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -233,6 +234,12 @@ func TestOnlyServersGetANetworkAlias(t *testing.T) {
 		{appdb.JobReleaseID, ""},
 		{appdb.RedisReleaseID, `{"EndpointsConfig":{"kadran-blog":{"Aliases":["redis"]}}}`},
 		{appdb.RedisJobReleaseID, ""},
+		{"part-my-sql", `{"EndpointsConfig":{"kadran-blog":{"Aliases":["my-sql"]}}}`},
+		{"part-", ""},
+		{"part-db", ""},
+		{"part-redis", ""},
+		{"xpart-mysql", ""},
+		{"part-1", ""},
 		{"r1", ""},
 	} {
 		t.Run(tc.release, func(t *testing.T) {
@@ -847,6 +854,8 @@ func TestImageNameFollowsTheRelease(t *testing.T) {
 		appdb.JobReleaseID:      "kadran/blog:" + sha,
 		appdb.RedisReleaseID:    "kadran/blog:redis-" + sha,
 		appdb.RedisJobReleaseID: "kadran/blog:redis-" + sha,
+		"part-my-sql":           "kadran/blog:part-my-sql-" + sha,
+		"xpart-my-sql":          "kadran/blog:" + sha,
 	} {
 		f := newFakeDocker(t)
 		f.imageUser = "999"
@@ -999,5 +1008,18 @@ func TestContainerNamesCannotCollide(t *testing.T) {
 	b := containerName("a", "b-c", 0)
 	if a == b {
 		t.Errorf("iki farklı üçlü aynı ada çözüldü: %q", a)
+	}
+}
+
+func TestBuildTransportErrorHidesArguments(t *testing.T) {
+	c := newFakeDocker(t).client("")
+	if _, err := c.negotiate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, err := c.ImageBuild(ctx, BuildSpec{AppID: "blog", CommitSHA: strings.Repeat("a", 40), BuildArgs: map[string]string{"TOKEN": "private-build-value"}}, nil)
+	if !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "private-build-value") || strings.Contains(err.Error(), "buildargs") {
+		t.Errorf("derleme hatası: %v", err)
 	}
 }

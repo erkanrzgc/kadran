@@ -37,17 +37,21 @@ func joinPath(p []string) string { return strings.Join(p, " ") }
 // tutulan liste. Yeni bir komut ya da alt komut eklenince burası da
 // güncellenmek zorunda; ağaç unutulursa test düşer.
 var dispatchedLeaves = []string{
-	"status", "app create", "app update", "app auto-deploy", "app list", "app show", "app delete",
+	"service list", "service add", "service remove",
+	"app files", "app backup", "app backups", "app restore", "app upgrade",
+	"status", "catalog", "app create", "app install", "app update", "app auto-deploy", "app list", "app show", "app delete",
 	"deploy", "rollback", "logs", "prune", "alarms",
 	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
 	"redis create", "redis status", "redis backup", "redis backups", "redis restore", "redis upgrade", "redis delete", "domain check",
 	"audit list", "audit verify",
 	"server add", "server list", "server rm", "server rename",
-	"sidecar", "bootstrap",
+	"mcp", "sidecar", "bootstrap",
 	"github connect", "github status", "github disconnect",
+	"cloudflare connect", "cloudflare status", "cloudflare disconnect",
 	"key list", "key add", "key remove",
-	"notify telegram", "notify gmail", "notify test", "notify off",
+	"notify telegram", "notify gmail", "notify discord", "notify slack", "notify test", "notify off",
 	"security bans", "security unban", "security fail2ban", "security updates",
+	"security ports", "security close", "security open",
 	"login", "logout",
 	"session policy", "totp status", "totp enable", "totp disable", "totp reset",
 	"version", "help",
@@ -97,8 +101,18 @@ func TestCommandsMatchUsageTable(t *testing.T) {
 }
 
 func TestNoTargetFlags(t *testing.T) {
-	want := map[string]bool{"version": true, "sidecar": true, "server": true, "help": true}
+	if !isNoTarget("service list") || isNoTarget("service add") || isNoTarget("service remove") {
+		t.Error("yalnız servis listesi hedefsiz çalışır")
+	}
+	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "cloudflare": true, "help": true}
 	for _, cmd := range Commands() {
+		if cmd.Name == "app" {
+			for _, sub := range cmd.Subs {
+				if sub.NoTarget {
+					t.Errorf("app %s hedef almalı", sub.Name)
+				}
+			}
+		}
 		if cmd.NoTarget != want[cmd.Name] {
 			t.Errorf("%q NoTarget = %v, beklenen %v", cmd.Name, cmd.NoTarget, want[cmd.Name])
 		}
@@ -111,6 +125,11 @@ func TestClassTable(t *testing.T) {
 		want Class
 	}{
 		{[]string{"status"}, ClassRead},
+		{[]string{"app", "backup", "web"}, ClassChange},
+		{[]string{"app", "backups", "web"}, ClassRead},
+		{[]string{"app", "files", "web"}, ClassChange},
+		{[]string{"app", "restore", "web", "backup"}, ClassDanger},
+		{[]string{"app", "upgrade", "web"}, ClassChange},
 		{[]string{"app", "list"}, ClassRead},
 		{[]string{"app", "show", "web"}, ClassRead},
 		{[]string{"logs", "web"}, ClassRead},
@@ -158,10 +177,13 @@ func TestClassTable(t *testing.T) {
 		{[]string{"totp", "reset", "root@h"}, ClassRoot},
 		{[]string{"notify", "telegram", "root@h"}, ClassRoot},
 		{[]string{"notify", "gmail", "-to", "a@b.co", "root@h"}, ClassRoot},
+		{[]string{"notify", "discord", "root@h"}, ClassRoot},
+		{[]string{"notify", "slack", "-sudo", "ops@h"}, ClassRoot},
 		{[]string{"notify", "test", "gmail", "root@h"}, ClassRoot},
 		{[]string{"notify", "off", "telegram", "root@h"}, ClassRoot},
 
 		{[]string{"sidecar"}, ClassBanned},
+		{[]string{"mcp"}, ClassBanned},
 		{[]string{"server", "add", "a", "b"}, ClassBanned},
 		{[]string{"server", "rm", "a"}, ClassBanned},
 		{[]string{"server", "rename", "a", "b"}, ClassBanned},
@@ -238,7 +260,10 @@ func TestInspectUsesRunFlags(t *testing.T) {
 // acceptsFlag, bayrağı kendi türüne uyan bir değerle verip Inspect'in
 // kabul ettiğini ve kaydettiğini denetler.
 func acceptsFlag(path []string, f Flag) bool {
-	values := []string{"1", "1s", "A=1", "vol:/data", "x"}
+	values := []string{"30", "1", "1s", "A=1", "vol:/data", "x"}
+	if f.Name == "sleep-after" {
+		values = []string{"30m"}
+	}
 	if f.Bool {
 		values = []string{""}
 	}

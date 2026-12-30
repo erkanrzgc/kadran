@@ -1,0 +1,48 @@
+{
+  "name": "ConvertX",
+  "about": {
+    "en": "Converts files between hundreds of formats",
+    "tr": "Dosyaları yüzlerce biçim arasında çevirir"
+  },
+  "category": "tools",
+  "site": "https://github.com/C4illin/ConvertX",
+  "image": "ghcr.io/c4illin/convertx:latest",
+  "pin": {
+    "digest": "sha256:6259e0c1e063120b1ddbc6937372a83be58182b2c9dc82264f58e100907b3e51",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "/app/convertx"
+    ],
+    "version": "v0.20.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/healthcheck",
+  "user": 1000,
+  "memory": 1024,
+  "download": 1462,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "env": {
+    "HOME": "/tmp"
+  },
+  "secrets": {
+    "JWT_SECRET": 32
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /app/data && chown -R 1000:1000 /app/data"
+  ]
+}

@@ -1,5 +1,7 @@
 Usage of logs:
   -f	keep the stream open (Ctrl-C to quit)
+  -part string
+    	show a side service of the app instead, e.g. mysql
   -tail uint
     	how many lines of history (default 200)
   -timeout duration

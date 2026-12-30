@@ -1,0 +1,66 @@
+{
+  "name": "Tandoor Recipes",
+  "about": {
+    "en": "Recipes, meal plans and shopping lists",
+    "tr": "Tarifler, yemek planı ve alışveriş listesi"
+  },
+  "category": "home",
+  "site": "https://tandoor.dev",
+  "image": "vabene1111/recipes:latest",
+  "pin": {
+    "digest": "sha256:03b17d8e70b94ea940df0e2d4ce39eacf25f89e8e1d15faeab44d69db6aea2d4",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--",
+      "/opt/recipes/boot.sh"
+    ],
+    "cmd": [],
+    "version": "2.7.12"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 333,
+  "volumes": [
+    {
+      "name": "media",
+      "path": "/opt/recipes/mediafiles"
+    },
+    {
+      "name": "static",
+      "path": "/opt/recipes/staticfiles"
+    }
+  ],
+  "env": {
+    "DB_ENGINE": "django.db.backends.postgresql",
+    "ALLOWED_HOSTS": "*",
+    "HOME": "/tmp",
+    "TANDOOR_PORT": "8080"
+  },
+  "secrets": {
+    "SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 270,
+  "connect": {
+    "POSTGRES_HOST": "${db_host}",
+    "POSTGRES_PORT": "${db_port}",
+    "POSTGRES_USER": "${db_user}",
+    "POSTGRES_PASSWORD": "${db_password}",
+    "POSTGRES_DB": "${db_name}"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /opt/recipes/http.d /opt/recipes/staticfiles /run/nginx /var/lib/nginx /var/log/nginx && chown -R 1000:1000 /opt/recipes/http.d /opt/recipes/staticfiles /run/nginx /var/lib/nginx /var/log/nginx"
+  ]
+}

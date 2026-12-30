@@ -1,0 +1,44 @@
+{
+  "name": "Wakapi",
+  "about": {
+    "en": "Shows how long you code",
+    "tr": "Ne kadar kod yazdığınızı gösterir"
+  },
+  "category": "development",
+  "site": "https://wakapi.dev",
+  "image": "ghcr.io/muety/wakapi:latest",
+  "pin": {
+    "digest": "sha256:2a49cf97538aa9b3ad1046e85eb98155f9c067addf91d8690622d2516b8f22be",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/wakapi"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 19,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "WAKAPI_PUBLIC_URL": "{{url}}",
+    "ENVIRONMENT": "prod"
+  },
+  "secrets": {
+    "WAKAPI_PASSWORD_SALT": 16
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

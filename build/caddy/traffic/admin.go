@@ -19,10 +19,12 @@ func (admin) CaddyModule() caddy.ModuleInfo {
 	return caddy.ModuleInfo{ID: "admin.api.kadran_traffic", New: func() caddy.Module { return admin{} }}
 }
 
-// Routes, eklenen tek yol: GET /kadran/traffic?key=<anahtar>&ips=1. Anahtar
-// yoksa bütün uygulamalar toplanır.
+// Routes, trafik özeti ile yalnız son istek zamanını ve açık istek sayısını veren etkinlik yolunu ekler.
 func (admin) Routes() []caddy.AdminRoute {
-	return []caddy.AdminRoute{{Pattern: "/kadran/traffic", Handler: caddy.AdminHandlerFunc(serveReport)}}
+	return []caddy.AdminRoute{
+		{Pattern: "/kadran/traffic", Handler: caddy.AdminHandlerFunc(serveReport)},
+		{Pattern: "/kadran/activity", Handler: caddy.AdminHandlerFunc(serveActivity)},
+	}
 }
 
 func serveReport(w http.ResponseWriter, r *http.Request) error {
@@ -76,3 +78,26 @@ func Read(key string, withIPs bool, now time.Time) *Report {
 }
 
 var _ caddy.AdminRouter = admin{}
+
+type activity struct {
+	Last   int64 `json:"last"`
+	Active int64 `json:"active"`
+}
+
+func serveActivity(w http.ResponseWriter, r *http.Request) error {
+	if r.Method != http.MethodGet || r.URL.RawQuery != "" || r.URL.ForceQuery {
+		return caddy.APIError{HTTPStatus: 400, Err: errors.New("invalid activity request")}
+	}
+	apps := map[string]activity{}
+	scopes.Range(func(k, v any) bool {
+		if s, ok := v.(*Scope); ok {
+			s.mu.Lock()
+			apps[k.(string)] = activity{s.last, s.active}
+			s.mu.Unlock()
+		}
+		return true
+	})
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	return json.NewEncoder(w).Encode(map[string]any{"at": time.Now().UnixMilli(), "apps": apps})
+}

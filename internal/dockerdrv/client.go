@@ -248,13 +248,20 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, body
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("docker: could not talk to the socket: %w", err)
+		return nil, socketError(err)
 	}
 	if resp.StatusCode >= 400 {
 		defer func() { _ = resp.Body.Close() }()
 		return nil, &apiError{Status: resp.StatusCode, Message: decodeMessage(resp.Body)}
 	}
 	return resp, nil
+}
+
+func socketError(err error) error {
+	if e, ok := errors.AsType[*url.Error](err); ok {
+		err = e.Err
+	}
+	return fmt.Errorf("docker: could not talk to the socket: %w", err)
 }
 
 // decodeMessage, Docker'ın hata gövdesindeki `message` alanını çıkarır.
@@ -318,7 +325,7 @@ func (c *Client) getJSON(ctx context.Context, url string, out any) error {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("docker: could not talk to the socket: %w", err)
+		return socketError(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 

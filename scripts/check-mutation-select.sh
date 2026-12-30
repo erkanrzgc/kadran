@@ -58,7 +58,7 @@ echo "== Alt modül yalnız kendini anan betiği seçer (K-164) =="
 # PR #31 yalnız build/caddy'nin go.mod/go.sum'ını değiştirdi ve bütün
 # betikleri 1 sa 12 dk koşturdu. Kök modülün testleri alt modülü derlemiyor.
 out="$(secim build/caddy/go.mod build/caddy/go.sum)"
-if [ "$out" = scripts/mutate-redirects.sh ]; then ok "build/caddy bağımlılığı yalnız mutate-redirects.sh'ı seçiyor"; else no "build/caddy bağımlılığı yalnız mutate-redirects.sh'ı seçiyor"; fi
+if [ "$out" = "$(printf 'scripts/%s\n' mutate-magaza.sh mutate-redirects.sh mutate-sleep.sh)" ]; then ok "build/caddy bağımlılığı yalnız onu anan üç betiği seçiyor"; else no "build/caddy bağımlılığı yalnız onu anan üç betiği seçiyor"; fi
 # Bu, kök modül alt modüle bağlı olmadıkça doğru. Bağlanırsa (go.work ya da
 # yerel replace) alt modülün go.mod'u yine ortak sayılmalı.
 if [ ! -e go.work ] && ! grep -qE '=>[[:space:]]*\.\.?/' go.mod; then

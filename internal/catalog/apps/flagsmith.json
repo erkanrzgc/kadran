@@ -1,0 +1,44 @@
+{
+  "name": "Flagsmith",
+  "about": {
+    "en": "Feature flags and remote config",
+    "tr": "Özellik anahtarları ve uzaktan ayar"
+  },
+  "category": "development",
+  "site": "https://www.flagsmith.com",
+  "image": "flagsmith/flagsmith:latest",
+  "pin": {
+    "digest": "sha256:9dbfbf42f03dffa03d1a6248dccfb7d67d2c71fb6a3ef30af00714525f2ac660",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "flagsmith"
+    ],
+    "cmd": [
+      "migrate-and-serve"
+    ],
+    "version": "2.301.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/health",
+  "user": 65534,
+  "memory": 1024,
+  "download": 111,
+  "env": {
+    "DJANGO_ALLOWED_HOSTS": "*",
+    "FLAGSMITH_DOMAIN": "{{host}}"
+  },
+  "secrets": {
+    "DJANGO_SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 570
+}

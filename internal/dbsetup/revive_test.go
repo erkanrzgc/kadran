@@ -75,6 +75,22 @@ func TestReviveRecreatesAMissingContainer(t *testing.T) {
 	}
 }
 
+func TestReviveRebuildsAContainerWhoseNetworkIsGone(t *testing.T) {
+	f := newFixture(t)
+	db := f.mustCreate(t)
+	f.host.containers[appdb.ReleaseID].running = false
+	f.host.containers[appdb.ReleaseID].lostNetwork = true
+	f.host.log = nil
+	recreated, err := f.m.Revive(t.Context(), db)
+	c := f.host.containers[appdb.ReleaseID]
+	if err != nil || !recreated || !c.running {
+		t.Fatalf("yeniden kuruldu=%v, hata %v", recreated, err)
+	}
+	if v := c.opts.Volumes[0]; v.VolumeName != db.DataVolume || f.host.open(c, envMode) != modeExisting {
+		t.Errorf("disk %+v", v)
+	}
+}
+
 func TestReviveLeavesAChangedDatabaseAlone(t *testing.T) {
 	for name, change := range map[string]func(t *testing.T, f *fixture, db *store.AppDatabase){
 		"siliniyor": func(t *testing.T, f *fixture, _ *store.AppDatabase) {

@@ -1,0 +1,43 @@
+{
+  "name": "Unleash",
+  "about": {
+    "en": "Feature flags for releases",
+    "tr": "Sürümler için özellik anahtarları"
+  },
+  "category": "development",
+  "site": "https://www.getunleash.io",
+  "image": "unleashorg/unleash-server:latest",
+  "pin": {
+    "digest": "sha256:f618b247ef7d85ba7fc3ea93ae0dd34ef44bf6cb574c7e3e7e58c6c975781b5e",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "dist/server.js"
+    ],
+    "version": "8.4.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4242,
+  "health": "/health",
+  "user": 1000,
+  "memory": 512,
+  "download": 97,
+  "env": {
+    "DATABASE_SSL": "false",
+    "UNLEASH_URL": "{{url}}"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "unleash4all"
+  }
+}

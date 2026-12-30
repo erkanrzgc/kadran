@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from "react";
 
 import { useT } from "../i18n/I18nProvider.tsx";
-import { newAppDraft, specToDraft, validateAppDraft, type AppDraft } from "../lib/management.ts";
+import { newAppDraft, specToDraft, validateAppDraft, withSource, type AppDraft } from "../lib/management.ts";
 import type { AppSpec } from "../lib/types.ts";
 import { LineIcon } from "./LineIcon.tsx";
+import { Segmented } from "./Segmented.tsx";
 
 export function AppForm({ original, pending, error, onSave, onCancel }: { original?: AppSpec; pending: boolean; error: string | null; onSave: (draft: AppDraft) => void; onCancel?: () => void }) {
   const t = useT();
   const [draft, setDraft] = useState<AppDraft>(() => original ? specToDraft(original) : newAppDraft());
   const [submitted, setSubmitted] = useState(false);
   const validation = validateAppDraft(draft, !!original);
+  const fromImage = draft.source === "image";
   const field = (key: keyof AppDraft, label: string, immutable = false, numeric = false) => (
     <label className="form-field" key={key}>{t(label)}
       <input className={numeric ? "field" : "field mono"} value={draft[key]} disabled={pending || (!!original && immutable)} inputMode={numeric ? "numeric" : undefined} spellCheck={false} autoComplete="off" onChange={(event) => setDraft((prev) => ({ ...prev, [key]: event.target.value }))} data-testid={`app-${key}`} />
@@ -18,14 +20,22 @@ export function AppForm({ original, pending, error, onSave, onCancel }: { origin
   const submit = (event: FormEvent) => { event.preventDefault(); setSubmitted(true); if (!validation && !pending) onSave(draft); };
   return (
     <form className="app-form" onSubmit={submit} data-testid="app-form">
+      {!original ? <Segmented label={t("form.source")} value={draft.source} disabled={pending} onChange={(source) => setDraft((prev) => withSource(prev, source))}
+        options={[{ value: "repository", label: t("form.source_repository"), testId: "app-source-repository" }, { value: "image", label: t("form.source_image"), testId: "app-source-image" }]} /> : null}
       <div className="form-grid">
         {field("appId", "form.app_id", true)}{field("domain", "form.domain")}
-        {field("gitHost", "form.git_host", true)}{field("gitOwner", "form.git_owner", true)}
-        {field("gitRepo", "form.git_repo", true)}{field("gitBranch", "form.branch")}
-        {field("dockerfilePath", "form.dockerfile", true)}{field("containerPort", "form.port", true, true)}
+        {fromImage ? <>
+          {field("image", "form.image")}{field("imageUser", "form.image_user", false, true)}
+        </> : <>
+          {field("gitHost", "form.git_host", true)}{field("gitOwner", "form.git_owner", true)}
+          {field("gitRepo", "form.git_repo", true)}{field("gitBranch", "form.branch")}
+          {field("dockerfilePath", "form.dockerfile", true)}
+        </>}
+        {field("containerPort", fromImage && !original ? "form.image_port" : "form.port", true, true)}
         {field("replicas", "form.replicas", false, true)}{field("healthPath", "form.health")}
         {!original ? <>{field("memoryMiB", "form.memory", false, true)}{field("cpuMillis", "form.cpu", false, true)}{field("blkioWeight", "form.io", false, true)}</> : null}
       </div>
+      {fromImage ? <p className="scope-note" data-testid="app-image-note">{t(original ? "form.image_next" : "form.image_hint")}</p> : null}
       <p className="scope-note">{original ? t("form.update_scope") : t("form.create_scope")}</p>
       {original ? <section className="environment-names"><h3 className="label">{t("form.existing_env")}</h3><p className="mono operation-message" data-testid="app-existing-env">{Object.keys(original.env).join(", ") || t("form.no_env")}</p><p className="scope-note">{t("form.env_preserved")}</p></section> : null}
       <div className="form-grid">

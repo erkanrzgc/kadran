@@ -1,0 +1,47 @@
+{
+  "name": "Komga",
+  "about": {
+    "en": "Server for comics and manga",
+    "tr": "Çizgi roman ve manga sunucusu"
+  },
+  "category": "media",
+  "site": "https://komga.org",
+  "image": "gotson/komga:latest",
+  "pin": {
+    "digest": "sha256:3585021bc37f2a6dd4247c7501c918cf5d760f4e20aaded6cbdc02730369e115",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "java",
+      "-Dspring.profiles.include=docker",
+      "--enable-native-access=ALL-UNNAMED",
+      "-jar",
+      "application.jar",
+      "--spring.config.additional-location=file:/config/"
+    ],
+    "cmd": [],
+    "version": "26.04"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 25600,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 244,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "library",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 120
+}

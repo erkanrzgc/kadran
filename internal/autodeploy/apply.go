@@ -97,7 +97,7 @@ func (l *Loop) deploy(ctx context.Context, id, sha string) error {
 	outcome, err := l.Deploy(run, id, sha)
 	expired := run.Err() == context.DeadlineExceeded
 	stop()
-	if outcome != Success && outcome != DrainFailed && outcome != ProxyPending {
+	if outcome != Success && outcome != DrainFailed && outcome != ProxyPending && outcome != PostDeployFailed {
 		if ctx.Err() != nil {
 			outcome = Interrupted
 		} else if expired {

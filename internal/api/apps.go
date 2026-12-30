@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,6 +26,13 @@ func (s *Server) CreateApp(
 	tgt := appTarget(spec.GetAppId())
 	params := appAuditParams(spec)
 
+	if reservedPreview.MatchString(spec.GetAppId()) || spec.GetPreviews() != nil || spec.GetPreviewOf() != "" || spec.GetPreviewBranch() != "" {
+		return nil, s.denied(ctx, action, tgt, params, errors.New("preview slots are reserved; use app update -previews on the parent app"))
+	}
+	spec, err := withImageSource(spec)
+	if err != nil {
+		return nil, s.denied(ctx, action, tgt, params, err)
+	}
 	if err := validateAppSpec(spec); err != nil {
 		return nil, s.denied(ctx, action, tgt, params, err)
 	}
@@ -98,6 +106,15 @@ func (s *Server) GetApp(
 	switch {
 	case err == nil:
 		active = d.ReleaseID
+		// Varsayılan geçmişte mağazanın yeniden dağıtacağı sürüm de bulunur.
+		// Açıkça istenen satır sınırını değiştirmiyoruz.
+		if req.GetReleaseLimit() == 0 && !slices.ContainsFunc(out, func(r *kadranv1.Release) bool { return r.GetReleaseId() == active }) {
+			live, err := s.store.GetRelease(ctx, app.ID, active)
+			if err != nil {
+				return nil, status.Errorf(codes.Internal, "could not read the live release: %v", err)
+			}
+			out = append(out, releaseToProto(live))
+		}
 	case !errors.Is(err, store.ErrNoDeployment):
 		return nil, status.Errorf(codes.Internal, "could not read the live release: %v", err)
 	}
@@ -108,8 +125,11 @@ func (s *Server) GetApp(
 	if err != nil {
 		return nil, err
 	}
+	if err := advertiseServices(ctx); err != nil {
+		return nil, err
+	}
 	return &kadranv1.GetAppResponse{
-		App: item, Releases: out, ActiveReleaseId: &active,
+		App: item, Releases: out, ActiveReleaseId: &active, Parts: s.partStatus(ctx, app),
 	}, nil
 }
 
@@ -124,7 +144,17 @@ func (s *Server) GetApp(
 func appFromProto(spec *kadranv1.AppSpec) store.App {
 	l := spec.GetLimits()
 	return store.App{
-		ID:             spec.GetAppId(),
+		ID:                spec.GetAppId(),
+		Parts:             partsFromProto(spec.GetParts()),
+		SleepAfterMinutes: spec.GetSleepAfterMinutes(),
+
+		StartSeconds:   spec.GetStartSeconds(),
+		StopFirst:      spec.GetStopFirst(),
+		DailyBackup:    spec.GetDailyBackup(),
+		Image:          spec.GetImage(),
+		ImageUser:      spec.GetImageUser(),
+		PreDeploy:      spec.GetPreDeploy(),
+		PostDeploy:     spec.GetPostDeploy(),
 		GitHost:        spec.GetGitHost(),
 		GitOwner:       spec.GetGitOwner(),
 		GitRepo:        spec.GetGitRepo(),
@@ -139,6 +169,7 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		Domain:         spec.GetDomain(),
 		WWW:            spec.GetWww(),
 		Redirects:      spec.GetRedirects(),
+		Gate:           spec.GetGate(),
 		MemoryBytes:    l.GetMemoryBytes(),
 		CPUMillis:      l.GetCpuMillis(),
 		BlkioWeight:    l.GetBlkioWeight(),
@@ -147,9 +178,23 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 
 func appToProto(a store.App) *kadranv1.App {
 	return &kadranv1.App{
-		AutoDeploy: &kadranv1.AutoDeploy{},
+		AsleepSinceUnix: a.AsleepSince,
+		AutoDeploy:      &kadranv1.AutoDeploy{},
 		Spec: &kadranv1.AppSpec{
-			AppId:          a.ID,
+			AppId:             a.ID,
+			Parts:             partsToProto(a.Parts),
+			SleepAfterMinutes: a.SleepAfterMinutes,
+			Previews:          previewProto(a.Previews),
+			PreviewOf:         a.PreviewOf,
+			PreviewBranch:     a.PreviewBranch,
+
+			StartSeconds:   proto.Uint32(a.StartSeconds),
+			StopFirst:      proto.Bool(a.StopFirst),
+			DailyBackup:    proto.Bool(a.DailyBackup),
+			Image:          a.Image,
+			ImageUser:      a.ImageUser,
+			PreDeploy:      a.PreDeploy,
+			PostDeploy:     a.PostDeploy,
 			GitHost:        a.GitHost,
 			GitOwner:       a.GitOwner,
 			GitRepo:        a.GitRepo,
@@ -165,6 +210,7 @@ func appToProto(a store.App) *kadranv1.App {
 			// Her zaman dolu: yokluğu "eski sunucu" demek (yeni sunucunun işareti).
 			Www:       proto.Bool(a.WWW),
 			Redirects: a.Redirects,
+			Gate:      proto.String(a.Gate),
 			Limits: &kadranv1.ResourceLimits{
 				MemoryBytes: a.MemoryBytes,
 				CpuMillis:   a.CPUMillis,
@@ -201,6 +247,7 @@ func releaseToProto(r store.Release) *kadranv1.Release {
 		ImageId:   r.ImageID,
 		StartedAt: timestamppb.New(r.StartedAt),
 		Detail:    r.Detail,
+		Image:     r.Image,
 	}
 	// Bitmemiş sürümde alan HİÇ doldurulmaz. timestamppb.New(zero) 1970'i
 	// üretirdi ve arayüzde "1 Ocak 1970'te bitti" diye görünürdü.
@@ -222,19 +269,38 @@ func appTarget(appID string) string { return "app/" + appID }
 // ama burada adları da ayrıca ayrıştırılmıyor: değer hiç girmiyor.
 func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	params := map[string]string{
-		"source": spec.GetGitHost() + "/" + spec.GetGitOwner() + "/" + spec.GetGitRepo(),
-		"branch": spec.GetGitBranch(),
-		"domain": spec.GetDomain(),
-		"www":    strconv.FormatBool(spec.GetWww()),
-		"port":   strconv.FormatUint(uint64(spec.GetContainerPort()), 10),
+		"source":        spec.GetGitHost() + "/" + spec.GetGitOwner() + "/" + spec.GetGitRepo(),
+		"branch":        spec.GetGitBranch(),
+		"start_seconds": strconv.FormatUint(uint64(spec.GetStartSeconds()), 10),
+		"stop_first":    strconv.FormatBool(spec.GetStopFirst()),
+		"daily_backup":  strconv.FormatBool(spec.GetDailyBackup()),
+		"domain":        spec.GetDomain(),
+		"www":           strconv.FormatBool(spec.GetWww()),
+		"port":          strconv.FormatUint(uint64(spec.GetContainerPort()), 10),
 		"replicas": strconv.FormatUint(
 			uint64(spec.GetReplicas()), 10),
+	}
+	auditCommand(params, "pre_deploy", spec.GetPreDeploy())
+	auditCommand(params, "post_deploy", spec.GetPostDeploy())
+	if n := spec.GetSleepAfterMinutes(); n != 0 {
+		params["sleep_after_minutes"] = strconv.FormatUint(uint64(n), 10)
 	}
 	if len(spec.GetRedirects()) > 0 {
 		params["redirects"] = strings.Join(spec.GetRedirects(), ",")
 	}
+	if spec.GetGate() != "" {
+		params["protection"] = "on"
+	}
+	if spec.GetImage() != "" {
+		params["image"], params["image_user"] = auditImage(spec.GetImage()), spec.GetImageUser()
+	}
 	for k := range spec.GetBuildArgs() {
 		params["build_arg."+k] = "[REDACTED]"
+	}
+	for _, p := range spec.GetParts().GetItems() {
+		for key := range p.GetEnv() {
+			params["part."+p.GetName()+".env."+key] = "[REDACTED]"
+		}
 	}
 	for k := range spec.GetEnv() {
 		params["env."+k] = "[REDACTED]"

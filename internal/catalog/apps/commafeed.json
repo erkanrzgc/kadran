@@ -1,0 +1,37 @@
+{
+  "name": "CommaFeed",
+  "about": {
+    "en": "Fast RSS reader in the style of Google Reader",
+    "tr": "Google Reader tarzında hızlı RSS okuyucu"
+  },
+  "category": "media",
+  "site": "https://www.commafeed.com",
+  "image": "athou/commafeed:latest-h2",
+  "pin": {
+    "digest": "sha256:059433ffaeadbe8dd98cd14860ce4ca9e876aab05159881c5fba1667b33b93c5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "./commafeed"
+    ],
+    "version": "7.7.2"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8082,
+  "health": "/",
+  "user": 1000,
+  "memory": 512,
+  "download": 113,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/commafeed/data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

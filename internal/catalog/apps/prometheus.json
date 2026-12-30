@@ -1,0 +1,40 @@
+{
+  "name": "Prometheus",
+  "about": {
+    "en": "Collects metrics over time",
+    "tr": "Zaman içinde ölçüm toplar"
+  },
+  "category": "monitoring",
+  "site": "https://prometheus.io",
+  "image": "prom/prometheus:latest",
+  "pin": {
+    "digest": "sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/bin/prometheus"
+    ],
+    "cmd": [
+      "--config.file=/etc/prometheus/prometheus.yml",
+      "--storage.tsdb.path=/prometheus"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9090,
+  "health": "/-/healthy",
+  "user": 65534,
+  "memory": 512,
+  "download": 113,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/prometheus"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

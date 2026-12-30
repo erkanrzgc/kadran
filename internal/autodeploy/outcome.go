@@ -17,6 +17,9 @@ const (
 	DrainFailed  Outcome = "drain_failed"
 	TimedOut     Outcome = "timed_out"
 	Interrupted  Outcome = "interrupted"
+
+	PreDeployFailed  Outcome = "pre_deploy_failed"
+	PostDeployFailed Outcome = "post_deploy_failed"
 )
 
 // Derleyici çıktısı sır içerebilir. Durum ve alarm sabit metin taşır.
@@ -28,6 +31,9 @@ var descriptions = map[Outcome]string{
 	DrainFailed:  "Live, but old containers could not be stopped. Check the previous release.",
 	TimedOut:     "Stopped after 45 minutes. Check the release and deploy manually.",
 	Interrupted:  "Auto-deploy interrupted. Check the live release and deploy manually.",
+
+	PreDeployFailed:  "The pre-deploy command failed. The previous release is still live.",
+	PostDeployFailed: "Live, but the post-deploy command failed. Check the release.",
 }
 
 func (l *Loop) finish(ctx context.Context, id string, outcome Outcome) error {

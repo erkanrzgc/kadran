@@ -115,11 +115,12 @@ type visitor struct {
 
 // Scope, bir uygulamanın sayaçları.
 type Scope struct {
-	mu       sync.Mutex
-	seconds  [slots]second
-	parts    [parts]part
-	pages    [maxPages]page
-	visitors [maxIPs]visitor
+	last, active int64
+	mu           sync.Mutex
+	seconds      [slots]second
+	parts        [parts]part
+	pages        [maxPages]page
+	visitors     [maxIPs]visitor
 	// until, adres toplama izninin sonu; sıfırsa toplanmaz.
 	until time.Time
 	timer *time.Timer
@@ -155,6 +156,9 @@ func (s *Scope) Record(r Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	if r.Status < 400 || r.Status >= 500 {
+		s.last = max(s.last, now)
+	}
 	sec := &s.seconds[now%slots]
 	if sec.at != now {
 		*sec = second{at: now}

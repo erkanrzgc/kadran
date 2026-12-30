@@ -5,6 +5,94 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+### Added
+
+- **Sleep idle apps (K-204).** Run `kadran app update -sleep-after 30m blog` to stop the app and its side services after 30 quiet minutes.
+  The next visit wakes them up and the browser retries automatically. Postgres and Redis stay running. Use `-sleep-after 0` to turn sleep off.
+  The app's page in the desktop app has the same setting, and sleeping apps are marked in the list.
+- **An app store (K-192).** Pick a ready-made app such as n8n, Grafana or Vaultwarden, give it an address, and Kadran installs it with its own
+  Postgres or Redis when it needs one: `kadran app install -domain n8n.example.com n8n`, or the App store page in the desktop app. Every app in
+  the list was really installed and opened first, runs as a non-root user, and shows its own logo. `kadran catalog` lists them.
+- **A password in front of any app (K-193).** `kadran app update -protect <app>` makes visitors enter a password Kadran creates; `-no-protect`
+  removes it. Apps from the store that have no login of their own get it by themselves, and apps whose first visitor creates the account, or
+  that start with a well-known password, stay behind it until you have set them up.
+- **Side services (K-194).** An app can bring the containers it needs, such as MySQL, MongoDB or a search server: `kadran app create -parts
+  parts.json`. They are built from the same repository and commit, are reachable only from that app, and are restarted and watched like it.
+  `kadran logs -part mysql <app>` shows the output of one of them.
+  `-start-seconds` gives slow apps up to 15 minutes to open, and `-stop-first` stops the old release before the new one starts, for apps that
+  cannot share their disk.
+- **Ready-made services (K-196).** Run `kadran service list` to browse 37 services. `kadran service add blog mysql` adds a private MySQL
+  server and sets the connection variables for your app. Deploying a new app version keeps the service running.
+  The desktop app adds them from the Databases page. `kadran service remove blog mysql` keeps the data on disk. Use `-reuse-data` with the original credentials to reconnect it.
+- **Ask an AI assistant about your server (K-195).** `kadran mcp` lets Claude Code, Codex and other MCP clients read status, apps, logs, alarms
+  and traffic. It is read-only and leaves out environment values and the visitor list. **Logs can contain secrets and addresses.**
+  Kadran passes log text to the assistant without masking them.
+- **App backups and store upgrades (K-197).** `kadran app backup <app>` stops the app and its side services while it backs up their disks
+  and any managed Postgres or Redis data. Use `app backups` to list copies and `app restore <app> <backup>` to recover one.
+  `app update -daily-backup <app>` schedules the downtime between 03:00 and 05:00 UTC. `app upgrade <app>` backs up a store app before
+  deploying the bundled recipe and attempts to recover the previous version and data if deployment fails.
+  In the desktop app, the Backups page shows every app's backups with buttons to back up, restore and turn the nightly backup on, and the
+  page of a store app says when an update is available.
+- **Commands before and after a deploy (K-201).** `kadran app update -pre-deploy 'npm run migrate' <app>` runs a command with the new image before
+  it takes over; if it fails, the old release keeps serving. `-post-deploy` runs one once the new release is live. They use the app's own
+  environment, user and network, but not its disks. The app's page in the desktop app shows and changes them.
+- **A preview for every branch (K-202).** `kadran app update -previews 'feature/*' <app>` gives the three newest matching branches of a GitHub app
+  their own address and keeps them up to date; deleting a branch deletes its preview, and `-previews off` removes them all. Set a wildcard
+  domain with `-preview-domain`, or get a free test address. Previews start empty: they never receive the app's environment, disks, databases or
+  build arguments. Give them test values with `-preview-env`. A password-protected app has protected previews. Branches of forks are not built.
+  The app's page in the desktop app turns previews on, lists them and opens each one. As with deleted apps, the images a removed preview was
+  built into stay on the server's disk.
+- **Look inside an app's files (K-203).** `kadran app files <app> /data` lists a folder of the live release, and `-get /data/config.yml`
+  downloads a file of up to 5 MB. It is read-only and recorded in the audit log. The app's page lists its disks and opens each one in the console.
+- **Alerts on Discord and Slack (K-190).** `kadran notify discord|slack root@server` asks for the incoming webhook URL at a hidden prompt,
+  sends a test message first and saves nothing if it fails. Channels now run side by side, so a slow one does not hold up the others, and
+  `@everyone` or `<!channel>` in an alarm text notifies nobody.
+- **An alert when an app keeps crashing.** Kadran already starts a stopped app again, so nobody noticed one that kept falling over. Three
+  crashes within an hour now open an alarm, which also reaches Telegram, Gmail, Discord and Slack. It closes after an hour without a crash.
+- **An HTTPS address without owning a domain (K-199).** `-domain auto` gives an app a free test address made from the server's IP, such as
+  `blog.192-0-2-10.sslip.io`; the App store page has a checkbox for it. The certificate limit of these names is shared by everyone who uses the
+  service, so use your own domain for anything that matters.
+- **Kadran adds missing DNS records at Cloudflare (K-198).** After `kadran cloudflare connect`, give an app a name in one of your Cloudflare
+  domains and Kadran adds the record itself, `www` included. It never changes or deletes a record that is already there. The token stays on your
+  computer (encrypted for your Windows account on Windows) and no server gets it. The Integrations page has a Cloudflare card.
+- **Run your own Docker image (K-200).** `kadran app create -image ghcr.io/you/app:1.2 app` publishes a public image without a repository or a
+  Dockerfile; the New application form has a Docker image choice. Kadran reads the image first and stops with an explanation when it would not run:
+  it starts as root (`-user 1000` names another user), it has no version for the server's processor, or it does not say its port. Each deploy looks
+  the tag up again, every version can be rolled back, and `kadran deploy -digest sha256:…` deploys an exact one from CI.
+- **Port controls over admin SSH (K-189).** `kadran security ports` lists listeners and Docker
+  publications. Use `close 3306/tcp` to block new external traffic and `open 3306/tcp` to remove
+  that block. Closing a port requires confirmation over a second SSH connection.
+  Kadran checks for SSH sockets and VPN listeners before closing a port and restores
+  saved blocks at boot and every 15 minutes. The Security page shows closed ports and has a Close or Open button for each port other than
+  SSH and web; `kadran status` lists them too.
+
+### Changed
+
+- **Room for thousands of apps instead of about 15 (K-205).** Every app has its own Docker network, and `kadran bootstrap` used to give Docker a range
+  with room for 16 of them. It now writes `/24` per network and widens the file it wrote before; a `daemon.json` of your own is left as is. On a
+  server that already runs apps the new range starts after `sudo systemctl restart docker`, which stops running containers briefly.
+- **Changing a store app's domain also changes the address in the app's own settings (K-199).** Before, only the traffic moved, and apps such as
+  n8n kept building links with the old name. Deploy once after the change: `kadran deploy` on a store app now builds the version that is already
+  running, so a settings change never upgrades the app by surprise.
+- **A calmer look (K-191).** Page text is drawn as smoothly as the sidebar's, icons are thin lines, buttons are flat, and states are a dot and a
+  word instead of a coloured box. Cards are one surface.
+- **Every app shows its own icon (K-191).** Kadran reads it from the app's site over HTTPS; a site without one shows the first letter of the app.
+- The traffic charts are columns, with the numbers under the pointer.
+- The server page's side column shows security numbers instead of repeating the tabs.
+
+### Fixed
+
+- A health path with a query (`/health?full=1`) is now sent as written; the `?` used to be escaped, so the app was never considered ready.
+- Deleting a database or Redis right after a restore no longer fails with "a backup … already exists": two backups in the same second now get
+  different names.
+- When an app or its side service does not start, `kadran deploy` and `app install` now show its last 40 lines of output. Before, the app was
+  not live yet, so `kadran logs` could not show why it stopped.
+- The security reader no longer reads the whole system journal every 15 minutes. On a server with a 1.9 GB journal one run took 10 seconds of
+  CPU time; on the test machine it went from 1.6 to 0.15 seconds.
+- An app, side service, database or Redis whose Docker network was deleted while it was stopped (for example by `docker network prune`) starts
+  again: Kadran rebuilds its container from the same image and disks. Before, every attempt failed with "network … not found" (K-206).
+- When only some apps have no traffic after a restart, the alarm says so instead of claiming that no traffic is flowing at all.
+
 ## v0.30.0 — 2026-12-29
 
 A Security page: who is trying to get in, whether they are blocked, and which updates wait. Upgrade the servers to fill it.

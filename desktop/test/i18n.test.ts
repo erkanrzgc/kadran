@@ -61,6 +61,8 @@ test("İngilizce dosyada Türkçe harf yok", async () => {
  * Türkçe de düşer.
  */
 const SAME_IN_BOTH = new Set([
+  "store.need.postgres",
+  "store.need.redis",
   "platform.kind",
   "security.ports_count_one",
   "connect.placeholder",

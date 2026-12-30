@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { isFreshCodeError } from "../src/renderer/lib/errors.ts";
-import { bump, isGitHubLine, isSessionLine, isSignInLine } from "../src/renderer/lib/consoleTarget.ts";
+import { bump, isConnectionLine, isSessionLine, isSignInLine } from "../src/renderer/lib/consoleTarget.ts";
 import { parseSignIn } from "../src/renderer/lib/sign-in.ts";
 
 test("sign-in answer is checked before it is shown", () => {
@@ -34,6 +34,6 @@ test("signing in or out by hand restarts the live traffic", () => {
 });
 
 test("GitHub bağlantısını değiştiren satır Integrations sayfasını yeniler; okuyan satır yenilemez", () => {
-  for (const line of ["github disconnect", "kadran github connect", '"github" disconnect', "github -s gcp disconnect", "github --s=gcp disconnect"]) assert.equal(isGitHubLine(line), true, line);
-  for (const line of ["github status", "github -s gcp status", "github -s=gcp status", "app show github", "notify gmail", ""]) assert.equal(isGitHubLine(line), false, line);
+  for (const line of ["github disconnect", "kadran github connect", '"github" disconnect', "github -s gcp disconnect", "github --s=gcp disconnect", "cloudflare connect", "kadran cloudflare disconnect"]) assert.equal(isConnectionLine(line), true, line);
+  for (const line of ["github status", "github -s gcp status", "github -s=gcp status", "app show github", "cloudflare status", "notify gmail", ""]) assert.equal(isConnectionLine(line), false, line);
 });

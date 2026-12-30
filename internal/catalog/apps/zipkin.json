@@ -1,0 +1,32 @@
+{
+  "name": "Zipkin",
+  "about": {
+    "en": "Shows where requests spend time",
+    "tr": "İsteklerin nerede yavaşladığını gösterir"
+  },
+  "category": "monitoring",
+  "site": "https://zipkin.io",
+  "image": "openzipkin/zipkin:latest",
+  "pin": {
+    "digest": "sha256:d17e856dcbba7ffeefbbfc252f89ab78a4ab6faed47e646d46daad78f91b5ee2",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "start-zipkin"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9411,
+  "health": "/health",
+  "user": 1000,
+  "memory": 512,
+  "download": 148,
+  "open": "/zipkin/",
+  "login": {
+    "kind": "none"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "Vault",
+  "about": {
+    "en": "Secrets vault by HashiCorp",
+    "tr": "HashiCorp'tan sır kasası"
+  },
+  "category": "security",
+  "site": "https://developer.hashicorp.com/vault",
+  "image": "hashicorp/vault:latest",
+  "pin": {
+    "digest": "sha256:df86384e9c87a4b5fdabfd7440a2f00ca5689cbc78742278d53900dec781bf0f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "server",
+      "-dev"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8200,
+  "health": "/v1/sys/seal-status",
+  "user": 100,
+  "memory": 256,
+  "download": 196,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/vault/file"
+    }
+  ],
+  "env": {
+    "SKIP_SETCAP": "true",
+    "SKIP_CHOWN": "true",
+    "VAULT_LOCAL_CONFIG": "{\"storage\":{\"file\":{\"path\":\"/vault/file\"}},\"listener\":[{\"tcp\":{\"address\":\"0.0.0.0:8200\",\"tls_disable\":true}}],\"ui\":true,\"disable_mlock\":true,\"api_addr\":\"{{url}}\"}"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "cmd": [
+    "server"
+  ]
+}

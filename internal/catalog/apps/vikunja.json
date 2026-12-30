@@ -1,0 +1,49 @@
+{
+  "name": "Vikunja",
+  "about": {
+    "en": "To-do lists for you and your team",
+    "tr": "Siz ve ekibiniz için yapılacaklar"
+  },
+  "category": "productivity",
+  "site": "https://vikunja.io",
+  "image": "vikunja/vikunja:latest",
+  "pin": {
+    "digest": "sha256:16a1048ae97df4a591b5f58e7481445c96a1fbc66bf63c0d76533259612f200a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/vikunja/vikunja"
+    ],
+    "cmd": [],
+    "version": "2.9.1"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3456,
+  "health": "/api/v1/info",
+  "user": 1000,
+  "memory": 256,
+  "download": 58,
+  "volumes": [
+    {
+      "name": "files",
+      "path": "/app/vikunja/files"
+    },
+    {
+      "name": "db",
+      "path": "/db"
+    }
+  ],
+  "env": {
+    "VIKUNJA_DATABASE_TYPE": "sqlite",
+    "VIKUNJA_DATABASE_PATH": "/db/vikunja.db",
+    "VIKUNJA_SERVICE_PUBLICURL": "{{url}}/"
+  },
+  "secrets": {
+    "VIKUNJA_SERVICE_JWTSECRET": 32
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

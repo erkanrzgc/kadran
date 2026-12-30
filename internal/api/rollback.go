@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"strconv"
 
+	"github.com/erkanrzgc/kadran/internal/deploy"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -80,6 +81,12 @@ func (s *Server) Rollback(
 		return nil, appError(err)
 	}
 
+	if app.AsleepSince != 0 {
+		parts := deploy.Parts{Exec: s.exec, Store: s.store}
+		if err := parts.ResumeAll(ctx, app); err != nil {
+			return nil, s.completed(ctx, action, tgt, params, err)
+		}
+	}
 	recreated, err := s.rollout.Rollback(ctx, app, rel)
 	params["recreated"] = strconv.FormatBool(recreated)
 	if err != nil {

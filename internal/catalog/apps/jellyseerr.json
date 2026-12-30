@@ -1,0 +1,41 @@
+{
+  "name": "Jellyseerr",
+  "about": {
+    "en": "Requests for films and series on Jellyfin",
+    "tr": "Jellyfin için film ve dizi istekleri"
+  },
+  "category": "media",
+  "site": "https://docs.jellyseerr.dev",
+  "image": "fallenbagel/jellyseerr:latest",
+  "pin": {
+    "digest": "sha256:91edd5620e51ed512ecdfd8b2e157c473faf385edf88c3764dc9ec32d310c0df",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--"
+    ],
+    "cmd": [
+      "pnpm",
+      "start"
+    ],
+    "version": "2.7.3-deprecated"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 5055,
+  "health": "/api/v1/status",
+  "user": 1000,
+  "memory": 512,
+  "download": 413,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/app/config"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

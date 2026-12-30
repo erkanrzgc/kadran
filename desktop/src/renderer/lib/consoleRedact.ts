@@ -13,7 +13,7 @@ export const CONTROL = /[\p{Cc}\p{Cf}]/u;
 
 /** Taze kod istenebilen komutlar ve düz kalan konum değeri sayısı; Go'daki codeCommands ile aynı. */
 const CODE_COMMANDS: Record<string, number> = {
-  "app auto-deploy": 2, "app update": 1,
+  "app auto-deploy": 2, "app update": 1, "app backup": 1, "app restore": 2, "app upgrade": 1,
   "app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
   "db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
   "redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
@@ -23,9 +23,11 @@ const CODE_SHAPE = /^([0-9 ]+|[A-Za-z0-9]{5}-?[A-Za-z0-9]{5})$/;
 const APP_NAME = /^[a-z][a-z0-9-]{0,31}$/;
 const CODE_FLAG = /^--?[a-z-]*(code|recovery|totp|otp)[a-z-]*$/i;
 const COMMON_VALUE = /^--?(s|timeout)$/;
-const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|volume|volume-rm)$/;
+const UPDATE_VALUE = /^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|preview-domain|preview-env|preview-env-rm|previews|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$/;
 /** Go'daki maskedFlags. */
-const MASKED_FLAG = /^--?(env|build-arg)$/;
+const MASKED_FLAG = /^--?(env|build-arg|preview-env|pre-deploy|post-deploy)$/;
+/** Go'daki wholeFlags: değerin tümü gizlenir, boş değer görünür kalır. */
+const WHOLE_FLAG = /^--?(pre-deploy|post-deploy)$/;
 
 /**
  * Go'daki ParseLine gibi böler: yalnız boşlukta, tırnaklar düşer, ters bölü
@@ -87,11 +89,17 @@ function maskTypedCodes(args: readonly string[], start: number): string[] {
   return out;
 }
 
+const CLOUDFLARE_COMMANDS = ["connect", "status", "disconnect"];
+
 /** login, session ve totp'a yazılan her değer sırdır; öbür komutlarda yalnız koda benzeyen. */
 function maskPositionals(args: readonly string[]): string[] {
   let start = 0;
   while (args[start] === "kadran") start++;
   const head = args[start];
+  if (head === "cloudflare") {
+    const first = start + (CLOUDFLARE_COMMANDS.includes(args[start + 1] ?? "") ? 2 : 1);
+    return args.map((word, i) => i < first ? word : REDACTED);
+  }
   if (head !== "login" && head !== "session" && head !== "totp") return maskTypedCodes(args, start);
   let from = start + (head === "login" ? 1 : 2);
   if (head === "session" && SIGN_IN_POLICIES.includes(args[from] as SignInPolicy)) from++;
@@ -103,7 +111,8 @@ function maskPositionals(args: readonly string[]): string[] {
   });
 }
 
-function maskValue(value: string): string {
+function maskValue(flag: string, value: string): string {
+  if (WHOLE_FLAG.test(flag)) return value === "" ? "" : REDACTED;
   const [key, rest] = cut(value);
   return rest === null ? REDACTED : `${key}=${REDACTED}`;
 }
@@ -114,10 +123,10 @@ function maskFlagValues(args: readonly string[]): string[] {
   for (let i = 0; i < out.length; i++) {
     const [name, value] = cut(out[i]!);
     if (!MASKED_FLAG.test(name)) continue;
-    if (value !== null) out[i] = `${name}=${maskValue(value)}`;
+    if (value !== null) out[i] = `${name}=${maskValue(name, value)}`;
     else if (i + 1 < out.length) {
       i++;
-      out[i] = maskValue(out[i]!);
+      out[i] = maskValue(name, out[i]!);
     }
   }
   return out;

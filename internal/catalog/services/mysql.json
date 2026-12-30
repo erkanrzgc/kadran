@@ -1,0 +1,49 @@
+{
+  "name": "mysql",
+  "title": "MySQL",
+  "about": {
+    "en": "The classic relational database.",
+    "tr": "Klasik ilişkisel veritabanı."
+  },
+  "image": "mysql:8.4",
+  "pin": {
+    "digest": "sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "mysqld"
+    ],
+    "version": "8.4"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 3306,
+  "user": 999,
+  "memory": 768,
+  "download": 220,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/mysql"
+    }
+  ],
+  "env": {
+    "MYSQL_DATABASE": "app",
+    "MYSQL_USER": "app",
+    "MYSQL_PASSWORD": "{{MYSQL_PASSWORD}}",
+    "MYSQL_RANDOM_ROOT_PASSWORD": "1"
+  },
+  "secrets": {
+    "MYSQL_PASSWORD": 24
+  },
+  "connect": {
+    "MYSQL_URL": "mysql://app:{{MYSQL_PASSWORD}}@mysql:3306/app",
+    "MYSQL_HOST": "mysql",
+    "MYSQL_USER": "app",
+    "MYSQL_DATABASE": "app"
+  }
+}

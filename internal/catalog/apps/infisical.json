@@ -1,0 +1,50 @@
+{
+  "name": "Infisical",
+  "about": {
+    "en": "Stores API keys and secrets for teams",
+    "tr": "Ekipler için anahtar ve sır kasası"
+  },
+  "category": "security",
+  "site": "https://infisical.com",
+  "image": "infisical/infisical:latest",
+  "pin": {
+    "digest": "sha256:d557edb65d346e072f7ce5e75692a60482438dd9d11b9398c3d6be6c5c470336",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "./standalone-entrypoint.sh"
+    ],
+    "version": "v0.167.32"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/api/status",
+  "user": 1001,
+  "memory": 1536,
+  "download": 591,
+  "env": {
+    "SITE_URL": "{{url}}",
+    "TELEMETRY_ENABLED": "false",
+    "HOST": "0.0.0.0"
+  },
+  "secrets": {
+    "ENCRYPTION_KEY": 16,
+    "AUTH_SECRET": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 390,
+  "connect": {
+    "DB_CONNECTION_URI": "${db_url}"
+  }
+}

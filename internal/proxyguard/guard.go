@@ -14,17 +14,32 @@ import (
 )
 
 type Admin interface {
+	Activity(context.Context) (*proxydrv.Activity, error)
 	Load(context.Context, *proxydrv.Config) error
 	Current(context.Context) (*proxydrv.Config, error)
 	Traffic(ctx context.Context, key string, withIPs bool) (*proxydrv.Traffic, error)
 }
 
 // Handler, kadrand'nin vekilde yapabildiği iki iş: rota kümesini yüklemek ya
-// da okumak ve trafik özetini okumak.
+// da okumak ve trafik ile etkinlik sayaçlarını okumak.
 func Handler(a Admin) http.Handler {
 	routes := routesHandler(a)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case r.URL.EscapedPath() == "/v1/activity" && r.URL.RawQuery == "" && !r.URL.ForceQuery:
+			if r.Method != http.MethodGet {
+				w.Header().Set("Allow", "GET")
+				fail(w, http.StatusMethodNotAllowed, "method not allowed")
+				return
+			}
+			report, err := a.Activity(r.Context())
+			if err != nil {
+				fail(w, http.StatusBadGateway, "proxy activity read failed: "+err.Error())
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			_ = json.NewEncoder(w).Encode(report)
 		case r.URL.Path == "/v1/traffic":
 			serveTraffic(a, w, r)
 		case r.URL.Path == "/v1/routes" && r.URL.RawQuery == "":

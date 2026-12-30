@@ -1,0 +1,37 @@
+{
+  "name": "CloudBeaver",
+  "about": {
+    "en": "Database client in the browser, by DBeaver",
+    "tr": "DBeaver'dan tarayıcıda veritabanı istemcisi"
+  },
+  "category": "databases",
+  "site": "https://dbeaver.com/cloudbeaver/",
+  "image": "dbeaver/cloudbeaver:latest",
+  "pin": {
+    "digest": "sha256:d4d5e3c34fe7760625ee8f6915ba74eb0503011bcc915a828b7e6f4a41505e57",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./launch-product.sh"
+    ],
+    "cmd": [],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8978,
+  "health": "/status",
+  "user": 8978,
+  "memory": 1024,
+  "download": 374,
+  "volumes": [
+    {
+      "name": "workspace",
+      "path": "/opt/cloudbeaver/workspace"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

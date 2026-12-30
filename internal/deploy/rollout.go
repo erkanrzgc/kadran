@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -20,6 +21,7 @@ type Lifecycle interface {
 	ListReplicas(ctx context.Context, appID string) ([]execclient.Replica, error)
 	StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error)
 	StopReplica(ctx context.Context, appID, releaseID string, index uint32, grace time.Duration) (uint32, error)
+	RemoveReplica(ctx context.Context, appID, releaseID string, index uint32) error
 }
 
 // Activations, trafiğin hangi sürüme gittiğini yazar.
@@ -57,6 +59,7 @@ type Rollout struct {
 	rec       *Reconciler
 	prober    Prober
 	clock     Clock
+	restarts  sync.Map
 
 	gate     GateOptions
 	healGate GateOptions
@@ -170,16 +173,18 @@ func (r *Rollout) Run(ctx context.Context, app store.App, rel store.Release) err
 		return err
 	}
 
-	for i := uint32(0); i < app.Replicas; i++ {
-		if err := r.createReplica(ctx, app, rel, i); err != nil {
-			return err
+	return r.launch(ctx, app, rel, true, func() error {
+		for i := uint32(0); i < app.Replicas; i++ {
+			if err := r.createReplica(ctx, app, rel, i); err != nil {
+				return err
+			}
+			if err := r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i); err != nil {
+				return err
+			}
 		}
-		if err := r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i); err != nil {
-			return err
-		}
-	}
 
-	return r.switchTraffic(ctx, app, rel.ID)
+		return nil
+	})
 }
 
 // Rollback, trafiği ÖNCEDEN dağıtılmış bir sürüme geri çevirir.
@@ -209,11 +214,12 @@ func (r *Rollout) Rollback(
 		return false, err
 	}
 
-	recreated, err = r.ensureReplicas(ctx, app, rel)
-	if err != nil {
-		return recreated, err
-	}
-	return recreated, r.switchTraffic(ctx, app, rel.ID)
+	err = r.launch(ctx, app, rel, false, func() error {
+		var startErr error
+		recreated, startErr = r.ensureReplicas(ctx, app, rel)
+		return startErr
+	})
+	return recreated, err
 }
 
 // Check, sürümün trafiğe hazır replika sayısını ölçer.
@@ -262,10 +268,14 @@ func (r *Rollout) Check(
 func (r *Rollout) Heal(
 	ctx context.Context, app store.App, rel store.Release,
 ) (recreated bool, err error) {
+	return r.resume(ctx, app, rel, false)
+}
+
+func (r *Rollout) resume(ctx context.Context, app store.App, rel store.Release, planned bool) (recreated bool, err error) {
 	if _, err := r.lifecycle.EnsureNetwork(ctx, app.ID); err != nil {
 		return false, err
 	}
-	recreated, err = r.startAndAwait(ctx, app, rel)
+	recreated, err = r.startAndAwait(ctx, app, rel, planned)
 	if err != nil {
 		return recreated, err
 	}
@@ -297,13 +307,21 @@ func (r *Rollout) Heal(
 // açılan uygulamayı rotaya vekil izleyicisi alıyor, kalıcı işaret onu
 // gizlerdi. Heal'ın kendi uzlaştırması işaret kalktıktan SONRA koşmalı.
 func (r *Rollout) startAndAwait(
-	ctx context.Context, app store.App, rel store.Release,
+	ctx context.Context, app store.App, rel store.Release, planned bool,
 ) (recreated bool, err error) {
 	defer r.rec.markStarting(app.ID)()
+	if app.StopFirst {
+		if err := r.stopOthers(ctx, app.ID, rel.ID); err != nil {
+			return false, err
+		}
+	}
 
 	recreated, err = r.ensureReplicas(ctx, app, rel)
 	if err != nil {
 		return recreated, err
+	}
+	if planned {
+		return recreated, r.awaitReady(ctx, app, rel.ID, r.startGate(app))
 	}
 	if err := r.awaitReady(ctx, app, rel.ID, r.healGate); err != nil {
 		return recreated, fmt.Errorf("stopped at the heal gate: %w", err)
@@ -325,10 +343,10 @@ func (r *Rollout) ensureReplicas(
 		return false, fmt.Errorf("could not list containers: %w", err)
 	}
 
-	present := map[uint32]struct{}{}
+	present := map[uint32]bool{}
 	for _, rep := range reps {
 		if rep.ReleaseID == rel.ID {
-			present[rep.Index] = struct{}{}
+			present[rep.Index] = rep.Running()
 		}
 	}
 
@@ -345,8 +363,16 @@ func (r *Rollout) ensureReplicas(
 			}
 			recreated = true
 		}
-		if err := r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i); err != nil {
+		err := r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i)
+		if execclient.NetworkGone(err) {
+			recreated = true
+			err = r.rebuildReplica(ctx, app, rel, i)
+		}
+		if err != nil {
 			return recreated, fmt.Errorf("could not start replica #%d: %w", i, err)
+		}
+		if !present[i] {
+			r.noteStart(app, rel.ID, i)
 		}
 	}
 
@@ -387,6 +413,18 @@ func (r *Rollout) ensureReplicas(
 		}
 	}
 	return recreated, nil
+}
+
+// rebuildReplica, ağı silinmiş kopyayı imajdan yeniden kurup başlatır.
+// Diskler ada bağlıdır, konteynerle silinmez.
+func (r *Rollout) rebuildReplica(ctx context.Context, app store.App, rel store.Release, i uint32) error {
+	if err := r.lifecycle.RemoveReplica(ctx, app.ID, rel.ID, i); err != nil {
+		return err
+	}
+	if err := r.createReplica(ctx, app, rel, i); err != nil {
+		return err
+	}
+	return r.lifecycle.StartReplica(ctx, app.ID, rel.ID, i)
 }
 
 // copyEnv, ortam haritasının KOPYASINI verir.
@@ -482,9 +520,12 @@ func (r *Rollout) createReplica(
 // biri düzeltilirken diğeri unutulurdu — sonuç, geri alma sırasında
 // siteyi düşüren bir sıra hatası olurdu.
 func (r *Rollout) switchTraffic(ctx context.Context, app store.App, releaseID string) error {
-	if err := r.awaitReady(ctx, app, releaseID, r.gate); err != nil {
-		// Trafiğe DOKUNULMADI: eski sürüm hâlâ canlı ve öyle kalıyor.
-		return fmt.Errorf("stopped at the health gate, TRAFFIC NOT MOVED: %w", err)
+	if err := r.awaitReady(ctx, app, releaseID, r.startGate(app)); err != nil {
+		// Aday henüz etkinleşmedi.
+		return GateError{
+			Err:    fmt.Errorf("stopped at the health gate, TRAFFIC NOT MOVED: %w", err),
+			Output: lastOutput(ctx, r.lifecycle, app.ID, releaseID, 0),
+		}
 	}
 
 	if err := r.store.SetActiveRelease(ctx, app.ID, releaseID); err != nil {
@@ -505,7 +546,10 @@ func (r *Rollout) switchTraffic(ctx context.Context, app store.App, releaseID st
 		return ProxyError{Err: SkippedError{Result: res}}
 	}
 
-	drainErr := r.drainStale(ctx, app.ID, releaseID)
+	var drainErr error
+	if !app.StopFirst {
+		drainErr = r.drainStale(ctx, app.ID, releaseID)
+	}
 
 	// Atlanan uygulamalar bir hata DEĞİL ama sessiz de olmamalı: çağıran
 	// bunu günlüğe yazıyor. İki durum aynı anda olabileceği için
@@ -707,9 +751,10 @@ func (r *Rollout) readyCount(ctx context.Context, app store.App, releaseID strin
 	}
 
 	var (
-		ready  uint32
-		states = map[string]int{}
-		unwell []string
+		ready   uint32
+		states  = map[string]int{}
+		unwell  []string
+		warming uint32
 	)
 	for _, rep := range reps {
 		if rep.ReleaseID != releaseID {
@@ -732,12 +777,19 @@ func (r *Rollout) readyCount(ctx context.Context, app store.App, releaseID strin
 			// vermezler.
 			continue
 		}
+		young := rep.Running() && r.opening(app, releaseID, rep.Index, rep.CreatedAt)
 		if !rep.Routable() {
+			if young {
+				warming++
+			}
 			states[rep.State.String()]++
 			continue
 		}
 		if app.HealthPath != "" {
 			if err := r.prober.Probe(ctx, rep.IPAddress, app.ContainerPort, app.HealthPath); err != nil {
+				if young {
+					warming++
+				}
 				unwell = append(unwell, fmt.Sprintf("#%d: %v", rep.Index, err))
 				continue
 			}
@@ -746,6 +798,8 @@ func (r *Rollout) readyCount(ctx context.Context, app store.App, releaseID strin
 	}
 
 	switch {
+	case warming > 0 && ready+warming >= app.Replicas:
+		return ready, Starting
 	case len(unwell) > 0:
 		return ready, "unresponsive replica — " + strings.Join(unwell, "; ")
 	case len(states) > 0:

@@ -1,0 +1,40 @@
+{
+  "name": "Readeck",
+  "about": {
+    "en": "Keeps the articles you want to read",
+    "tr": "Okumak istediğiniz yazıları saklar"
+  },
+  "category": "productivity",
+  "site": "https://readeck.org",
+  "image": "codeberg.org/readeck/readeck:latest",
+  "pin": {
+    "digest": "sha256:1bc8b0ad2c43fff8bababce4b586e5eaa1a0ad835abdbfadeeaef3330956d90d",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/bin/readeck",
+      "serve",
+      "-config",
+      "config.toml"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 30,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/readeck"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

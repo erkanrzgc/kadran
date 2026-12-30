@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/catalog"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -142,5 +143,52 @@ func TestResolveCommitWithCommitSkipsEverything(t *testing.T) {
 	sha, err := ResolveCommit(t.Context(), rpc, "web", fallbackSHA, "", nil)
 	if err != nil || sha != fallbackSHA || len(rpc.resolved) != 0 {
 		t.Errorf("sha=%q err=%v", sha, err)
+	}
+}
+
+// storeRPC, mağazadan kurulmuş bir uygulamayı anlatır.
+type storeRPC struct {
+	kadranv1.KadranServiceClient
+	active string
+}
+
+func (s storeRPC) GetApp(context.Context, *kadranv1.GetAppRequest, ...grpc.CallOption) (*kadranv1.GetAppResponse, error) {
+	resp := &kadranv1.GetAppResponse{App: &kadranv1.App{Spec: &kadranv1.AppSpec{
+		GitHost: catalog.GitHost, GitOwner: catalog.GitOwner, GitRepo: catalog.GitRepo, GitBranch: catalog.GitBranch, DockerfilePath: "n8n/Dockerfile",
+	}}, Releases: []*kadranv1.Release{{ReleaseId: "r2", CommitSha: strings.Repeat("b", 40)}, {ReleaseId: "r1", CommitSha: fallbackSHA}}}
+	if s.active != "unknown" {
+		resp.ActiveReleaseId = &s.active
+	}
+	return resp, nil
+}
+
+func (storeRPC) ResolveGitHubBranch(context.Context, *kadranv1.ResolveGitHubBranchRequest, ...grpc.CallOption) (*kadranv1.ResolveGitHubBranchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "")
+}
+
+// Ayar değişikliği için yapılan dağıtım mağaza uygulamasını yükseltmemeli.
+func TestStoreAppRedeploysTheRunningVersion(t *testing.T) {
+	stubAnonymous(t, errors.New("dal çözülmemeliydi"))
+	recipe, ok := catalog.Find("n8n")
+	if !ok {
+		t.Fatal("n8n tarifi yok")
+	}
+	for active, want := range map[string]string{"r1": fallbackSHA, "": recipe.Commit} {
+		sha, err := ResolveCommit(t.Context(), storeRPC{active: active}, "n8n", "", "", nil)
+		if err != nil || sha != want {
+			t.Errorf("canlı sürüm %q: %q, beklenen %q (hata %v)", active, sha, want, err)
+		}
+	}
+	// Dal açıkça verilirse eski yol: istenen dal çözülür.
+	if _, err := ResolveCommit(t.Context(), storeRPC{active: "r1"}, "n8n", "", "catalog", nil); err == nil {
+		t.Error("-branch yok sayıldı")
+	}
+}
+
+func TestMissingLiveReleaseStopsDeploy(t *testing.T) {
+	for _, active := range []string{"unknown", "r0"} {
+		if sha, err := ResolveCommit(t.Context(), storeRPC{active: active}, "n8n", "", "", nil); err == nil || sha != "" {
+			t.Errorf("kayıp sürüm: %q %v", sha, err)
+		}
 	}
 }

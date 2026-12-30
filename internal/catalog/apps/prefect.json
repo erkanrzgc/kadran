@@ -1,0 +1,52 @@
+{
+  "name": "Prefect",
+  "about": {
+    "en": "Runs and watches Python workflows",
+    "tr": "Python iş akışlarını çalıştırır ve izler"
+  },
+  "category": "automation",
+  "site": "https://www.prefect.io",
+  "image": "prefecthq/prefect:3-latest",
+  "pin": {
+    "digest": "sha256:cb6874b745d3c61b0bcfd6a1d65c6bf7bd1427aaceea203625ce5923ce8a61f8",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/tini",
+      "-g",
+      "--",
+      "/opt/prefect/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 4200,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 768,
+  "download": 266,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "PREFECT_HOME": "/data",
+    "PREFECT_SERVER_API_HOST": "0.0.0.0",
+    "PREFECT_UI_API_URL": "{{url}}/api",
+    "HOME": "/data",
+    "PREFECT_UI_STATIC_DIRECTORY": "/tmp/prefect-ui"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "cmd": [
+    "prefect",
+    "server",
+    "start"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "name": "GoatCounter",
+  "about": {
+    "en": "Simple web statistics without tracking",
+    "tr": "İzleme yapmayan sade site istatistiği"
+  },
+  "category": "analytics",
+  "site": "https://www.goatcounter.com",
+  "image": "arp242/goatcounter:latest",
+  "pin": {
+    "digest": "sha256:791df3317bf5ce379511181a4802aaf29127a318b372d4fe39ec59e1c5af44be",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "goatcounter"
+    ],
+    "cmd": [
+      "serve",
+      "-automigrate"
+    ],
+    "version": "2.7.0"
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 17,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/home/goatcounter/goatcounter-data"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

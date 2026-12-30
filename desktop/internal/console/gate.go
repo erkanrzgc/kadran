@@ -35,7 +35,7 @@ const effectAdminKey = "console admin"
 // Ret nedenleri (stderr'e yazılır).
 var (
 	ErrNoServer     = errors.New("select a server with use <name> first (only help, use and server list work without one)")
-	ErrHiddenValues = errors.New("this line has hidden -env or -build-arg values from history; type them again")
+	ErrHiddenValues = errors.New("this line has hidden values from history; type them again")
 	ErrMismatch     = errors.New("confirmation did not match: nothing was run")
 	ErrDeclined     = errors.New("cancelled: nothing was run")
 	ErrCancelled    = errors.New("stopped before running: nothing was run")
@@ -74,6 +74,9 @@ func (r *Runner) pipeline(rs *runState, server, line string) int {
 	}
 	if len(words) == 0 {
 		return cli.ExitOK
+	}
+	if err := cli.CheckNotifyArgs(words[commandStart(words):]); err != nil {
+		return rs.refuse(lineErr(err))
 	}
 	r.remember(rs, server, Redact(words))
 	if words[0] == "kadran" {
@@ -148,7 +151,7 @@ func (r *Runner) prepare(srv servers.Server, words []string) (plan, error) {
 // withoutInjected, Normalize'ın sona eklediği "-s <sunucu>" çiftini atar:
 // Inspect -s'siz argüman ister, kutu ve kayıt da sunucuyu ayrıca gösterir.
 func withoutInjected(full []string, server string) []string {
-	if server == "" || len(full) < 2 || !takesTarget(full[0]) {
+	if server == "" || len(full) < 2 || !takesTarget(full) {
 		return full
 	}
 	return full[:len(full)-2]
@@ -186,6 +189,9 @@ func checkInvocation(inv cli.Invocation) error {
 	}
 	if err := RejectTarget(inv); err != nil {
 		return lineErr(err)
+	}
+	if len(inv.Flags["get"]) > 0 && strings.Join(inv.Path, " ") == "app files" {
+		return lineErr(errors.New("app files -get saves a file on this computer: run it in the CLI"))
 	}
 	for _, name := range maskedFlags {
 		if hasMaskedValue(inv.Flags[name]) {

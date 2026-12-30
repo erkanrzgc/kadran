@@ -1,0 +1,56 @@
+{
+  "name": "SiYuan",
+  "about": {
+    "en": "Private knowledge base with linked blocks",
+    "tr": "Bağlantılı bloklarla kişisel bilgi tabanı"
+  },
+  "category": "productivity",
+  "site": "https://b3log.org/siyuan/",
+  "image": "b3log/siyuan:latest",
+  "pin": {
+    "digest": "sha256:c72ce56d873b854ccc7af6c5ada08796c8a926a830b0a6dae35a5c4f8bb28f9f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/opt/siyuan/entrypoint.sh"
+    ],
+    "cmd": [
+      "serve"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 6806,
+  "health": "/check-auth",
+  "user": 1000,
+  "memory": 512,
+  "download": 133,
+  "volumes": [
+    {
+      "name": "workspace",
+      "path": "/siyuan/workspace"
+    }
+  ],
+  "env": {
+    "SIYUAN_WORKSPACE_PATH": "/siyuan/workspace",
+    "HOME": "/home/siyuan"
+  },
+  "secrets": {
+    "SIYUAN_ACCESS_AUTH_CODE": 16
+  },
+  "login": {
+    "kind": "secret",
+    "secret": "SIYUAN_ACCESS_AUTH_CODE"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /home/siyuan && chown -R 1000:1000 /home/siyuan"
+  ],
+  "entrypoint": [
+    "/opt/siyuan/kernel"
+  ],
+  "cmd": [
+    "serve"
+  ]
+}

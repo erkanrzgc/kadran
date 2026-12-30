@@ -17,7 +17,7 @@ import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { isCancelled } from "../../shared/management.ts";
 import { formatTime } from "../lib/format.ts";
 import type { Params } from "../lib/i18n.ts";
-import { deletePath, draftToSpec, editableUpdate, type AppDraft } from "../lib/management.ts";
+import { deletePath, draftToSpec, editableUpdate, releaseVersion, type AppDraft } from "../lib/management.ts";
 import type { AppDeletePayload, ManagedApp } from "../lib/types.ts";
 import { HeadActions } from "../components/HeadActions.tsx";
 import { PageTabs, type PageTab } from "../components/PageTabs.tsx";
@@ -50,19 +50,20 @@ export function AppsScreen({ target, revision, request = null, onStarted }: Apps
     if (request) onStarted?.();
   }, [request, onStarted]);
   const [deleted, setDeleted] = useState<AppDeletePayload | null>(null);
+  const [warning, setWarning] = useState<string>();
   if (!target) return <EmptyState icon="layers" title={t("apps.no_target")} body={t("apps.connect_first")} />;
-  if (selected) return <AppDetail revision={revision} key={`${target}:${selected}`} target={target} appId={selected} start={tab} onBack={() => setSelected(null)} onDeleted={(result) => { setDeleted(result); setSelected(null); }} />;
-  return <AppsList target={target} creating={creating} deleted={deleted} onCreate={setCreating} onSelect={(id) => { setCreating(false); setDeleted(null); setTab("deployments"); setSelected(id); }} />;
+  if (selected) return <AppDetail revision={revision} key={`${target}:${selected}`} target={target} appId={selected} start={tab} warning={warning} onBack={() => setSelected(null)} onDeleted={(result) => { setDeleted(result); setSelected(null); }} />;
+  return <AppsList target={target} creating={creating} deleted={deleted} onCreate={setCreating} onSelect={(id, detail) => { setCreating(false); setDeleted(null); setWarning(detail); setTab("deployments"); setSelected(id); }} />;
 }
 
-function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: string; creating: boolean; deleted: AppDeletePayload | null; onCreate: (value: boolean) => void; onSelect: (id: string) => void }) {
+function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: string; creating: boolean; deleted: AppDeletePayload | null; onCreate: (value: boolean) => void; onSelect: (id: string, warning?: string) => void }) {
   const t = useT();
   const load = useCallback(() => bridge.appsList(target), [target]);
   const query = useManagementQuery(load);
   const operation = useManagementOperation();
   const create = async (draft: AppDraft) => {
     const result = await operation.run(() => bridge.appCreate(target, draftToSpec(draft)));
-    if (result?.app?.spec) onSelect(result.app.spec.app_id);
+    if (result?.app?.spec) onSelect(result.app.spec.app_id, result.volume_detail);
   };
   return (
     <div className="screen" data-testid="screen-apps">
@@ -75,7 +76,7 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
         {query.loading ? <p className="meta" role="status">{t("resource.loading")}</p> : query.data?.apps.length === 0 ? <div className="resource-empty"><h3>{t("apps.empty_title")}</h3><p className="meta">{t("apps.empty_body")}</p></div> : null}
         <div className="resource-grid">
           {query.data?.apps.map((app) => app.spec ? <button type="button" className="resource-card" key={app.spec.app_id} onClick={() => onSelect(app.spec!.app_id)} data-testid={`app-card-${app.spec.app_id}`}>
-            <span className="resource-card-top"><span className="ikon"><LineIcon name="layers" /></span><span className="kart-text"><span className="resource-card-title">{app.spec.app_id} <AutoDeployMark mark={autoView(app).mark} /></span><span className="resource-card-domain">{app.spec.domain || t("apps.no_domain")}</span></span></span><span className="kart-ic"><span className="mono">{app.spec.git_owner}/{app.spec.git_repo}</span><span>{t("apps.branch", { branch: app.spec.git_branch })}</span></span><span className="resource-card-foot"><span>{t("apps.releases", { count: app.release_count })}</span></span>
+            <span className="resource-card-top"><span className="ikon"><LineIcon name="layers" /></span><span className="kart-text"><span className="resource-card-title">{app.spec.app_id} <AutoDeployMark mark={autoView(app).mark} /></span><span className="resource-card-domain">{app.spec.domain || t("apps.no_domain")}</span></span></span><span className="kart-ic">{app.spec.image ? <><span className="mono">{app.spec.image}</span><span>{t("apps.from_image")}</span></> : <><span className="mono">{app.spec.git_owner}/{app.spec.git_repo}</span><span>{t("apps.branch", { branch: app.spec.git_branch })}</span></>}</span><span className="resource-card-foot"><span>{t("apps.releases", { count: app.release_count })}</span></span>
           </button> : null)}
         </div>
       </section>
@@ -83,12 +84,12 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
   );
 }
 
-function AppDetail({ target, revision, appId, start, onBack, onDeleted }: { revision: number; target: string; appId: string; start: Tab; onBack: () => void; onDeleted: (result: AppDeletePayload) => void }) {
+function AppDetail({ target, revision, appId, start, warning, onBack, onDeleted }: { /** Yeni açılan uygulamanın uyarısı. */ warning: string | undefined; revision: number; target: string; appId: string; start: Tab; onBack: () => void; onDeleted: (result: AppDeletePayload) => void }) {
   const t = useT();
   const language = useLanguage();
   const [tab, setTab] = useState<Tab>(start);
   const [action, setAction] = useState<AppAction | null>(null);
-  const [message, setMessage] = useState<Message | null>(null);
+  const [message, setMessage] = useState<Message | null>(warning ? { key: "operation.saved", detail: warning } : null);
   // at: okuma başlarken konsolda biten komut sayısı.
   const seen = useRef(revision);
   useEffect(() => { seen.current = revision; }, [revision]);
@@ -148,7 +149,7 @@ function AppDetail({ target, revision, appId, start, onBack, onDeleted }: { revi
     <div className="screen" data-testid="screen-app-detail">
       <HeadActions><button type="button" className="btn btn-primary" disabled={!latest.data || operation.pending} onClick={() => { operation.clearError(); setAction("deploy"); }} data-testid="app-deploy"><LineIcon name="deploy" />{t("action.deploy")}</button><button type="button" className="btn btn-ghost" disabled={!spec || !active || operation.pending} onClick={() => { operation.clearError(); setAction("rollback"); }} data-testid="app-rollback"><LineIcon name="rollback" />{t("action.rollback")}</button></HeadActions>
       <div className="page-top">
-        <div className="server-head"><span className="ikon"><LineIcon name="layers" /></span><strong className="server-name mono">{appId}</strong><div className="server-chips"><span className="chip mono">{spec ? `${spec.git_host}/${spec.git_owner}/${spec.git_repo}` : target}</span></div></div>
+        <div className="server-head"><span className="ikon"><LineIcon name="layers" /></span><strong className="server-name mono">{appId}</strong><div className="server-chips"><span className="chip mono">{spec ? spec.image || `${spec.git_host}/${spec.git_owner}/${spec.git_repo}` : target}</span></div></div>
         {spec && query.data ? <PageTabs label={t("apps.tabs")} tabs={DETAIL_TABS.map((entry) => ({ ...entry, label: t(`apps.tab_${entry.name}`) }))} active={tab} onSelect={setTab} disabled={operation.pending} /> : null}
       </div>
       {operation.notice ? <p className="scope-note" role="status" data-testid="operation-notice">{operation.notice}</p> : null}
@@ -158,14 +159,14 @@ function AppDetail({ target, revision, appId, start, onBack, onDeleted }: { revi
       {spec && query.data ? <>
         <section className="panel app-overview"><div className="well"><dl className="kv"><div><dt className="kv-label">{t("apps.active")}</dt><dd className="kv-value mono" data-testid="app-active-release">{active === undefined ? t("apps.active_unknown") : active || t("apps.not_deployed")}</dd></div><div><dt className="kv-label">{t("form.domain")}</dt><dd className="kv-value mono">{spec.domain || t("apps.no_domain")}</dd></div><div><dt className="kv-label">{t("form.replicas")}</dt><dd className="kv-value">{spec.replicas}</dd></div></dl></div></section>
         {latest.error ? <section className="panel"><div className="well"><p role="alert" className="operation-message is-bad">{latest.error}</p><button type="button" className="btn btn-ghost" onClick={() => void latest.reload()} data-testid="app-latest-retry"><LineIcon name="refresh" />{t("action.retry")}</button></div></section>
-          : latest.data ? <AutoDeployPanel prepare={toConsole} app={latest.data} pending={operation.pending || query.loading} />
+          : latest.data?.spec.image ? null : latest.data ? <AutoDeployPanel prepare={toConsole} app={latest.data} pending={operation.pending || query.loading} />
           : <p role="status" className="meta">{t("resource.loading")}</p>}
         <div className="app-content">{tab === "deployments" ? <Panel icon="deploy" title={t("apps.history")} actions={<RefreshButton disabled={operation.pending} onClick={() => void query.reload()} testId="app-detail-refresh" />}><p className="scope-note" style={{ marginTop: 0 }}>{t("apps.build_status_note")}</p><div className="release-list">
           {query.data.releases.length === 0 ? <p className="meta">{t("apps.no_releases")}</p> : null}
-          {query.data.releases.map((release) => <details className="release-row" key={release.release_id} data-testid={`release-${release.release_id}`}><summary><span className="mono">{release.release_id}</span><span className="release-commit mono">{release.commit_sha.slice(0, 12)}</span><span className={`badge is-${release.status === "RELEASE_STATUS_FAILED" ? "bad" : release.status === "RELEASE_STATUS_BUILT" ? "ok" : "warn"}`}>{t(`release.${release.status}`)}</span>{active === release.release_id ? <span className="pill is-ok">{t("apps.live")}</span> : null}</summary><dl className="rows"><div className="row"><dt>{t("release.commit")}</dt><dd className="mono">{release.commit_sha}</dd></div><div className="row"><dt>{t("release.image")}</dt><dd className="mono">{release.image_id || t("release.no_image")}</dd></div><div className="row"><dt>{t("release.started")}</dt><dd>{formatTime(release.started_at, language)}</dd></div><div className="row"><dt>{t("release.finished")}</dt><dd>{formatTime(release.finished_at, language)}</dd></div><div className="row"><dt>{t("release.detail")}</dt><dd className="operation-message">{release.detail || "—"}</dd></div></dl></details>)}
+          {query.data.releases.map((release) => <details className="release-row" key={release.release_id} data-testid={`release-${release.release_id}`}><summary><span className="mono">{release.release_id}</span><span className="release-commit mono">{releaseVersion(release).slice(0, 12)}</span><span className={`badge is-${release.status === "RELEASE_STATUS_FAILED" ? "bad" : release.status === "RELEASE_STATUS_BUILT" ? "ok" : "warn"}`}>{t(`release.${release.status}`)}</span>{active === release.release_id ? <span className="pill is-ok">{t("apps.live")}</span> : null}</summary><dl className="rows"><div className="row"><dt>{t(release.image ? "release.source_image" : "release.commit")}</dt><dd className="mono">{release.image || release.commit_sha}</dd></div><div className="row"><dt>{t("release.image")}</dt><dd className="mono">{release.image_id || t("release.no_image")}</dd></div><div className="row"><dt>{t("release.started")}</dt><dd>{formatTime(release.started_at, language)}</dd></div><div className="row"><dt>{t("release.finished")}</dt><dd>{formatTime(release.finished_at, language)}</dd></div><div className="row"><dt>{t("release.detail")}</dt><dd className="operation-message">{release.detail || "—"}</dd></div></dl></details>)}
         </div></Panel> : tab === "logs" ? <AppLogs target={target} appId={appId} /> : <Panel icon="settings" title={t("apps.tab_configuration")}><AppForm original={spec} pending={operation.pending} error={operation.error} onSave={(draft) => void update(draft)} /><div className="danger-zone"><h3>{t("apps.delete_title")}</h3><p className="scope-note">{active === undefined ? t("apps.delete_unknown") : active ? t("apps.delete_live") : t("apps.delete_scope")}</p><button type="button" className="btn btn-danger" disabled={deletePath(query.data) === "unknown" || operation.pending} onClick={() => { operation.clearError(); if (active) toConsole(`app delete -live ${appId}`); else setAction("delete"); }} data-testid="app-delete"><LineIcon name="trash" />{t("action.delete")}</button></div></Panel>}</div>
       </> : null}
-      {action && spec ? <OperationDialog action={action} appId={appId} branch={(latest.data?.spec ?? spec).git_branch} pending={operation.pending} error={operation.error} onConfirm={(ref, confirmation) => void execute(ref, confirmation)} onClose={() => setAction(null)} /> : null}
+      {action && spec ? <OperationDialog action={action} appId={appId} branch={(latest.data?.spec ?? spec).git_branch} repository={spec.git_repo} {...(spec.image ? { image: (latest.data?.spec ?? spec).image ?? spec.image } : {})} pending={operation.pending} error={operation.error} onConfirm={(ref, confirmation) => void execute(ref, confirmation)} onClose={() => setAction(null)} /> : null}
     </div>
   );
 }

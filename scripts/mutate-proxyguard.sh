@@ -101,7 +101,7 @@ mutate "rota sayısı sınırı yok" "$RTS" \
     "s=s.replace('\tif len(set.Routes) > MaxRoutes {','\tif false {',1)"
 
 mutate "upstream sayısı sınırı ve boş küme denetimi yok" "$RTS" \
-    "s=s.replace('\t\tif len(r.Upstreams) == 0 || len(r.Upstreams) > MaxRouteUpstreams {','\t\tif false {',1)"
+    "s=s.replace('\t\tif (!r.Asleep && len(r.Upstreams) == 0) || len(r.Upstreams) > MaxRouteUpstreams {','\t\tif false {',1)"
 
 mutate "yinelenen upstream kabul ediliyor" "$RTS" \
     "s=s.replace('\t\t\tif seen[dial.Dial] {','\t\t\tif false {',1)"
@@ -121,11 +121,11 @@ mutate "havuz denetimi yok (loopback, RFC1918, link-local kabul)" "$RTS" \
 mutate "Docker ağ adresi/ağ geçidi/yayın adresi kabul (I6)" "$RTS" \
     "s=s.replace('\t\t\tif isDockerNetworkInfrastructure(addr) {','\t\t\tif false {',1)"
 
-mutate "ağ geçidi kuralı yalnız .0.0'ı kapsıyor (host .0.1 açık)" "$RTS" \
-    "s=s.replace('return low == 0 || low == 1 || low == 0xFFFF','return low == 0 || low == 0xFFFF',1)"
+mutate "ağ geçidi kuralı host'un adresini kapsamıyor" "$RTS" \
+    "s=s.replace('return last == 0 || last == 1 || last == 255','return last == 0 || last == 255',1)"
 
-mutate "ağ geçidi kuralı yalnız .0.1'i kapsıyor (yayın açık)" "$RTS" \
-    "s=s.replace('return low == 0 || low == 1 || low == 0xFFFF','return low == 0 || low == 1',1)"
+mutate "ağ geçidi kuralı yayın adresini kapsamıyor" "$RTS" \
+    "s=s.replace('return last == 0 || last == 1 || last == 255','return last == 0 || last == 1',1)"
 
 echo "== İstek kapısı (guard.go) =="
 

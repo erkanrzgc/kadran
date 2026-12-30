@@ -1,0 +1,43 @@
+{
+  "name": "Radarr",
+  "about": {
+    "en": "Manages your film collection",
+    "tr": "Film arşivinizi yönetir"
+  },
+  "category": "media",
+  "site": "https://radarr.video",
+  "image": "ghcr.io/home-operations/radarr:rolling",
+  "pin": {
+    "digest": "sha256:fdb20f9fc00c36a098ba237c1d21e296e1234c8754ce07d828be164d19040b45",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/catatonit",
+      "--",
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "7.2.0.11156"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 7878,
+  "health": "/ping",
+  "user": 65534,
+  "memory": 512,
+  "download": 88,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    },
+    {
+      "name": "media",
+      "path": "/media"
+    }
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

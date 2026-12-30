@@ -1,0 +1,40 @@
+{
+  "name": "phpMyAdmin",
+  "about": {
+    "en": "Manages MySQL in the browser",
+    "tr": "MySQL'i tarayıcıdan yönetir"
+  },
+  "category": "databases",
+  "site": "https://www.phpmyadmin.net",
+  "image": "phpmyadmin:latest",
+  "pin": {
+    "digest": "sha256:f56eda31dc741a8e2e785ca74afc825e368f1f6dc4ee2f85e70e69c47de5f0c1",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "5.2.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/robots.txt",
+  "user": 33,
+  "memory": 256,
+  "download": 187,
+  "env": {
+    "PMA_ARBITRARY": "1",
+    "PMA_ABSOLUTE_URI": "{{url}}/"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /etc/phpmyadmin /sessions /run/apache2 /var/log/apache2 && chown -R 33:33 /etc/phpmyadmin /sessions /run/apache2 /var/log/apache2"
+  ]
+}

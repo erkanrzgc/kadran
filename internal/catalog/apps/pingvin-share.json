@@ -1,0 +1,49 @@
+{
+  "name": "Pingvin Share X",
+  "about": {
+    "en": "WeTransfer-style file sharing",
+    "tr": "WeTransfer benzeri dosya paylaşımı"
+  },
+  "category": "files",
+  "site": "https://github.com/smp46/pingvin-share-x",
+  "image": "smp46/pingvin-share-x:latest",
+  "pin": {
+    "digest": "sha256:bc396247d3e5109a0297e6adf3e37621400622735af62fecd8671a669ab93768",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "sh",
+      "./scripts/docker/create-user.sh"
+    ],
+    "cmd": [
+      "sh",
+      "./scripts/docker/entrypoint.sh"
+    ],
+    "version": "v2.3.0"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 199,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opt/app/backend/data"
+    }
+  ],
+  "env": {
+    "TRUST_PROXY": "true",
+    "HOME": "/tmp"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 150,
+  "dockerfile": [
+    "RUN mkdir -p /opt/app/backend/data /opt/app/frontend/public && chown -R 1000:1000 /opt/app/backend/data /opt/app/frontend/public"
+  ]
+}

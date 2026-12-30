@@ -1,0 +1,53 @@
+{
+  "name": "HedgeDoc",
+  "about": {
+    "en": "Write Markdown notes together",
+    "tr": "Markdown notlarını birlikte yazın"
+  },
+  "category": "productivity",
+  "site": "https://hedgedoc.org",
+  "image": "quay.io/hedgedoc/hedgedoc:latest",
+  "pin": {
+    "digest": "sha256:32f8b20bf88a156b0b45a82943d532ee2b09586bb3b06b49e67d95489caa4335",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "app.js"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3000,
+  "health": "/_health",
+  "user": 10000,
+  "memory": 512,
+  "download": 189,
+  "volumes": [
+    {
+      "name": "uploads",
+      "path": "/hedgedoc/public/uploads"
+    }
+  ],
+  "env": {
+    "CMD_DOMAIN": "{{host}}",
+    "CMD_PROTOCOL_USESSL": "true"
+  },
+  "secrets": {
+    "CMD_SESSION_SECRET": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "connect": {
+    "CMD_DB_URL": "${db_url}"
+  }
+}

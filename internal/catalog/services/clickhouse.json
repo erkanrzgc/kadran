@@ -1,0 +1,42 @@
+{
+  "name": "clickhouse",
+  "title": "ClickHouse",
+  "about": {
+    "en": "Very fast column database for analytics and logs.",
+    "tr": "Analiz ve günlükler için çok hızlı sütun tabanlı veritabanı."
+  },
+  "image": "clickhouse/clickhouse-server:latest",
+  "pin": {
+    "digest": "sha256:5d350b356ba0830b80b094c719d6c46daa0ce1954b9c127b29dc261c8e39e383",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/clickhouse",
+      "docker-init"
+    ]
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 8123,
+  "user": 101,
+  "memory": 1024,
+  "download": 226,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/clickhouse"
+    }
+  ],
+  "env": {
+    "CLICKHOUSE_DB": "app",
+    "CLICKHOUSE_USER": "app",
+    "CLICKHOUSE_PASSWORD": "{{CLICKHOUSE_PASSWORD}}"
+  },
+  "secrets": {
+    "CLICKHOUSE_PASSWORD": 24
+  },
+  "connect": {
+    "CLICKHOUSE_URL": "http://app:{{CLICKHOUSE_PASSWORD}}@clickhouse:8123/app"
+  }
+}

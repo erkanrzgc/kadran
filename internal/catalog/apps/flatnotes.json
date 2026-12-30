@@ -1,0 +1,47 @@
+{
+  "name": "flatnotes",
+  "about": {
+    "en": "Notes kept as plain Markdown files",
+    "tr": "Düz Markdown dosyalarında duran notlar"
+  },
+  "category": "productivity",
+  "site": "https://github.com/dullage/flatnotes",
+  "image": "dullage/flatnotes:latest",
+  "pin": {
+    "digest": "sha256:ca4b40ee7491aabf6b52bbb20ab140145cb96981d4b3fe96ab1e797ac6cd93e5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 8080,
+  "health": "/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 90,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "FLATNOTES_AUTH_TYPE": "password",
+    "FLATNOTES_USERNAME": "admin"
+  },
+  "secrets": {
+    "FLATNOTES_PASSWORD": 16,
+    "FLATNOTES_SECRET_KEY": 32
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "FLATNOTES_PASSWORD"
+  }
+}

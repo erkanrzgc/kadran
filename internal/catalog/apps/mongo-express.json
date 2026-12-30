@@ -1,0 +1,80 @@
+{
+  "name": "mongo-express",
+  "about": {
+    "en": "A MongoDB database with a web page to manage it",
+    "tr": "MongoDB veritabanı ve onu yöneten sayfa"
+  },
+  "category": "databases",
+  "site": "https://github.com/mongo-express/mongo-express",
+  "image": "mongo-express:latest",
+  "pin": {
+    "digest": "sha256:1b23d7976f0210dbec74045c209e52fbb26d29b2e873d6c6fa3d3f0ae32c2a64",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/sbin/tini",
+      "--",
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "mongo-express"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8081,
+  "health": "/",
+  "user": 1000,
+  "memory": 256,
+  "download": 56,
+  "env": {
+    "ME_CONFIG_MONGODB_URL": "mongodb://app:{{MONGO_PASSWORD}}@mongodb:27017/",
+    "ME_CONFIG_BASICAUTH": "false"
+  },
+  "secrets": {
+    "MONGO_PASSWORD": 24
+  },
+  "login": {
+    "kind": "none"
+  },
+  "parts": [
+    {
+      "name": "mongodb",
+      "title": "MongoDB",
+      "image": "mongo:8.0",
+      "pin": {
+        "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "24.04"
+      },
+      "port": 27017,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data/db"
+        },
+        {
+          "name": "config",
+          "path": "/data/configdb"
+        }
+      ],
+      "env": {
+        "MONGO_INITDB_ROOT_USERNAME": "app",
+        "MONGO_INITDB_ROOT_PASSWORD": "{{MONGO_PASSWORD}}"
+      },
+      "cmd": [
+        "mongod",
+        "--wiredTigerCacheSizeGB",
+        "0.25"
+      ],
+      "download": 306
+    }
+  ]
+}

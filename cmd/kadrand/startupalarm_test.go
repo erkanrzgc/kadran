@@ -64,6 +64,21 @@ func TestStartupAlarmIsClosedByTheProxyWatcher(t *testing.T) {
 	}
 }
 
+// Tek uygulaması açılmayan sunucuda ötekilere trafik gider; alarm "hiç trafik
+// yok" dememeli.
+func TestStartupAlarmSaysHowMuchIsDown(t *testing.T) {
+	for problem, want := range map[string]string{
+		skippedAtStartup + "web: no running replica":     "some apps had no traffic at startup and at least one still has none: web: no running replica",
+		"reverse proxy could not be reconciled: refused": "NO TRAFFIC IS FLOWING: reverse proxy could not be reconciled: refused",
+	} {
+		am, db, _ := gercekAlarmlar(t)
+		recordProxyAlarm(context.Background(), am, problem)
+		if acik := etkinAlarmlar(t, db); len(acik) != 1 || acik[0].Detail != want {
+			t.Errorf("%q: %+v", problem, acik)
+		}
+	}
+}
+
 // TestBackupFailureRaisesAndSuccessClearsTheSameAlarm: yedek alarmını
 // açan ve kapatan AYNI kimlik olmalı; ayrışırsa "yedek alınamıyor"
 // alarmı hiç kapanmaz (K-114). Gerçek yönetici, gerçek depo.

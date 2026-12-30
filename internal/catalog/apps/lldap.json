@@ -1,0 +1,53 @@
+{
+  "name": "LLDAP",
+  "about": {
+    "en": "Small LDAP server with a web page",
+    "tr": "Web sayfalı küçük LDAP sunucusu"
+  },
+  "category": "security",
+  "site": "https://github.com/lldap/lldap",
+  "image": "lldap/lldap:latest-alpine-rootless",
+  "pin": {
+    "digest": "sha256:4fd9e452eeb7d84067e673e9c2bc96e2a0fc6099dabe7fbe1574299f0985f08a",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "tini",
+      "--",
+      "/docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "run",
+      "--config-file",
+      "/data/lldap_config.toml"
+    ],
+    "version": "latest-alpine-rootless"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 17170,
+  "health": "/health",
+  "user": 1000,
+  "memory": 128,
+  "download": 25,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "LLDAP_HTTP_URL": "{{url}}"
+  },
+  "secrets": {
+    "LLDAP_JWT_SECRET": 32,
+    "LLDAP_KEY_SEED": 32,
+    "LLDAP_LDAP_USER_PASS": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "LLDAP_LDAP_USER_PASS"
+  }
+}

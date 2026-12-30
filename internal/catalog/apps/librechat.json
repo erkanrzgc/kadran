@@ -1,0 +1,103 @@
+{
+  "name": "LibreChat",
+  "about": {
+    "en": "One chat page for many AI models",
+    "tr": "Birçok yapay zekâ modeli için tek sohbet"
+  },
+  "category": "ai",
+  "site": "https://www.librechat.ai",
+  "image": "ghcr.io/danny-avila/librechat:latest",
+  "pin": {
+    "digest": "sha256:c5db3331b845e1f289f8d04c0c77936c4bbe372f76730a804abc1c37e44d23a9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "npm",
+      "run",
+      "backend"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3080,
+  "health": "/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 832,
+  "volumes": [
+    {
+      "name": "images",
+      "path": "/app/client/public/images"
+    },
+    {
+      "name": "uploads",
+      "path": "/app/uploads"
+    },
+    {
+      "name": "logs",
+      "path": "/app/api/logs"
+    }
+  ],
+  "env": {
+    "HOST": "0.0.0.0",
+    "PORT": "3080",
+    "DOMAIN_CLIENT": "{{url}}",
+    "DOMAIN_SERVER": "{{url}}",
+    "ALLOW_REGISTRATION": "true",
+    "SEARCH": "false",
+    "MONGO_URI": "mongodb://app:{{MONGO_PASSWORD}}@mongodb:27017/LibreChat?authSource=admin"
+  },
+  "secrets": {
+    "MONGO_PASSWORD": 24,
+    "JWT_SECRET": 32,
+    "JWT_REFRESH_SECRET": 32,
+    "CREDS_KEY": 32,
+    "CREDS_IV": 16
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "parts": [
+    {
+      "name": "mongodb",
+      "title": "MongoDB",
+      "image": "mongo:8.0",
+      "pin": {
+        "digest": "sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c",
+        "arch": [
+          "amd64",
+          "arm64"
+        ],
+        "version": "24.04"
+      },
+      "port": 27017,
+      "user": 999,
+      "memory": 512,
+      "volumes": [
+        {
+          "name": "data",
+          "path": "/data/db"
+        },
+        {
+          "name": "config",
+          "path": "/data/configdb"
+        }
+      ],
+      "env": {
+        "MONGO_INITDB_ROOT_USERNAME": "app",
+        "MONGO_INITDB_ROOT_PASSWORD": "{{MONGO_PASSWORD}}"
+      },
+      "cmd": [
+        "mongod",
+        "--wiredTigerCacheSizeGB",
+        "0.25"
+      ],
+      "download": 306
+    }
+  ]
+}

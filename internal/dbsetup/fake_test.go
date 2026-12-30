@@ -76,6 +76,8 @@ type fakeContainer struct {
 	opts    execclient.CreateReplicaOptions
 	running bool
 	noIP    bool
+	// lostNetwork: bağlandığı ağ silinmiş, bu konteyner bir daha başlamaz.
+	lostNetwork bool
 }
 
 type logFrame struct {
@@ -152,6 +154,9 @@ func (h *fakeHost) StartReplica(_ context.Context, _, releaseID string, _ uint32
 		c := h.containers[releaseID]
 		if c == nil {
 			return errors.New("konteyner yok")
+		}
+		if c.lostNetwork {
+			return errors.New("docker: HTTP 404: failed to set up container networking: network " + strings.Repeat("5e", 32) + " not found")
 		}
 		c.running = true
 		if releaseID != appdb.ReleaseID {

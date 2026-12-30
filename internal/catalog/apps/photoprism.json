@@ -1,0 +1,54 @@
+{
+  "name": "PhotoPrism",
+  "about": {
+    "en": "Sorts your photos with AI",
+    "tr": "Fotoğraflarınızı yapay zekâyla düzenler"
+  },
+  "category": "media",
+  "site": "https://www.photoprism.app",
+  "image": "photoprism/photoprism:latest",
+  "pin": {
+    "digest": "sha256:36c7e41be3a4acb6270e69c47613520cb3a6fd3938c118291d3c3203404bfb46",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "26.10"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 2342,
+  "health": "/api/v1/status",
+  "user": 1000,
+  "memory": 3072,
+  "download": 1024,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/photoprism/storage"
+    },
+    {
+      "name": "originals",
+      "path": "/photoprism/originals"
+    }
+  ],
+  "env": {
+    "PHOTOPRISM_DATABASE_DRIVER": "sqlite",
+    "PHOTOPRISM_SITE_URL": "{{url}}/",
+    "PHOTOPRISM_DISABLE_TLS": "true"
+  },
+  "secrets": {
+    "PHOTOPRISM_ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "PHOTOPRISM_ADMIN_PASSWORD"
+  },
+  "dockerfile": [
+    "RUN chown 1000:1000 /run"
+  ]
+}

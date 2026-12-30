@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/erkanrzgc/kadran/internal/dockerdrv"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -84,7 +85,8 @@ func validateReleaseRef(ref *kadranv1.ReleaseRef) error {
 	if err := validateAppID(ref.GetAppId()); err != nil {
 		return err
 	}
-	if !releaseIDPattern.MatchString(ref.GetReleaseId()) {
+	// Tire taşıyabilen tek sürüm kimliği yan servislerinkidir: part-<ad> (K-194).
+	if !releaseIDPattern.MatchString(ref.GetReleaseId()) && dockerdrv.PartName(ref.GetReleaseId()) == "" {
 		return fmt.Errorf("invalid release_id format (%q): ^[a-z0-9]{1,%d}$",
 			ref.GetReleaseId(), maxReleaseIDLen)
 	}

@@ -54,7 +54,7 @@ test("ulaşılamayan ve giriş isteyen sunucu", () => {
 });
 
 test("readNotify adı tanımadığı kanalı atar", () => {
-  const read = readNotify(fresh({ name: "discord", state: "NOTIFY_STATE_OK", last_sent_unix: "1" }, telegram("NOTIFY_STATE_OK")));
+  const read = readNotify(fresh({ name: "pager", state: "NOTIFY_STATE_OK", last_sent_unix: "1" }, telegram("NOTIFY_STATE_OK")));
   assert.deepEqual(read?.kind === "fresh" ? [...read.channels.keys()] : null, ["telegram"]);
 });
 

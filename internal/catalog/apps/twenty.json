@@ -1,0 +1,55 @@
+{
+  "name": "Twenty",
+  "about": {
+    "en": "Modern CRM for customers and deals",
+    "tr": "Müşteri ve satışlar için modern CRM"
+  },
+  "category": "business",
+  "site": "https://twenty.com",
+  "image": "twentycrm/twenty:latest",
+  "pin": {
+    "digest": "sha256:119adc033a41c2cc20e39e4f4110a970ab0e4a5d217f691667bedf9b62914bc9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/entrypoint.sh"
+    ],
+    "cmd": [
+      "node",
+      "dist/main"
+    ],
+    "version": "v2.75.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/healthz",
+  "user": 1000,
+  "memory": 2048,
+  "download": 249,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/app/packages/twenty-server/.local-storage"
+    }
+  ],
+  "env": {
+    "SERVER_URL": "{{url}}",
+    "NODE_PORT": "3000"
+  },
+  "secrets": {
+    "APP_SECRET": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 690,
+  "connect": {
+    "PG_DATABASE_URL": "${db_url}"
+  }
+}

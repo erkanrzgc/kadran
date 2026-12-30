@@ -112,6 +112,11 @@ type Report struct {
 	Fix          Fix
 }
 
+// AtCloudflare, adın DNS'inin Cloudflare'de tutulduğunu söyler.
+func (r Report) AtCloudflare() bool {
+	return r.HasProvider && r.Provider.Name == providerCloudflare
+}
+
 func (r *Report) raise(v Verdict, format string, args ...any) {
 	if v > r.Verdict {
 		r.Verdict = v

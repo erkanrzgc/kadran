@@ -1,0 +1,39 @@
+{
+  "name": "Owncast",
+  "about": {
+    "en": "Live streaming on your own page",
+    "tr": "Kendi sayfanızda canlı yayın"
+  },
+  "category": "media",
+  "site": "https://owncast.online",
+  "image": "owncast/owncast:latest",
+  "pin": {
+    "digest": "sha256:39224bb144c13aa84f7cc0028950c4c3f85a860037f9761e872989ba6b400c16",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/app/owncast"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/api/status",
+  "user": 101,
+  "memory": 512,
+  "download": 104,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/app/data"
+    }
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "abc123"
+  }
+}

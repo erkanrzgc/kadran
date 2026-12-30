@@ -1,0 +1,37 @@
+{
+  "name": "Dgraph",
+  "about": {
+    "en": "Graph database with GraphQL",
+    "tr": "GraphQL konuşan çizge veritabanı"
+  },
+  "category": "databases",
+  "site": "https://dgraph.io",
+  "image": "dgraph/standalone:latest",
+  "pin": {
+    "digest": "sha256:ef8b9f63749d33e532e77ae9965cd388fca2814d476c4058e786aed6863defc3",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/run.sh"
+    ],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health",
+  "user": 1000,
+  "memory": 1536,
+  "download": 74,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/dgraph"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "name": "Home Assistant",
+  "about": {
+    "en": "Controls the smart devices in your home",
+    "tr": "Evinizdeki akıllı cihazları yönetir"
+  },
+  "category": "home",
+  "site": "https://www.home-assistant.io",
+  "image": "ghcr.io/home-assistant/home-assistant:stable",
+  "pin": {
+    "digest": "sha256:c3df3045f5b54ba0d889fe0f584284fb0c0feb249e2cfd93c1908e831d6cbfea",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "2026.12.4"
+  },
+  "commit": "8ef6c4c174f27d41a38e4b3e46d3f8cbac26e32a",
+  "port": 8123,
+  "health": "/",
+  "user": 1000,
+  "memory": 1024,
+  "download": 661,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/config"
+    }
+  ],
+  "env": {
+    "HOME": "/config"
+  },
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 150,
+  "start": [
+    "[ -e /config/configuration.yaml ] || python3 -m homeassistant --script ensure_config --config /config >/dev/null",
+    "grep -q '^http:' /config/configuration.yaml || printf '\\nhttp:\\n  use_x_forwarded_for: true\\n  trusted_proxies:\\n    - 172.16.0.0/12\\n    - 10.0.0.0/8\\n    - 192.168.0.0/16\\n' >> /config/configuration.yaml"
+  ],
+  "entrypoint": [
+    "python3",
+    "-m",
+    "homeassistant",
+    "--config",
+    "/config"
+  ]
+}

@@ -118,6 +118,29 @@ func TestCancelWhileTypingName(t *testing.T) {
 	}
 }
 
+func TestPortsRootGate(t *testing.T) {
+	for _, line := range []string{"security ports", "security close 3306/tcp", "security open 5050/udp"} {
+		t.Run(line, func(t *testing.T) {
+			h := newHarness(t)
+			h.setAnswer(false)
+			if err := (AdminSetting{Dir: h.dir}).Save(true); err != nil {
+				t.Fatal(err)
+			}
+			id := h.start("hetzner", line)
+			if in := h.waitInput(id); in.Prompt != "type hetzner to confirm: " {
+				t.Fatal(in.Prompt)
+			}
+			if err := h.r.Input(id, "hetzner"); err != nil {
+				t.Fatal(err)
+			}
+			if h.done(id) == cli.ExitOK || h.callCount() != 0 || h.boxCount() != 1 ||
+				!strings.Contains(h.lastBox().Detail, "root@1.2.3.4") {
+				t.Fatal("yerel onay reddi komutu durdurmalı")
+			}
+		})
+	}
+}
+
 func TestRootGate(t *testing.T) {
 	h := newHarness(t)
 	h.setAnswer(true)
@@ -264,6 +287,7 @@ func TestBannedRefused(t *testing.T) {
 	cases := map[string]string{
 		"bootstrap root@x":        "run it in the CLI",
 		"audit verify -anchors f": "run it in the CLI",
+		"app files -get /a web":   "run it in the CLI",
 		"server add":              "not in the console",
 		"server rm x":             "not in the console",
 		"sidecar":                 "not available in the console",
@@ -378,8 +402,8 @@ func TestRootAddsStrictHostKey(t *testing.T) {
 	}
 }
 
-// hiddenValuesMsg, R9 reddinin metni: iki bayrağı da adlandırır.
-const hiddenValuesMsg = "this line has hidden -env or -build-arg values from history; type them again"
+// hiddenValuesMsg, R9 reddinin metni.
+const hiddenValuesMsg = "this line has hidden values from history; type them again"
 
 func TestConsoleEnvLookupRefused(t *testing.T) {
 	t.Setenv("APP_TOKEN", "private-token")
@@ -401,6 +425,7 @@ func TestMaskedEnvRefused(t *testing.T) {
 		"app create -env K=*** web", "app update -env=K=*** web", "app create --env K=*** web", "app update -env A=1 -env B=*** web",
 		"app create -build-arg K=*** web", "app create -build-arg=K=*** web", "app create --build-arg K=*** web",
 		"app create --build-arg=K=*** web", "app create -build-arg A=1 -build-arg B=*** web",
+		"app update -pre-deploy *** web", "app update --post-deploy=*** web",
 	} {
 		id, exit := h.exec("hetzner", line)
 		if exit == cli.ExitOK || !strings.Contains(h.output(id, StreamErr), hiddenValuesMsg) {
@@ -491,6 +516,20 @@ func TestPositionalSecretsNotRemembered(t *testing.T) {
 	for _, b := range h.boxes {
 		if strings.Contains(b.Detail, "123456") {
 			t.Errorf("kutu ayrıntısında sır: %q", b.Detail)
+		}
+	}
+}
+
+func TestNotifyURLNeverEntersHistory(t *testing.T) {
+	h := newHarness(t)
+	for _, line := range []string{
+		"notify discord https://discord.com/api/webhooks/1/GIZLI",
+		"kadran notify slack -sudo=https://hooks.slack.com/services/T1/B1/GIZLI",
+		"kadran kadran notify test -s https://discordapp.com/api/webhooks/1/GIZLI",
+	} {
+		id, exit := h.exec("hetzner", line)
+		if exit != cli.ExitUsage || len(h.history("hetzner")) != 0 || strings.Contains(h.output(id, ""), "GIZLI") || h.boxCount() != 0 || h.callCount() != 0 {
+			t.Fatal("webhook adresi komut olarak işlendi veya kaydedildi")
 		}
 	}
 }

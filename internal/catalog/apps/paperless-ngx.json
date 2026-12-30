@@ -1,0 +1,73 @@
+{
+  "name": "Paperless-ngx",
+  "about": {
+    "en": "Scans, reads and files your documents",
+    "tr": "Belgelerinizi tarar, okur ve dosyalar"
+  },
+  "category": "files",
+  "site": "https://docs.paperless-ngx.com",
+  "image": "ghcr.io/paperless-ngx/paperless-ngx:latest",
+  "pin": {
+    "digest": "sha256:51992fd0d2b070a52c55b389025ee13d80991f05828f3c07b360e15d6a58b517",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/init"
+    ],
+    "cmd": [],
+    "version": "3.6.3"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8000,
+  "health": "/accounts/login/",
+  "user": 1000,
+  "memory": 2048,
+  "download": 919,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/usr/src/paperless/data"
+    },
+    {
+      "name": "media",
+      "path": "/usr/src/paperless/media"
+    },
+    {
+      "name": "consume",
+      "path": "/usr/src/paperless/consume"
+    },
+    {
+      "name": "export",
+      "path": "/usr/src/paperless/export"
+    }
+  ],
+  "env": {
+    "PAPERLESS_URL": "{{url}}",
+    "PAPERLESS_ALLOWED_HOSTS": "*",
+    "PAPERLESS_ADMIN_USER": "admin",
+    "PAPERLESS_WEBSERVER_WORKERS": "1"
+  },
+  "secrets": {
+    "PAPERLESS_SECRET_KEY": 32,
+    "PAPERLESS_ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "PAPERLESS_ADMIN_PASSWORD"
+  },
+  "start_seconds": 330,
+  "connect": {
+    "PAPERLESS_REDIS": "${redis_url}",
+    "PAPERLESS_DBHOST": "${db_host}",
+    "PAPERLESS_DBNAME": "${db_name}",
+    "PAPERLESS_DBUSER": "${db_user}",
+    "PAPERLESS_DBPASS": "${db_password}"
+  }
+}

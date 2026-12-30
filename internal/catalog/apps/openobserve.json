@@ -1,0 +1,48 @@
+{
+  "name": "OpenObserve",
+  "about": {
+    "en": "Logs, metrics and traces in one place",
+    "tr": "Günlük, ölçüm ve izler tek yerde"
+  },
+  "category": "monitoring",
+  "site": "https://openobserve.ai",
+  "image": "public.ecr.aws/zinclabs/openobserve:latest",
+  "pin": {
+    "digest": "sha256:8a7a4e2ea1b7e5ca8b38291e16921ac6c141c2f7370ce45b00e0eb8225c048b9",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/openobserve"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5080,
+  "health": "/healthz",
+  "user": 10001,
+  "memory": 1024,
+  "download": 186,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "ZO_DATA_DIR": "/data",
+    "ZO_ROOT_USER_EMAIL": "admin@example.com",
+    "ZO_WEB_URL": "{{url}}",
+    "ZO_TELEMETRY": "false"
+  },
+  "secrets": {
+    "ZO_ROOT_USER_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin@example.com",
+    "secret": "ZO_ROOT_USER_PASSWORD"
+  }
+}

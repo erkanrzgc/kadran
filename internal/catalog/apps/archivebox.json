@@ -1,0 +1,54 @@
+{
+  "name": "ArchiveBox",
+  "about": {
+    "en": "Saves web pages so they never disappear",
+    "tr": "Web sayfalarını kaybolmasın diye arşivler"
+  },
+  "category": "tools",
+  "site": "https://archivebox.io",
+  "image": "archivebox/archivebox:latest",
+  "pin": {
+    "digest": "sha256:f63170551ec48d7aa087c71e2d093156dbf4b4ed8680e2f97f22483e3bc71e55",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "dumb-init",
+      "--",
+      "/app/bin/docker_entrypoint.sh"
+    ],
+    "cmd": [
+      "archivebox",
+      "server",
+      "--init",
+      "0.0.0.0:5797"
+    ],
+    "version": "0.9.77"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5797,
+  "health": "/health/",
+  "user": 911,
+  "memory": 1024,
+  "download": 1023,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "env": {
+    "ADMIN_USERNAME": "admin",
+    "ALLOWED_HOSTS": "*",
+    "CSRF_TRUSTED_ORIGINS": "{{url}}"
+  },
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "ADMIN_PASSWORD"
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "name": "wallabag",
+  "about": {
+    "en": "Saves articles to read later",
+    "tr": "Yazıları sonra okumak için saklar"
+  },
+  "category": "productivity",
+  "site": "https://wallabag.org",
+  "image": "wallabag/wallabag:latest",
+  "pin": {
+    "digest": "sha256:957dd984804462367132482c37d7bd1512cabe8a9503ec22e06efddc2872942b",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "wallabag"
+    ],
+    "version": "2.6.19"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/login",
+  "user": 65534,
+  "memory": 512,
+  "download": 109,
+  "volumes": [
+    {
+      "name": "images",
+      "path": "/var/www/wallabag/web/assets/images"
+    }
+  ],
+  "env": {
+    "SYMFONY__ENV__DOMAIN_NAME": "{{url}}",
+    "SYMFONY__ENV__DATABASE_DRIVER": "pdo_pgsql",
+    "POPULATE_DATABASE": "True"
+  },
+  "secrets": {
+    "SYMFONY__ENV__SECRET": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "wallabag",
+    "password": "wallabag"
+  },
+  "start_seconds": 150,
+  "connect": {
+    "SYMFONY__ENV__DATABASE_HOST": "${db_host}",
+    "SYMFONY__ENV__DATABASE_PORT": "${db_port}",
+    "SYMFONY__ENV__DATABASE_NAME": "${db_name}",
+    "SYMFONY__ENV__DATABASE_USER": "${db_user}",
+    "SYMFONY__ENV__DATABASE_PASSWORD": "${db_password}",
+    "PGHOST": "${db_host}",
+    "PGPORT": "${db_port}",
+    "PGUSER": "${db_user}",
+    "PGPASSWORD": "${db_password}",
+    "PGDATABASE": "${db_name}",
+    "POSTGRES_USER": "${db_user}",
+    "POSTGRES_PASSWORD": "${db_password}"
+  },
+  "dockerfile": [
+    "RUN mkdir -p /etc/s6 /etc/php83/conf.d /etc/nginx /var/log /run /var/lib/nginx /var/www/wallabag/app/config /var/www/wallabag/var /var/www/wallabag/data /var/www/wallabag/web/assets/images && chown -R 65534:65534 /etc/s6 /etc/php83/conf.d /etc/nginx /var/log /run /var/lib/nginx /var/www/wallabag/app/config /var/www/wallabag/var /var/www/wallabag/data /var/www/wallabag/web/assets/images",
+    "RUN sed -i -e 's#su -c \\(\".*\"\\) -s /bin/sh nobody#sh -c \\1#' -e 's#echo \"WARN: Postgres database is already configured.*#[ -n \"$(psql -qAt -c \"\\\\\\\\dt wallabag_user\")\" ] || install_wallabag#' /entrypoint.sh"
+  ]
+}

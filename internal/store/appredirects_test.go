@@ -106,7 +106,32 @@ func TestMigrationLeavesExistingAppsWithoutWWW(t *testing.T) {
 	if err := s.applyMigration(ctx, "0010_app_redirects.sql"); err != nil {
 		t.Fatalf("0010 uygulanamadı: %v", err)
 	}
+	// GetApp en güncel sütunları seçer.
+	if err := s.applyMigration(ctx, "0017_app_gate.sql"); err != nil {
+		t.Fatalf("0017 uygulanamadı: %v", err)
+	}
 
+	if err := s.applyMigration(ctx, "0018_app_start.sql"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.applyMigration(ctx, "0019_app_parts.sql"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.applyMigration(ctx, "0021_app_backups.sql"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.applyMigration(ctx, "0023_deploy_commands.sql"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.applyMigration(ctx, "0022_app_image.sql"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.applyMigration(ctx, "0024_previews.sql"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.applyMigration(ctx, "0025_app_sleep.sql"); err != nil {
+		t.Fatal(err)
+	}
 	app, err := s.GetApp(ctx, "portfolio")
 	if err != nil {
 		t.Fatalf("göçten sonra uygulama okunamadı: %v", err)

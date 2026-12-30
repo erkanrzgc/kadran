@@ -22,13 +22,8 @@ async function serverPages(win: Page) {
     await waitFor(win, `/^Applications[1-9]/.test(${q(id("nav-apps"))}?.textContent) && ${q(id("nav-alarms"))}.textContent === "Alarms2"`, "counts in the server tabs");
     await click(win, id("nav-status"));
     await waitFor(win, `${q(id("server-side"))}?.textContent.includes("Version") && ${q(`${id("server-side")} [data-meter="memory"][aria-valuenow]`)}`, "load and details beside the status page");
-    // Sağ sütunun bağlantıları bölümlere gider; yol sunucu listesine döner.
-    for (const view of ["apps", "alarms", "backups", "audit"]) {
-      await click(win, id("nav-status"));
-      await waitFor(win, q(id(`side-${view}`)), `side link ${view}`);
-      await click(win, id(`side-${view}`));
-      await waitFor(win, current(`nav-${view}`), `the side link opens ${view}`);
-    }
+    // Sağ sütun sekmeleri yinelemez (K-191); yol sunucu listesine döner.
+    expect(await evaluate<boolean>(win, `${q(id("server-side"))}.querySelectorAll("button, a").length === 0`), "the side column repeats the tabs");
     await click(win, id("crumb-servers"));
     await waitFor(win, q(id("screen-servers")), "the path leads to the server list");
     await openServer(win, "fake@test");

@@ -1,0 +1,57 @@
+{
+  "name": "PocketBase",
+  "about": {
+    "en": "Database, sign-in and files in one backend",
+    "tr": "Veritabanı, giriş ve dosya tek arka uçta"
+  },
+  "category": "databases",
+  "site": "https://pocketbase.io",
+  "image": "alpine:3.22",
+  "pin": {
+    "digest": "sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/bin/sh"
+    ],
+    "version": "3.22"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8090,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 256,
+  "download": 15,
+  "open": "/_/",
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/pb_data"
+    }
+  ],
+  "secrets": {
+    "ADMIN_PASSWORD": 16
+  },
+  "login": {
+    "kind": "secret",
+    "user": "admin@example.com",
+    "secret": "ADMIN_PASSWORD"
+  },
+  "start": [
+    "[ -e /pb_data/data.db ] || pocketbase superuser upsert admin@example.com \"$ADMIN_PASSWORD\" --dir /pb_data"
+  ],
+  "dockerfile": [
+    "RUN case \"$(uname -m)\" in x86_64) a=amd64 s=0e1f609158ed945f809f8a02ae012aa0427129c66ebb63c1aee76f2c0309373f;; aarch64) a=arm64 s=d22c66ceb67ca92b7d767f36d826e848a276bcfa3c197ead20bf87c42208984f;; *) exit 1;; esac; wget -qO /tmp/pb.zip https://github.com/pocketbase/pocketbase/releases/download/v0.40.6/pocketbase_0.40.6_linux_$a.zip && echo \"$s  /tmp/pb.zip\" | sha256sum -c - && unzip -q /tmp/pb.zip pocketbase -d /usr/local/bin && rm /tmp/pb.zip"
+  ],
+  "entrypoint": [
+    "pocketbase"
+  ],
+  "cmd": [
+    "serve",
+    "--http=0.0.0.0:8090",
+    "--dir=/pb_data"
+  ]
+}

@@ -149,21 +149,31 @@ func (s *Status) set(key, value string, limit int64) bool {
 
 func (s *Status) parsePorts(value string) bool {
 	s.PortsKnown = value != "unknown"
-	if !s.PortsKnown || value == "-" {
+	if !s.PortsKnown {
 		return true
+	}
+	ports, ok := portList(value, maxPorts)
+	s.Ports = ports
+	return ok
+}
+
+// portList, "tcp/22,udp/443" biçimli sıralı listeyi okur; "-" boş listedir.
+func portList(value string, limit int) (ports []Port, ok bool) {
+	if value == "-" {
+		return nil, true
 	}
 	var prev Port
 	for item := range strings.SplitSeq(value, ",") {
 		proto, num, ok := strings.Cut(item, "/")
-		if !ok || (proto != "tcp" && proto != "udp") || len(s.Ports) >= maxPorts || strings.HasPrefix(num, "0") {
-			return false
+		if !ok || (proto != "tcp" && proto != "udp") || len(ports) >= limit || strings.HasPrefix(num, "0") {
+			return nil, false
 		}
 		n, err := strconv.ParseUint(num, 10, 16)
 		if err != nil || n == 0 || proto < prev.Proto || (proto == prev.Proto && int(n) <= prev.Number) {
-			return false
+			return nil, false
 		}
 		prev = Port{proto, int(n)}
-		s.Ports = append(s.Ports, prev)
+		ports = append(ports, prev)
 	}
-	return true
+	return ports, true
 }

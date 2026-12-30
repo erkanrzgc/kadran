@@ -13,13 +13,14 @@
 
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
-import { click, dismissToasts, evaluate, expect, fill, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
+import { click, dismissToasts, evaluate, expect, fill, id, nextFrames, noHorizontalOverflow, openHealthy, openServer, type Page, pickProvider, prepared, press, q, screenshot, text, waitFor, withStubs } from "./page.ts";
 import { settingsJourney } from "./settings-journey.ts";
 import { applicationsJourney } from "./applications-journey.ts";
 import { recordClicks, unclicked } from "./button-inventory.ts";
 import { buttonsJourney } from "./buttons-journey.ts";
 import { databaseJourney } from "./databases-journey.ts";
 import { helpJourney } from "./help-journey.ts";
+import { storeJourney } from "./store-journey.ts";
 import { integrationsJourney } from "./integrations-journey.ts";
 import { securityJourney } from "./security-journey.ts";
 import { overviewJourney } from "./overview-journey.ts";
@@ -156,6 +157,7 @@ async function themeJourney(win: Page): Promise<void> {
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow database window");
   await databaseJourney(win, "light");
   await applicationsJourney(win, "light");
+  await storeJourney(win, "light", "fake");
   await overviewJourney(win, "light");
   await integrationsJourney(win, "light");
   await securityJourney(win, "light");
@@ -236,6 +238,10 @@ async function fleetJourney(win: Page): Promise<void> {
   await waitFor(win, `${q('[data-testid="fleet-unread"]')}?.textContent.includes("noalarms")`, "server with unreadable alarms named");
   const badge = await text(win, '[data-testid="rail-alarms"] .nav-count');
   expect(Number(badge) >= 1, `alarm badge is not a count: ${badge}`);
+  await waitFor(win, `${q('[data-testid="watch-kind-auto_deploy_failed"]')}?.dataset.state === "bad"`, "open alarm marked among the watched conditions");
+  await screenshot(win, "alarms-watch-1280x820");
+  await click(win, '[data-testid="watch-integrations"]');
+  await waitFor(win, q('[data-testid="integration-telegram"]'), "alert delivery opens integrations");
   await click(win, '[data-testid="rail-apps"]');
   await waitFor(win, q('[data-testid="fleet-app-row"]'), "merged applications");
   await click(win, '[data-testid="rail-audit"]');
@@ -363,6 +369,39 @@ async function fleetJourney(win: Page): Promise<void> {
  * bağlı (ALL uyarısı, özel rozeti) -> kesme onayı yazılmadan düğme kapalı ->
  * kesildi. Sahte sunucu durumları sırayla verir: bağlı değil, bekliyor, bağlı.
  */
+/** Hazır imajdan uygulama (K-200): kaynak seçimi, root imajın durması, dal yerine imaj adı. */
+async function imageJourney(win: Page): Promise<void> {
+  await click(win, id("app-new"));
+  await click(win, id("app-source-image"));
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("app-gitRepo"))})`)), "repository fields stay for an image");
+  await fill(win, id("app-appId"), "site");
+  await click(win, id("app-save"));
+  await waitFor(win, q(id("form-validation")), "an image name is required");
+  await fill(win, id("app-image"), "ghcr.io/team/rootful:1");
+  await noHorizontalOverflow(win, "image form at 760x520");
+  await click(win, id("app-save"));
+  await waitFor(win, `${q(id("form-error"))}?.textContent.includes("runs as root")`, "a root image is explained");
+  await fill(win, id("app-imageUser"), "1000");
+  await screenshot(win, "image-form-760x520");
+  await click(win, id("app-save"));
+  await waitFor(win, `${q(id("operation-result"))}?.textContent.includes("/data")`, "folders without a disk are named");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("auto-deploy"))})`)), "auto-deploy is offered for an image");
+  await noHorizontalOverflow(win, "image application at 760x520");
+  await click(win, id("app-deploy"));
+  await waitFor(win, `${q(id("deploy-image"))}?.textContent === "ghcr.io/team/rootful:1"`, "the deploy dialog names the image");
+  expect(!(await evaluate<boolean>(win, `Boolean(${q(id("deploy-ref"))})`)), "the deploy dialog asks for a branch");
+  await click(win, id("operation-cancel"));
+  await click(win, id("app-tab-configuration"));
+  expect((await text(win, id("app-image-note"))).includes("next deployment"), "when a new image applies is not said");
+  await click(win, id("apps-back"));
+  await waitFor(win, `${q(id("app-card-site"))}?.textContent.includes("ghcr.io/team/rootful:1")`, "the card names the image");
+  await click(win, id("app-new"));
+  await click(win, id("app-source-image"));
+  await click(win, id("app-source-repository"));
+  await waitFor(win, q(id("app-gitRepo")), "back to a repository");
+  await click(win, id("app-form-cancel"));
+}
+
 async function githubJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="nav-github"]');
   await waitFor(win, q('[data-testid="github-not_connected"]'), "GitHub not connected");
@@ -554,6 +593,8 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application list after deletion");
   await waitFor(win, `${q('[data-testid="app-deleted"]')}?.textContent.includes("demo")`, "confirmed deletion result");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="app-card-demo"]')})`)), "deleted definition still exists");
+
+  await imageJourney(win);
 
   await click(win, '[data-testid="nav-alarms"]');
   await waitFor(win, `${q('[data-testid="alarm-row"]')}?.textContent.includes("Auto-deploy needs attention")`, "automatic deploy alarm");
@@ -770,6 +811,7 @@ export async function journey(win: Page): Promise<void> {
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(window.innerWidth - 760) <= 1", "narrow Vercel window");
   await applicationsJourney(win, "dark");
+  await storeJourney(win, "dark", "fake");
   await overviewJourney(win, "dark");
   await integrationsJourney(win, "dark");
   await securityJourney(win, "dark");

@@ -1,0 +1,48 @@
+{
+  "name": "Docmost",
+  "about": {
+    "en": "Team wiki and documents, like Notion",
+    "tr": "Notion benzeri ekip vikisi ve belgeler"
+  },
+  "category": "productivity",
+  "site": "https://docmost.com",
+  "image": "docmost/docmost:latest",
+  "pin": {
+    "digest": "sha256:a1cb9a3350daeed0929217df75801962f60ad6552f471f03184eb1e5e5a438e5",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "node",
+      "dist/main"
+    ],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3000,
+  "health": "/api/health",
+  "user": 1000,
+  "memory": 1024,
+  "download": 128,
+  "volumes": [
+    {
+      "name": "storage",
+      "path": "/app/data/storage"
+    }
+  ],
+  "env": {
+    "APP_URL": "{{url}}"
+  },
+  "secrets": {
+    "APP_SECRET": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  }
+}

@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 
 const VERSION = "16.42.0";
 const NAMES = [
-  "akamai", "alibabacloud", "contabo", "digitalocean", "exoscale", "github", "gmail", "googlecloud", "hetzner", "hostinger", "infomaniak",
+  "akamai", "alibabacloud", "contabo", "digitalocean", "docker", "exoscale", "github", "gmail", "googlecloud", "hetzner", "hostinger", "infomaniak",
   "ionos", "netcup", "ovh", "postgresql", "railway", "redis", "scaleway", "telegram", "upcloud", "vercel", "vultr",
 ];
 /** Hetzner'in çiziminde dolu kare var; zemini kart rozeti çizdiği için yalnız harf kalır. */

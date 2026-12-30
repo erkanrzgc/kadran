@@ -40,6 +40,9 @@ type Release struct {
 	StartedAt  time.Time
 	FinishedAt time.Time
 	Detail     string
+
+	// Image, imajdan kurulan sürümde "ad:etiket@sha256:…" (K-200).
+	Image string
 }
 
 // StartRelease, yeni bir sürüm kaydı açar ve BUILDING durumunda döner.
@@ -56,6 +59,11 @@ type Release struct {
 // Derleme BAŞLAMADAN yazılır: istemci düşse bile sürüm veritabanında
 // adreslenebilir kalmalı.
 func (s *Store) StartRelease(ctx context.Context, appID, commitSHA string) (Release, error) {
+	return s.StartImageRelease(ctx, appID, commitSHA, "")
+}
+
+// StartImageRelease, StartRelease'in imaj adını da yazan hâli.
+func (s *Store) StartImageRelease(ctx context.Context, appID, commitSHA, image string) (Release, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Release{}, fmt.Errorf("could not begin the release transaction: %w", err)
@@ -82,13 +90,14 @@ func (s *Store) StartRelease(ctx context.Context, appID, commitSHA string) (Rele
 		CommitSHA: commitSHA,
 		Status:    ReleaseBuilding,
 		StartedAt: time.Now(),
+		Image:     image,
 	}
 
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO releases (app_id, id, seq, commit_sha, status, started_at)
-		 VALUES (?,?,?,?,?,?)`,
+		`INSERT INTO releases (app_id, id, seq, commit_sha, status, started_at, image)
+		 VALUES (?,?,?,?,?,?,?)`,
 		rel.AppID, rel.ID, rel.Seq, rel.CommitSHA, int(rel.Status),
-		rel.StartedAt.UnixNano(),
+		rel.StartedAt.UnixNano(), rel.Image,
 	); err != nil {
 		return Release{}, fmt.Errorf("could not write the release: %w", err)
 	}
@@ -130,6 +139,25 @@ func (s *Store) FinishRelease(ctx context.Context, appID, releaseID, imageID str
 // saymıyoruz — ama Faz 2'nin öksüz imaj temizliği bunu bilmelidir.
 func (s *Store) FailRelease(ctx context.Context, appID, releaseID, detail string) error {
 	return s.sealRelease(ctx, appID, releaseID, ReleaseFailed, "", detail)
+}
+
+// NoteRelease, derlenmiş sürüme neden yayına giremediğini ya da yayındayken
+// neyin ters gittiğini yazar (K-201). Durumunu değiştirmez.
+func (s *Store) NoteRelease(ctx context.Context, appID, releaseID, detail string) error {
+	res, err := s.db.ExecContext(ctx,
+		`UPDATE releases SET detail = ? WHERE app_id = ? AND id = ? AND status = ?`,
+		detail, appID, releaseID, int(ReleaseBuilt))
+	if err != nil {
+		return fmt.Errorf("could not write the release detail: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("could not read the release detail result: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: %s/%s", ErrReleaseNotFound, appID, releaseID)
+	}
+	return nil
 }
 
 func (s *Store) sealRelease(
@@ -222,7 +250,7 @@ const (
 // Sütun sırası TEK BİR YERDE — gerekçe için appSelect'e bakın.
 const releaseSelect = `
 	SELECT app_id, id, seq, commit_sha, status, image_id,
-	       started_at, finished_at, detail
+	       started_at, finished_at, detail, image
 	FROM releases`
 
 func scanRelease(sc scanner) (Release, error) {
@@ -233,7 +261,7 @@ func scanRelease(sc scanner) (Release, error) {
 	)
 	err := sc.Scan(
 		&rel.AppID, &rel.ID, &rel.Seq, &rel.CommitSHA, &status, &rel.ImageID,
-		&started, &ended, &rel.Detail,
+		&started, &ended, &rel.Detail, &rel.Image,
 	)
 	if err != nil {
 		return Release{}, err

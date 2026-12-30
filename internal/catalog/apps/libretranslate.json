@@ -1,0 +1,41 @@
+{
+  "name": "LibreTranslate",
+  "about": {
+    "en": "Translation without outside services",
+    "tr": "Dış servis kullanmayan çeviri"
+  },
+  "category": "ai",
+  "site": "https://libretranslate.com",
+  "image": "libretranslate/libretranslate:latest",
+  "pin": {
+    "digest": "sha256:5c6668ebcb06f7f9427ce6c0545b33e36e283a971173740ea10f17f84e78c9be",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./scripts/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 5000,
+  "health": "/languages",
+  "user": 1032,
+  "memory": 2048,
+  "download": 243,
+  "volumes": [
+    {
+      "name": "models",
+      "path": "/home/libretranslate/.local"
+    }
+  ],
+  "env": {
+    "LT_LOAD_ONLY": "en,tr,de"
+  },
+  "login": {
+    "kind": "none"
+  },
+  "start_seconds": 480
+}

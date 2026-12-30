@@ -1,0 +1,52 @@
+/** Uygulama mağazası: gerçek logolar, arama, kategori, yanlış adres ve konsola yazılan kurulum komutu. */
+import { click, clickCalls, evaluate, expect, id, noHorizontalOverflow, prepared, q, screenshot, fill, text, waitFor, withStubs, type Page } from "./page.ts";
+
+const apps = `[...document.querySelectorAll('[data-testid="store-app"]')]`;
+
+export async function storeJourney(win: Page, theme: string, serverName: string) {
+  await click(win, id("rail-apps"));
+  await click(win, id("sites-store"));
+  await waitFor(win, `${apps}.length > 20`, "app store");
+  expect(await evaluate<boolean>(win, `${q(id("rail-apps"))}.classList.contains("is-active")`), "Applications is not marked in the menu");
+  await waitFor(win, `${apps}.slice(0, 6).every((el) => el.querySelector('img')?.naturalWidth === 96)`, "real app logos");
+  await noHorizontalOverflow(win, `store ${theme}`);
+  await screenshot(win, `store-${theme}`);
+
+  const all = await evaluate<number>(win, `${apps}.length`);
+  await click(win, id("store-category-monitoring"));
+  const some = await evaluate<number>(win, `${apps}.length`);
+  expect(some > 0 && some < all, `the category shows ${some} of ${all}`);
+  await click(win, id("store-category-all"));
+  await fill(win, id("store-search"), "zzz-no-such-app");
+  await waitFor(win, q(id("store-empty")), "no match");
+  await fill(win, id("store-search"), "uptime");
+  await waitFor(win, `${apps}[0]?.dataset.app === "uptime-kuma"`, "Uptime Kuma first");
+
+  await click(win, `[data-app="uptime-kuma"]`);
+  await waitFor(win, q(id("store-dialog")), "install window");
+  await noHorizontalOverflow(win, `store dialog ${theme}`);
+  await screenshot(win, `store-dialog-${theme}`);
+  await withStubs(win, "{ OpenCatalogSite: () => () => null }", async () => {
+    await clickCalls(win, id("store-site"), "OpenCatalogSite", "uptime-kuma");
+  });
+  await fill(win, id("store-address"), "not a domain");
+  await click(win, id("store-install"));
+  expect(await evaluate<boolean>(win, `${q(id("store-address"))}.getAttribute("aria-invalid") === "true"`), "a wrong address was accepted");
+  await click(win, id("store-cancel"));
+  await waitFor(win, `!${q(id("store-dialog"))}`, "closed window");
+
+  await click(win, `[data-app="uptime-kuma"]`);
+  await fill(win, id("store-address"), "https://Status.example.com/");
+  await fill(win, id("store-name"), "status");
+  await click(win, id("store-install"));
+  await prepared(win, "app install -domain status.example.com -name status uptime-kuma", serverName);
+  await click(win, `[data-app="uptime-kuma"]`);
+  await click(win, id("store-free"));
+  expect(await evaluate<boolean>(win, `${q(id("store-address"))}.disabled`), "the address can be typed next to a free one");
+  await noHorizontalOverflow(win, `store free address ${theme}`);
+  await screenshot(win, `store-free-${theme}`);
+  await click(win, id("store-install"));
+  await prepared(win, "app install -domain auto uptime-kuma", serverName);
+  await click(win, id("store-back"));
+  await waitFor(win, q(id("screen-fleet-apps")), "Applications page");
+}

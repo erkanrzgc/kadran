@@ -72,6 +72,9 @@ import (
 	// ── Trafik sayaçları (K-180): yalnız bellekte ───────────────────
 	_ "github.com/erkanrzgc/kadran/build/caddy/traffic"
 
+	// ── Uygulamanın önündeki parola (K-193) ─────────────────────────
+	_ "github.com/erkanrzgc/kadran/build/caddy/gate"
+
 	// ── Günlükleme ──────────────────────────────────────────────────
 	_ "github.com/caddyserver/caddy/v2/modules/caddyhttp/logging"
 	_ "github.com/caddyserver/caddy/v2/modules/logging"

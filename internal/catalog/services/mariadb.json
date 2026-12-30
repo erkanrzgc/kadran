@@ -1,0 +1,49 @@
+{
+  "name": "mariadb",
+  "title": "MariaDB",
+  "about": {
+    "en": "The open MySQL-compatible database most PHP apps expect.",
+    "tr": "PHP uygulamalarının çoğunun beklediği, MySQL uyumlu açık veritabanı."
+  },
+  "image": "mariadb:11.8",
+  "pin": {
+    "digest": "sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "docker-entrypoint.sh"
+    ],
+    "cmd": [
+      "mariadbd"
+    ],
+    "version": "11.8"
+  },
+  "commit": "ec9332cbc940fd53a97b4e75efaf35445d13dfb9",
+  "port": 3306,
+  "user": 999,
+  "memory": 512,
+  "download": 99,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/mysql"
+    }
+  ],
+  "env": {
+    "MARIADB_DATABASE": "app",
+    "MARIADB_USER": "app",
+    "MARIADB_PASSWORD": "{{MYSQL_PASSWORD}}",
+    "MARIADB_RANDOM_ROOT_PASSWORD": "1"
+  },
+  "secrets": {
+    "MYSQL_PASSWORD": 24
+  },
+  "connect": {
+    "MYSQL_URL": "mysql://app:{{MYSQL_PASSWORD}}@mariadb:3306/app",
+    "MYSQL_HOST": "mariadb",
+    "MYSQL_USER": "app",
+    "MYSQL_DATABASE": "app"
+  }
+}

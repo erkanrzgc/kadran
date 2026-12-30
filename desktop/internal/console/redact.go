@@ -8,10 +8,14 @@ import (
 
 const redacted = "***"
 
-// maskedFlags, değeri arıtılan bayraklar: ikisi de KEY=değer biçiminde sır
-// taşır. Geçmişten geri çağrılan *** değerini reddeden denetim (R9) de bu
+// maskedFlags, değeri arıtılan bayraklar: env ve build-arg KEY=değer
+// biçiminde sır taşır, dağıtım komutları her biçimde. Geçmişten geri çağrılan *** değerini reddeden denetim (R9) de bu
 // listeye bakar.
-var maskedFlags = []string{"env", "build-arg"}
+var maskedFlags = []string{"env", "build-arg", "preview-env", "pre-deploy", "post-deploy"}
+
+// wholeFlags, değeri "=" içerse de tümü gizlenen bayraklar: kabuk komutunda sır
+// "="ten önce de olabilir. Boş değer (komutu kaldırır) görünür kalır.
+var wholeFlags = []string{"pre-deploy", "post-deploy"}
 
 // Redact, argümanları insanın göreceği tek satıra çevirir (geçmiş ve onay
 // kutusu): maskedFlags değerleri, Go'nun flag paketinin kabul ettiği her
@@ -81,9 +85,9 @@ func maskWords(args []string) []string {
 		switch {
 		case isMaskedFlag(a) && i+1 < len(args):
 			i++
-			out[i] = maskEnv(args[i])
+			out[i] = maskFlagValue(a, args[i])
 		case joined && isMaskedFlag(name):
-			out[i] = name + "=" + maskEnv(value)
+			out[i] = name + "=" + maskFlagValue(name, value)
 		}
 	}
 	return out
@@ -113,7 +117,7 @@ var sessionChoices = []string{"ssh", "7d", "8h"}
 // gösterilen konum değeri sayısı. Fazladan yazılan ve koda benzeyen sözcük
 // *** olur; hedef gibi ötekiler görünür kalır.
 var codeCommands = map[string]int{
-	"app auto-deploy": 2, "app update": 1,
+	"app auto-deploy": 2, "app update": 1, "app backup": 1, "app restore": 2, "app upgrade": 1,
 	"app delete": 1, "backup create": 0, "github connect": 0, "github disconnect": 0,
 	"db backup": 1, "db delete": 1, "db restore": 2, "db upgrade": 1,
 	"redis backup": 1, "redis delete": 1, "redis restore": 2, "redis upgrade": 1,
@@ -136,7 +140,7 @@ var commonValue = regexp.MustCompile(`^--?(s|timeout)$`)
 
 // updateValue: `app update`in değer alan bayrakları. Değerleri (dal adı, sayı)
 // koda benzeyebilir ama kod değildir; konum değeri de sayılmaz.
-var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|redirect|redirect-rm|replicas|volume|volume-rm)$`)
+var updateValue = regexp.MustCompile(`^--?(branch|domain|env|env-rm|health-path|image|post-deploy|pre-deploy|preview-domain|preview-env|preview-env-rm|previews|redirect|redirect-rm|replicas|sleep-after|user|volume|volume-rm)$`)
 
 // maskTypedCodes, codeCommands'tan birinin satırındaki kodları gizler.
 func maskTypedCodes(args []string, start int) []string {
@@ -186,7 +190,9 @@ func maskTypedCodes(args []string, start int) []string {
 	return out
 }
 
-// maskSecretPositionals: login, session ve totp alt komutlarına yazılan değerler (kod,
+var cloudflareCommands = []string{"connect", "status", "disconnect"}
+
+// maskSecretPositionals: login, session, totp ve cloudflare alt komutlarına yazılan değerler (kod,
 // kurtarma kodu) -env değeri gibi sırdır ve CLI reddetse bile satır geçmişe
 // düşerdi. Komuttan sonraki tireli olmayan her sözcük *** olur, tireli
 // "ad=değer" değeri *** olur. Çalışan komut değişmez; yalnız gösterim.
@@ -205,6 +211,8 @@ func maskSecretPositionals(args []string) []string {
 		if rest < len(args) && slices.Contains(sessionChoices, args[rest]) {
 			rest++
 		}
+	case "cloudflare":
+		return maskAfterSubcommand(args, start+1, cloudflareCommands...)
 	default:
 		return maskTypedCodes(args, start)
 	}
@@ -221,6 +229,20 @@ func maskSecretPositionals(args []string) []string {
 	return out
 }
 
+// maskAfterSubcommand: hiç argüman almayan komutta alt komuttan başka her sözcük
+// *** olur. Cloudflare anahtarı istemde sorulur ama yanlışlıkla satıra
+// yapıştırılabilir; "-" ile de başlayabildiği için bayrak ayrımı yapılmaz.
+func maskAfterSubcommand(args []string, at int, subcommands ...string) []string {
+	if at < len(args) && slices.Contains(subcommands, args[at]) {
+		at++
+	}
+	out := slices.Clone(args)
+	for i := at; i < len(out); i++ {
+		out[i] = redacted
+	}
+	return out
+}
+
 // isMaskedFlag: a, maskedFlags'tan birinin tek ya da çift tireli adı.
 func isMaskedFlag(a string) bool {
 	for _, f := range maskedFlags {
@@ -229,6 +251,16 @@ func isMaskedFlag(a string) bool {
 		}
 	}
 	return false
+}
+
+func maskFlagValue(flag, value string) string {
+	if !slices.Contains(wholeFlags, strings.TrimLeft(flag, "-")) {
+		return maskEnv(value)
+	}
+	if value == "" {
+		return ""
+	}
+	return redacted
 }
 
 // maskEnv, "KEY=değer" için KEY=***, "="sız değer için *** döner.

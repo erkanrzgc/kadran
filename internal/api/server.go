@@ -22,6 +22,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/erkanrzgc/kadran/internal/alarm"
+	"github.com/erkanrzgc/kadran/internal/appbackup"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
@@ -40,8 +41,13 @@ import (
 // UnimplementedKadranServiceServer kasıtlı olarak GÖMÜLMEZ; gerekçe için
 // docs/decisions.md K-011'e bakın.
 type Server struct {
+	appBackups *appbackup.Manager
+	jobs       AppJobs
+	// stopping, kadrand'ın kapanışı; nil olabilir.
+	stopping    context.Context
 	store       *store.Store
 	exec        Executor
+	wake        func(context.Context, string) error
 	rollout     Rollout
 	reconciler  Reconciler
 	coordinator *deploy.Coordinator
@@ -61,6 +67,7 @@ type Server struct {
 	runAsUser          string
 	notifyStatusPath   string
 	securityStatusPath string
+	closedPortsPath    string
 }
 
 // Alarms, TOTP kilidinin ve kurtarma kodu kullanımının bildirildiği
@@ -113,14 +120,18 @@ type Executor interface {
 	//
 	// ListReplicas veritabanını göstermez; ListDatabase yalnız onu gösterir (K-171).
 	ListReplicas(ctx context.Context, appID string) ([]execclient.Replica, error)
+	deploy.PartExecutor
 	ListDatabase(ctx context.Context, appID string) ([]execclient.Replica, error)
 	StopRelease(ctx context.Context, appID, releaseID string, grace time.Duration) (uint32, error)
-	StopReplica(ctx context.Context, appID, releaseID string, index uint32, grace time.Duration) (uint32, error)
 	RemoveRelease(ctx context.Context, appID, releaseID string) (uint32, error)
 }
 
 // ServerOptions, API sunucusunu yapılandırır.
 type ServerOptions struct {
+	AppBackups *appbackup.Manager
+	// AppJobs, dağıtım komutları ve dosya okuma (K-201, K-203). Nil ise ikisi de
+	// "kullanılamıyor" der.
+	AppJobs AppJobs
 	// Coordinator must be shared with health supervision in the daemon.
 	// Nil creates an isolated coordinator for standalone API instances.
 	Coordinator *deploy.Coordinator
@@ -136,6 +147,9 @@ type ServerOptions struct {
 	// "derledim ama trafiği taşımadım" davranışına düşerdi ve bu, akışın
 	// en kritik yarısının fark edilmeden kaybolması demekti.
 	Rollout Rollout
+
+	// Wake, uygulama kilidi tutulurken uyku kapatıldığında çağrılır.
+	Wake func(context.Context, string) error
 
 	// Databases, uygulama veritabanlarını yönetir (K-171). Zorunlu: nil
 	// kalsaydı eksik bağlama ancak ilk `db create`'te görünürdü.
@@ -163,6 +177,8 @@ type ServerOptions struct {
 	NotifyStatusPath string
 	// SecurityStatusPath, güvenlik okuyucusunun adres taşımayan durum dosyası (K-188).
 	SecurityStatusPath string
+	// ClosedPortsPath, kapatılan portların durum dosyası (K-189).
+	ClosedPortsPath string
 
 	// İsteğe bağlı: istek sayaçları. Nil ise GetTraffic Unavailable döner.
 	Traffic Traffic
@@ -240,6 +256,9 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		traffic:     opts.Traffic,
 		store:       opts.Store,
 		exec:        opts.Executor,
+		appBackups:  opts.AppBackups,
+		jobs:        opts.AppJobs,
+		wake:        opts.Wake,
 		rollout:     opts.Rollout,
 		reconciler:  opts.Reconciler,
 		coordinator: opts.Coordinator,
@@ -258,6 +277,7 @@ func NewServer(opts ServerOptions) (*Server, error) {
 		runAsUser:          runAs,
 		notifyStatusPath:   opts.NotifyStatusPath,
 		securityStatusPath: opts.SecurityStatusPath,
+		closedPortsPath:    opts.ClosedPortsPath,
 	}, nil
 }
 
@@ -323,6 +343,11 @@ func (s *Server) Ping(ctx context.Context, req *kadranv1.PingRequest) (*kadranv1
 	return resp, nil
 }
 
+func (s *Server) securityStatus() *kadranv1.SecurityStatus {
+	now := s.now()
+	return guardstatus.AddClosed(guardstatus.Read(s.securityStatusPath, now).Proto(), guardstatus.ReadClosed(s.closedPortsPath, now))
+}
+
 // GetSystemInfo, daemon ve host durumunu döner.
 func (s *Server) GetSystemInfo(ctx context.Context, _ *kadranv1.GetSystemInfoRequest) (*kadranv1.GetSystemInfoResponse, error) {
 	resp := &kadranv1.GetSystemInfoResponse{
@@ -330,7 +355,7 @@ func (s *Server) GetSystemInfo(ctx context.Context, _ *kadranv1.GetSystemInfoReq
 		DaemonUptimeSeconds: int64(time.Since(s.startedAt).Seconds()),
 		RunningAsUser:       s.runAsUser,
 		Notify:              notifystatus.Read(s.notifyStatusPath, s.now()),
-		Security:            guardstatus.Read(s.securityStatusPath, s.now()).Proto(),
+		Security:            s.securityStatus(),
 	}
 	if h, err := os.Hostname(); err == nil {
 		resp.Hostname = h

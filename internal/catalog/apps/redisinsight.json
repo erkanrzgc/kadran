@@ -1,0 +1,39 @@
+{
+  "name": "Redis Insight",
+  "about": {
+    "en": "Browser and query tool for Redis",
+    "tr": "Redis için gezgin ve sorgu aracı"
+  },
+  "category": "databases",
+  "site": "https://redis.io/insight/",
+  "image": "redis/redisinsight:latest",
+  "pin": {
+    "digest": "sha256:5a3015f1e220c8e3ffe9c4cab0677e118880a885ca584244fcc8c90a74b0e13f",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./docker-entry.sh",
+      "node",
+      "redisinsight/api/dist/src/main"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 5540,
+  "health": "/api/health/",
+  "user": 1000,
+  "memory": 512,
+  "download": 387,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/data"
+    }
+  ],
+  "login": {
+    "kind": "none"
+  }
+}

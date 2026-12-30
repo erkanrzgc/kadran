@@ -73,6 +73,9 @@ func (s *Server) DeleteApp(
 		return nil, s.completed(ctx, action, tgt, params, err)
 	}
 	s.clearAutoAlarm(ctx, appID)
+	if err := s.deletePreviews(ctx, app); err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
 	if live != "" {
 		if err := s.takeOffline(ctx, app); err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)
@@ -88,10 +91,22 @@ func (s *Server) DeleteApp(
 
 	// Hacim adlari SILMEDEN ONCE okunuyor: kayit gidince hangi hacimlerin
 	// diskte kaldigini soyleyebilecek kimse kalmaz.
-	kept := make([]string, 0, len(app.Volumes))
-	for _, v := range app.Volumes {
-		kept = append(kept, v.Name)
+	kept := app.VolumeNames()
+	for _, state := range app.PartStates {
+		kept = append(kept, state.RetiredVolumes...)
 	}
+	backups, err := s.store.ListAppBackups(ctx, appID)
+	if err != nil {
+		return nil, s.completed(ctx, action, tgt, params, err)
+	}
+	// Yedekler de uygulamadan sonra diskte kalır (K-197).
+	disks := map[string]bool{}
+	for _, b := range backups {
+		for name := range b.Digests {
+			disks[name] = true
+		}
+	}
+	kept = slices.AppendSeq(kept, maps.Keys(disks))
 	if len(kept) > 0 {
 		params["volumes_kept"] = strconv.Itoa(len(kept))
 	}
@@ -103,7 +118,12 @@ func (s *Server) DeleteApp(
 	// Gözetmen yalnız canlı uygulamalara bakıyor; silinenin açık alarmını kimse
 	// kapatmazdı. Alarm uygulamanın sırası tutulurken açılır: buradan sonra açılmaz.
 	if s.alarms != nil {
+		s.alarms.Clear(ctx, alarm.KindAppBackup+":"+appID)
 		s.alarms.Clear(ctx, alarm.KindHealExhausted+":"+appID)
+		s.alarms.Clear(ctx, alarm.KindAppCrashing+":"+appID)
+		for _, p := range app.Parts {
+			s.alarms.Clear(ctx, alarm.KindPartDown+":"+appID+":"+p.Name)
+		}
 	}
 	params["releases_deleted"] = strconv.FormatUint(uint64(counts.Releases), 10)
 	params["deployments_deleted"] = strconv.FormatUint(uint64(counts.Deployments), 10)
@@ -233,8 +253,12 @@ func (s *Server) removeContainers(ctx context.Context, appID string) (uint32, er
 		return 0, fmt.Errorf("could not list containers: %w", err)
 	}
 
+	parts, err := s.exec.ListParts(ctx, appID)
+	if err != nil {
+		return 0, fmt.Errorf("could not list parts: %w", err)
+	}
 	replicas := map[string][]uint32{}
-	for _, r := range reps {
+	for _, r := range slices.Concat(reps, parts) {
 		replicas[r.ReleaseID] = append(replicas[r.ReleaseID], r.Index)
 	}
 

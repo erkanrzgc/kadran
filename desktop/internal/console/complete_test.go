@@ -116,7 +116,7 @@ func TestCompleteSkipsBannedAndValues(t *testing.T) {
 	if got := complete(h, "server "); !slices.Equal(got, []string{"list"}) {
 		t.Fatalf("server: %q", got)
 	}
-	if got := complete(h, "cl"); !slices.Equal(got, []string{"clear"}) {
+	if got := complete(h, "cl"); !slices.Equal(got, []string{"clear", "cloudflare"}) {
 		t.Fatalf("cl: %q", got)
 	}
 	if got := complete(h, "deploy -branch "); len(got) != 0 {

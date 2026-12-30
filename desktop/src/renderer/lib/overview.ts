@@ -1,15 +1,19 @@
 /** Overview, Deployments ve Domains sayfalarının ortak hesapları. Saf: DOM ve köprü yok. */
 
-import { tone, type Release, type Row, type SiteResult } from "./applications.ts";
+import { tone, watched, type Release, type Row, type SiteResult } from "./applications.ts";
 import { alarmCount, coverage, type FleetCard } from "./fleet.ts";
 
 const DAY_MS = 86_400_000;
 /** Caddy sertifikayı bitmeden yaklaşık 30 gün önce yeniler; bu kadar kaldıysa yenileme aksamıştır. */
 const RENEWAL_LATE_DAYS = 14;
 
+/** Dal önizlemesi bir denemedir: bozuk dal ne sayıda ne de dikkat listesinde yer alır (K-202). */
+const withoutPreviews = (rows: readonly Row[]): Row[] => rows.filter((row) => !row.app?.previewOf);
+
 export interface SiteSummary { total: number; ok: number; problems: number; unknown: number }
 
-export function siteSummary(rows: readonly Row[], checks: ReadonlyMap<string, SiteResult>): SiteSummary {
+export function siteSummary(all: readonly Row[], checks: ReadonlyMap<string, SiteResult>): SiteSummary {
+  const rows = withoutPreviews(all);
   const tones = rows.map((row) => tone(row, checks.get(row.key)));
   const ok = tones.filter((x) => x === "ok").length;
   const unknown = tones.filter((x) => x === "muted").length;
@@ -140,7 +144,7 @@ export function deploysTile({ week, failed, last }: Deploys, pending: boolean, b
 
 /** İlk okumalar bitmeden "her şey yolunda" denmez. unread: uygulamaları hiç okunmamış yer var. */
 export function stillChecking(unread: boolean, cards: readonly FleetCard[], rows: readonly Row[], checks: ReadonlyMap<string, SiteResult>, ready: boolean): boolean {
-  return unread || cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => row.checkable && !checks.has(row.key)));
+  return unread || cards.some((c) => c.state === "loading") || (!ready && rows.some((row) => watched(row) && !checks.has(row.key)));
 }
 
 interface Input {
@@ -156,7 +160,7 @@ interface Input {
 export function attention({ rows, checks, cards, offline, now }: Input): Attention[] {
   const sites: Attention[] = offline
     ? [{ key: "offline", tone: "warn", text: "attention.offline", params: {}, go: null }]
-    : rows.flatMap((row) => {
+    : withoutPreviews(rows).flatMap((row) => {
         const trouble = siteTrouble(row, checks.get(row.key), now);
         return trouble ? [{ ...trouble, key: `site:${row.key}`, go: { to: "app" as const, key: row.key } }] : [];
       });

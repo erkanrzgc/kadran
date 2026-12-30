@@ -6,7 +6,7 @@ import { BrandWordmark } from "./BrandWordmark.tsx";
 import { GlassIcon } from "./LineIcon.tsx";
 import { NavButton } from "./NavButton.tsx";
 
-export type FleetView = "overview" | "apps" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "integrations" | "traffic" | "security" | "alarms" | "audit" | "settings" | "help";
+export type FleetView = "overview" | "apps" | "store" | "databases" | "deployments" | "domains" | "servers" | Platform | "backups" | "integrations" | "traffic" | "security" | "alarms" | "audit" | "settings" | "help";
 
 /** Menüdeki sayılar; bilinmeyen sayı yazılmaz. */
 export interface RailCounts {
@@ -30,6 +30,7 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
   const t = useT();
   // Platform sayfaları Servers'taki karttan açılır; menüde o satır seçili kalır.
   const onServers = serverOpen || view === "servers" || (view !== null && isPlatform(view));
+  // Mağaza Applications sayfasından açılır; menüde o satır seçili kalır.
   const item = (name: FleetView) => ({ active: !serverOpen && view === name, onClick: () => onNavigate(name) });
 
   return (
@@ -45,7 +46,7 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
       <nav className="nav" aria-label={t("nav.label")}>
         <NavButton icon="overview" label={t("nav.overview")} {...item("overview")} testId="rail-overview" />
         <p className="nav-group">{t("nav.group.projects")}</p>
-        <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} testId="rail-apps" count={counts.apps || undefined} />
+        <NavButton icon="layers" label={t("nav.apps")} {...item("apps")} active={!serverOpen && (view === "apps" || view === "store")} testId="rail-apps" count={counts.apps || undefined} />
         <NavButton icon="database" label={t("nav.databases")} {...item("databases")} testId="rail-databases" count={counts.databases || undefined} />
         <NavButton icon="deploy" label={t("nav.deployments")} {...item("deployments")} testId="rail-deployments" />
         <NavButton icon="globe" label={t("nav.domains")} {...item("domains")} testId="rail-domains" count={counts.domains || undefined} />

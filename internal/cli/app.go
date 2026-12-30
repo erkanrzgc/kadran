@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/imageapp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"google.golang.org/protobuf/proto"
 )
@@ -17,12 +19,18 @@ import (
 // runApp, `app` alt komutlarını dağıtır.
 func (c *cli) runApp(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usageError("`app` needs a subcommand: create, update, auto-deploy, list, show or delete")
+		return c.usageError("`app` needs a subcommand: create, install, update, auto-deploy, list, show, files, backup, backups, restore, upgrade or delete")
 	}
 
 	switch args[0] {
 	case "create":
 		return c.runAppCreate(ctx, args[1:])
+	case "install":
+		return c.runAppInstall(ctx, args[1:])
+	case "backup", "backups", "restore", "upgrade":
+		return c.runAppDisks(ctx, args[0], args[1:])
+	case "files":
+		return c.runAppFiles(ctx, args[1:])
 	case "auto-deploy":
 		return c.runAutoDeploy(ctx, args[1:])
 	case "update":
@@ -35,7 +43,7 @@ func (c *cli) runApp(ctx context.Context, args []string) int {
 		return c.runAppDelete(ctx, args[1:])
 	default:
 		return c.usageError(
-			"unknown app subcommand %q — create, update, auto-deploy, list, show or delete", args[0])
+			"unknown app subcommand %q — create, install, update, auto-deploy, list, show, files, backup, backups, restore, upgrade or delete", args[0])
 	}
 }
 
@@ -50,7 +58,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		// ilk konumsal argümanda ayrıştırma durur. Kullanım metni bunu
 		// açıkça söylüyor, çünkü tersini deneyen biri "-repo zorunlu"
 		// hatası alır ve sebebini göremez.
-		return c.argCountError("usage: kadran app create -repo host/owner/repo " +
+		return c.argCountError("usage: kadran app create -repo host/owner/repo | -image name:tag " +
 			"[options] <name> [target] — options go BEFORE the name")
 	}
 
@@ -58,9 +66,15 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	if err != nil {
 		return c.usageError("%v", err)
 	}
-	host, owner, name, err := splitRepo(*o.repo)
-	if err != nil {
+	if err := checkImageFlags(fs, *o.image); err != nil {
 		return c.usageError("%v", err)
+	}
+	var host, owner, name, branch string
+	if *o.image == "" {
+		if host, owner, name, err = splitRepo(*o.repo); err != nil {
+			return c.usageError("%v", err)
+		}
+		branch = *o.branch
 	}
 	mem, err := parseSize(*o.memory)
 	if err != nil {
@@ -69,10 +83,12 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 
 	spec := &kadranv1.AppSpec{
 		AppId:          fs.Arg(0),
+		StartSeconds:   o.start.seconds,
+		StopFirst:      o.start.stop,
 		GitHost:        host,
 		GitOwner:       owner,
 		GitRepo:        name,
-		GitBranch:      *o.branch,
+		GitBranch:      branch,
 		DockerfilePath: *o.dockerfile,
 		BuildArgs:      *o.buildArgs,
 		Env:            env,
@@ -88,16 +104,37 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 			BlkioWeight: uint32(*o.blkio), //nolint:gosec // sunucu 10-1000 doğruluyor
 		},
 	}
+	if *o.parts != "" {
+		spec.Parts, err = readParts(*o.parts)
+		if err != nil {
+			return c.usageError("%v", err)
+		}
+	}
 	if *o.domain != "" {
 		spec.Www = proto.Bool(!*o.noWWW)
+	}
+	password := ""
+	if *o.protect {
+		if *o.asJSON {
+			return c.usageError("-protect prints a password once and cannot be used with -json")
+		}
+		if *o.domain == "" {
+			return c.usageError("-protect needs -domain: without a domain nobody can open the app from outside")
+		}
+		password, spec.Gate = newGate()
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
 	defer cancel()
 
+	if spec.Domain, err = c.readyDomain(ctx, spec.Domain, fs.Arg(0), fs.Arg(1)); err != nil {
+		return c.fail(err)
+	}
+	*o.domain = spec.Domain
 	// Bağlanmadan ÖNCE: yanlış DNS'le kaydedilen alan adı sertifika
 	// alamıyordu ve bunu söyleyen bir şey yoktu (K-128).
-	if err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS); err != nil {
+	finish, err := c.checkDomain(ctx, *o.domain, fs.Arg(1), *o.skipDNS)
+	if err != nil {
 		return c.fail(err)
 	}
 
@@ -107,17 +144,49 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
+	if *o.image != "" {
+		spec.Image, spec.ImageUser = *o.image, *o.user
+		portGiven := false
+		fs.Visit(func(f *flag.Flag) { portGiven = portGiven || f.Name == "port" })
+		if !portGiven {
+			spec.ContainerPort = 0
+		}
+		img, err := imageapp.Complete(ctx, c.images(), conn.RPC(), spec)
+		if err != nil {
+			return c.fail(err)
+		}
+		c.warnUnkept(img, spec.GetVolumes())
+	}
+	if err := finish(); err != nil {
+		return c.fail(err)
+	}
+
+	var resp *kadranv1.CreateAppResponse
+	if *o.image != "" {
+		resp, err = imageapp.Create(ctx, conn.RPC(), spec)
+	} else {
+		resp, err = conn.RPC().CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: spec})
+	}
 	if err != nil {
 		return c.fail(fmt.Errorf("could not create the app: %w", err))
 	}
 
 	s := resp.GetApp().GetSpec()
+	if password != "" {
+		if s.GetGate() != spec.GetGate() {
+			return c.fail(errors.New(gateUnsupported))
+		}
+		c.printGate(s.GetDomain(), password)
+	}
+	if err := checkParts(spec, s); err != nil {
+		return c.fail(err)
+	}
 	known := c.afterRedirectReply(ctx, s, spec.GetWww() || len(spec.GetRedirects()) > 0,
 		true, fs.Arg(1), *o.skipDNS)
 
 	if *o.asJSON {
-		hideEnvValues(s.GetEnv())
+		resp = proto.CloneOf(resp)
+		redactApp(resp.GetApp().GetSpec())
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -126,8 +195,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	}
 
 	fmt.Fprintf(c.stdout, "App created: %s\n", s.GetAppId())
-	fmt.Fprintf(c.stdout, "  Source  : %s/%s/%s (%s)\n",
-		s.GetGitHost(), s.GetGitOwner(), s.GetGitRepo(), s.GetGitBranch())
+	fmt.Fprintf(c.stdout, "  Source  : %s\n", sourceLine(s))
 	fmt.Fprintf(c.stdout, "  Port    : %d · replicas: %d\n", s.GetContainerPort(), s.GetReplicas())
 	if known {
 		fmt.Fprint(c.stdout, redirectsLine(s))
@@ -138,12 +206,17 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 
 // appCreateOpts, `app create` komutunun bayrak değerleri.
 type appCreateOpts struct {
+	parts      *string
+	start      *startFlags
 	repo       *string
+	image      *string
+	user       *string
 	branch     *string
 	dockerfile *string
 	domain     *string
 	skipDNS    *bool
 	noWWW      *bool
+	protect    *bool
 	redirects  *[]string
 	port       *uint
 	replicas   *uint
@@ -162,13 +235,16 @@ type appCreateOpts struct {
 func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	fs := c.newFlagSet("app create")
 	repo := fs.String("repo", "", "source repository: host/owner/name (e.g. github.com/user/blog)")
+	image := fs.String("image", "", "run a ready-made public Docker image instead of a repository (e.g. ghcr.io/user/app:1.2)")
+	user := fs.String("user", "", "with -image: the user number to run as, e.g. 1000 (needed for images that start as root)")
 	branch := fs.String("branch", "main", "default branch")
 	dockerfile := fs.String("dockerfile", "", "Dockerfile path relative to the repository root")
-	domain := fs.String("domain", "", "domain to serve the app on; if empty the app is reachable only from the internal network")
+	domain := fs.String("domain", "", "domain to serve the app on, or \"auto\" for a free test address; if empty the app is reachable only from the internal network")
 	skipDNS := fs.Bool(skipDNSCheckFlag, false, "continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)")
 	noWWW := fs.Bool("no-www", false, "do not also serve and redirect the www partner of the domain")
+	protect := fs.Bool("protect", false, "ask visitors for a password that Kadran generates")
 	redirects := c.stringSliceFlag(fs, "redirect", "extra name that redirects (308) to the domain (repeatable)")
-	port := fs.Uint("port", 8080, "port the app listens on inside the container")
+	port := fs.Uint("port", 8080, "port the app listens on inside the container; with -image the image's own port is used if it names one")
 	replicas := fs.Uint("replicas", 1, "number of replicas")
 	health := fs.String("health-path", "/", "health check path")
 	memory := fs.String("memory", "512Mi", "memory limit (e.g. 512Mi, 2Gi)")
@@ -180,7 +256,13 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 		"persistent volume NAME:/mount/point[:ro] (repeatable)")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
 	timeout := fs.Duration("timeout", defaultTimeout, "overall time limit")
-	return fs, &appCreateOpts{repo: repo, branch: branch, dockerfile: dockerfile, domain: domain, skipDNS: skipDNS, noWWW: noWWW, redirects: redirects, port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio, buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout}
+	return fs, &appCreateOpts{
+		parts: fs.String("parts", "", "path to an AppParts JSON file with an items array"),
+		start: bindStart(fs), repo: repo, image: image, user: user, branch: branch, dockerfile: dockerfile,
+		domain: domain, skipDNS: skipDNS, noWWW: noWWW, protect: protect, redirects: redirects,
+		port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio,
+		buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout,
+	}
 }
 
 func (c *cli) runAppList(ctx context.Context, args []string) int {
@@ -207,6 +289,10 @@ func (c *cli) runAppList(ctx context.Context, args []string) int {
 	}
 
 	if *o.asJSON {
+		resp = proto.CloneOf(resp)
+		for _, app := range resp.GetApps() {
+			redactApp(app.GetSpec())
+		}
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -223,9 +309,13 @@ func (c *cli) runAppList(ctx context.Context, args []string) int {
 	fmt.Fprintln(tw, "NAME\tSOURCE\tBRANCH\tPORT\tREPLICAS\tRELEASES")
 	for _, a := range resp.GetApps() {
 		s := a.GetSpec()
-		fmt.Fprintf(tw, "%s\t%s/%s/%s\t%s\t%d\t%d\t%d\n",
-			s.GetAppId(), s.GetGitHost(), s.GetGitOwner(), s.GetGitRepo(),
-			s.GetGitBranch(), s.GetContainerPort(), s.GetReplicas(), a.GetReleaseCount())
+		source, branch := sourceOf(s)
+		replicas := fmt.Sprint(s.GetReplicas())
+		if a.GetAsleepSinceUnix() != 0 {
+			replicas = "Sleeping"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%d\t%s\t%d\n",
+			listAppName(s), source, branch, s.GetContainerPort(), replicas, a.GetReleaseCount())
 	}
 	_ = tw.Flush()
 	return ExitOK
@@ -272,6 +362,8 @@ func (c *cli) runAppShow(ctx context.Context, args []string) int {
 	}
 
 	if *o.asJSON {
+		resp = proto.CloneOf(resp)
+		redactApp(resp.GetApp().GetSpec())
 		body, err := protoToJSON(resp)
 		if err != nil {
 			return c.fail(err)
@@ -280,6 +372,11 @@ func (c *cli) runAppShow(ctx context.Context, args []string) int {
 	}
 
 	c.printApp(resp)
+	if spec := resp.GetApp().GetSpec(); spec.GetPreviews() != nil {
+		if err := c.printPreviewReleases(ctx, conn.RPC(), spec.GetAppId()); err != nil {
+			return c.fail(err)
+		}
+	}
 	return ExitOK
 }
 
@@ -302,17 +399,39 @@ func (c *cli) appShowFlags() (*flag.FlagSet, *appShowOpts) {
 func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	s := resp.GetApp().GetSpec()
 	fmt.Fprintf(c.stdout, "%s\n", s.GetAppId())
-	fmt.Fprintf(c.stdout, "  Source   : %s/%s/%s (%s)\n",
-		s.GetGitHost(), s.GetGitOwner(), s.GetGitRepo(), s.GetGitBranch())
-	fmt.Fprintf(c.stdout, "  Auto-deploy: %s\n", autoDeployText(resp.GetApp().GetAutoDeploy()))
+	fmt.Fprintf(c.stdout, "  Source   : %s\n", sourceLine(s))
+	c.printPreviewSettings(s)
+	if s.GetImage() == "" && s.GetPreviewOf() == "" {
+		fmt.Fprintf(c.stdout, "  Auto-deploy: %s\n", autoDeployText(resp.GetApp().GetAutoDeploy()))
+	}
 	if d := s.GetDomain(); d != "" {
 		fmt.Fprintf(c.stdout, "  Domain   : %s\n", d)
 	}
 	if serverKnowsRedirects(s) {
 		fmt.Fprint(c.stdout, redirectsLine(s))
 	}
+	if s.GetDomain() != "" && serverKnowsGate(s) {
+		fmt.Fprintf(c.stdout, "  Access   : %s\n", gateLine(s))
+	}
 	fmt.Fprintf(c.stdout, "  Port     : %d · replicas: %d · health: %s\n",
 		s.GetContainerPort(), s.GetReplicas(), s.GetHealthPath())
+	if s.DailyBackup != nil {
+		fmt.Fprintf(c.stdout, "  Daily backup: %t\n", s.GetDailyBackup())
+	}
+	c.printDeployCommands(s, s.GetPreDeploy() != "", s.GetPostDeploy() != "")
+	if resp.GetApp().GetAsleepSinceUnix() != 0 {
+		fmt.Fprintln(c.stdout, "  State    : Sleeping")
+	}
+	if n := s.GetSleepAfterMinutes(); n != 0 {
+		fmt.Fprintf(c.stdout, "  Sleep    : after %dm of inactivity\n", n)
+	}
+	if s.StartSeconds != nil && s.StopFirst != nil {
+		seconds := s.GetStartSeconds()
+		if seconds == 0 {
+			seconds = 90
+		}
+		fmt.Fprintf(c.stdout, "  Startup  : %ds · stop-first: %t\n", seconds, s.GetStopFirst())
+	}
 	if l := s.GetLimits(); l != nil {
 		fmt.Fprintf(c.stdout, "  Limits   : %s memory · %d millicpu · blkio %d\n",
 			formatSize(l.GetMemoryBytes()), l.GetCpuMillis(), l.GetBlkioWeight())
@@ -330,6 +449,7 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	// "hangi disk nereye bagli" sorusunun cevabi olmadan bu bolum ise
 	// yaramaz. Host yolu yine de basilmiyor -- onu executor kuruyor ve
 	// burada gostermek istekten geldigi izlenimini verirdi.
+	c.printParts(resp)
 	if vols := s.GetVolumes(); len(vols) > 0 {
 		fmt.Fprintf(c.stdout, "  Disk     : %d volumes\n", len(vols))
 		for _, v := range vols {
@@ -392,7 +512,7 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 			traffic = "live"
 		}
 		fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\n",
-			r.GetReleaseId(), shortSHA(r.GetCommitSha()),
+			r.GetReleaseId(), releaseSource(r),
 			releaseStatusLabel(r.GetStatus()), traffic, shortImage(r.GetImageId()), started)
 	}
 	_ = tw.Flush()
@@ -402,6 +522,9 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	for _, r := range releases {
 		if r.GetStatus() == kadranv1.ReleaseStatus_RELEASE_STATUS_FAILED && r.GetDetail() != "" {
 			fmt.Fprintf(c.stdout, "\n%s failed: %s\n", r.GetReleaseId(), r.GetDetail())
+		} else if r.GetDetail() != "" {
+			// Derlenen sürümde ayrıntı, dağıtım komutunun hatasıdır (K-201).
+			fmt.Fprintf(c.stdout, "\n%s: %s\n", r.GetReleaseId(), r.GetDetail())
 		}
 	}
 }

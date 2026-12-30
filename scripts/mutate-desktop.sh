@@ -902,7 +902,7 @@ mutate_go internal/bridge/bridge.go "gizliyken de adres isteniyor" \
 
 echo "== Güvenlik sayfası (K-188) =="
 mutate_in src/renderer/lib/security.ts "eski kayıttan güvenlik sayısı çıkıyor" \
-    "s=s.replace('if (raw.report !== \"SECURITY_REPORT_FRESH\") return plain(\"unknown\");','',1)"
+    "s=s.replace('if (raw.report !== \"SECURITY_REPORT_FRESH\") return partial(\"unknown\");','',1)"
 mutate_in src/renderer/lib/security.ts "okunamayan ölçümle yapılacak bir şey yok deniyor" \
     "s=s.replace('tone: read ? \"ok\" : \"muted\"','tone: \"ok\"',1)"
 mutate_in src/renderer/lib/security.ts "eksik toplam tam görünüyor" \
@@ -913,6 +913,10 @@ mutate_in src/renderer/lib/security.ts "okunamayan sunucu engellemiyor sayılıy
     "s=s.replace('views.filter((v) => v.fail2ban !== \"unknown\").length','views.length',1)"
 mutate_in src/renderer/lib/security.ts "eksik port listesi tam gösteriliyor" \
     "s=s.replace(' || !raw.ports.every(isPort)','',1)"
+mutate_in src/renderer/lib/security.ts "kaydı olmayan sunucuda kapatılmış port yok deniyor" \
+    "s=s.replace('moment(raw.closed_checked_unix) === null || ','',1)"
+mutate_in src/renderer/lib/security.ts "dinleyicisi görünmeyen kapalı portun açma düğmesi kayboluyor" \
+    "s=s.replace('const all = [...listening, ...(closedPorts ?? []).filter((port) => !seen.has(key(port)))];','const all = [...listening];',1)"
 echo "== Integrations (K-185) =="
 mutate_in src/renderer/lib/integrations.ts "eski kayıttan bağlı kanal çıkıyor" \
     "s=s.replace('raw.report !== \"NOTIFY_REPORT_FRESH\" || ','',1)"

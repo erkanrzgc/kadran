@@ -24,7 +24,7 @@ VARSAYILAN=60
 # Tahmin: dört mutate-desktop* betiği. O koşuda arayüz 1256, Go 1026 sn sürdü;
 # ikiye bölününce her yarı kendi tabanını koşuyor (45 sn eklendi).
 # mutate-guard.sh, mutate-notifychannels.sh ve mutate-notifystatus.sh da ilk CI ölçümüne kadar tahmin.
-# mutate-security.sh için de ilk CI ölçümüne kadar tahmin.
+# mutate-security.sh, mutate-ports.sh, mutate-image.sh ve mutate-magaza.sh için de ilk CI ölçümüne kadar tahmin.
 SURELER='
 scripts/mutate-alarm.sh 62
 scripts/mutate-anchor.sh 34
@@ -49,6 +49,10 @@ scripts/mutate-github.sh 110
 scripts/mutate-goc.sh 42
 scripts/mutate-guard.sh 120
 scripts/mutate-heal.sh 35
+scripts/mutate-image.sh 120
+scripts/mutate-magaza.sh 250
+scripts/mutate-uygulama-yedegi.sh 120
+scripts/mutate-sleep.sh 120
 scripts/mutate-install.sh 69
 scripts/mutate-kasa.sh 55
 scripts/mutate-keys.sh 60
@@ -59,12 +63,16 @@ scripts/mutate-netpool.sh 6
 scripts/mutate-notifychannels.sh 60
 scripts/mutate-notifycontract.sh 5
 scripts/mutate-notifystatus.sh 60
+scripts/mutate-ports.sh 120
 scripts/mutate-proxyadmin.sh 8
 scripts/mutate-proxyguard.sh 25
 scripts/mutate-proxywatch.sh 352
 scripts/mutate-prune.sh 29
 scripts/mutate-redirects.sh 69
 scripts/mutate-redis.sh 111
+scripts/mutate-servis.sh 120
+scripts/mutate-apprun.sh 120
+scripts/mutate-preview.sh 150
 scripts/mutate-release.sh 85
 scripts/mutate-resources.sh 39
 scripts/mutate-restore.sh 29

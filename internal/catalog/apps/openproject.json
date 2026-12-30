@@ -1,0 +1,65 @@
+{
+  "name": "OpenProject",
+  "about": {
+    "en": "Project plans, boards and time tracking",
+    "tr": "Proje planı, pano ve zaman takibi"
+  },
+  "category": "business",
+  "site": "https://www.openproject.org",
+  "image": "openproject/openproject:17-slim",
+  "pin": {
+    "digest": "sha256:f3c7aa0e1e910b5bd414bf854b31645f7414da4a2e6697053b1324b08b1ae1e6",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "./docker/prod/entrypoint-slim.sh"
+    ],
+    "cmd": [
+      "./docker/prod/web"
+    ],
+    "version": "17.9.12"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/health_checks/default",
+  "user": 1000,
+  "memory": 4096,
+  "download": 386,
+  "volumes": [
+    {
+      "name": "assets",
+      "path": "/var/openproject/assets"
+    }
+  ],
+  "env": {
+    "OPENPROJECT_HTTPS": "true",
+    "OPENPROJECT_HOST__NAME": "{{host}}",
+    "RAILS_CACHE_STORE": "file_store",
+    "OPENPROJECT_RAILS__CACHE__STORE": "file_store",
+    "OPENPROJECT_EDITION": "standard",
+    "RAILS_MIN_THREADS": "4",
+    "RAILS_MAX_THREADS": "8"
+  },
+  "secrets": {
+    "SECRET_KEY_BASE": 32
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "admin"
+  },
+  "start_seconds": 480,
+  "start": [
+    "cd /app",
+    "./docker/prod/seeder",
+    "./docker/prod/worker &"
+  ],
+  "cmd": [
+    "./docker/prod/web"
+  ]
+}

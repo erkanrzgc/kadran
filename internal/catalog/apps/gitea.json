@@ -1,0 +1,47 @@
+{
+  "name": "Gitea",
+  "about": {
+    "en": "Your own light Git server",
+    "tr": "Kendi hafif Git sunucunuz"
+  },
+  "category": "development",
+  "site": "https://about.gitea.com",
+  "image": "gitea/gitea:latest-rootless",
+  "pin": {
+    "digest": "sha256:a9ed3accc5aa651e795321b36a1f615785e32aee89fb33293412b765b14e6e64",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/bin/dumb-init",
+      "--",
+      "/usr/local/bin/docker-entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "8e888585593c0f8c03a2fe126fd1a6bbcb244bab",
+  "port": 3000,
+  "health": "/api/healthz",
+  "user": 1000,
+  "memory": 512,
+  "download": 68,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/lib/gitea"
+    },
+    {
+      "name": "config",
+      "path": "/etc/gitea"
+    }
+  ],
+  "env": {
+    "GITEA__server__ROOT_URL": "{{url}}/",
+    "GITEA__server__DISABLE_SSH": "true"
+  },
+  "login": {
+    "kind": "signup"
+  }
+}

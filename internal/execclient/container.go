@@ -3,6 +3,7 @@ package execclient
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/appdb"
@@ -65,6 +66,10 @@ func (c *Client) EnsureNetwork(ctx context.Context, appID string) (string, error
 
 	resp, err := c.rpc.NetworkEnsure(ctx, &kadranv1.NetworkEnsureRequest{AppId: appID})
 	if err != nil {
+		if strings.Contains(err.Error(), "fully subnetted") {
+			return "", fmt.Errorf("no room for another app network (%s): run `kadran bootstrap` for a larger range, "+
+				"then restart Docker once in a maintenance window (sudo systemctl restart docker); running apps stop briefly: %w", appID, err)
+		}
 		return "", fmt.Errorf("could not set up the app network (%s): %w", appID, err)
 	}
 	if resp.GetNetworkName() == "" {
@@ -278,7 +283,18 @@ func (c *Client) ListReplicas(ctx context.Context, appID string) ([]Replica, err
 // ListDatabase, uygulamanın veritabanına ait konteynerleri döndürür:
 // veritabanının kendisi ve tek seferlik işleri. Durmuş olanlar da dahildir.
 func (c *Client) ListDatabase(ctx context.Context, appID string) ([]Replica, error) {
-	return c.listContainers(ctx, appID, appdb.ReservedRelease)
+	return c.listContainers(ctx, appID, appdb.IsDatabase)
+}
+
+func (c *Client) ListParts(ctx context.Context, appID string) ([]Replica, error) {
+	return c.listContainers(ctx, appID, appdb.IsPart)
+}
+
+func (c *Client) RemoveReplica(ctx context.Context, appID, id string, index uint32) error {
+	ctx, cancel := context.WithTimeout(ctx, containerTimeout)
+	defer cancel()
+	_, err := c.rpc.ContainerRemove(ctx, &kadranv1.ContainerRemoveRequest{Selector: replicaSelector(appID, id, index)})
+	return err
 }
 
 // listContainers, sürüm adı want'tan geçen konteynerleri döndürür.

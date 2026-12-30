@@ -1,0 +1,54 @@
+{
+  "name": "Kanboard",
+  "about": {
+    "en": "Simple Kanban boards for projects",
+    "tr": "Projeler için sade Kanban panoları"
+  },
+  "category": "productivity",
+  "site": "https://kanboard.org",
+  "image": "kanboard/kanboard:latest",
+  "pin": {
+    "digest": "sha256:b6f8947d588fdb71e2bd7bca22cd9f07ca8b04366265fa20b81ca41b2cd628ce",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/usr/local/bin/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": ""
+  },
+  "commit": "8ef6c4c174f27d41a38e4b3e46d3f8cbac26e32a",
+  "port": 80,
+  "health": "/",
+  "user": 100,
+  "memory": 256,
+  "download": 31,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/www/app/data"
+    },
+    {
+      "name": "plugins",
+      "path": "/var/www/app/plugins"
+    }
+  ],
+  "env": {
+    "PLUGIN_INSTALLER": "false"
+  },
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "admin"
+  },
+  "dockerfile": [
+    "RUN printf '#!/bin/sh\\nwhile sleep 86400; do cd /var/www/app && ./cli cronjob; done\\n' > /etc/services.d/cron/run && mkdir -p /etc/nginx/ssl && chown -R 100:101 /etc/services.d /etc/nginx/ssl /var/lib/nginx /var/log /run && sed -i '/443 ssl/d;/ssl_/d' /etc/nginx/nginx.conf"
+  ],
+  "entrypoint": [
+    "/usr/bin/s6-svscan",
+    "/etc/services.d"
+  ],
+  "cmd": []
+}

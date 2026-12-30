@@ -1,0 +1,55 @@
+{
+  "name": "SonarQube",
+  "about": {
+    "en": "Finds bugs and code smells",
+    "tr": "Kod hatalarını ve kokularını bulur"
+  },
+  "category": "development",
+  "site": "https://www.sonarsource.com/products/sonarqube/",
+  "image": "sonarqube:community",
+  "pin": {
+    "digest": "sha256:823d10b1fb7b1524c9abd339f13caefbe52a5d1e26f5b3d436099b0aa7e941dc",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/opt/sonarqube/docker/entrypoint.sh"
+    ],
+    "cmd": [],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 9000,
+  "health": "/api/system/status",
+  "user": 1000,
+  "memory": 3072,
+  "download": 974,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/opt/sonarqube/data"
+    },
+    {
+      "name": "extensions",
+      "path": "/opt/sonarqube/extensions"
+    }
+  ],
+  "env": {
+    "SONAR_ES_BOOTSTRAP_CHECKS_DISABLE": "true"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "default",
+    "user": "admin",
+    "password": "admin"
+  },
+  "start_seconds": 150,
+  "connect": {
+    "SONAR_JDBC_URL": "jdbc:postgresql://${db_host}:${db_port}/${db_name}",
+    "SONAR_JDBC_USERNAME": "${db_user}",
+    "SONAR_JDBC_PASSWORD": "${db_password}"
+  }
+}

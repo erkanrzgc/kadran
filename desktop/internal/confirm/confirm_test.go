@@ -269,10 +269,28 @@ func TestSecurityUpdatesEffect(t *testing.T) {
 	}
 }
 
+func TestPortEffects(t *testing.T) {
+	keys := consoleEffectKeys()
+	for _, tc := range []struct{ key, en, tr string }{
+		{"security ports", "Docker", "Docker"},
+		{"security close", "90", "90"},
+		{"security open", "Kadran", "Kadran"},
+	} {
+		if !slices.Contains(keys, tc.key) {
+			t.Errorf("onay eksik: %s", tc.key)
+		}
+		for lang, want := range map[Language]string{English: tc.en, Turkish: tc.tr} {
+			if got, ok := ConsoleEffect(lang, tc.key); !ok || !strings.Contains(got, want) {
+				t.Errorf("%s %s: %q", lang, tc.key, got)
+			}
+		}
+	}
+}
+
 func TestBuildConsoleEffectsComplete(t *testing.T) {
 	keys := consoleEffectKeys()
-	// 5 değiştirme yaprağı + prune -dry-run, 6 tehlikeli, 4 root, 1 ayar.
-	if len(keys) < 17 {
+	// Boş ya da eksik okunan liste döngüyü sessizce geçirirdi.
+	if len(keys) < 41 {
 		t.Fatalf("yalnız %d anahtar: %v", len(keys), keys)
 	}
 	for _, key := range keys {
@@ -458,5 +476,21 @@ func TestBuildConsoleSettingBox(t *testing.T) {
 	}
 	if !strings.Contains(unwrap(box.Detail), effect) || box.Message == "" || box.Cancel != "Cancel" {
 		t.Fatalf("%+v", box)
+	}
+}
+
+func TestBoxNamesTheImage(t *testing.T) {
+	create := Build(English, Request{Kind: KindCreate, Target: "u@h", Spec: decode(t, `{"app_id":"web","image":"ghcr.io/ben/web:1","image_user":"1000","container_port":0,"replicas":1}`)}).Detail
+	for _, want := range []string{"Docker image: ghcr.io/ben/web:1", "Runs as user: 1000", "Container port: the image's own"} {
+		if !strings.Contains(create, want) {
+			t.Errorf("%q yok:\n%s", want, create)
+		}
+	}
+	if strings.Contains(create, "Source:") || strings.Contains(create, "Branch:") {
+		t.Errorf("imajda depo satırı var:\n%s", create)
+	}
+	update := Build(Turkish, Request{Kind: KindUpdate, Target: "u@h", App: "web", Update: decode(t, `{"image":"nginx:2","image_user":""}`)}).Detail
+	if !strings.Contains(update, "Docker imajı: nginx:2") || !strings.Contains(update, "imajın kendi kullanıcısı") {
+		t.Errorf("güncelleme kutusu:\n%s", update)
 	}
 }

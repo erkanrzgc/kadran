@@ -11,7 +11,7 @@ const card = (target: string) => id(`security-card-${target}`);
 async function measures(win: Page) {
   await waitFor(win, `${q(card(GOOD))}?.dataset.state === "ready"`, "security of a server");
   const good = await text(win, card(GOOD));
-  for (const part of ["1,610", "about 67 an hour", "Blocking", "1 address blocked now", "12 bans in 24 hours", "21 waiting", "18 security updates", "restart needed", "443/udp"]) {
+  for (const part of ["1,610", "about 67 an hour", "Blocking", "1 address blocked now", "12 bans in 24 hours", "21 waiting", "18 security updates", "restart needed", "443/udp", "3306/tcp"]) {
     expect(good.includes(part), `the server card does not show "${part}"`);
   }
   const broken = await text(win, card(BROKEN));
@@ -26,6 +26,10 @@ async function commands(win: Page) {
   const good = await name(GOOD);
   for (const [button, line] of [["bans", "security bans"], ["unban", "security unban "], ["updates", "security updates"], ["install", "security updates -install"]] as const) {
     await click(win, id(`security-${button}-${GOOD}`));
+    await prepared(win, line, good);
+  }
+  for (const [port, line] of [["tcp-8080", "security close 8080/tcp"], ["tcp-3306", "security open 3306/tcp"]] as const) {
+    await click(win, id(`security-port-${GOOD}-${port}`));
     await prepared(win, line, good);
   }
   await click(win, id(`security-fail2ban-${BROKEN}`));

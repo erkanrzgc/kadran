@@ -131,3 +131,16 @@ func TestCleanSSHExitIsPlainEOF(t *testing.T) {
 		t.Fatalf("temiz çıkışta okuyucu %v aldı, beklenen io.EOF", err)
 	}
 }
+
+func TestSSHStderrKeepsLast64KiB(t *testing.T) {
+	var b syncBuffer
+	var want string
+	for _, chunk := range []string{"ilk", strings.Repeat("a", 64000), strings.Repeat("b", 3000), strings.Repeat("c", 100000), "son"} {
+		n, err := b.Write([]byte(chunk))
+		want += chunk
+		want = want[max(0, len(want)-(64<<10)):]
+		if err != nil || n != len(chunk) || b.String() != want {
+			t.Fatalf("yazılan %d, tutulan %d, beklenen %d, hata %v", n, len(b.String()), len(want), err)
+		}
+	}
+}

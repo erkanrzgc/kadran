@@ -1,0 +1,45 @@
+{
+  "name": "PostgREST",
+  "about": {
+    "en": "Turns a Postgres database into an API",
+    "tr": "Postgres veritabanını API'ye çevirir"
+  },
+  "category": "databases",
+  "site": "https://postgrest.org",
+  "image": "postgrest/postgrest:latest",
+  "pin": {
+    "digest": "sha256:69ce4e101755c94fd8381ba9a1fc69793a1853fb53dc3482a0771da98205dcaa",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/bin/postgrest"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/",
+  "user": 1000,
+  "memory": 128,
+  "download": 26,
+  "env": {
+    "PGRST_DB_SCHEMAS": "public",
+    "PGRST_OPENAPI_SERVER_PROXY_URI": "{{url}}"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "none"
+  },
+  "connect": {
+    "PGRST_DB_URI": "${db_url}",
+    "PGRST_DB_ANON_ROLE": "${db_user}"
+  },
+  "dockerfile": [
+    "COPY --from=busybox@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c /bin/busybox /bin/sh"
+  ]
+}

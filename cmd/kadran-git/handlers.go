@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/erkanrzgc/kadran/internal/github"
+	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
 
@@ -23,12 +25,15 @@ type gitService interface {
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
 	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
+	ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error)
 	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
 	Decide(ctx context.Context, owner, repo string) (github.Decision, error)
 	Tarball(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
+	StageImage(src imageref.Source) (string, error)
+	StagedImage(id string) ([]byte, bool)
 }
 
-var _ gitService = (*github.Service)(nil)
+var _ gitService = broker{}
 
 // statusFor hatayı SABİT metinli bir gRPC durumuna çevirir. Bilinmeyen
 // hataların metni asla taşınmaz: imzalı adres ya da jeton içerebilir.
@@ -105,6 +110,15 @@ func (a *adminServer) GetRepositoryID(ctx context.Context, req *kadranv1.GetRepo
 	return &kadranv1.GetRepositoryIDResponse{RepositoryId: id}, nil
 }
 
+// StageImage'in hatası kendi denetimimizin metnidir: jeton ya da adres taşımaz.
+func (a *adminServer) StageImage(_ context.Context, req *kadranv1.StageImageRequest) (*kadranv1.StageImageResponse, error) {
+	id, err := a.svc.StageImage(imageref.Source{Name: req.GetName(), Digest: req.GetDigest(), User: req.GetUser()})
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+	return &kadranv1.StageImageResponse{CommitSha: id}, nil
+}
+
 // ResolveBranch bir ERİŞİM DENETİMİ DEĞİLDİR. Derlemeler Decide → Tarball
 // yolundan geçer; ResolveBranch yönetici istekleri ve otomatik
 // dağıtım için dalı commit karmasına çevirir.
@@ -137,6 +151,9 @@ func decisionMsg(d kadranv1.FetchArchiveResponse_Decision) *kadranv1.FetchArchiv
 // hata derlemeyi düşürür. NOT_* kararları akıştaki tek iletidir.
 func (f *fetchServer) FetchArchive(req *kadranv1.FetchArchiveRequest, stream kadranv1.GitFetchService_FetchArchiveServer) error {
 	owner, repo, sha := req.GetOwner(), req.GetRepo(), req.GetCommitSha()
+	if owner == imageref.Owner {
+		return f.sendImage(stream, sha)
+	}
 	if !github.ValidRepoRef(owner, repo) || !github.ValidSHA(sha) {
 		return status.Error(codes.InvalidArgument, "invalid repository reference")
 	}
@@ -167,6 +184,19 @@ func (f *fetchServer) FetchArchive(req *kadranv1.FetchArchiveRequest, stream kad
 	}
 	defer func() { _ = body.Close() }()
 	return streamBody(stream, body)
+}
+
+// sendImage, hazırlanmış imaj kaynağını verir. Önce ARCHIVE kararı gider: kaynak
+// yoksa derleme burada düşer, yürütücü adresi GitHub'da aramaz.
+func (f *fetchServer) sendImage(stream kadranv1.GitFetchService_FetchArchiveServer, id string) error {
+	if err := stream.Send(decisionMsg(kadranv1.FetchArchiveResponse_DECISION_ARCHIVE)); err != nil {
+		return statusFor(sendErr(stream.Context()))
+	}
+	archive, ok := f.svc.StagedImage(id)
+	if !ok {
+		return status.Error(codes.NotFound, "image source is not staged")
+	}
+	return streamBody(stream, bytes.NewReader(archive))
 }
 
 func (f *fetchServer) sendOnly(stream kadranv1.GitFetchService_FetchArchiveServer, d kadranv1.FetchArchiveResponse_Decision) error {
@@ -213,4 +243,15 @@ func streamBody(stream kadranv1.GitFetchService_FetchArchiveServer, body io.Read
 			return statusFor(err)
 		}
 	}
+}
+
+func (a *adminServer) ListBranches(ctx context.Context, req *kadranv1.ListBranchesRequest) (*kadranv1.ListBranchesResponse, error) {
+	if !github.ValidRepoRef(req.GetOwner(), req.GetRepo()) {
+		return nil, status.Error(codes.InvalidArgument, "invalid repository reference")
+	}
+	page, err := a.svc.ListBranches(ctx, req.Owner, req.Repo)
+	if err != nil {
+		return nil, statusFor(err)
+	}
+	return page, nil
 }

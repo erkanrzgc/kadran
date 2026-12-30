@@ -1,0 +1,46 @@
+{
+  "name": "Hasura",
+  "about": {
+    "en": "Instant GraphQL API on Postgres",
+    "tr": "Postgres üzerinde anında GraphQL API"
+  },
+  "category": "development",
+  "site": "https://hasura.io",
+  "image": "hasura/graphql-engine:latest",
+  "pin": {
+    "digest": "sha256:488f3c873b24080cd1c07fae4161bad2329462149f9309cdbdc9724a28b976ee",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "sh",
+      "-c",
+      "exec \"${HGE_BINARY}\" serve"
+    ],
+    "version": "24.04"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8080,
+  "health": "/healthz",
+  "user": 1001,
+  "memory": 512,
+  "download": 175,
+  "env": {
+    "HASURA_GRAPHQL_ENABLE_CONSOLE": "true"
+  },
+  "secrets": {
+    "HASURA_GRAPHQL_ADMIN_SECRET": 24
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "secret": "HASURA_GRAPHQL_ADMIN_SECRET"
+  },
+  "connect": {
+    "HASURA_GRAPHQL_DATABASE_URL": "${db_url}"
+  }
+}

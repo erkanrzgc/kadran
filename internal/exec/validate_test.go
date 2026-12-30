@@ -402,3 +402,18 @@ func TestHandlersValidateBeforeAnythingElse(t *testing.T) {
 		})
 	}
 }
+
+// Yan servis kimliği tire taşır; başka hiçbir tireli kimlik geçmez (K-194).
+func TestReleaseRefAcceptsOnlyPartIDsWithDashes(t *testing.T) {
+	for id, want := range map[string]bool{
+		"01hx9k2m": true, "db": true, "part-mysql": true, "part-my-sql": true,
+		"part-": false, "part-db": false, "part-redis": false, "part-1x": false,
+		"xpart-mysql": false, "my-release": false, "part-../x": false, "part-MySQL": false,
+		"part-abcdefghijklmnopq": false,
+	} {
+		err := validateReleaseRef(&kadranv1.ReleaseRef{AppId: "blog", ReleaseId: id})
+		if (err == nil) != want {
+			t.Errorf("%q: %v, geçerli olmalı mı: %t", id, err, want)
+		}
+	}
+}

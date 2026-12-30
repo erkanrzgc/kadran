@@ -226,9 +226,13 @@ func (c *Client) ContainerCreate(ctx context.Context, spec CreateSpec) error {
 	}
 
 	// İş konteynerleri takma ad almaz: sunucuya giden bağlantıyı kapabilirlerdi.
+	alias := PartName(spec.ReleaseID)
 	if spec.ReleaseID == databaseReleaseID || spec.ReleaseID == redisReleaseID {
+		alias = spec.ReleaseID
+	}
+	if alias != "" {
 		body.NetworkingConfig = map[string]map[string]endpointConfig{
-			"EndpointsConfig": {NetworkName(spec.AppID): {Aliases: []string{spec.ReleaseID}}},
+			"EndpointsConfig": {NetworkName(spec.AppID): {Aliases: []string{alias}}},
 		}
 	}
 
@@ -347,50 +351,22 @@ func (c *Client) ContainerList(ctx context.Context, appID string) ([]Container, 
 		// bu sürücünün var olma sebebi tam olarak güvenmemek. Filtre
 		// bozulsa, atlansa veya bir daemon hatası fazladan kayıt döndürse
 		// bile etiketsiz hiçbir konteyner listeye giremez.
-		id, ok := parseLabels(e.Labels)
-		if !ok {
-			continue
-		}
-		if appID != "" && id.AppID != appID {
+		app, release := e.Labels[labelAppID], e.Labels[labelReleaseID]
+		replica, err := strconv.ParseUint(e.Labels[labelReplica], 10, 32)
+		if err != nil || app == "" || release == "" || (appID != "" && app != appID) {
 			continue
 		}
 		ct := Container{
-			ID:        e.ID,
-			AppID:     id.AppID,
-			ReleaseID: id.ReleaseID,
-			Replica:   id.Replica,
-			State:     e.State,
-			CreatedAt: time.Unix(e.Created, 0).UTC(),
+			ID: e.ID, AppID: app, ReleaseID: release, Replica: uint32(replica),
+			State: e.State, CreatedAt: time.Unix(e.Created, 0).UTC(),
 		}
 		// Adres YALNIZCA uygulamanın kendi ağından okunur. Konteyner
 		// başka bir ağa da bağlıysa oradaki adresi bilerek göz ardı
 		// ediliyor: vekilin ulaşması gereken yer uygulama ağıdır.
-		ct.IPAddress = e.NetworkSettings.Networks[NetworkName(id.AppID)].IPAddress
+		ct.IPAddress = e.NetworkSettings.Networks[NetworkName(app)].IPAddress
 		out = append(out, ct)
 	}
 	return out, nil
-}
-
-// identity, etiketlerden çözülen adres üçlüsüdür.
-type identity struct {
-	AppID     string
-	ReleaseID string
-	Replica   uint32
-}
-
-// parseLabels, Kadran etiketlerini çözer. Üçü de yoksa false döner.
-func parseLabels(labels map[string]string) (identity, bool) {
-	appID, hasApp := labels[labelAppID]
-	releaseID, hasRelease := labels[labelReleaseID]
-	replicaStr, hasReplica := labels[labelReplica]
-	if !hasApp || !hasRelease || !hasReplica || appID == "" || releaseID == "" {
-		return identity{}, false
-	}
-	replica, err := strconv.ParseUint(replicaStr, 10, 32)
-	if err != nil {
-		return identity{}, false
-	}
-	return identity{AppID: appID, ReleaseID: releaseID, Replica: uint32(replica)}, true
 }
 
 // matching, seçiciye uyan konteynerleri bulur.

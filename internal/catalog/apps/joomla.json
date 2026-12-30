@@ -1,0 +1,61 @@
+{
+  "name": "Joomla",
+  "about": {
+    "en": "Website and content management",
+    "tr": "Site ve içerik yönetimi"
+  },
+  "category": "cms",
+  "site": "https://www.joomla.org",
+  "image": "joomla:latest",
+  "pin": {
+    "digest": "sha256:c02ed43cf567752a7d61d1f1f4e449a0065d0ff776e05afbedefb0e86b2c0620",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "/entrypoint.sh"
+    ],
+    "cmd": [
+      "apache2-foreground"
+    ],
+    "version": "6.2.2"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 80,
+  "health": "/robots.txt",
+  "user": 33,
+  "memory": 512,
+  "download": 250,
+  "volumes": [
+    {
+      "name": "data",
+      "path": "/var/www/html"
+    }
+  ],
+  "env": {
+    "JOOMLA_DB_TYPE": "pgsql",
+    "JOOMLA_SITE_NAME": "Joomla",
+    "JOOMLA_ADMIN_USER": "Admin",
+    "JOOMLA_ADMIN_USERNAME": "admin",
+    "JOOMLA_ADMIN_EMAIL": "admin@example.com"
+  },
+  "secrets": {
+    "JOOMLA_ADMIN_PASSWORD": 16
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "secret",
+    "user": "admin",
+    "secret": "JOOMLA_ADMIN_PASSWORD"
+  },
+  "start_seconds": 180,
+  "connect": {
+    "JOOMLA_DB_HOST": "${db_host}:${db_port}",
+    "JOOMLA_DB_NAME": "${db_name}",
+    "JOOMLA_DB_USER": "${db_user}",
+    "JOOMLA_DB_PASSWORD": "${db_password}"
+  }
+}

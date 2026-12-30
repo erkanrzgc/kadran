@@ -35,6 +35,7 @@ import (
 // uygulama iki kez üretemiyor.
 const (
 	KindHealExhausted     = "heal_exhausted"
+	KindAppCrashing       = "app_crashing"
 	KindAutoDeployFailed  = "auto_deploy_failed"
 	KindBackupFailed      = "backup_failed"
 	KindProxyUnreconciled = "proxy_unreconciled"
@@ -45,9 +46,12 @@ const (
 	// KindDatabaseBackup, bir uygulama veritabanının gece yedeğinin
 	// alınamadığını ya da geciktiğini bildirir (K-171).
 	KindDatabaseBackup = "database_backup"
+	KindAppBackup      = "app_backup"
 	// KindRedisDown ve KindRedisBackup, aynı ikisinin Redis için olanıdır (K-172).
 	KindRedisDown   = "redis_down"
 	KindRedisBackup = "redis_backup"
+	// KindPartDown, bağlantı kabul etmeyen bir yan servistir (K-194); hedef uygulama.
+	KindPartDown = "part_down"
 	// KindLoginLockout, çok fazla yanlış TOTP kodu yüzünden kilitlenen bir
 	// anahtardır (K-155); hedef anahtarın parmak izi.
 	KindLoginLockout = "login_lockout"

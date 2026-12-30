@@ -1,0 +1,53 @@
+{
+  "name": "Teable",
+  "about": {
+    "en": "Spreadsheet on Postgres, like Airtable",
+    "tr": "Airtable benzeri Postgres tablosu"
+  },
+  "category": "productivity",
+  "site": "https://teable.ai",
+  "image": "ghcr.io/teableio/teable:latest",
+  "pin": {
+    "digest": "sha256:ac9d70487db6bc38c8079dbb4590a40b2a5f48d186de8b1fcd18db1a1d7ffb34",
+    "arch": [
+      "amd64",
+      "arm64"
+    ],
+    "entrypoint": [
+      "scripts/start.sh"
+    ],
+    "cmd": [],
+    "version": "release.2026-12-27T12-44-51Z.4511"
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 3000,
+  "health": "/health",
+  "user": 1001,
+  "memory": 2048,
+  "download": 678,
+  "volumes": [
+    {
+      "name": "assets",
+      "path": "/app/.assets"
+    }
+  ],
+  "env": {
+    "PUBLIC_ORIGIN": "{{url}}",
+    "BACKEND_CACHE_PROVIDER": "redis"
+  },
+  "secrets": {
+    "SECRET_KEY": 32
+  },
+  "needs": [
+    "postgres",
+    "redis"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 240,
+  "connect": {
+    "PRISMA_DATABASE_URL": "${db_url}",
+    "BACKEND_CACHE_REDIS_URI": "${redis_url}"
+  }
+}

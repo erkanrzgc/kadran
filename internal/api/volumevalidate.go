@@ -95,7 +95,7 @@ func validateVolumes(vols []*kadranv1.AppVolume) error {
 func validateNewVolumeNames(vols []*kadranv1.AppVolume) error {
 	for _, v := range vols {
 		if appdb.ReservedVolume(v.GetName()) {
-			return fmt.Errorf("volume name %q is reserved for Kadran's databases and Redis servers", v.GetName())
+			return fmt.Errorf("volume name %q is reserved for Kadran's databases, Redis servers and backups", v.GetName())
 		}
 	}
 	return nil

@@ -78,12 +78,26 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if spec == nil {
 		return errors.New("app spec is required")
 	}
+	if n := spec.GetSleepAfterMinutes(); n != 0 {
+		if n < 5 || n > 10080 {
+			return errors.New("sleep_after_minutes must be 0 or between 5 and 10080")
+		}
+		if spec.GetDomain() == "" {
+			return errors.New("sleep requires a domain so a request can wake the app")
+		}
+	}
+	if n := spec.GetStartSeconds(); n != 0 && (n < 30 || n > 900) {
+		return errors.New("start_seconds must be 0 or between 30 and 900")
+	}
 	if !appIDPattern.MatchString(spec.GetAppId()) {
 		return fmt.Errorf(
 			"invalid app_id (%q) — must start with a lowercase letter; only lowercase letters, "+
 				"digits and hyphens; at most 32 characters", spec.GetAppId())
 	}
 	if err := validateSource(spec); err != nil {
+		return err
+	}
+	if err := validateImage(spec); err != nil {
 		return err
 	}
 	if err := validateDockerfilePath(spec.GetDockerfilePath()); err != nil {
@@ -114,7 +128,17 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if err := validateRedirects(spec.GetDomain(), spec.GetRedirects()); err != nil {
 		return err
 	}
-	return validateLimits(spec.GetLimits())
+	if gate := spec.GetGate(); gate != "" && !proxydrv.ValidGate(gate) {
+		return errors.New("gate must be the hex SHA-256 of the app's password")
+	}
+	if err := validateDeployCommands(spec); err != nil {
+		return err
+	}
+	if err := validateLimits(spec.GetLimits()); err != nil {
+		return err
+	}
+	// UpdateApp yalnız eski parça adını bağışlar; bütün diğer sınamalar önce gelir.
+	return validateParts(spec)
 }
 
 func validateSource(spec *kadranv1.AppSpec) error {

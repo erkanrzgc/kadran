@@ -47,6 +47,7 @@
 .res-table th.num, .res-table td.num { text-align: right; }
 .res-table td { height: auto; }
 .res-pair { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; line-height: 1.25; }
+.app-usage td.num { font-size: 13px; }
 
 @media (width < 1050px) {
   /* Satır başındaki karonun kenar çizgisi screens.css'teki .tile:nth-child(odd) ile kalkar. */

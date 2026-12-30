@@ -1,0 +1,66 @@
+{
+  "name": "Mattermost",
+  "about": {
+    "en": "Team chat like Slack",
+    "tr": "Slack benzeri ekip sohbeti"
+  },
+  "category": "communication",
+  "site": "https://mattermost.com",
+  "image": "mattermost/mattermost-team-edition:latest",
+  "pin": {
+    "digest": "sha256:a622768eb335d90f323f1be9358f62eaa642b0483daf25012bf9a9c1e0c7d956",
+    "arch": [
+      "amd64"
+    ],
+    "entrypoint": [],
+    "cmd": [
+      "/mattermost/bin/mattermost"
+    ],
+    "version": ""
+  },
+  "commit": "833855972ca0234cd2e57bc5ed005e4d5a3acc39",
+  "port": 8065,
+  "health": "/api/v4/system/ping",
+  "user": 2000,
+  "memory": 2048,
+  "download": 516,
+  "volumes": [
+    {
+      "name": "config",
+      "path": "/mattermost/config"
+    },
+    {
+      "name": "data",
+      "path": "/mattermost/data"
+    },
+    {
+      "name": "logs",
+      "path": "/mattermost/logs"
+    },
+    {
+      "name": "plugins",
+      "path": "/mattermost/plugins"
+    },
+    {
+      "name": "client-plugins",
+      "path": "/mattermost/client/plugins"
+    }
+  ],
+  "env": {
+    "MM_SQLSETTINGS_DRIVERNAME": "postgres",
+    "MM_SERVICESETTINGS_SITEURL": "{{url}}"
+  },
+  "needs": [
+    "postgres"
+  ],
+  "login": {
+    "kind": "signup"
+  },
+  "start_seconds": 120,
+  "connect": {
+    "MM_SQLSETTINGS_DATASOURCE": "${db_url}?sslmode=disable"
+  },
+  "dockerfile": [
+    "COPY --from=busybox@sha256:d08c8fa1bd2ff48a2e28bab531d5076edf66eed42730a526557206210ebe529c /bin/busybox /bin/sh"
+  ]
+}

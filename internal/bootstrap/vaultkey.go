@@ -28,11 +28,15 @@ f=/var/lib/kadran-exec/vault.key
 exec head -c 4097 -- "$f"`
 
 // cappedBuffer, sınırdan sonrasını saklamaz; sınırın aşıldığı belli kalır.
-type cappedBuffer struct{ bytes.Buffer }
+// bytes.Buffer gömülmez: ReadFrom'u da taşınır ve io.Copy sınırı atlardı.
+type cappedBuffer struct{ buf bytes.Buffer }
+
+func (b *cappedBuffer) Len() int       { return b.buf.Len() }
+func (b *cappedBuffer) String() string { return b.buf.String() }
 
 func (b *cappedBuffer) Write(p []byte) (int, error) {
-	if room := maxVaultKeyFile + 1 - b.Len(); room > 0 {
-		b.Buffer.Write(p[:min(room, len(p))])
+	if room := maxVaultKeyFile + 1 - b.buf.Len(); room > 0 {
+		b.buf.Write(p[:min(room, len(p))])
 	}
 	return len(p), nil
 }
@@ -43,8 +47,7 @@ func ReadVaultKey(ctx context.Context, opts KeyOptions) (*age.X25519Identity, er
 	if err := opts.validate(); err != nil {
 		return nil, err
 	}
-	var stdout cappedBuffer
-	var stderr bytes.Buffer
+	var stdout, stderr cappedBuffer
 	o := opts.options()
 	o.Stderr = &stderr
 	code, err := sshRun(ctx, o, privileged(o, remoteVaultKey), nil, &stdout)

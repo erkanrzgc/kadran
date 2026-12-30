@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"io"
 	"os/exec"
 	"strings"
 	"testing"
@@ -72,4 +73,25 @@ func TestRemoteVaultKeyParses(t *testing.T) {
 	if out, err := exec.Command(bash, "-n", "-c", remoteVaultKey).CombinedOutput(); err != nil {
 		t.Fatalf("betik ayrışmıyor: %v\n%s", err, out)
 	}
+}
+
+// os/exec çıktıyı io.Copy ile taşır; o, varsa ReadFrom'u Write'ın yerine çağırır.
+func TestCappedBufferHoldsUnderCopy(t *testing.T) {
+	var b cappedBuffer
+	n, err := io.Copy(&b, io.LimitReader(neverEnding('x'), 1<<20))
+	if err != nil || n != 1<<20 {
+		t.Fatalf("%d %v", n, err)
+	}
+	if b.Len() != maxVaultKeyFile+1 {
+		t.Errorf("saklanan %d bayt", b.Len())
+	}
+}
+
+type neverEnding byte
+
+func (c neverEnding) Read(p []byte) (int, error) {
+	for i := range p {
+		p[i] = byte(c)
+	}
+	return len(p), nil
 }

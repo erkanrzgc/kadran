@@ -637,7 +637,7 @@
   "form.cpu": "CPU sınırı (1000 = 1 çekirdek)",
   "form.io": "Disk G/Ç ağırlığı (10–1000)",
   "form.env": "Ortam değişkenleri",
-  "form.env_hint": "Her satıra AD=değer yazın. Değerler host üzerinde görünür; sır girmeyin.",
+  "form.env_hint": "Her satıra AD=değer yazın. Kadran değerleri mühürlü saklar; sunucuda root yetkisi olan yine de okuyabilir.",
   "form.volumes": "Adlandırılmış hacimler",
   "form.volumes_hint": "Her satıra ad=/konteyner/yolu yazın. Salt okunur erişim için :ro ekleyin.",
   "form.volumes_scope": "Hacimler sürümler arasında ortaktır. Dağıtım ve geri alma uygulama verisini veya veritabanı göçlerini geri çevirmez.",
@@ -1232,5 +1232,14 @@
   "vynk.error.not_found": "Vynk'te böyle bir kayıt yok ya da köprüye kapalı.",
   "vynk.error.busy": "Zaten kaydediliyor. İsteği Vynk'te yanıtlayın.",
   "vynk.error.closed": "Bu kart kapatıldı.",
-  "vynk.error.failed": "Vynk beklenen yanıtı vermedi. Sunucunuzda hiçbir şey değişmedi."
+  "vynk.error.failed": "Vynk beklenen yanıtı vermedi. Sunucunuzda hiçbir şey değişmedi.",
+  "form.vynk_conflict": "Aynı değişken hem yukarıda yazılmış hem Vynk'ten seçilmiş. Yalnız birini bırakın.",
+  "vynk.take": "Vynk'ten al",
+  "vynk.from": "Vynk'ten",
+  "vynk.record": "Vynk kaydı",
+  "vynk.count_one": "Vynk'ten {count} değişken.",
+  "vynk.count_other": "Vynk'ten {count} değişken.",
+  "vynk.take_hint": "Değerler burada gösterilmez. Kaydederken Vynk bir kez sorar.",
+  "vynk.empty": "Henüz köprüye açık ortam kaydı yok. Vynk'te kaydı açıp köprüyle paylaşın.",
+  "vynk.take_none": "Vynk'i kullanma"
 }

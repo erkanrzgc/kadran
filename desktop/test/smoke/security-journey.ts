@@ -64,6 +64,8 @@ async function vaultSaved(win: Page) {
   await withStubs(win, `{ VaultCopies: () => () => ({ "${GOOD}": "2026-12-30T09:00:00Z" }) }`, async () => {
     await click(win, id("security-refresh"));
     await waitFor(win, `${q(row)}?.textContent.includes("A copy was saved in Vynk on")`, "the date of the saved vault key", SOON_MS);
+    await evaluate(win, `void ${q(row)}.scrollIntoView({ block: "center" })`);
+    await screenshot(win, "security-vault");
     await click(win, `${row} button`);
     await prepared(win, "vault save -again", await text(win, `${card(GOOD)} .kart-ad`));
   });

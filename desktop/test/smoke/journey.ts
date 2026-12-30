@@ -552,6 +552,24 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, `${q('[data-testid="operation-result"]')}?.textContent.includes("Configuration saved")`, "configuration update");
   await waitFor(win, `${q('[data-testid="app-domain"]')}?.value === "changed.example.com"`, "updated configuration");
   expect(!(await text(win, '[data-testid="app-existing-env"]')).includes("OLD"), "explicit environment removal was not applied");
+  // Vynk'ten al (K-207): formda yalnız adlar, değer sayfaya hiç gelmez.
+  await click(win, '[data-testid="vynk-open"]');
+  await click(win, '[data-testid="vynk-close"]');
+  await waitFor(win, `!${q('[data-testid="vynk-pick"]')}`, "the Vynk selection is dropped");
+  await click(win, '[data-testid="vynk-open"]');
+  await waitFor(win, q('[data-testid="vynk-key-SMOKE_TOKEN"]'), "the variable names from Vynk");
+  await click(win, '[data-testid="vynk-key-SMOKE_URL"]');
+  await waitFor(win, `${q('[data-testid="vynk-count"]')}?.textContent.startsWith("1 variable")`, "the chosen variable count");
+  await fill(win, '[data-testid="app-envText"]', "SMOKE_TOKEN=x");
+  await click(win, '[data-testid="app-save"]');
+  await waitFor(win, `${q('[data-testid="form-validation"]')}?.textContent.includes("Keep only one")`, "the same name typed and chosen");
+  await fill(win, '[data-testid="app-envText"]', "");
+  await evaluate(win, `void ${q('[data-testid="vynk-pick"]')}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "form-vynk-1280x820");
+  await click(win, '[data-testid="app-save"]');
+  await waitFor(win, `${q('[data-testid="app-existing-env"]')}?.textContent.includes("SMOKE_TOKEN")`, "the variable from Vynk reached the server");
+  expect(!(await text(win, '[data-testid="app-existing-env"]')).includes("SMOKE_URL"), "an unchecked variable was sent");
+  expect(!(await evaluate<boolean>(win, `document.documentElement.outerHTML.includes("smoke-vynk-value")`)), "a value from Vynk is in the page");
 
   await win.resize(760, 520);
   // Windows rounds a transparent window by one CSS pixel at fractional DPI.

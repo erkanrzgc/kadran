@@ -637,7 +637,7 @@
   "form.cpu": "CPU limit (1000 = 1 core)",
   "form.io": "Disk I/O weight (10–1000)",
   "form.env": "Environment variables",
-  "form.env_hint": "One NAME=value per line. Values are visible on the host; do not enter secrets.",
+  "form.env_hint": "One NAME=value per line. Kadran stores the values sealed; anyone with root on the server can still read them.",
   "form.volumes": "Named volumes",
   "form.volumes_hint": "One name=/container/path per line. Append :ro for read-only access.",
   "form.volumes_scope": "Volumes are shared between releases. Deployment and rollback do not reverse application data or database migrations.",
@@ -1232,5 +1232,14 @@
   "vynk.error.not_found": "Vynk has no such record, or it is not shared through its bridge.",
   "vynk.error.busy": "Already saving. Answer the request in Vynk.",
   "vynk.error.closed": "This card was closed.",
-  "vynk.error.failed": "Vynk did not answer as expected. Nothing was changed on your server."
+  "vynk.error.failed": "Vynk did not answer as expected. Nothing was changed on your server.",
+  "form.vynk_conflict": "The same variable is typed above and chosen from Vynk. Keep only one of them.",
+  "vynk.take": "Take from Vynk",
+  "vynk.from": "From Vynk",
+  "vynk.record": "Vynk record",
+  "vynk.count_one": "{count} variable from Vynk.",
+  "vynk.count_other": "{count} variables from Vynk.",
+  "vynk.take_hint": "The values are not shown here. Vynk asks you once when you save.",
+  "vynk.empty": "No environment record is shared yet. In Vynk, open the record and share it through the bridge.",
+  "vynk.take_none": "Do not use Vynk"
 }

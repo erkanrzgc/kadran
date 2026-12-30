@@ -334,6 +334,8 @@ async function stored(win: Page, theme: string) {
   await evaluate(win, "window.sitesDown = false");
   await win.resize(760, 520);
   await waitFor(win, "Math.abs(innerWidth - 760) <= 1", "narrow applications");
+  // Pencere daralır daralmaz arayüz hâlâ geniş olabilir; o anda seçilen satır ayrı sayfada açılmaz.
+  await waitFor(win, `Boolean(${q(id("sites-back"))}) || !${detail}`, "the narrow layout");
   if (await evaluate<boolean>(win, `Boolean(${q(id("sites-back"))})`)) await click(win, id("sites-back"));
   await noHorizontalOverflow(win, "Applications list narrow");
   await choose(win, test);

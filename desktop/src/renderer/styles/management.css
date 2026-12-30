@@ -34,6 +34,15 @@
 .form-grid .form-field { margin: 0; }
 .operation-dialog .form-field + .meta { margin-top: 6px; }
 .form-field .field, .form-field .sel { width: 100%; flex: auto; resize: vertical; font-weight: 400; }
+/* Vynk'ten al: kapalıyken tek düğme, açıkken kayıt ve adlar. */
+.vynk-pick { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.vynk-pick.is-open { display: grid; justify-items: start; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--line-soft); border-radius: var(--radius); }
+.vynk-pick legend { padding: 0 6px; margin-left: -6px; font-weight: 500; color: var(--fg-dim); }
+.vynk-pick .sel { max-width: 100%; }
+.vynk-pick .hint { margin: 0; }
+.vynk-keys { display: flex; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
+.vynk-keys label { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; cursor: pointer; }
+.vynk-keys input { width: 15px; height: 15px; margin: 0; flex: none; accent-color: var(--fg); cursor: pointer; }
 .form-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
 
 .scope-note { color: var(--fg-faint); font-size: 12px; line-height: 1.6; margin: 8px 0; overflow-wrap: anywhere; }

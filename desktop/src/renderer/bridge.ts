@@ -16,6 +16,7 @@ import type { Appearance, Material } from "../shared/appearance.ts";
 import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
 import { isCancelled, type Cancellable } from "../shared/management.ts";
 import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type GitHubPrompt } from "./lib/github.ts";
+import type { VynkPick } from "./lib/management.ts";
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
 import { parseTraffic, type Traffic } from "./lib/traffic.ts";
@@ -25,6 +26,15 @@ import * as rw from "./lib/railway.ts";
 import * as vc from "./lib/vercel.ts";
 import type { Backup, DatabaseApp, Engine } from "./lib/databases.ts";
 import type { AppSpec, AppUpdate, AppsListPayload, AppGetPayload, AppWritePayload, AppDeletePayload, RollbackPayload, DeployPayload, LogsPayload, AlarmsPayload, BackupsPayload, BackupCreatePayload } from "./lib/types.ts";
+
+/** Vynk'te köprüye açık bir ortam değişkeni kaydı: yalnız adlar. */
+export interface VynkEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly app: string;
+  readonly server: string;
+  readonly fields: readonly string[];
+}
 
 export interface Profile {
   name: string;
@@ -112,8 +122,9 @@ export interface KadranBridge {
   appBackups(target: string): Promise<AppBackups>;
   appsList(target: string): Promise<AppsListPayload>;
   appGet(target: string, appId: string): Promise<AppGetPayload>;
-  appCreate(target: string, spec: AppSpec): Promise<Cancellable<AppWritePayload>>;
-  appUpdate(target: string, appId: string, update: AppUpdate): Promise<Cancellable<AppWritePayload>>;
+  /** `fromVynk`: değerleri onaydan sonra Vynk'ten okunacak ortam değişkenleri. */
+  appCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
+  appUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
   appDelete(target: string, appId: string, confirmation: string): Promise<Cancellable<AppDeletePayload>>;
   appDeploy(target: string, appId: string, ref: string): Promise<Cancellable<DeployPayload>>;
   appRollback(target: string, appId: string, confirmation: string): Promise<Cancellable<RollbackPayload>>;
@@ -148,6 +159,7 @@ export interface KadranBridge {
   consoleSecretClosed(runId: string): Promise<void>;
   /** Bu bilgisayardaki parola yöneticisi (K-207). */
   vynkInstalled(): Promise<boolean>;
+  vynkEnvRecords(): Promise<VynkEntry[]>;
   /** Kasa anahtarı Vynk'e kaydedilmiş sunucular: hedef → tarih. */
   vaultCopies(): Promise<Readonly<Record<string, string>>>;
   /** Karttaki değerleri Vynk'e kaydeder; kullanıcı Vynk'te onaylayana kadar bekler. */
@@ -206,8 +218,8 @@ interface GoBridge {
   AppBackups(target: string): Promise<unknown>;
   AppsList(target: string): Promise<unknown>;
   AppGet(target: string, appId: string): Promise<unknown>;
-  AppCreate(target: string, spec: AppSpec): Promise<unknown>;
-  AppUpdate(target: string, appId: string, update: AppUpdate): Promise<unknown>;
+  AppCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<unknown>;
+  AppUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<unknown>;
   AppDelete(target: string, appId: string, confirmation: string): Promise<unknown>;
   AppDeploy(target: string, appId: string, ref: string): Promise<unknown>;
   AppRollback(target: string, appId: string, confirmation: string): Promise<unknown>;
@@ -235,6 +247,7 @@ interface GoBridge {
   ConsoleSetAdmin(on: boolean): Promise<boolean>;
   ConsoleSecretClosed(runId: string): Promise<void>;
   VynkInstalled(): Promise<boolean>;
+  VynkEnvRecords(): Promise<VynkEntry[]>;
   VaultCopies(): Promise<Record<string, string>>;
   VynkSaveSecret(runId: string): Promise<void>;
 }
@@ -334,8 +347,8 @@ export const bridge: KadranBridge = {
   appBackups: (target) => managed("apps.backups", (go) => go.AppBackups(target)),
   appsList: (target) => managed("apps.list", (go) => go.AppsList(target)),
   appGet: (target, appId) => managed("apps.get", (go) => go.AppGet(target, appId)),
-  appCreate: (target, spec) => managed("apps.create", (go) => go.AppCreate(target, spec)),
-  appUpdate: (target, appId, update) => managed("apps.update", (go) => go.AppUpdate(target, appId, update)),
+  appCreate: (target, spec, fromVynk) => managed("apps.create", (go) => go.AppCreate(target, spec, fromVynk)),
+  appUpdate: (target, appId, update, fromVynk) => managed("apps.update", (go) => go.AppUpdate(target, appId, update, fromVynk)),
   appDelete: (target, appId, confirmation) => managed("apps.delete", (go) => go.AppDelete(target, appId, confirmation)),
   appDeploy: (target, appId, ref) => managed("apps.deploy", (go) => go.AppDeploy(target, appId, ref)),
   appRollback: (target, appId, confirmation) => managed("apps.rollback", (go) => go.AppRollback(target, appId, confirmation)),
@@ -369,6 +382,7 @@ export const bridge: KadranBridge = {
   consoleSetAdmin: (on) => call((go) => go.ConsoleSetAdmin(on)),
   consoleSecretClosed: (runId) => call((go) => go.ConsoleSecretClosed(runId)),
   vynkInstalled: () => call((go) => go.VynkInstalled()),
+  vynkEnvRecords: () => call((go) => go.VynkEnvRecords()),
   vaultCopies: () => call((go) => go.VaultCopies()),
   vynkSaveSecret: (runId) => call((go) => go.VynkSaveSecret(runId)),
   onConsoleEvent: subscribeConsole,

@@ -17,6 +17,8 @@ import (
 type VynkClient interface {
 	Installed() bool
 	Create(ctx context.Context, r vynk.Record) error
+	EnvRecords(ctx context.Context) ([]vynk.Entry, error)
+	Values(ctx context.Context, id string, fields []string) (map[string]string, error)
 }
 
 // Vynk, gerçek istemci.
@@ -27,6 +29,14 @@ func (Vynk) Installed() bool { return vynk.Installed() }
 
 // Create, Vynk'te yeni kayıt açar.
 func (Vynk) Create(ctx context.Context, r vynk.Record) error { return vynk.Create(ctx, r) }
+
+// EnvRecords, köprüye açık ortam değişkeni kayıtlarını listeler.
+func (Vynk) EnvRecords(ctx context.Context) ([]vynk.Entry, error) { return vynk.EnvRecords(ctx) }
+
+// Values, bir kaydın istenen değerlerini tek onayla okur.
+func (Vynk) Values(ctx context.Context, id string, fields []string) (map[string]string, error) {
+	return vynk.Values(ctx, id, fields)
+}
 
 // vynkCodes, arayüzün kendi dilinde söylediği hatalar.
 var vynkCodes = []struct {

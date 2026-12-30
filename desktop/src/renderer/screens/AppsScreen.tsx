@@ -17,7 +17,7 @@ import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import { isCancelled } from "../../shared/management.ts";
 import { formatTime } from "../lib/format.ts";
 import type { Params } from "../lib/i18n.ts";
-import { deletePath, draftToSpec, editableUpdate, releaseVersion, type AppDraft } from "../lib/management.ts";
+import { deletePath, draftToSpec, editableUpdate, releaseVersion, type AppDraft, vynkChoice } from "../lib/management.ts";
 import type { AppDeletePayload, ManagedApp } from "../lib/types.ts";
 import { HeadActions } from "../components/HeadActions.tsx";
 import { PageTabs, type PageTab } from "../components/PageTabs.tsx";
@@ -62,7 +62,7 @@ function AppsList({ target, creating, deleted, onCreate, onSelect }: { target: s
   const query = useManagementQuery(load);
   const operation = useManagementOperation();
   const create = async (draft: AppDraft) => {
-    const result = await operation.run(() => bridge.appCreate(target, draftToSpec(draft)));
+    const result = await operation.run(() => bridge.appCreate(target, draftToSpec(draft), vynkChoice(draft)));
     if (result?.app?.spec) onSelect(result.app.spec.app_id, result.volume_detail);
   };
   return (
@@ -140,7 +140,7 @@ function AppDetail({ target, revision, appId, start, warning, onBack, onDeleted 
     // Değişen alan yoksa sunucuya boş güncelleme gitmez (sunucu onu reddeder).
     const changes = editableUpdate(draft, spec);
     if (!changes) { setMessage({ key: "operation.no_changes" }); return; }
-    const result = await operation.run(() => bridge.appUpdate(target, appId, changes), undefined, branchCommand(appId, changes));
+    const result = await operation.run(() => bridge.appUpdate(target, appId, changes, vynkChoice(draft)), undefined, branchCommand(appId, changes));
     if (!result) return;
     setMessage({ key: "operation.saved", detail: [result.proxy_detail, result.env_detail, result.volume_detail].filter(Boolean).join("\n") });
     await query.reload();

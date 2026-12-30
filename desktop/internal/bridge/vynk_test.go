@@ -19,6 +19,20 @@ type fakeVynk struct {
 	missing bool
 	err     error
 	saved   []vynk.Record
+	values  map[string]string
+	asked   []string
+}
+
+func (f *fakeVynk) EnvRecords(context.Context) ([]vynk.Entry, error) {
+	return []vynk.Entry{{ID: "r1", Title: "blog", Fields: []string{"DB_PASSWORD"}}}, f.err
+}
+
+func (f *fakeVynk) Values(_ context.Context, id string, fields []string) (map[string]string, error) {
+	f.asked = append([]string{id}, fields...)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.values, nil
 }
 
 func (f *fakeVynk) Installed() bool { return !f.missing }

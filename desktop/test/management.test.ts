@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { confirmationMatches, createRequestScope, deletePath, draftToSpec, editableUpdate, newAppDraft, releaseVersion, specToDraft, validateAppDraft, withSource } from "../src/renderer/lib/management.ts";
+import { confirmationMatches, createRequestScope, deletePath, draftToSpec, editableUpdate, newAppDraft, releaseVersion, specToDraft, validateAppDraft, vynkChoice, withSource } from "../src/renderer/lib/management.ts";
 
 function validDraft() {
   return { ...newAppDraft(), appId: "hello", gitOwner: "team", gitRepo: "site" };
@@ -167,4 +167,19 @@ test("yalnız değişen skalerler gider", () => {
   const original = specWith([]);
   const draft = { ...specToDraft(original), gitBranch: "dev", healthPath: "/ready" };
   assert.deepEqual(editableUpdate(draft, original), { git_branch: "dev", health_path: "/ready" });
+});
+
+test("Vynk'ten seçilen adlar: çakışma reddedilir, tek başına da değişikliktir", () => {
+  const draft = { ...newAppDraft(), appId: "hello", gitOwner: "team", gitRepo: "site" };
+  const vynk = { id: "r1", keys: ["DB_PASSWORD"] };
+  assert.equal(validateAppDraft({ ...draft, vynk }), null);
+  assert.equal(validateAppDraft({ ...draft, vynk, envText: "DB_PASSWORD=x" }), "form.vynk_conflict");
+  assert.equal(validateAppDraft({ ...draft, vynk, envRemoveText: "DB_PASSWORD" }, true), "form.invalid_env_remove");
+  // Değer yükte yoktur; ad ve kimlik ayrı gider.
+  assert.deepEqual(draftToSpec({ ...draft, vynk }).env, {});
+  assert.deepEqual(vynkChoice({ ...draft, vynk }), vynk);
+  assert.equal(vynkChoice({ ...draft, vynk: { id: "r1", keys: [] } }), null);
+  const original = draftToSpec(draft);
+  assert.deepEqual(editableUpdate({ ...specToDraft(original), vynk }, original), {});
+  assert.equal(editableUpdate({ ...specToDraft(original), vynk: { id: "r1", keys: [] } }, original), null);
 });

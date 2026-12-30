@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 
 import { useT } from "../i18n/I18nProvider.tsx";
-import { newAppDraft, specToDraft, validateAppDraft, withSource, type AppDraft } from "../lib/management.ts";
+import { newAppDraft, specToDraft, validateAppDraft, vynkChoice, withSource, type AppDraft } from "../lib/management.ts";
 import type { AppSpec } from "../lib/types.ts";
 import { LineIcon } from "./LineIcon.tsx";
 import { Segmented } from "./Segmented.tsx";
+import { VynkPicker } from "./VynkPicker.tsx";
 
 export function AppForm({ original, pending, error, onSave, onCancel }: { original?: AppSpec; pending: boolean; error: string | null; onSave: (draft: AppDraft) => void; onCancel?: () => void }) {
   const t = useT();
@@ -12,7 +13,7 @@ export function AppForm({ original, pending, error, onSave, onCancel }: { origin
   const [submitted, setSubmitted] = useState(false);
   const validation = validateAppDraft(draft, !!original);
   const fromImage = draft.source === "image";
-  const field = (key: keyof AppDraft, label: string, immutable = false, numeric = false) => (
+  const field = (key: Exclude<keyof AppDraft, "vynk">, label: string, immutable = false, numeric = false) => (
     <label className="form-field" key={key}>{t(label)}
       <input className={numeric ? "field" : "field mono"} value={draft[key]} disabled={pending || (!!original && immutable)} inputMode={numeric ? "numeric" : undefined} spellCheck={false} autoComplete="off" onChange={(event) => setDraft((prev) => ({ ...prev, [key]: event.target.value }))} data-testid={`app-${key}`} />
     </label>
@@ -42,10 +43,12 @@ export function AppForm({ original, pending, error, onSave, onCancel }: { origin
         <label className="form-field">{t("form.env")}<textarea className="field mono" rows={4} value={draft.envText} disabled={pending} spellCheck={false} onChange={(event) => setDraft((prev) => ({ ...prev, envText: event.target.value }))} data-testid="app-envText" /><span className="hint">{t("form.env_hint")}</span></label>
         <label className="form-field">{t("form.volumes")}<textarea className="field mono" rows={4} value={draft.volumesText} disabled={pending} spellCheck={false} onChange={(event) => setDraft((prev) => ({ ...prev, volumesText: event.target.value }))} data-testid="app-volumesText" /><span className="hint">{t("form.volumes_hint")}</span></label>
       </div>
+      <VynkPicker value={draft.vynk} disabled={pending} onChange={(vynk) => setDraft((prev) => ({ ...prev, vynk }))} />
       {original ? <label className="form-field">{t("form.env_remove")}<textarea className="field mono" rows={2} value={draft.envRemoveText} disabled={pending} spellCheck={false} onChange={(event) => setDraft((prev) => ({ ...prev, envRemoveText: event.target.value }))} data-testid="app-envRemoveText" /><span className="hint">{t("form.env_remove_hint")}</span></label> : null}
       <p className="scope-note">{t("form.volumes_scope")}</p>
       {submitted && validation ? <p className="operation-message is-bad" role="alert" data-testid="form-validation">{t(validation)}</p> : null}
       {error ? <p className="operation-message is-bad" role="alert" data-testid="form-error">{error}</p> : null}
+      {pending && vynkChoice(draft) ? <p className="scope-note" role="status">{t("vynk.waiting")}</p> : null}
       <div className="form-actions">
         {onCancel ? <button type="button" className="btn btn-ghost" disabled={pending} onClick={onCancel} data-testid="app-form-cancel">{t("action.cancel")}</button> : null}
         <button type="submit" className="btn btn-primary" disabled={pending} data-testid="app-save"><LineIcon name="check" />{pending ? t("operation.running") : original ? t("action.save") : t("action.create")}</button>

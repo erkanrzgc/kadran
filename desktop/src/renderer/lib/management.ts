@@ -2,7 +2,10 @@ import type { AppRelease, AppSpec, AppUpdate } from "./types.ts";
 
 /** Uygulama nereden gelir: depodan derlenir ya da hazır imajdan çalışır (K-200). */
 export type AppSource = "repository" | "image";
+/** Vynk'ten alınacak ortam değişkenleri: kayıt ve adlar. Değer burada hiç yoktur (K-207). */
+export interface VynkPick { readonly id: string; readonly keys: readonly string[] }
 export interface AppDraft {
+  vynk: VynkPick | null;
   source: AppSource; image: string; imageUser: string;
   appId: string; gitHost: string; gitOwner: string; gitRepo: string; gitBranch: string;
   dockerfilePath: string; containerPort: string; replicas: string; healthPath: string; domain: string;
@@ -10,11 +13,11 @@ export interface AppDraft {
 }
 
 export function newAppDraft(): AppDraft {
-  return { source: "repository", image: "", imageUser: "", appId: "", gitHost: "github.com", gitOwner: "", gitRepo: "", gitBranch: "main", dockerfilePath: "Dockerfile", containerPort: "3000", replicas: "1", healthPath: "/healthz", domain: "", memoryMiB: "512", cpuMillis: "1000", blkioWeight: "100", envText: "", envRemoveText: "", volumesText: "" };
+  return { vynk: null, source: "repository", image: "", imageUser: "", appId: "", gitHost: "github.com", gitOwner: "", gitRepo: "", gitBranch: "main", dockerfilePath: "Dockerfile", containerPort: "3000", replicas: "1", healthPath: "/healthz", domain: "", memoryMiB: "512", cpuMillis: "1000", blkioWeight: "100", envText: "", envRemoveText: "", volumesText: "" };
 }
 
 export function specToDraft(spec: AppSpec): AppDraft {
-  return { source: spec.image ? "image" : "repository", image: spec.image ?? "", imageUser: spec.image_user ?? "", appId: spec.app_id, gitHost: spec.git_host, gitOwner: spec.git_owner, gitRepo: spec.git_repo, gitBranch: spec.git_branch, dockerfilePath: spec.dockerfile_path, containerPort: String(spec.container_port), replicas: String(spec.replicas), healthPath: spec.health_path, domain: spec.domain, memoryMiB: String(Number(spec.limits.memory_bytes) / 1024 ** 2), cpuMillis: String(spec.limits.cpu_millis), blkioWeight: String(spec.limits.blkio_weight), envText: "", envRemoveText: "", volumesText: spec.volumes.map((v) => `${v.name}=${v.mount_path}${v.read_only ? ":ro" : ""}`).join("\n") };
+  return { vynk: null, source: spec.image ? "image" : "repository", image: spec.image ?? "", imageUser: spec.image_user ?? "", appId: spec.app_id, gitHost: spec.git_host, gitOwner: spec.git_owner, gitRepo: spec.git_repo, gitBranch: spec.git_branch, dockerfilePath: spec.dockerfile_path, containerPort: String(spec.container_port), replicas: String(spec.replicas), healthPath: spec.health_path, domain: spec.domain, memoryMiB: String(Number(spec.limits.memory_bytes) / 1024 ** 2), cpuMillis: String(spec.limits.cpu_millis), blkioWeight: String(spec.limits.blkio_weight), envText: "", envRemoveText: "", volumesText: spec.volumes.map((v) => `${v.name}=${v.mount_path}${v.read_only ? ":ro" : ""}`).join("\n") };
 }
 
 // Formun önerdiği port ve denetim yolu kaynağa göre değişir: hazır imajın portu
@@ -106,10 +109,17 @@ export function validateAppDraft(draft: AppDraft, update = false): string | null
   if (draft.healthPath && (!draft.healthPath.startsWith("/") || /[\s\0]/.test(draft.healthPath))) return "form.invalid_health";
   const env = parseEnv(draft.envText);
   if (!env) return "form.invalid_env";
+  const taken = vynkChoice(draft)?.keys ?? [];
+  if (taken.some((key) => Object.hasOwn(env, key))) return "form.vynk_conflict";
   const removed = lines(draft.envRemoveText).map((line) => line.trim());
-  if (removed.some((key) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || Object.hasOwn(env, key)) || new Set(removed).size !== removed.length) return "form.invalid_env_remove";
+  if (removed.some((key) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || Object.hasOwn(env, key) || taken.includes(key)) || new Set(removed).size !== removed.length) return "form.invalid_env_remove";
   if (!parseVolumes(draft.volumesText)) return "form.invalid_volumes";
   return null;
+}
+
+/** Köprüye giden seçim; hiçbir ad seçili değilse null. */
+export function vynkChoice({ vynk }: AppDraft): VynkPick | null {
+  return vynk && vynk.keys.length > 0 ? vynk : null;
 }
 
 export function draftToSpec(draft: AppDraft): AppSpec {
@@ -151,7 +161,7 @@ export function editableUpdate(draft: AppDraft, original: AppSpec): AppUpdate | 
     if (changed.length > 0) update.volumes = changed;
     if (removed.length > 0) update.volume_remove = removed;
   }
-  return Object.keys(update).length === 0 ? null : update;
+  return Object.keys(update).length === 0 && !vynkChoice(draft) ? null : update;
 }
 
 export function confirmationMatches(appId: string, value: string): boolean { return appId !== "" && value === appId; }

@@ -4,6 +4,7 @@ import { isCancelled, type ManagementCancelled } from "../../shared/management.t
 import { useT } from "../i18n/I18nProvider.tsx";
 import { useConsoleCommand } from "./useConsoleCommand.ts";
 import { errorText, isFreshCodeError } from "../lib/errors.ts";
+import { isVynkError, vynkErrorText } from "../lib/vynk.ts";
 import { createRequestScope } from "../lib/management.ts";
 
 /**
@@ -40,7 +41,7 @@ export function useManagementOperation() {
       toConsole(command);
       return null;
     }
-    if (result.status === "error") { setError(errorText(result.error)); return null; }
+    if (result.status === "error") { setError(isVynkError(result.error) ? vynkErrorText(t, result.error) : errorText(result.error)); return null; }
     if (isCancelled(result.value)) { setNotice(t("operation.cancelled")); onCancelled?.(); return null; }
     return result.value;
   }, [scope, t, toConsole]);

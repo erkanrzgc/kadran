@@ -274,6 +274,10 @@ func (s *stubService) ResolveGitHubBranch(context.Context, *kadranv1.ResolveGitH
 	return nil, status.Error(codes.Unimplemented, "saplama dal çözmez")
 }
 
+func (s *stubService) InspectBuild(context.Context, *kadranv1.InspectBuildRequest) (*kadranv1.InspectBuildResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "saplama dal çözmez")
+}
+
 // connectedPipes, birbirine bağlı iki pipeConn üretir.
 //
 // io.Pipe kasıtlı olarak kullanılıyor: net.Pipe süre sınırlarını

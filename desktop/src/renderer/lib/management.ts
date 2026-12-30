@@ -1,3 +1,4 @@
+import { buildChoice, draftBuild, validStart } from "./builds.ts";
 import type { AppRelease, AppSpec, AppUpdate } from "./types.ts";
 
 /** Uygulama nereden gelir: depodan derlenir ya da hazır imajdan çalışır (K-200). */
@@ -8,32 +9,38 @@ export interface AppDraft {
   vynk: VynkPick | null;
   source: AppSource; image: string; imageUser: string;
   appId: string; gitHost: string; gitOwner: string; gitRepo: string; gitBranch: string;
+  /** Dockerfile depodan mı gelir, Kadran mı yazar (K-209). */
+  build: "dockerfile" | "auto"; buildKind: string; buildStart: string;
   dockerfilePath: string; containerPort: string; replicas: string; healthPath: string; domain: string;
   memoryMiB: string; cpuMillis: string; blkioWeight: string; envText: string; envRemoveText: string; volumesText: string;
 }
 
 export function newAppDraft(): AppDraft {
-  return { vynk: null, source: "repository", image: "", imageUser: "", appId: "", gitHost: "github.com", gitOwner: "", gitRepo: "", gitBranch: "main", dockerfilePath: "Dockerfile", containerPort: "3000", replicas: "1", healthPath: "/healthz", domain: "", memoryMiB: "512", cpuMillis: "1000", blkioWeight: "100", envText: "", envRemoveText: "", volumesText: "" };
+  return { vynk: null, source: "repository", image: "", imageUser: "", appId: "", gitHost: "github.com", gitOwner: "", gitRepo: "", gitBranch: "main", build: "dockerfile", buildKind: "", buildStart: "", dockerfilePath: "Dockerfile", containerPort: "3000", replicas: "1", healthPath: "/healthz", domain: "", memoryMiB: "512", cpuMillis: "1000", blkioWeight: "100", envText: "", envRemoveText: "", volumesText: "" };
 }
 
 export function specToDraft(spec: AppSpec): AppDraft {
-  return { vynk: null, source: spec.image ? "image" : "repository", image: spec.image ?? "", imageUser: spec.image_user ?? "", appId: spec.app_id, gitHost: spec.git_host, gitOwner: spec.git_owner, gitRepo: spec.git_repo, gitBranch: spec.git_branch, dockerfilePath: spec.dockerfile_path, containerPort: String(spec.container_port), replicas: String(spec.replicas), healthPath: spec.health_path, domain: spec.domain, memoryMiB: String(Number(spec.limits.memory_bytes) / 1024 ** 2), cpuMillis: String(spec.limits.cpu_millis), blkioWeight: String(spec.limits.blkio_weight), envText: "", envRemoveText: "", volumesText: spec.volumes.map((v) => `${v.name}=${v.mount_path}${v.read_only ? ":ro" : ""}`).join("\n") };
+  return { vynk: null, source: spec.image ? "image" : "repository", image: spec.image ?? "", imageUser: spec.image_user ?? "", appId: spec.app_id, gitHost: spec.git_host, gitOwner: spec.git_owner, gitRepo: spec.git_repo, gitBranch: spec.git_branch, build: spec.build?.auto ? "auto" : "dockerfile", buildKind: spec.build?.kind ?? "", buildStart: spec.build?.start ?? "", dockerfilePath: spec.dockerfile_path, containerPort: String(spec.container_port), replicas: String(spec.replicas), healthPath: spec.health_path, domain: spec.domain, memoryMiB: String(Number(spec.limits.memory_bytes) / 1024 ** 2), cpuMillis: String(spec.limits.cpu_millis), blkioWeight: String(spec.limits.blkio_weight), envText: "", envRemoveText: "", volumesText: spec.volumes.map((v) => `${v.name}=${v.mount_path}${v.read_only ? ":ro" : ""}`).join("\n") };
 }
 
 // Formun önerdiği port ve denetim yolu kaynağa göre değişir: hazır imajın portu
 // imajın kendisinden okunur, sağlık yolu da çoğunlukla ana sayfasıdır.
-const SOURCE_DEFAULTS: Record<AppSource, Pick<AppDraft, "containerPort" | "healthPath">> = {
-  repository: { containerPort: "3000", healthPath: "/healthz" },
-  image: { containerPort: "", healthPath: "/" },
-};
+// Dockerfile'sız projede de "/healthz" beklenemez.
+function formDefaults({ source, build }: AppDraft): Pick<AppDraft, "containerPort" | "healthPath"> {
+  if (source === "image") return { containerPort: "", healthPath: "/" };
+  return { containerPort: "3000", healthPath: build === "auto" ? "/" : "/healthz" };
+}
 
-/** Kaynağı değiştirir; elle değiştirilmiş port ve denetim yolu korunur. */
-export function withSource(draft: AppDraft, source: AppSource): AppDraft {
-  const from = SOURCE_DEFAULTS[draft.source], to = SOURCE_DEFAULTS[source];
-  return { ...draft, source,
+/** Kaynağı ya da derleme yolunu değiştirir; elle değiştirilmiş port ve denetim yolu korunur. */
+function switched(draft: AppDraft, change: Partial<Pick<AppDraft, "source" | "build">>): AppDraft {
+  const from = formDefaults(draft), to = formDefaults({ ...draft, ...change });
+  return { ...draft, ...change,
     containerPort: draft.containerPort === from.containerPort ? to.containerPort : draft.containerPort,
     healthPath: draft.healthPath === from.healthPath ? to.healthPath : draft.healthPath };
 }
+
+export const withSource = (draft: AppDraft, source: AppSource): AppDraft => switched(draft, { source });
+export const withBuild = (draft: AppDraft, build: AppDraft["build"]): AppDraft => switched(draft, { build });
 
 /** Sürümün kısa kimliği: commit'i ya da imajının özeti. */
 export function releaseVersion(release: Pick<AppRelease, "commit_sha" | "image">): string {
@@ -104,7 +111,8 @@ export function validateAppDraft(draft: AppDraft, update = false): string | null
   if (!update && !(draft.source === "image" && draft.containerPort === "") && !integer(draft.containerPort, 1, 65535)) return "form.invalid_port";
   if (!integer(draft.replicas, 1, 64)) return "form.invalid_replicas";
   if (!update && (!integer(draft.memoryMiB, 6, 1048576) || !integer(draft.cpuMillis, 10, 64000) || !integer(draft.blkioWeight, 10, 1000))) return "form.invalid_limits";
-  if (!update && draft.dockerfilePath && (draft.dockerfilePath.startsWith("/") || /(?:^|\/)\.\.(?:\/|$)/.test(draft.dockerfilePath) || /[\0\\]/.test(draft.dockerfilePath))) return "form.invalid_dockerfile";
+  if (draft.source === "repository" && draft.build === "auto" && !validStart(draft.buildStart)) return "form.invalid_start";
+  if (!update && draft.build === "dockerfile" && draft.dockerfilePath && (draft.dockerfilePath.startsWith("/") || /(?:^|\/)\.\.(?:\/|$)/.test(draft.dockerfilePath) || /[\0\\]/.test(draft.dockerfilePath))) return "form.invalid_dockerfile";
   if (draft.domain && (!/^[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?$/.test(draft.domain) || draft.domain.includes(".."))) return "form.invalid_domain";
   if (draft.healthPath && (!draft.healthPath.startsWith("/") || /[\s\0]/.test(draft.healthPath))) return "form.invalid_health";
   const env = parseEnv(draft.envText);
@@ -127,7 +135,7 @@ export function draftToSpec(draft: AppDraft): AppSpec {
   if (error) throw new Error(error);
   const source = draft.source === "image"
     ? { image: draft.image.trim(), image_user: draft.imageUser, git_host: "", git_owner: "", git_repo: "", git_branch: "", dockerfile_path: "" }
-    : { git_host: draft.gitHost, git_owner: draft.gitOwner, git_repo: draft.gitRepo, git_branch: draft.gitBranch, dockerfile_path: draft.dockerfilePath };
+    : { git_host: draft.gitHost, git_owner: draft.gitOwner, git_repo: draft.gitRepo, git_branch: draft.gitBranch, ...(draft.build === "auto" && buildChoice(draft) ? { build: draftBuild(draft), dockerfile_path: "" } : { dockerfile_path: draft.dockerfilePath }) };
   return { app_id: draft.appId, ...source, container_port: Number(draft.containerPort), replicas: Number(draft.replicas), health_path: draft.healthPath, domain: draft.domain, limits: { memory_bytes: String(Number(draft.memoryMiB) * 1024 ** 2), cpu_millis: Number(draft.cpuMillis), blkio_weight: Number(draft.blkioWeight) }, build_args: {}, env: parseEnv(draft.envText)!, volumes: parseVolumes(draft.volumesText)! };
 }
 
@@ -146,6 +154,8 @@ export function editableUpdate(draft: AppDraft, original: AppSpec): AppUpdate | 
     if (draft.image.trim() !== original.image) update.image = draft.image.trim();
     if (draft.imageUser !== (original.image_user ?? "")) update.image_user = draft.imageUser;
   } else if (draft.gitBranch !== original.git_branch) update.git_branch = draft.gitBranch;
+  const build = draftBuild(draft), before = original.build;
+  if (before && buildChoice(draft, original) && (build.auto !== before.auto || build.kind !== before.kind || build.start !== before.start)) update.build = build;
   if (draft.healthPath !== original.health_path) update.health_path = draft.healthPath;
   if (Number(draft.replicas) !== original.replicas) update.replicas = Number(draft.replicas);
   // Özgün env değerleri sunucuda gizli (yalnız adlar); yazılan her satır bilinçli bir değişikliktir.

@@ -87,7 +87,7 @@ const flakyConnected = new Set();
 let verificationCalls = 0;
 let backupCalls = 0;
 const resourceCalls = new Map();
-const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, pre_deploy: id === "hello" ? "npm run migrate" : "", post_deploy: "", parts: id === "hello" ? { items: [{ name: "mysql", source: { git_owner: "erkanrzgc", git_repo: "kadran", commit_sha: "a".repeat(40) } }] } : null, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
+const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", build: { auto: false, kind: "", start: "" }, container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, pre_deploy: id === "hello" ? "npm run migrate" : "", post_deploy: "", parts: id === "hello" ? { items: [{ name: "mysql", source: { git_owner: "erkanrzgc", git_repo: "kadran", commit_sha: "a".repeat(40) } }] } : null, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
 const off = { enabled: false, branch: "", paused: false, seen_sha: "", checked_at: null, attempt_sha: "", release_id: "", outcome: "", detail: "", attempted_at: null, check_error: "" };
 const on = { ...off, enabled: true, branch: "main", seen_sha: "b".repeat(40), checked_at: "2026-10-10T13:00:00Z" };
 const buildError = "Build failed. Check the release and deploy manually.";
@@ -363,6 +363,14 @@ rl.on("line", (line) => {
     case "apps.get":
       if (!apps.has(params.app_id)) { reply(rpcFail("call", "application not found")); return; }
       reply({ result: { app: publicApp(apps.get(params.app_id)), releases: params.app_id === "hello" ? releases : [], active_release_id: params.app_id === "hello" ? activeRelease : "" } });
+      return;
+    case "apps.inspect":
+      // Depo adı ne bulunacağını seçer; "site" Dockerfile'lıdır.
+      setTimeout(() => reply(params.git_repo === "gone" ? rpcFail("call", "repository or branch not found") : { result: {
+        nodeapp: { supported: true, kind: "node", start: "npm start", problem: "" },
+        odd: { supported: true, kind: "", start: "", problem: "could not tell what this project is; add a Dockerfile" },
+        old: { supported: false, kind: "", start: "", problem: "" },
+      }[params.git_repo] ?? { supported: true, kind: "dockerfile", start: "", problem: "" } }), 150);
       return;
     case "apps.create":
       if (apps.has(params.spec.app_id)) { reply(rpcFail("call", "application already exists")); return; }

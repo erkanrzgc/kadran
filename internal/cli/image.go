@@ -32,7 +32,7 @@ func checkImageFlags(fs *flag.FlagSet, image string) error {
 		}
 		return nil
 	}
-	for _, name := range []string{"repo", "branch", "dockerfile", "build-arg", "parts"} {
+	for _, name := range []string{"repo", "branch", "dockerfile", "build-arg", "auto-build", "build-type", "start", "parts"} {
 		if set[name] {
 			return fmt.Errorf("-image and -%s cannot be used together: a ready-made image is not built from a repository", name)
 		}

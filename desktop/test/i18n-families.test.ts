@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import { OUTCOMES, SWITCHES, TOOLS } from "../src/renderer/lib/agents.ts";
 import { BACKUP_KINDS } from "../src/renderer/lib/app-backups.ts";
+import { BUILD_KINDS } from "../src/renderer/lib/builds.ts";
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
 import { CONTACT, GUIDES, SHORTCUTS } from "../src/renderer/lib/help.ts";
@@ -66,6 +67,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
       "never", "inactive", "unknown", "outside_history", "failed", "stored"],
     "domains.${}": ["server", "elsewhere", "missing"],
     "store.category.${}": ["all", ...CATEGORIES],
+    "form.kind.${}": BUILD_KINDS,
     "store.need.${}": ["postgres", "redis"],
     "vynk.error.${}": VYNK_ERRORS,
     "vynk.state.${}": ["missing", "running", "stopped", "unknown"],

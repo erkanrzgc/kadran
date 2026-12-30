@@ -14,6 +14,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/audit"
+	"github.com/erkanrzgc/kadran/internal/autobuild"
 	"github.com/erkanrzgc/kadran/internal/github"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -49,6 +50,8 @@ type GitAdmin interface {
 	ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error)
 	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
 	StageImage(ctx context.Context, src imageref.Source) (string, error)
+	// StageBuild, hazirlanamayan depo icin autobuild.Problem doner.
+	StageBuild(ctx context.Context, owner, repo, sha string, opts autobuild.Options) (autobuild.Staged, error)
 }
 
 // gitAdmin, bagimlilik yoksa FailedPrecondition doner.

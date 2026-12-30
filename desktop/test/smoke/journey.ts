@@ -371,6 +371,37 @@ async function fleetJourney(win: Page): Promise<void> {
  * bağlı (ALL uyarısı, özel rozeti) -> kesme onayı yazılmadan düğme kapalı ->
  * kesildi. Sahte sunucu durumları sırayla verir: bağlı değil, bekliyor, bağlı.
  */
+/** Dockerfile'sız depo (K-209): alandan çıkınca depoya bakılır, tür önerilir, kullanıcı değiştirebilir. */
+async function buildJourney(win: Page): Promise<void> {
+  const note = id("app-build-note"), kind = id("app-buildKind");
+  const leave = (repo: string) => evaluate(win, `void ${q(id("app-gitRepo"))}.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))`).then(() => waitFor(win, `!${q(id("app-save"))}.disabled && !${q(note)}?.textContent.includes("Looking")`, `the check of ${repo}`));
+  await leave("nodeapp");
+  await waitFor(win, `${q(note)}?.textContent.includes("builds it as: Node.js")`, "the project type is named");
+  expect(await evaluate<boolean>(win, `${q(id("app-buildStart"))}.placeholder === "npm start" && ${q(id("app-healthPath"))}.value === "/" && !${q(id("app-dockerfilePath"))}`), "the detected start command is not offered");
+  await noHorizontalOverflow(win, "build choice at 760x520");
+  await evaluate(win, `${q(id("app-build"))}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "build-form-760x520");
+  await evaluate(win, `(() => { const el = ${q(kind)}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "static"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await waitFor(win, `!${q(id("app-buildStart"))}`, "a static site has no start command");
+  await evaluate(win, `(() => { const el = ${q(kind)}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, ""); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  for (const [repo, want] of [["odd", "add a Dockerfile"], ["old", "older Kadran"], ["site", "its own Dockerfile"]] as const) {
+    await fill(win, id("app-gitRepo"), repo);
+    await leave(repo);
+    await waitFor(win, `${q(note)}?.textContent.includes(${JSON.stringify(want)}) && ${q(id("app-dockerfilePath"))}`, `${repo}: ${want}`);
+  }
+  await fill(win, id("app-gitRepo"), "gone");
+  await leave("gone").catch(() => {});
+  await waitFor(win, `${q(id("app-build-error"))}?.textContent.includes("not found")`, "a missing repository is explained");
+  // Enter ile kaydet: bakılmamış depo önce gösterilir, ikinci basış oluşturur.
+  await fill(win, id("app-gitRepo"), "nodeapp");
+  await click(win, id("app-save"));
+  await waitFor(win, `${q(note)}?.textContent.includes("Node.js") && !${q(id("app-save"))}.disabled`, "the first press shows what will be built");
+  await click(win, id("app-build-dockerfile"));
+  await waitFor(win, `${q(id("app-dockerfilePath"))} && ${q(id("app-healthPath"))}.value === "/healthz"`, "the user can still choose a Dockerfile");
+  await click(win, id("app-build-auto"));
+  await waitFor(win, q(kind), "and go back");
+}
+
 /** Hazır imajdan uygulama (K-200): kaynak seçimi, root imajın durması, dal yerine imaj adı. */
 async function imageJourney(win: Page): Promise<void> {
   await click(win, id("app-new"));
@@ -602,7 +633,8 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="form-validation"]'), "application validation");
   await fill(win, '[data-testid="app-appId"]', "demo");
   await fill(win, '[data-testid="app-gitOwner"]', "team");
-  await fill(win, '[data-testid="app-gitRepo"]', "site");
+  await fill(win, '[data-testid="app-gitRepo"]', "nodeapp");
+  await buildJourney(win);
   await click(win, '[data-testid="app-save"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "No active deployment"`, "created app has no deployment");
   await click(win, '[data-testid="app-tab-configuration"]');

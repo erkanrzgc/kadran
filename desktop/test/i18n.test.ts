@@ -63,6 +63,9 @@ test("İngilizce dosyada Türkçe harf yok", async () => {
 const SAME_IN_BOTH = new Set([
   "nav.agents",
   "agents.which",
+  "form.kind.go",
+  "form.kind.python",
+  "form.kind.node",
   "agents.col.agent",
   "store.need.postgres",
   "store.need.redis",

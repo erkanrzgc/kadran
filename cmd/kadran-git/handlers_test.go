@@ -24,6 +24,10 @@ const goodSHA = "0123456789abcdef0123456789abcdef01234567"
 // fakeSvc gitService arayüzünün sahte uygulamasıdır; çağrıları sayar.
 type fakeSvc struct {
 	*imageStore
+	buildStore
+	archive     []byte
+	archiveErr  error
+	archiveRef  []string
 	decision    github.Decision
 	decideErr   error
 	tarball     io.ReadCloser

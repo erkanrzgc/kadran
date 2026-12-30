@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/erkanrzgc/kadran/internal/autobuild"
 	"github.com/erkanrzgc/kadran/internal/connproto"
 	"github.com/erkanrzgc/kadran/internal/gitclient"
 	"github.com/erkanrzgc/kadran/internal/imageref"
@@ -27,6 +29,9 @@ const (
 type fakeGit struct {
 	page     *kadranv1.ListBranchesResponse
 	staged   []imageref.Source
+	builds   []string
+	plan     autobuild.Staged
+	buildErr error
 	mu       sync.Mutex
 	prompt   *kadranv1.GitHubUserCodePrompt
 	conn     *kadranv1.GitHubConnection
@@ -89,6 +94,13 @@ func (f *fakeGit) StageImage(_ context.Context, src imageref.Source) (string, er
 	return src.Commit()
 }
 
+func (f *fakeGit) StageBuild(_ context.Context, owner, repo, sha string, opts autobuild.Options) (autobuild.Staged, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.builds = append(f.builds, fmt.Sprintf("%s/%s@%.4s %+v", owner, repo, sha, opts))
+	return f.plan, f.buildErr
+}
+
 func goodPrompt() *kadranv1.GitHubUserCodePrompt {
 	return &kadranv1.GitHubUserCodePrompt{
 		UserCode:        fakeUserCode,
@@ -139,7 +151,7 @@ func TestDeployRoleCannotUseGitHubCalls(t *testing.T) {
 	conn := yetkiIstemcisi(t, connproto.Identity{
 		Origin: "ssh", Fingerprint: "SHA256:ci", Role: connproto.RoleDeploy, Apps: []string{"web"},
 	})
-	for _, m := range []string{"StartGitHubConnect", "GetGitHubStatus", "DisconnectGitHub", "ResolveGitHubBranch"} {
+	for _, m := range []string{"StartGitHubConnect", "GetGitHubStatus", "DisconnectGitHub", "ResolveGitHubBranch", "InspectBuild"} {
 		if got := cagir(t, conn, m, nil); got != codes.PermissionDenied {
 			t.Errorf("%s = %v, PermissionDenied bekleniyordu", m, got)
 		}
@@ -162,6 +174,10 @@ func TestGitHubCallsRequireTOTPSession(t *testing.T) {
 		},
 		"DisconnectGitHub": func(x context.Context) error {
 			_, err := c.DisconnectGitHub(x, &kadranv1.DisconnectGitHubRequest{})
+			return err
+		},
+		"InspectBuild": func(x context.Context) error {
+			_, err := c.InspectBuild(x, &kadranv1.InspectBuildRequest{GitOwner: "a", GitRepo: "b", GitBranch: "main"})
 			return err
 		},
 		"ResolveGitHubBranch": func(x context.Context) error {

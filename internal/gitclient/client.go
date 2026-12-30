@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/autobuild"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
@@ -27,6 +28,8 @@ import (
 const (
 	shortTimeout   = 15 * time.Second
 	resolveTimeout = 30 * time.Second
+	// stageTimeout, arsivin indirilmesini kapsar (kadran-git kendi istegini 2 dk ile sinirlar).
+	stageTimeout = 3 * time.Minute
 )
 
 // MsgNotRunning, kadran-git'e ulasilamadiginda donen sabit metindir.
@@ -135,6 +138,24 @@ func (c *Client) StageImage(ctx context.Context, src imageref.Source) (string, e
 		return "", mapError(err)
 	}
 	return resp.GetCommitSha(), nil
+}
+
+// StageBuild, Dockerfile'i olmayan deponun derlemesini hazirlatir (K-209).
+// Hazirlanamayan depo icin hata autobuild.Problem'dir.
+func (c *Client) StageBuild(ctx context.Context, owner, repo, sha string, opts autobuild.Options) (autobuild.Staged, error) {
+	ctx, cancel := context.WithTimeout(ctx, stageTimeout)
+	defer cancel()
+	resp, err := c.rpc.StageBuild(ctx, &kadranv1.StageBuildRequest{
+		Owner: owner, Repo: repo, CommitSha: sha,
+		Kind: opts.Kind, Start: opts.Start, Port: opts.Port, BuildArgs: opts.BuildArgs,
+	})
+	if err != nil {
+		return autobuild.Staged{}, mapError(err)
+	}
+	if resp.GetProblem() != "" {
+		return autobuild.Staged{}, autobuild.Problem{Code: resp.GetProblem(), Paths: resp.GetProblemPaths()}
+	}
+	return autobuild.Staged{Kind: resp.GetKind(), Start: resp.GetStart(), Path: resp.GetDockerfilePath()}, nil
 }
 
 // mapError, kadran-git hatasini kadrand'in KENDI sabit metniyle eslar.

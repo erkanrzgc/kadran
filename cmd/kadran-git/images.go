@@ -81,8 +81,9 @@ func imageArchive(file string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
-// broker, iki sunucunun arkasındaki hizmet: GitHub ve imaj kaynakları.
+// broker, iki sunucunun arkasındaki hizmet: GitHub, imaj kaynakları ve hazırlanan derlemeler.
 type broker struct {
 	*github.Service
 	*imageStore
+	*buildStore
 }

@@ -130,6 +130,7 @@ func TestGitHubSurfaceHasNoSecretFields(t *testing.T) {
 		"kadran.v1.GetRepositoryIDResponse",
 		"kadran.v1.StartDeviceFlowResponse",
 		"kadran.v1.FetchArchiveRequest",
+		"kadran.v1.StageBuildResponse",
 	} {
 		if _, ok := scope[want]; !ok {
 			t.Fatalf("scope is missing %s; the walk is not covering the schema", want)
@@ -272,6 +273,7 @@ func TestGitScopedIsCaseInsensitiveAcrossServices(t *testing.T) {
 		"kadran.v1.KadranService.StartGitHubConnect",
 		"kadran.v1.GitAdminService.StartDeviceFlow",
 		"kadran.v1.GitAdminService.GetRepositoryID",
+		"kadran.v1.GitAdminService.StageBuild",
 		"kadran.v1.GitFetchService.FetchArchive",
 	} {
 		if !slices.Contains(names, want) {

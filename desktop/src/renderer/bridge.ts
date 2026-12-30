@@ -8,6 +8,7 @@
  * yönetim yanıtlarının biçimini denetlemek (management-results).
  */
 
+import type { BuildInfo } from "./lib/builds.ts";
 import type { AppBackups } from "./lib/app-backups.ts";
 import type { CatalogApp } from "./lib/catalog.ts";
 import type { ServiceInfo } from "./lib/services.ts";
@@ -170,6 +171,8 @@ export interface KadranBridge {
   appBackups(target: string): Promise<AppBackups>;
   appsList(target: string): Promise<AppsListPayload>;
   appGet(target: string, appId: string): Promise<AppGetPayload>;
+  /** Daha kurulmamış github.com deposu nasıl derlenir (K-209). */
+  appInspect(target: string, owner: string, repo: string, branch: string): Promise<BuildInfo>;
   /** `fromVynk`: değerleri onaydan sonra Vynk'ten okunacak ortam değişkenleri. */
   appCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
   appUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
@@ -278,6 +281,7 @@ interface GoBridge {
   AppBackups(target: string): Promise<unknown>;
   AppsList(target: string): Promise<unknown>;
   AppGet(target: string, appId: string): Promise<unknown>;
+  AppInspect(target: string, owner: string, repo: string, branch: string): Promise<unknown>;
   AppCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<unknown>;
   AppUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<unknown>;
   AppDelete(target: string, appId: string, confirmation: string): Promise<unknown>;
@@ -416,6 +420,7 @@ export const bridge: KadranBridge = {
   appBackups: (target) => managed("apps.backups", (go) => go.AppBackups(target)),
   appsList: (target) => managed("apps.list", (go) => go.AppsList(target)),
   appGet: (target, appId) => managed("apps.get", (go) => go.AppGet(target, appId)),
+  appInspect: (target, owner, repo, branch) => managed("apps.inspect", (go) => go.AppInspect(target, owner, repo, branch)),
   appCreate: (target, spec, fromVynk) => managed("apps.create", (go) => go.AppCreate(target, spec, fromVynk)),
   appUpdate: (target, appId, update, fromVynk) => managed("apps.update", (go) => go.AppUpdate(target, appId, update, fromVynk)),
   appDelete: (target, appId, confirmation) => managed("apps.delete", (go) => go.AppDelete(target, appId, confirmation)),

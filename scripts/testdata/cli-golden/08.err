@@ -1,10 +1,14 @@
 Usage of app create:
+  -auto-build
+    	build a github.com repository that has no Dockerfile: Kadran detects the project type and writes the Dockerfile
   -blkio-weight uint
     	block I/O weight (10-1000) (default 500)
   -branch string
     	default branch (default "main")
   -build-arg value
     	build argument KEY=VALUE (repeatable)
+  -build-type value
+    	with -auto-build: the project type (go, python, node, spa, static); empty detects it
   -cpu-millis uint
     	CPU limit in millicores (1000 = 1 core) (default 1000)
   -dockerfile string
@@ -39,6 +43,8 @@ Usage of app create:
     	source repository: host/owner/name (e.g. github.com/user/blog)
   -skip-dns-check
     	continue even if the domain's DNS does not point at the server (e.g. Cloudflare proxy)
+  -start value
+    	with -auto-build: the command that starts the app, e.g. 'npm run serve'; empty finds it in the repository
   -start-seconds value
     	startup time in seconds (30-900, 0 = default 90)
   -stop-first

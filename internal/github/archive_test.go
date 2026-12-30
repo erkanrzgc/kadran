@@ -3,6 +3,7 @@ package github
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -132,5 +133,35 @@ func TestTarballRejectsBadRefs(t *testing.T) {
 	}
 	if calls != 0 {
 		t.Fatalf("%d requests sent", calls)
+	}
+}
+
+// Herkese açık yol yalnız codeload'a, jetonsuz gider.
+func TestPublicTarballIsAnonymous(t *testing.T) {
+	var seen []*http.Request
+	code := 200
+	c := newClient(defaultEndpoints(), &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+		seen = append(seen, r)
+		return respond(code, nil, []byte("archive")), nil
+	})})
+	rc, err := c.publicTarball(context.Background(), "octocat", "Hello-World", testSHA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = rc.Close()
+	if len(seen) != 1 || seen[0].URL.String() != codeloadURL("") || seen[0].Header.Get("Authorization") != "" {
+		t.Errorf("istekler: %v", seen)
+	}
+	code = 404
+	if _, err := c.publicTarball(context.Background(), "octocat", "Hello-World", testSHA); !errors.Is(err, ErrNotFound) {
+		t.Errorf("404: %v", err)
+	}
+	for _, bad := range [][3]string{{"../x", "a", testSHA}, {"a", "b/c", testSHA}, {"a", "b", "main"}} {
+		if _, err := c.publicTarball(context.Background(), bad[0], bad[1], bad[2]); err == nil {
+			t.Errorf("%v kabul edildi", bad)
+		}
+	}
+	if len(seen) != 2 {
+		t.Error("geçersiz adla istek gitti")
 	}
 }

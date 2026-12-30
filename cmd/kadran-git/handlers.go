@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/erkanrzgc/kadran/internal/autobuild"
 	"github.com/erkanrzgc/kadran/internal/github"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -31,6 +32,9 @@ type gitService interface {
 	Tarball(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
 	StageImage(src imageref.Source) (string, error)
 	StagedImage(id string) ([]byte, bool)
+	BuildArchive(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error)
+	stage(owner, repo, sha string, plan autobuild.Plan)
+	staged(owner, repo, sha string) map[string]string
 }
 
 var _ gitService = broker{}
@@ -156,6 +160,9 @@ func (f *fetchServer) FetchArchive(req *kadranv1.FetchArchiveRequest, stream kad
 	}
 	if !github.ValidRepoRef(owner, repo) || !github.ValidSHA(sha) {
 		return status.Error(codes.InvalidArgument, "invalid repository reference")
+	}
+	if files := f.svc.staged(owner, repo, sha); files != nil {
+		return f.sendBuild(stream, owner, repo, sha, files)
 	}
 	ctx := stream.Context()
 	d, err := f.svc.Decide(ctx, owner, repo)

@@ -183,7 +183,11 @@ func hideSpec(app *kadranv1.App) {
 	redactApp(spec)
 	hideEnvValues(spec.GetBuildArgs())
 	// Komut sır taşıyabilir (curl başlığı gibi).
-	for _, command := range []*string{&spec.PreDeploy, &spec.PostDeploy} {
+	commands := []*string{&spec.PreDeploy, &spec.PostDeploy}
+	if spec.GetBuild() != nil {
+		commands = append(commands, &spec.Build.Start)
+	}
+	for _, command := range commands {
 		if *command != "" {
 			*command = "set"
 		}

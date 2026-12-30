@@ -129,6 +129,8 @@ type AppUpdate struct {
 	// PreDeploy ve PostDeploy, dağıtım komutları (nil = dokunma, "" = kaldır).
 	PreDeploy  *string
 	PostDeploy *string
+
+	Build *AppBuild
 }
 
 // IsEmpty, hiçbir alanın belirtilmediğini söyler.
@@ -142,7 +144,7 @@ func (u AppUpdate) IsEmpty() bool {
 		u.WWW == nil && len(u.RedirectAdd) == 0 && len(u.RedirectRemove) == 0 &&
 		u.Gate == nil && u.StartSeconds == nil && u.StopFirst == nil &&
 		u.DailyBackup == nil && u.Image == nil && u.ImageUser == nil &&
-		u.PreDeploy == nil && u.PostDeploy == nil
+		u.PreDeploy == nil && u.PostDeploy == nil && u.Build == nil
 }
 
 // ChangesNames, güncellemenin www değerini ya da sonuç ad listesini
@@ -246,6 +248,9 @@ func (u AppUpdate) applyTo(app *App) {
 	}
 	if u.Gate != nil {
 		app.Gate = *u.Gate
+	}
+	if u.Build != nil {
+		app.Build = *u.Build
 	}
 }
 
@@ -432,14 +437,16 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 			git_branch = ?, health_path = ?, domain = ?, replicas = ?,
 			env_json = ?, volumes_json = ?, updated_at = ?,
 			www = ?, redirects_json = ?, gate = ?, start_seconds = ?, stop_first = ?,
-			image = ?, image_user = ?, daily_backup = ?, pre_deploy = ?, post_deploy = ?, sleep_after_minutes = ?
+			image = ?, image_user = ?, daily_backup = ?, pre_deploy = ?, post_deploy = ?, sleep_after_minutes = ?,
+			build_auto = ?, build_kind = ?, build_start = ?
 		WHERE id = ?`
 
 	if _, err := tx.ExecContext(ctx, q, string(parts), string(states), string(previews),
 		app.GitBranch, app.HealthPath, app.Domain, app.Replicas,
 		string(env), string(vols), app.UpdatedAt.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst,
-		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes, app.ID,
+		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes,
+		app.Build.Auto, app.Build.Kind, app.Build.Start, app.ID,
 	); err != nil {
 		if isUniqueViolation(err) {
 			// Kimlik değişmiyor, dolayısıyla ihlal edilebilecek TEK kısıt

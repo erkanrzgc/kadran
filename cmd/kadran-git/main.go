@@ -91,7 +91,7 @@ func run() error {
 		return fmt.Errorf("invalid configuration: %w", err)
 	}
 	defer gh.Close()
-	svc := broker{Service: gh, imageStore: newImageStore()}
+	svc := broker{Service: gh, imageStore: newImageStore(), buildStore: &buildStore{}}
 
 	admin, err := newAdminServer(svc, adminUID)
 	if err != nil {

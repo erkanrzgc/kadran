@@ -236,6 +236,7 @@ func TestReadsNeverAsk(t *testing.T) {
 		func() (any, error) { return hs.b.DatabaseBackups(target, "blog", "redis") },
 		func() (any, error) { return hs.b.AppBackups(target) },
 		func() (any, error) { return hs.b.AppGet(target, "blog") },
+		func() (any, error) { return hs.b.AppInspect(target, "o", "r", "main") },
 		func() (any, error) { return hs.b.AppLogs(target, "blog", 100) },
 		func() (any, error) { return hs.b.AlarmsList(target) },
 		func() (any, error) { return hs.b.BackupsList(target) },
@@ -249,7 +250,7 @@ func TestReadsNeverAsk(t *testing.T) {
 	for _, c := range hs.d.calls {
 		methods = append(methods, c.method)
 	}
-	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,databases.list,databases.backups,apps.backups,apps.get,apps.logs,alarms.list,backups.list,session.status" {
+	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,databases.list,databases.backups,apps.backups,apps.get,apps.inspect,apps.logs,alarms.list,backups.list,session.status" {
 		t.Fatalf("kutu %d, %v", hs.h.boxCount(), methods)
 	}
 }
@@ -350,6 +351,7 @@ func TestDispatcherErrorReachesUIRedacted(t *testing.T) {
 		"AuditVerify":   func(b *Bridge) (any, error) { return b.AuditVerify(target) },
 		"AppsList":      func(b *Bridge) (any, error) { return b.AppsList(target) },
 		"AppGet":        func(b *Bridge) (any, error) { return b.AppGet(target, "blog") },
+		"AppInspect":    func(b *Bridge) (any, error) { return b.AppInspect(target, "o", "r", "main") },
 		"AppLogs":       func(b *Bridge) (any, error) { return b.AppLogs(target, "blog", 100) },
 		"AlarmsList":    func(b *Bridge) (any, error) { return b.AlarmsList(target) },
 		"BackupsList":   func(b *Bridge) (any, error) { return b.BackupsList(target) },

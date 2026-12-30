@@ -2,6 +2,8 @@ package github
 
 import (
 	"context"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,5 +139,50 @@ func TestNewAppliesDefaultsForEmptyIdentity(t *testing.T) {
 func TestDefaultsAreTheDocumentedConstants(t *testing.T) {
 	if DefaultClientID != "Iv23lizBm3zlCdYH3NQ5" || DefaultAppSlug != "kadran-deploy" {
 		t.Fatal("default app identity changed")
+	}
+}
+
+// Jeton yalnız uygulamanın kurulu olduğu depoya gider; ötekiler ve bağlantısız
+// sunucu codeload'dan jetonsuz indirir (K-209).
+func TestBuildArchivePicksTheRoute(t *testing.T) {
+	for name, c := range map[string]struct {
+		connected bool
+		repo      string
+		public    bool
+	}{
+		"kapsanan":    {true, "priv", false},
+		"kapsanmayan": {true, "unknown", true},
+		"bağlantısız": {false, "priv", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t, connectedGH(), c.connected, nil)
+			var public []string
+			next := e.s.c.http.Transport
+			if next == nil {
+				next = http.DefaultTransport
+			}
+			e.s.c.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Host != "codeload.github.com" {
+					return next.RoundTrip(r)
+				}
+				public = append(public, r.URL.Path+r.Header.Get("Authorization"))
+				return respond(200, nil, []byte("PUBLIC")), nil
+			})
+			rc, err := e.s.BuildArchive(context.Background(), "octo", c.repo, testSHA)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(rc)
+			_ = rc.Close()
+			if want := map[bool]string{true: "PUBLIC", false: "TARDATA"}[c.public]; string(body) != want {
+				t.Errorf("gövde %q, beklenen %q", body, want)
+			}
+			if c.public && (len(public) != 1 || public[0] != "/octo/"+c.repo+"/legacy.tar.gz/"+testSHA) || !c.public && len(public) != 0 {
+				t.Errorf("codeload istekleri %v", public)
+			}
+			if tar := e.gh.count("GET /repos/octo/" + c.repo + "/tarball"); c.public && tar != 0 {
+				t.Errorf("api'ye %d arşiv isteği", tar)
+			}
+		})
 	}
 }

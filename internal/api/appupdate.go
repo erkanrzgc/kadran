@@ -485,6 +485,10 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 		v := req.GetPostDeploy()
 		upd.PostDeploy = &v
 	}
+	if req.Build != nil {
+		v := buildFromProto(req.GetBuild())
+		upd.Build = &v
+	}
 	if req.Domain != nil {
 		v := req.GetDomain()
 		upd.Domain = &v
@@ -585,6 +589,10 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	if req.PostDeploy != nil {
 		params["post_deploy"] = commandState(req.GetPostDeploy())
+	}
+	if req.Build != nil {
+		params["build"] = "off"
+		auditBuild(params, req.GetBuild())
 	}
 	if req.Image != nil {
 		params["image"] = auditImage(req.GetImage())

@@ -264,6 +264,9 @@ func acceptsFlag(path []string, f Flag) bool {
 	if f.Name == "sleep-after" {
 		values = []string{"30m"}
 	}
+	if f.Name == "build-type" {
+		values = []string{"node"}
+	}
 	if f.Bool {
 		values = []string{""}
 	}

@@ -106,6 +106,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if err := validateBuildArgs(spec.GetBuildArgs()); err != nil {
 		return err
 	}
+	if err := validateBuild(spec); err != nil {
+		return err
+	}
 	if err := validateEnv(spec.GetEnv()); err != nil {
 		return err
 	}

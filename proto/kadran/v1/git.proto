@@ -47,6 +47,12 @@ service GitAdminService {
   // almaz. Çağıran: kadrand, her derlemeden hemen önce. Kaynak bellekte
   // kalır ve FetchArchive onu owner "kadran.image" ile verir.
   rpc StageImage(StageImageRequest) returns (StageImageResponse);
+
+  // StageBuild, Dockerfile'ı olmayan deponun türünü tanır ve Dockerfile'ını
+  // hazırlar (K-209). Çağıran: kadrand, her derlemeden hemen önce. Dosya
+  // bellekte kalır; FetchArchive onu aynı commit'in arşivine ekler. Deponun
+  // içeriği yanıtta yoktur, yalnız Procfile'daki başlatma komutu döner.
+  rpc StageBuild(StageBuildRequest) returns (StageBuildResponse);
 }
 
 // GitFetchService, yürütücünün kaynak arşivi aldığı sözleşmedir.
@@ -194,6 +200,32 @@ message StageImageRequest {
 message StageImageResponse {
   // Kaynağın 40 haneli kimliği: Dockerfile'ın özetinden türer.
   string commit_sha = 1;
+}
+
+message StageBuildRequest {
+  string owner = 1;
+  string repo = 2;
+  string commit_sha = 3;
+  // internal/autobuild türlerinden biri; boşsa tanınır.
+  string kind = 4;
+  // Kullanıcının başlatma komutu; boşsa tanınır.
+  string start = 5;
+  // Derleme argümanlarının yalnız ADLARI: Dockerfile'da tanımlanmaları gerekir.
+  repeated string build_args = 6;
+  // Uygulamanın dinlediği port; imaja PORT olarak yazılır.
+  uint32 port = 7;
+}
+
+message StageBuildResponse {
+  // Tanınan tür; "dockerfile" ise deponun kendi Dockerfile'ı kullanılır.
+  string kind = 1;
+  string start = 2;
+  // Depo köküne göreli; kind "dockerfile" ise boş.
+  string dockerfile_path = 3;
+  // Hazırlanamadıysa autobuild.Problem kodu; o zaman üstteki alanlar boştur.
+  // Cümleyi kadrand kurar, burada serbest metin yoktur.
+  string problem = 4;
+  repeated string problem_paths = 5;
 }
 
 message FetchArchiveRequest {

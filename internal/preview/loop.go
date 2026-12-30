@@ -264,7 +264,8 @@ func (l *Loop) apply(ctx context.Context, a store.App, i int, t Target) error {
 
 // child, önizlemenin asıl uygulamadan aldıkları. Parola burada
 // yok: store onu asıl uygulamanın satırından okur. Ortam, derleme argümanları,
-// diskler, servisler ve dağıtım komutları geçmez.
+// diskler, servisler ve dağıtım komutları geçmez; başlatma komutu geçer, onsuz
+// uygulama açılmaz.
 func child(a store.App, i int, t Target) store.App {
 	// Sağlık yolunun sorgusunda asıl uygulamanın sırrı olabilir.
 	health, _, _ := strings.Cut(a.HealthPath, "?")
@@ -274,6 +275,6 @@ func child(a store.App, i int, t Target) store.App {
 		DockerfilePath: a.DockerfilePath, ContainerPort: a.ContainerPort, HealthPath: health,
 		Replicas: 1, MemoryBytes: a.MemoryBytes, CPUMillis: a.CPUMillis, BlkioWeight: a.BlkioWeight,
 		StartSeconds: a.StartSeconds, StopFirst: a.StopFirst, Domain: t.Domain,
-		SleepAfterMinutes: sleepMinutes,
+		SleepAfterMinutes: sleepMinutes, Build: a.Build,
 	}
 }

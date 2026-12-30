@@ -227,3 +227,28 @@ func TestImageAppPayload(t *testing.T) {
 		}
 	}
 }
+
+// Dockerfile'ı Kadran'ın yazdığı uygulama (K-209).
+func TestBuildPayload(t *testing.T) {
+	auto := obj{"auto": true, "kind": "node", "start": "npm start"}
+	for name, c := range map[string]struct {
+		patch obj
+		ok    bool
+	}{
+		"açık": {obj{"build": auto, "dockerfile_path": ""}, true}, "varsayılan yol": {obj{"build": auto, "dockerfile_path": "Dockerfile"}, true},
+		"kapalı": {obj{"build": obj{"auto": false}}, true}, "başka yol": {obj{"build": auto, "dockerfile_path": "a/Dockerfile"}, false},
+		"başka sunucu": {obj{"build": auto, "git_host": "gitlab.com"}, false}, "tür yok": {obj{"build": obj{"auto": true, "kind": "php"}}, false},
+		"satır sonu": {obj{"build": obj{"auto": true, "start": "a\nb"}}, false}, "auto metin": {obj{"build": obj{"auto": "yes"}}, false},
+		"kapalı ve komut": {obj{"build": obj{"auto": false, "start": "a"}}, false}, "fazla alan": {obj{"build": obj{"auto": true, "x": 1}}, false},
+		"nesne değil": {obj{"build": true}, false},
+	} {
+		if _, err := AppPayload(payload(t, with(with(okSpec(), obj{"git_host": "github.com"}), c.patch)), Create); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for raw, ok := range map[string]bool{`{"build":{"auto":true}}`: true, `{"build":{"auto":false}}`: true, `{"build":null}`: false, `{"build":{"auto":true,"kind":"php"}}`: false} {
+		if _, err := AppPayload(json.RawMessage(raw), Update); (err == nil) != ok {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}

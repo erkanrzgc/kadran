@@ -37,7 +37,7 @@ const PREFIX = "SMOKE ";
 
 /** Go köprüsünün dışa açık yöntemleri (desktop/internal/bridge/bridge_test.go Whitelist). */
 const EXPECTED_BRIDGE = [
-  "AddServer", "AgentCommand", "AgentPermissions", "AgentState", "AlarmsList", "AppBackups", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppLogs", "AppRollback", "AppUpdate", "AppsList", "AppsOverview",
+  "AddServer", "AgentCommand", "AgentPermissions", "AgentState", "AlarmsList", "AppBackups", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppInspect", "AppLogs", "AppRollback", "AppUpdate", "AppsList", "AppsOverview",
   "AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "Catalog", "CheckSite", "ClearFleet", "Cloudflare", "ConsoleCancel",
   "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSecretClosed", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "FleetEnabled",
   "FleetSnapshot", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenApp", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRailway", "OpenRelease",

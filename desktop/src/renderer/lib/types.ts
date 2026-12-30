@@ -90,6 +90,8 @@ export interface VersionPayload {
 
 export interface ResourceLimits { memory_bytes: U64; cpu_millis: number; blkio_weight: number }
 export interface AppVolume { name: string; mount_path: string; read_only: boolean }
+/** kind ve start boşsa depodan bulunur. */
+export interface AppBuild { auto: boolean; kind: string; start: string }
 export interface AppSpec {
   app_id: string; git_host: string; git_owner: string; git_repo: string; git_branch: string;
   dockerfile_path: string; build_args: Record<string, string>; container_port: number;
@@ -97,6 +99,8 @@ export interface AppSpec {
   env: Record<string, string>; volumes: AppVolume[];
   /** Hazır imaj (K-200); boşsa uygulama depodan derlenir. */
   image?: string; image_user?: string;
+  /** Dockerfile'ı Kadran mı yazıyor (K-209); eski sunucuda null. */
+  build?: AppBuild | null;
   /** Dağıtım komutları (K-201); eski sunucuda da boştur. */
   pre_deploy?: string; post_deploy?: string;
   /** Bu kadar dakika istek gelmezse uygulama uyur (K-204); 0 hiç. */
@@ -112,7 +116,7 @@ export interface AppPart { name: string; source?: { git_owner: string; git_repo:
 export interface AppUpdate {
   domain?: string; git_branch?: string; health_path?: string; replicas?: number;
   env?: Record<string, string>; env_remove?: string[]; volumes?: AppVolume[]; volume_remove?: string[];
-  image?: string; image_user?: string;
+  image?: string; image_user?: string; build?: AppBuild;
 }
 export interface AutoDeploy {
   enabled: boolean; paused: boolean; branch: string; seen_sha: string; checked_at: string | null;

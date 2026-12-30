@@ -359,7 +359,7 @@ desktop app is still not among the release files: build it from source in `deskt
   takes one now, `redis backups` lists them (K-172).
 - `redis restore <app> <backup>` loads a backup into a second volume, backs the current data up and switches to
   it. If Redis does not come up it goes back. What the app writes during the switch is left behind: read
-  [App Redis](README.md#app-redis) before you rely on it (K-172).
+  [App Redis](docs/guides/commands.md#app-redis) before you rely on it (K-172).
 - `redis upgrade <app>` moves Redis to the image of the server's version and goes back if it does not start
   (K-172).
 - A `redis_down` alarm when a Redis server does not stay up (K-172).
@@ -388,7 +388,7 @@ desktop app is still not among the release files: build it from source in `deskt
   overdue. `db backup` takes one now, `db backups` lists them (K-171).
 - `db restore <app> <backup>` goes back to a backup. The current data is backed up and stays in use until the
   last step. Some databases that work fine cannot be restored this way: read
-  [App databases](README.md#app-databases) before you rely on it (K-171).
+  [App databases](docs/guides/commands.md#app-databases) before you rely on it (K-171).
 - `db upgrade <app>` moves a database to the Postgres image of the server's version and goes back if it does
   not start (K-171).
 - A `database_down` alarm when a database does not stay up. After a server restart databases start before

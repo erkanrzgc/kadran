@@ -38,7 +38,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
   their Turkish text, and a few stored state values (alarm severities in the database, the
   alarm sender's state file) stay Turkish because running servers depend on them (K-150,
   K-153).
-- **Dockerfiles and public images only.** No buildpacks. [Private GitHub builds](private-git.md)
+- **Without a Dockerfile, only Go, Python, Node.js and static sites** in the root of a github.com repository without symbolic links (K-209). Everything else
+  needs a Dockerfile or a public image; there are no buildpacks. [Private GitHub builds](private-git.md)
   use an archive of the exact commit, not a clone: no `.git` directory, no submodules, no
   symlinks, and Git LFS depends on the repository's GitHub archive setting. Disconnecting deletes
   the token on the server but cannot revoke it on GitHub (that needs a client secret Kadran does

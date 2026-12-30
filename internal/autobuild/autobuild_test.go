@@ -34,6 +34,7 @@ func TestDetectPicksTheKind(t *testing.T) {
 		"seçilen tür kazanır":  {files("Dockerfile", "", "package.json", next), Options{Kind: KindNode}, KindNode, "npm start"},
 		"go kökte":             {files("go.mod", "module x\n\ngo 1.27\n", "main.go", "// a\npackage main\n"), Options{}, KindGo, "app"},
 		"go cmd altında":       {files("go.mod", "module x\ngo 1.27.3\n", "x.go", "package x\n", "cmd/web/main.go", "package main\n"), Options{}, KindGo, "app"},
+		"php deposunda seçim":  {files("composer.json", "{}", "package.json", next), Options{Kind: KindNode}, KindNode, "npm start"},
 		"python node'u yener":  {files("requirements.txt", "flask", "package.json", next, "app.py", "app = Flask(__name__)"), Options{}, KindPython, "gunicorn app:app --bind 0.0.0.0:$PORT"},
 		"procfile":             {files("requirements.txt", "", "Procfile", "release: x\nweb: gunicorn a.wsgi\n", "manage.py", ""), Options{}, KindPython, "gunicorn a.wsgi"},
 		"django":               {files("requirements.txt", "Django", "manage.py", `os.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings.prod")`), Options{}, KindPython, "gunicorn shop.wsgi --bind 0.0.0.0:$PORT"},
@@ -70,6 +71,8 @@ func TestDetectExplainsWhatItCannotBuild(t *testing.T) {
 		want  string
 	}{
 		"boş depo":             {files("README.md", ""), Options{}, "package.json"},
+		"php":                  {files("composer.json", "{}", "package.json", `{"scripts":{"build":"vite build"}}`), Options{}, `PHP or Ruby project, which Kadran cannot build by itself — add a Dockerfile ("composer.json")`},
+		"ruby":                 {files("Gemfile", "", "public/index.html", ""), Options{}, "PHP or Ruby"},
 		"bozuk package.json":   {files("package.json", "{"), Options{}, "package.json is not valid JSON"},
 		"başlatma yok":         {files("package.json", "{}"), Options{}, "start command"},
 		"python başlatma yok":  {files("requirements.txt", ""), Options{}, "start command"},
@@ -141,11 +144,20 @@ func TestDockerfilesFitTheExecutor(t *testing.T) {
 				if strings.Contains(l, "--mount") || strings.HasPrefix(l, "#") {
 					t.Errorf("klasik derleyicide çalışmaz: %s", l)
 				}
-				if c.opts.Start != "" && strings.Contains(l, "node x.js") && !strings.HasPrefix(l, `CMD ["sh","-c","`) {
+				if c.opts.Start != "" && strings.Contains(l, "node x.js") && !strings.HasPrefix(l, `CMD ["bash","-c","`) {
 					t.Errorf("başlatma komutu CMD dışında: %s", l)
 				}
 			}
-			if last := lines[len(lines)-1]; !strings.HasPrefix(last, "CMD [") || user < 0 {
+			// Aynı commit'in öbür Dockerfile'ları depodaki kod çalışmadan silinir.
+			for i, l := range lines {
+				if strings.HasSuffix(l, " . .") && !strings.HasPrefix(lines[i+1], "RUN rm -rf .kadran") {
+					t.Errorf("%q ardından .kadran silinmiyor", l)
+				}
+			}
+			if name == "node" && !strings.Contains(p.Dockerfile, "npm_config_script_shell=/bin/bash\n") {
+				t.Error("npm betiği sinyali iletmeyen kabukta açılır")
+			}
+			if last := lines[len(lines)-1]; !strings.HasPrefix(last, "CMD [") || strings.HasPrefix(last, `CMD ["sh"`) || user < 0 {
 				t.Errorf("son satır %q, USER %d", last, user)
 			}
 			if lines[len(lines)-2] != "ENV PORT=3000" || strings.Count(p.Dockerfile, "ENV PORT") != 1 {

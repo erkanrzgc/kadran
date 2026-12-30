@@ -32,6 +32,16 @@ A root domain also gets its `www` partner by default: `www.example.com` redirect
 > Flags go **after the command and before positional arguments** (Go's `flag` package
 > stops at the first positional one): `kadran app update -replicas 2 site host`.
 
+**No Dockerfile in the repository?** Kadran writes one for Go, Python, Node.js, single-page and static sites on GitHub (K-209):
+
+```bash
+kadran app create -auto-build -repo github.com/you/site -domain site.example.com site root@your-server
+```
+
+The first line of the deploy says what it found and how it starts. If the guess is wrong, set `-build-type node` or `-start "npm run serve"`; both can be
+changed later with `kadran app update`, and `-no-auto-build` goes back to the repository's Dockerfile. The app must listen on the `PORT` it is given
+(`-port`, 8080 by default). Values the build needs, such as `VITE_API_URL`, go in with `-build-arg` and stay readable in the image, so never put a secret there.
+
 **Already have a Docker image?** Publish it without a repository or a Dockerfile (K-200):
 
 ```bash

@@ -18,6 +18,7 @@ const (
 	codeUnknown      = "unknown"
 	codeNoStart      = "no-start-allowed"
 	codeBadStart     = "bad-start"
+	codeOther        = "other-language"
 	codeGoVersion    = "go-version"
 	codeGoMain       = "go-main"
 	codeGoMany       = "go-many"
@@ -39,6 +40,7 @@ var problems = map[string]string{
 		"pyproject.toml, package.json, index.html and public/index.html — add a Dockerfile",
 	codeNoStart:   "Kadran serves this kind of site itself, so it has no start command",
 	codeBadStart:  "invalid start command — one line, at most " + strconv.Itoa(maxStart) + " bytes",
+	codeOther:     "this looks like a PHP or Ruby project, which Kadran cannot build by itself — add a Dockerfile",
 	codeGoVersion: "go.mod has no go version line",
 	codeGoMain:    "no Go main package in the repository root or under cmd/ — add a Dockerfile",
 	codeGoMany:    "this repository has more than one Go program — add a Dockerfile that builds the right one",

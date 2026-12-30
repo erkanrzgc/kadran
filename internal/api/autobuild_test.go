@@ -20,6 +20,9 @@ func buildServer(t *testing.T, fe *fakeExec, build *kadranv1.AppBuild) (*Server,
 	t.Helper()
 	srv, db := newDeployServer(t, fe)
 	git := &fakeGit{plan: autobuild.Staged{Kind: autobuild.KindNode, Start: "npm start", Path: buildPath}}
+	if build.GetStart() != "" {
+		git.plan.Start = build.GetStart() // kadran-git verilen komutu geri döner
+	}
 	srv.git, srv.rollout = git, &fakeRollout{activations: db}
 	spec := testSpec()
 	spec.DockerfilePath, spec.Build = "", build
@@ -42,7 +45,7 @@ func TestDeployBuildsWithTheStagedDockerfile(t *testing.T) {
 	if req := fe.lastReq; req.GetDockerfilePath() != buildPath || req.GetSource().GetOwner() != "erkanrzgc" || req.GetBuildArgs()["VITE_B"] != "gizli-deger" {
 		t.Errorf("derleme isteği %v", req)
 	}
-	if !strings.HasPrefix(st.outputs(), "No Dockerfile: building as Node.js · start: npm start\n") {
+	if !strings.HasPrefix(st.outputs(), "No Dockerfile: building as Node.js · start: your own command\n") || strings.Contains(st.outputs(), "GIZLI") {
 		t.Errorf("çıktı %q", st.outputs())
 	}
 	all := ""
@@ -51,6 +54,13 @@ func TestDeployBuildsWithTheStagedDockerfile(t *testing.T) {
 	}
 	if strings.Contains(all, "GIZLI") || !strings.Contains(all, `"build_start":"set"`) || !strings.Contains(all, `"build":"node"`) {
 		t.Errorf("denetim: %s", all)
+	}
+}
+
+func TestDeployNamesTheDetectedStart(t *testing.T) {
+	srv, _, _ := buildServer(t, okBuild(), &kadranv1.AppBuild{Auto: true})
+	if st, err := deployBlog(srv); err != nil || !strings.HasPrefix(st.outputs(), "No Dockerfile: building as Node.js · start: npm start\n") {
+		t.Errorf("%v, %q", err, st.outputs())
 	}
 }
 

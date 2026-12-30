@@ -5,10 +5,16 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
-Passwords and keys can go to a password manager instead of staying on the screen, and AI agents can do more, within limits you set. Only the desktop app and the CLI change; servers need no upgrade.
+Projects without a Dockerfile can be deployed, passwords and keys can go to a password manager instead of staying on the screen, and AI agents can do
+more, within limits you set. Upgrade the servers and the desktop app together to use all of it.
 
 ### Added
 
+- **Deploy a project without a Dockerfile (K-209).** Kadran recognises Go, Python, Node.js, single-page and static sites in a GitHub repository and
+  writes the Dockerfile itself; nothing is added to your repository. The desktop form shows what it found before you create the app, and lets you
+  choose another type or your own start command. In the CLI: `kadran app create -auto-build -repo github.com/you/site site`, with `-build-type` and
+  `-start` when the guess is wrong. Private repositories, automatic deploys and branch previews work the same way. If the repository has its own
+  Dockerfile, that one is used.
 - **Keep passwords in Vynk (K-207).** [Vynk](https://github.com/erkanrzgc/vynk) is a password manager that runs on your own computer. When Kadran
   creates a password for an app, or your recovery codes, the desktop app now shows them once in a card with a **Save to Vynk** button. Each save
   is approved in Vynk itself, and Kadran never sees its master password.

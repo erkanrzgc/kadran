@@ -77,7 +77,7 @@ app in the list was installed and opened before it was added, and runs as a non-
 
 ### From a push to a live site
 
-Kadran builds your `Dockerfile` and moves traffic only after the new release answers its health check. If it does not, the old one keeps serving.
+Kadran builds your `Dockerfile`, or writes one for a Go, Python, Node.js or static project that has none, and moves traffic only after the new release answers its health check. If it does not, the old one keeps serving.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop-app-dark.png" />
@@ -170,7 +170,7 @@ Read the full [architecture and security model](docs/guides/security-model.md).
 - **One server per app.** You can manage many servers, but an app does not spread over several of them.
 - **Some parts have not run on a live server yet.** App databases, Redis, sleeping apps and branch previews were tested with real Docker on test machines.
 - **ARM servers** are covered by CI on real ARM hardware, but nobody has installed one yet.
-- **Dockerfiles and images only.** There are no buildpacks.
+- **Without a Dockerfile, five kinds of project.** Go, Python, Node.js, single-page and static sites on GitHub. Others need a Dockerfile or an image.
 - **Backing up an app stops it** while its disks are copied. Database backups do not.
 - **The desktop app is for Windows.** On macOS and Linux, use the CLI.
 

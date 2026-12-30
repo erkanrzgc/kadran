@@ -14633,3 +14633,44 @@ Codex, Gemini CLI 0.60.0 ve OpenCode PowerShell 7, Windows PowerShell 5.1 ve Git
 LM Studio `mcp.json`a geçici yazılan kaydı okudu ve her araçtan önce kendi penceresinde sordu.
 **Ölçülmeyen:** ChatGPT uygulamasının kendisi; 45 saniyeden uzun dağıtımı gerçek bir yardımcının `last_change` ile izlemesi;
 yerel onay kutusunun ekrandaki görünümü.
+
+## K-209 — Dockerfile'sız kurulum (2026-12-30)
+
+Dockerfile'ı olmayan github.com deposu da yayınlanır: `kadran-git` projenin türünü tanır ve Dockerfile'ı şablondan yazar. Tasarım ve seçenekler:
+`docs/specs/2026-12-30-dockerfilesiz-design.md`. Yürütücü değişmedi.
+
+- **Yol.** kadrand derlemeden hemen önce `kadran-git`e `StageBuild` der. O arşivi indirir, yalnız kökteki birkaç küçük dosyayı okur, depodan hiçbir şey
+  çalıştırmaz. Dönen `.kadran/<özet>/Dockerfile` yolu yürütücünün her zamanki isteğine yazılır; arşivi `kadran-git` o dosya eklenmiş hâliyle verir.
+  Elle, otomatik ve önizleme dağıtımları aynı yerden geçer.
+- **kadrand cevaba güvenmez.** Tür listeden, yol kalıptan değilse ya da komutta denetim karakteri varsa derleme başlamaz. `kadran-git` neden
+  hazırlayamadığını metinle değil kodla söyler (K-167).
+- **Türler:** Go, Python, Node.js, tek sayfa site, düz site. Depodaki Dockerfile kazanır, seçilen tür ikisini de yener. PHP ve Ruby depoları baştan
+  reddedilir: Laravel deposu `package.json` yüzünden site sanılıp derlemenin sonunda düşüyordu (ölçüldü).
+- **`PORT` imaja yazılır.** Tasarım onu konteynere vermeyi söylüyordu; olmadı, çünkü ortam değerleri kasa anahtarıyla mühürlü ve kadrand düz değer
+  ekleyemez. Uygulamanın portu kurulduktan sonra değişmediği için eski sürüme dönüş yine bozulmaz. Kullanıcının `PORT`u imajdakini ezer.
+- **Komut `bash` ile açılır.** Debian'ın `sh`'ı yerini uygulamaya bırakmıyor, kapanış sinyali uygulamaya ulaşmıyordu: durdurma 10,3 sn sürüp zorla
+  bitiyordu, `bash` ile 0,3 sn. npm ve pnpm `start` betiğini kendi kabuğunda açtığı için ona da `bash` söylenir.
+- **Komut sır olabilir.** Denetim kaydına yalnız "set" yazılır, `kadran mcp` göstermez, dağıtım çıktısı kullanıcının komutunu yazmaz (CI anahtarı onu
+  herkese açık bir günlüğe taşıyabilir). `app show` yöneticiye gösterir; imajın içinde de durur.
+- **Aynı commit'i derleyen iki uygulama** birbirinin Dockerfile'ını arşivde görür, çünkü yürütücü yol söylemeden arşiv ister. Şablonlar `.kadran`ı
+  depodaki kod çalışmadan siler.
+- **Eski sunucu** alanı sessizce atar; CLI ve masaüstü cevaba bakar ve kaydedilmediyse söyler.
+- **Masaüstü** uygulama kurulmadan önce sorar (`InspectBuild`, yalnız yönetici). Commit'i istemci çözer, çözemezse dalı sunucu GitHub uygulamasıyla.
+- **Bedeller.** Herkese açık depo da `kadran-git`ten geçer. Arşiv 128 MiB, açılmışı 512 MiB, 100.000 dosyadır; sembolik bağ taşıyan depo kurulmaz. Bağımlılıklar her
+  kaynak değişiminde değil, kendi dosyaları değişince yeniden iner.
+
+**Ölçülen** (WSL deneme makinesi, Docker 29.1.3, klasik derleyici, konteyner uid 1000 ve bütün yetkiler düşük). Taban imajların bir bölümü önceden inmişti, üçer
+derleme birlikte koştu; süre oluşturma ve yayına alma dahildir:
+
+| Depo | Tür | Süre | İmaj |
+|---|---|---|---|
+| `heroku/node-js-getting-started` | Node.js | 37 sn | 468 MB |
+| `heroku/go-getting-started` | Go | 73 sn | 149 MB |
+| `render-examples/flask-hello-world` | Python | 22 sn | 187 MB |
+| `effector/vite-react-template` | tek sayfa site | 50 sn | 161 MB |
+| `mdn/beginner-html-site-styled` | düz site | 14 sn | 161 MB |
+
+`heroku/python-getting-started` (Django) kendi `ALLOWED_HOSTS` ayarı yüzünden sağlık kapısında 400 ile durdu ve trafik taşınmadı; `DYNO=1` verilince yayına çıktı. Tek
+sayfa sitede derin adres açıldı; düz sitede olmayan sayfa ve `.gitignore` 404 döndü. Aynı commit iki ayrı komutla aynı anda derlendi, ikisi de kendi komutuyla
+açıldı. Eski sürüme dönüş çalıştı; Dockerfile'lı depo kendi dosyasıyla kuruldu, tanınmayan depo derleme başlamadan reddedildi.
+**Ölçülmeyen:** arm64, 1 GB'lık sunucuda Node derlemesi, özel depo ve otomatik dağıtımla canlı deneme, GitHub'ın jetonsuz indirme sınırı.

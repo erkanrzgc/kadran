@@ -1,4 +1,4 @@
-# Dockerfile'sız kurulum (v0.32, onay bekliyor)
+# Dockerfile'sız kurulum (v0.32, onaylandı 30 Aralık; sonuç K-209)
 
 **İstek:** Dockerfile'ı olmayan depoyu da yayınlamak. Kullanıcı depoyu ve alan adını yazar; Kadran projenin türünü tanır, Dockerfile'ı kendisi
 hazırlar. Depoya hiçbir şey yazılmaz.
@@ -54,7 +54,8 @@ Sıra yukarıdan aşağı; ilk eşleşen kazanır. Yalnız depo kökü.
    `.kadran/<özet>/Dockerfile` yolu. Depodan gelen hiçbir şey çalıştırılmaz.
 4. kadrand her zamanki derleme isteğini gerçek depo, commit ve bu yolla gönderir. Yürütücü arşivi `kadran-git`'ten ister, `kadran-git`
    arşive o dosyayı ekleyip verir.
-5. kadrand konteynere `PORT` değişkenini kendisi verir (kullanıcı yazdıysa onunki kalır). İmaja gömülmez: port değişince eski sürüme dönüş bozulmaz.
+5. `PORT` imaja yazılır (kullanıcı ortam değişkeni olarak verdiyse onunki geçerli). Konteynere vermek mümkün değil, değerler kasa anahtarıyla mühürlü;
+   uygulamanın portu sonradan değişmediği için geri dönüş bozulmaz.
 
 Taban imajlar Docker Hub kotasına takılmamak için `mirror.gcr.io/library` üzerinden, sabit sürüm listesinden seçilir.
 

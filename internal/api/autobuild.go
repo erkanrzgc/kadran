@@ -79,7 +79,11 @@ func (s *Server) prepareBuild(ctx context.Context, app store.App, req *kadranv1.
 	line := "Using the repository's own Dockerfile"
 	if plan.Kind != autobuild.KindDockerfile {
 		line = "No Dockerfile: building as " + autobuild.Label(plan.Kind)
-		if plan.Start != "" {
+		switch {
+		case app.Build.Start != "":
+			// Kullanıcının komutu sır taşıyabilir; çıktı CI günlüğüne de gider.
+			line += " · start: your own command"
+		case plan.Start != "":
 			line += " · start: " + plan.Start
 		}
 	}

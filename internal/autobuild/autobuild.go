@@ -37,7 +37,7 @@ const (
 var ErrUnknown = problem(codeUnknown)
 
 var (
-	wantedPattern = regexp.MustCompile(`^(Dockerfile|go\.(mod|sum)|requirements\.txt|pyproject\.toml|(uv|poetry|yarn)\.lock|Procfile|runtime\.txt|` +
+	wantedPattern = regexp.MustCompile(`^(Dockerfile|composer\.json|Gemfile|go\.(mod|sum)|requirements\.txt|pyproject\.toml|(uv|poetry|yarn)\.lock|Procfile|runtime\.txt|` +
 		`\.python-version|\.nvmrc|\.node-version|\.npmrc|package\.json|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|` +
 		`server\.js|(manage|main|app)\.py|(public/)?index\.html|[A-Za-z0-9._-]+\.go|cmd/[A-Za-z0-9._-]+/main\.go)$`)
 	argPattern = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
@@ -186,6 +186,12 @@ func guess(f Files, o Options) (string, error) {
 		return KindGo, nil
 	case f.has("requirements.txt"), f.has("pyproject.toml"):
 		return KindPython, nil
+	// Bu projelerde package.json ya da index.html çoğunlukla yardımcıdır; tek başına
+	// kurulursa çalışmayan bir site çıkar.
+	case f.has("composer.json"):
+		return "", problem(codeOther, "composer.json")
+	case f.has("Gemfile"):
+		return "", problem(codeOther, "Gemfile")
 	case f.has("package.json"):
 		pkg, err := readPackage(f)
 		switch {
@@ -218,11 +224,13 @@ func buildArgs(names []string) string {
 }
 
 // shell, komutu CMD satırına çevirir. JSON dizisi tek satırdır ve Docker onun
-// içinde değişken açmaz; komutu konteynerdeki kabuk okur.
+// içinde değişken açmaz; komutu konteynerdeki kabuk okur. bash, çünkü son komuta
+// yerini bırakır ve kapanış sinyali uygulamaya ulaşır. Debian'ın sh'ı bırakmıyor:
+// Docker 10 sn bekleyip uygulamayı öldürüyordu (ölçüldü, K-209).
 func shell(command string) (string, error) {
 	if err := validStart(command); err != nil {
 		return "", err
 	}
-	raw, err := json.Marshal([]string{"sh", "-c", command})
+	raw, err := json.Marshal([]string{"bash", "-c", command})
 	return "CMD " + string(raw) + "\n", err
 }

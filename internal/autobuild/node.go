@@ -44,6 +44,10 @@ func (p packageJSON) serves(f Files) bool {
 	return start != "" && !devServer.MatchString(start) || start == "" && f.has("server.js")
 }
 
+// nodeRun: npm ve pnpm "start" betiğini kendi kabuğunda açar; bash olunca kapanış
+// sinyali node'a da ulaşır (bkz. shell).
+const nodeRun = "ENV NODE_ENV=production HOSTNAME=0.0.0.0 npm_config_script_shell=/bin/bash\n"
+
 func nodePlan(f Files, start, args string) (Plan, error) {
 	if !f.has("package.json") {
 		return Plan{}, missing(KindNode)
@@ -66,7 +70,7 @@ func nodePlan(f Files, start, args string) (Plan, error) {
 	if err != nil {
 		return Plan{}, err
 	}
-	file := nodeBuild(f, pkg, tool, args, "") + "ENV NODE_ENV=production HOSTNAME=0.0.0.0\n" + cmd
+	file := nodeBuild(f, pkg, tool, args, "") + nodeRun + cmd
 	return Plan{Kind: KindNode, Start: start, Dockerfile: file}, nil
 }
 
@@ -123,13 +127,14 @@ func nodeTool(f Files, pkg packageJSON) tool {
 // olmadan çalışır.
 func nodeBuild(f Files, pkg packageJSON, t tool, args, stage string) string {
 	const own = "COPY --chown=" + runAs + " "
+	const source = own + ". .\nRUN rm -rf " + Dir + "\n"
 	b := "FROM " + registry + "node:" + nodeBase(f, pkg) + "-slim" + stage + "\n"
 	if t.setup != "" {
 		b += "RUN " + t.setup + "\n"
 	}
 	b += "ENV HOME=/home/node COREPACK_ENABLE_DOWNLOAD_PROMPT=0\nRUN mkdir /app && chown " + runAs + " /app\nWORKDIR /app\nUSER " + runAs + "\n" + args
 	if installNeedsSource(f, pkg, t) {
-		b += own + ". .\nRUN " + t.install + "\n"
+		b += source + "RUN " + t.install + "\n"
 	} else {
 		b += own + "package.json"
 		for _, name := range []string{t.lock, ".npmrc"} {
@@ -137,7 +142,7 @@ func nodeBuild(f Files, pkg packageJSON, t tool, args, stage string) string {
 				b += " " + name
 			}
 		}
-		b += " ./\nRUN " + t.install + "\n" + own + ". .\n"
+		b += " ./\nRUN " + t.install + "\n" + source
 	}
 	if pkg.Scripts["build"] != "" {
 		b += "RUN " + t.name + " run build\n"

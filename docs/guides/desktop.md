@@ -33,7 +33,7 @@ Uygulama **Sunucular** ekranında açılır: kayıtlı her sunucu bir kart. Kart
 
 ## Uygulamalar
 
-**Applications / Uygulamalar** altında uygulama oluştur, kaynak deposunu ve Dockerfile'ı seç; port, sağlık yolu, alan adı, replika ve zorunlu kaynak sınırlarını belirle. Kaynak ve konteyner portu oluşturulduktan sonra bu formdan değişmez; ayrı uygulama tanımı gerektirir.
+**Applications / Uygulamalar** altında uygulama oluştur, kaynak deposunu seç. Depo adı yazılınca Kadran oraya bakar: Dockerfile varsa onu kullanır, yoksa tanıdığı türü (Go, Python, Node.js, site) söyler; tür ve başlatma komutu değiştirilebilir (K-209). Port, sağlık yolu, alan adı, replika ve zorunlu kaynak sınırlarını belirle. Kaynak ve konteyner portu oluşturulduktan sonra bu formdan değişmez; ayrı uygulama tanımı gerektirir.
 
 Uygulama ayrıntısında canlı sürüm ile derleme durumu ayrı gösterilir. “Built” bir imajın üretildiğini söyler; “Live” trafiğin o sürüme yönlendirildiğini söyler. Eski sunucu canlı sürüm bilgisini sağlamazsa arayüz “bilinmiyor” gösterir.
 

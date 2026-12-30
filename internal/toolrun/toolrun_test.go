@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -48,12 +49,31 @@ func TestMain(m *testing.M) {
 			os.Exit(1)
 		}
 		os.Exit(0)
+	case "leave":
+		// `vynk up` gibi: arka planda bir süreç bırakıp çıkar.
+		child := exec.Command(os.Args[0], os.Args[1:]...)
+		child.Env = append(os.Environ(), toolMode+"=late")
+		if child.Start() != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	case "late":
+		time.Sleep(lateAfter)
+		if os.WriteFile(os.Args[1], nil, 0o600) != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	case "fail":
+		os.Exit(3)
 	case "deaf":
 		time.Sleep(time.Minute)
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
+
+// lateAfter, arkada kalan sürecin izini yazmadan önce beklediği süre.
+const lateAfter = time.Second
 
 func asTool(t *testing.T, mode string) string {
 	t.Helper()
@@ -108,5 +128,43 @@ func TestRunInputThroughABatchFile(t *testing.T) {
 	res := RunInput(t.Context(), batch, []byte(want), "create", "--stdin-json")
 	if res.Err != nil || string(res.Out) != want {
 		t.Fatalf("out %q, err %v", res.Out, res.Err)
+	}
+}
+
+// Start'ın bıraktığı süreç yaşar; Run'ınki araçla birlikte ölür.
+func TestStartLeavesTheBackgroundProcess(t *testing.T) {
+	path := asTool(t, "leave")
+	alive := func(name string, run func(mark string)) bool {
+		mark := filepath.Join(t.TempDir(), name)
+		run(mark)
+		time.Sleep(lateAfter + 2*time.Second)
+		_, err := os.Stat(mark)
+		return err == nil
+	}
+	if !alive("start", func(mark string) {
+		if err := Start(t.Context(), path, mark); err != nil {
+			t.Fatal(err)
+		}
+	}) {
+		t.Error("Start'ın bıraktığı süreç öldü")
+	}
+	if alive("run", func(mark string) {
+		if res := Run(t.Context(), path, mark); res.Err != nil {
+			t.Fatal(res.Err)
+		}
+	}) {
+		t.Error("Run'ın bıraktığı süreç yaşıyor")
+	}
+}
+
+func TestStartReportsFailureAndTimeout(t *testing.T) {
+	if err := Start(t.Context(), asTool(t, "fail")); err == nil {
+		t.Error("başarısız araç hatasız sayıldı")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	if err := Start(ctx, asTool(t, "deaf")); err == nil || time.Since(start) > 5*time.Second {
+		t.Errorf("%v, %v", err, time.Since(start))
 	}
 }

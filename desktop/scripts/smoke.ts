@@ -43,7 +43,7 @@ const EXPECTED_BRIDGE = [
   "FleetSnapshot", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenApp", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRailway", "OpenRelease",
   "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
   "ResourceUsage", "SaveAppearance", "Services", "SessionStatus", "SetFleetEnabled", "SiteIcon", "Status", "TestNotification", "Traffic", "UpdateServer", "VaultCopies", "VercelDeployments", "VercelInstalled",
-  "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "VynkEnvRecords", "VynkInstalled", "VynkSaveSecret", "WindowControl",
+  "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "VynkEnvRecords", "VynkInstalled", "VynkOpen", "VynkSaveSecret", "VynkState", "VynkStop", "WindowControl",
 ];
 
 /** Çok uzun ad ve hedef: kartta taşma olmamalı. */

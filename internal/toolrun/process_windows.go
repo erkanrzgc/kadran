@@ -16,9 +16,19 @@ var assignJob = kernel.NewProc("AssignProcessToJobObject")
 var terminateJob = kernel.NewProc("TerminateJobObject")
 var resumeProcess = syscall.NewLazyDLL("ntdll.dll").NewProc("NtResumeProcess")
 
+const createSuspended = 4
+
+// detached, iş nesnesine bağlanmayacak komut: askıda başlatılmaz.
+func detached(ctx context.Context, path string, args []string) *exec.Cmd {
+	cmd := command(ctx, path, args)
+	if cmd != nil {
+		cmd.SysProcAttr.CreationFlags &^= createSuspended
+	}
+	return cmd
+}
+
 func command(ctx context.Context, path string, args []string) *exec.Cmd {
 	const createNoWindow = 0x08000000
-	const createSuspended = 4
 	attr := &syscall.SysProcAttr{HideWindow: true, CreationFlags: createNoWindow | createSuspended}
 	cmd := exec.CommandContext(ctx, path, args...)
 	if strings.EqualFold(filepath.Ext(path), ".cmd") {

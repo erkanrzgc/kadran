@@ -3,6 +3,26 @@ import { click, clickCalls, evaluate, expect, id, noHorizontalOverflow, prepared
 
 const apps = `[...document.querySelectorAll('[data-testid="store-app"]')]`;
 
+/** Vynk bu bilgisayarda çalışır: sunucu sorulmaz, açılır ve durdurulur (K-207). */
+async function vynk(win: Page, theme: string) {
+  const state = (want: string) => waitFor(win, `${q(id("vynk-state"))}?.dataset.state === "${want}"`, `Vynk is ${want}`);
+  await fill(win, id("store-search"), "vynk");
+  await click(win, id("store-vynk"));
+  await state("stopped");
+  expect(await evaluate<boolean>(win, `!${q(id("vynk-stop"))}`), "a stopped Vynk can be stopped");
+  await click(win, id("vynk-start"));
+  await state("running");
+  await noHorizontalOverflow(win, `Vynk ${theme}`);
+  await screenshot(win, `store-vynk-${theme}`);
+  await click(win, id("vynk-stop"));
+  await state("stopped");
+  await withStubs(win, "{ OpenCatalogSite: () => () => null }", async () => {
+    await clickCalls(win, id("vynk-site"), "OpenCatalogSite", "vynk");
+  });
+  await click(win, id("vynk-cancel"));
+  await waitFor(win, `!${q(id("vynk-dialog"))}`, "closed Vynk window");
+}
+
 export async function storeJourney(win: Page, theme: string, serverName: string) {
   await click(win, id("rail-apps"));
   await click(win, id("sites-store"));
@@ -21,6 +41,9 @@ export async function storeJourney(win: Page, theme: string, serverName: string)
   await waitFor(win, q(id("store-empty")), "no match");
   await fill(win, id("store-search"), "uptime");
   await waitFor(win, `${apps}[0]?.dataset.app === "uptime-kuma"`, "Uptime Kuma first");
+
+  await vynk(win, theme);
+  await fill(win, id("store-search"), "uptime");
 
   await click(win, `[data-app="uptime-kuma"]`);
   await waitFor(win, q(id("store-dialog")), "install window");

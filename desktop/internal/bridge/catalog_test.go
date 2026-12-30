@@ -92,3 +92,13 @@ func TestCatalogOpensOnlyItsOwnSites(t *testing.T) {
 		t.Errorf("%v, açılan %v", err, hs.h.opened)
 	}
 }
+
+func TestOpenVynkSite(t *testing.T) {
+	hs := newHarness(t, true)
+	if err := hs.b.OpenCatalogSite("vynk"); err != nil || len(hs.h.opened) != 1 || hs.h.opened[0] != "https://github.com/erkanrzgc/vynk" {
+		t.Errorf("%v, açılan %v", err, hs.h.opened)
+	}
+	if _, ok := catalog.Find("vynk"); ok {
+		t.Error("vynk sunucu tarifleri arasında: `app install vynk` kasayı sunucuya koyardı")
+	}
+}

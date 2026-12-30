@@ -34,6 +34,7 @@ const (
 	// vazgeçer; süre onunkinden uzun ki "süre doldu" cevabı okunabilsin.
 	approvalTimeout = 75 * time.Second
 	listTimeout     = 15 * time.Second
+	switchTimeout   = 30 * time.Second // aç ve durdur
 )
 
 // Vynk'in alan sınırları; uzun değeri sessizce kestiği için burada reddedilir.
@@ -188,6 +189,62 @@ func Values(ctx context.Context, id string, fields []string) (map[string]string,
 		}
 	}
 	return got.Values, nil
+}
+
+// State, bu bilgisayardaki Vynk'in durumu.
+type State string
+
+// Bilinmeyen durum: kurulu Vynk `status --json` anlamıyor ya da yanıt vermedi.
+const (
+	StateMissing State = "missing"
+	StateRunning State = "running"
+	StateStopped State = "stopped"
+	StateUnknown State = "unknown"
+)
+
+// CurrentState, Vynk'in çalışıp çalışmadığını kendi komutuna sorar.
+func CurrentState(ctx context.Context) State {
+	out, err := run(ctx, listTimeout, nil, "status", "--json")
+	if errors.Is(err, ErrNotInstalled) {
+		return StateMissing
+	}
+	var status struct {
+		Running *bool `json:"running"`
+	}
+	if err != nil || json.Unmarshal(out, &status) != nil || status.Running == nil {
+		return StateUnknown
+	}
+	if *status.Running {
+		return StateRunning
+	}
+	return StateStopped
+}
+
+// Open, Vynk'i arka planda başlatır ve penceresini açar; çalışıyorsa yalnız
+// penceresini açar. Kadran kapansa da çalışmaya devam eder.
+func Open(parent context.Context) error {
+	path, err := toolrun.Find("vynk")
+	if errors.Is(err, toolrun.ErrNotFound) {
+		return ErrNotInstalled
+	}
+	if err != nil {
+		return ErrFailed
+	}
+	ctx, cancel := context.WithTimeout(parent, switchTimeout)
+	defer cancel()
+	if toolrun.Start(ctx, path, "up") != nil {
+		return ErrFailed
+	}
+	return nil
+}
+
+// Stop, arka plandaki Vynk'i kapatır; kasa da kilitlenir.
+func Stop(ctx context.Context) error {
+	_, err := run(ctx, switchTimeout, nil, "down")
+	if err != nil && !errors.Is(err, ErrNotInstalled) {
+		return ErrFailed
+	}
+	return err
 }
 
 // exits, Vynk'in çıkış kodu sözleşmesi (protokol 1).

@@ -1216,7 +1216,7 @@
   "store.fit.arch": "Bu uygulama bu sunucunun işlemcisi için yayınlanmıyor.",
   "store.fit.unknown": "Boş bellek ve disk şu an okunamıyor. Kurulum yeniden denetler.",
   "store.login.signup": "Hesabı ilk sayfasında sen kurarsın. Bitirene kadar Kadran parolasının arkasında durur; kimse senden önce kuramaz.",
-  "store.login.secret": "Giriş parolasını Kadran üretir ve konsolda bir kez gösterir.",
+  "store.login.secret": "Giriş parolasını Kadran üretir ve bir kez, Vynk'e kaydedebileceğiniz bir kartta gösterir.",
   "store.login.default": "Herkesin bildiği bir parolayla başlar. Sen değiştirene kadar Kadran parolasının arkasında durur.",
   "store.login.logs": "İlk parolasını kendi günlüğüne yazar.",
   "store.login.none": "Kendi girişi yok; bu yüzden Kadran ziyaretçiden ürettiği parolayı ister.",
@@ -1241,5 +1241,14 @@
   "vynk.count_other": "Vynk'ten {count} değişken.",
   "vynk.take_hint": "Değerler burada gösterilmez. Kaydederken Vynk bir kez sorar.",
   "vynk.empty": "Henüz köprüye açık ortam kaydı yok. Vynk'te kaydı açıp köprüyle paylaşın.",
-  "vynk.take_none": "Vynk'i kullanma"
+  "vynk.take_none": "Vynk'i kullanma",
+  "vynk.about": "Bu bilgisayar için parola yöneticisi. Kadran, kasa anahtarını ve uygulama parolalarını onda saklayabilir.",
+  "vynk.this_computer": "Bu bilgisayar",
+  "vynk.local": "Kasası bu bilgisayarda kalır, hiçbir sunucuya gitmez. Ana parolayı yalnız Vynk'in kendi penceresine yazarsınız.",
+  "vynk.open": "Aç",
+  "vynk.stop": "Durdur",
+  "vynk.state.missing": "Bu bilgisayarda kurulu değil. Nasıl edinileceği kendi sayfasında yazıyor.",
+  "vynk.state.running": "Çalışıyor",
+  "vynk.state.stopped": "Kapalı",
+  "vynk.state.unknown": "Kurulu. Bu sürüm çalışıp çalışmadığını söylemiyor."
 }

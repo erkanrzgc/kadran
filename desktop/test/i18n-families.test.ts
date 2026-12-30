@@ -67,6 +67,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "store.category.${}": ["all", ...CATEGORIES],
     "store.need.${}": ["postgres", "redis"],
     "vynk.error.${}": VYNK_ERRORS,
+    "vynk.state.${}": ["missing", "running", "stopped", "unknown"],
     "services.blocked.${}": ["image", "added", "taken"],
     "appbackups.kind.${}": BACKUP_KINDS,
     "store.fit.${}": ["fits", "memory", "disk", "arch", "unknown"],

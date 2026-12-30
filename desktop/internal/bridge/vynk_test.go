@@ -21,6 +21,23 @@ type fakeVynk struct {
 	saved   []vynk.Record
 	values  map[string]string
 	asked   []string
+	state   vynk.State
+}
+
+func (f *fakeVynk) State(context.Context) vynk.State { return f.state }
+
+func (f *fakeVynk) Open(context.Context) error {
+	if f.err == nil {
+		f.state = vynk.StateRunning
+	}
+	return f.err
+}
+
+func (f *fakeVynk) Stop(context.Context) error {
+	if f.err == nil {
+		f.state = vynk.StateStopped
+	}
+	return f.err
 }
 
 func (f *fakeVynk) EnvRecords(context.Context) ([]vynk.Entry, error) {
@@ -130,5 +147,24 @@ func TestVaultCopies(t *testing.T) {
 	got, err := hs.b.VaultCopies()
 	if want := map[string]string{"kadran-client@a": "2026-12-30T09:00:00Z"}; err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v %v", got, err)
+	}
+}
+
+func TestVynkSwitch(t *testing.T) {
+	hs := newHarness(t, false)
+	if hs.b.VynkState() != "missing" || hs.b.VynkOpen() == nil || hs.b.VynkStop() == nil {
+		t.Error("istemci yokken çalışıyor")
+	}
+	fake := &fakeVynk{state: vynk.StateStopped}
+	hs.b.deps.Vynk = fake
+	if err := hs.b.VynkOpen(); err != nil || hs.b.VynkState() != "running" {
+		t.Errorf("aç: %v, %s", err, hs.b.VynkState())
+	}
+	if err := hs.b.VynkStop(); err != nil || hs.b.VynkState() != "stopped" {
+		t.Errorf("durdur: %v, %s", err, hs.b.VynkState())
+	}
+	fake.err = vynk.ErrFailed
+	if err := hs.b.VynkOpen(); err == nil || err.Error() != "vynk:failed" {
+		t.Error(err)
 	}
 }

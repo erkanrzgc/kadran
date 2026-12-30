@@ -19,6 +19,9 @@ type VynkClient interface {
 	Create(ctx context.Context, r vynk.Record) error
 	EnvRecords(ctx context.Context) ([]vynk.Entry, error)
 	Values(ctx context.Context, id string, fields []string) (map[string]string, error)
+	State(ctx context.Context) vynk.State
+	Open(ctx context.Context) error
+	Stop(ctx context.Context) error
 }
 
 // Vynk, gerçek istemci.
@@ -37,6 +40,15 @@ func (Vynk) EnvRecords(ctx context.Context) ([]vynk.Entry, error) { return vynk.
 func (Vynk) Values(ctx context.Context, id string, fields []string) (map[string]string, error) {
 	return vynk.Values(ctx, id, fields)
 }
+
+// State, Vynk'in çalışıp çalışmadığını sorar.
+func (Vynk) State(ctx context.Context) vynk.State { return vynk.CurrentState(ctx) }
+
+// Open, Vynk'i arka planda başlatır ve penceresini açar.
+func (Vynk) Open(ctx context.Context) error { return vynk.Open(ctx) }
+
+// Stop, arka plandaki Vynk'i kapatır.
+func (Vynk) Stop(ctx context.Context) error { return vynk.Stop(ctx) }
 
 // vynkCodes, arayüzün kendi dilinde söylediği hatalar.
 var vynkCodes = []struct {
@@ -67,6 +79,31 @@ func vynkError(err error) error {
 
 // VynkInstalled, "Vynk'e kaydet" düğmesinin gösterilip gösterilmeyeceği.
 func (b *Bridge) VynkInstalled() bool { return b.deps.Vynk != nil && b.deps.Vynk.Installed() }
+
+// VynkState, mağaza kartının durumu: "missing", "running", "stopped" ya da
+// "unknown".
+func (b *Bridge) VynkState() string {
+	if b.deps.Vynk == nil {
+		return string(vynk.StateMissing)
+	}
+	return string(b.deps.Vynk.State(context.Background()))
+}
+
+// VynkOpen, Vynk'i başlatır ve kendi penceresini açar.
+func (b *Bridge) VynkOpen() error {
+	if b.deps.Vynk == nil {
+		return vynkError(vynk.ErrNotInstalled)
+	}
+	return vynkError(b.deps.Vynk.Open(context.Background()))
+}
+
+// VynkStop, Vynk'i kapatır.
+func (b *Bridge) VynkStop() error {
+	if b.deps.Vynk == nil {
+		return vynkError(vynk.ErrNotInstalled)
+	}
+	return vynkError(b.deps.Vynk.Stop(context.Background()))
+}
 
 // VynkSaveSecret, çalışmanın gizli karttaki değerlerini Vynk'e kaydeder.
 // Değer arayüzden gelmez; kullanıcı Vynk'te onaylayana kadar bekler.

@@ -25,6 +25,7 @@ Commands:
   github <connect|status|disconnect> [target]                                                      connects private GitHub repositories
   cloudflare <connect|status|disconnect>                                                           adds missing DNS records for your domains at Cloudflare
   key <list|add|remove> … root@server                                                              manages deploy-only keys
+  vault save [-again] root@server                                                                  keeps a copy of the server's vault key in Vynk
   notify <telegram|gmail|discord|slack|test|off> … root@server                                     sends alarms to Telegram, Gmail, Discord or Slack
   security <ports|close|open|bans|unban|fail2ban|updates> … root@server                            manages ports, SSH bans and server updates
   login [-recovery] [target]                                                                       signs in with a TOTP code (when TOTP is on)

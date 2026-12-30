@@ -31,6 +31,7 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 | `logout` | Delete the saved session on this machine |
 | `totp status\|enable\|disable` | Manage two-step sign-in ([guide](totp.md)) |
 | `totp reset root@server` | Turn TOTP off through root when the phone and recovery codes are lost |
+| `vault save [-sudo] root@server` | Copy the server's vault key into [Vynk](https://github.com/erkanrzgc/vynk) on this computer, without showing it ([why](security-model.md)) |
 | `server add\|list\|rm\|rename` | Manage the saved server list, shared with the desktop app |
 
 Targets: empty means the local socket; `user@host[:port]` or `host` means SSH, with

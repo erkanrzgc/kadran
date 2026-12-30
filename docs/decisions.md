@@ -14560,3 +14560,30 @@ açılmadı. İlk istek 503 ve bekleme sayfası aldı, uygulama 4,7 sn sonra yan
 uyuyanı da uyandırmadı. Uyurken makine yeniden başlayınca uygulama uyur kaldı, ilk istek onu uyandırdı.
 Parolalı WordPress + MySQL'de girişli ziyaretçi 20 saniyede bir gelirken uygulama 6,5 dakika uyumadı, yalnız parolasız istek gelirken 297 sn'de uyudu. Uyurken
 alınan yedek (23 sn) ve geri yükleme (30 sn) sonrası uyur kaldı, girişli ilk istekten 9,1 sn sonra uyandı. **Ölçülmeyen:** daha küçük gerçek sunucudaki uyanma süresi.
+
+## K-207 — Parolalar ve kasa anahtarı Vynk'te (2026-12-30)
+
+Kasa anahtarının güvenli kopyası kullanıcının işiydi: `sudo cat` ile ekrana dökülüp elle kopyalanıyordu. Mağazadan kurulan uygulamanın parolası da
+masaüstü konsoluna düz yazı olarak basılıyordu. İkisi artık bu bilgisayardaki parola yöneticisi Vynk'e gidebiliyor. Tasarım için
+`docs/specs/2026-12-30-vynk-design.md`.
+
+- **Yeni şifreleme yok.** Sunucudaki kasa (K-123) olduğu gibi kalır; Vynk anahtarın bir KOPYASINI tutar. Sunucu ona bağımlı değildir, ayrıcalıklı
+  yüzeye satır eklenmedi.
+- **Tek yol `vynk` komutu.** Kadran Vynk'in kasa dosyasını ve köprü anahtarını okumaz, ana parolasını istemez. Değer araca standart girdiden gider,
+  ondan standart çıktıdan gelir; argümana ve hata metnine girmez. Her kayıt ve her değer okuma Vynk'te onay ister.
+- **Kart ve kayıt ayrı.** Arayüz kartın metnini gösterir, kaydı görmez: "Vynk'e kaydet" yalnız çalışmanın kimliğini yollar. Yazılan kayıt listeden
+  çıkar; hatadan sonraki deneme onu ikinci kez açmaz. Kart kapanınca değer bellekten silinir.
+- **Kasa anahtarı gösterilmez.** Sunucudan belleğe okunur, Vynk'e yazılır. Bu bilgisayarda yalnız tarih ve AÇIK anahtar kalır: aynı anahtar ikinci
+  kez `-again` ister, yeniden kurulan sunucununki istemez.
+- **"Vynk'ten al" değeri onaydan sonra okur.** Kadran'ın onay kutusu adlarla kurulur. Vynk reddederse sunucuya hiçbir istek gitmez. Elle yazılmış
+  bir adla çakışan seçim gönderilmez.
+- **Vynk sunucu tarifi değildir.** Mağazada kartı vardır ama `app install vynk` yoktur: kasa sunucuya konmaz. `vynk up`'ın arkada bıraktığı süreç,
+  öteki araçların aksine Kadran'la birlikte ölmez (`toolrun.Start`).
+- **Açık kalan:** Kur, Güncelle ve Kaldır, Vynk'in ilk GitHub sürümünü bekliyor. Bugünkü Vynk `status --json` anlamadığı için kart çalışıp
+  çalışmadığını söyleyemiyor ve Durdur'u göstermiyor.
+
+**Ölçülen (Windows, Vynk 1.0.0 `3ba192d`, uydurma kasalı ayrı kopya):** Aç 0,3 sn sürdü, başlatan süreç bitince Vynk yaşamaya devam etti. Kaydet, al,
+ikisinin reddi ve kilitliyken ikisi beklenen sonucu verdi; onaylanmayan istek 60,1 sn'de "süre doldu" oldu. İçinde `"%TEMP%"^&|ğ\n` geçen parola
+bozulmadan kaydedildi, benzer bir değer bozulmadan okundu. Kaydedilen parola ve anahtar köprü listesinde görünmedi. `kadran vault save`
+WSL'deki geçici bir sshd'den, uydurma anahtarla denendi: Vynk'e giden anahtar sunucudakiyle aynıydı ve `age` ile mühürlenmiş bir değeri açtı; anahtar ne
+komutun çıktısında ne de iki programın dosyalarında düz yazı olarak bulundu. **Ölçülmeyen:** kurulu bir Kadran sunucusundan `vault save`, `-sudo` ile.

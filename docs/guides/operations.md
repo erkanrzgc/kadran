@@ -14,7 +14,7 @@ Bir istemci zaman aşımı, sunucuda hiçbir değişim olmadığını kanıtlama
 |---|---|---|
 | Kontrol SQLite veritabanı | Saatlik yedek / `kadran backup create` | Uygulama hacimlerini ve executor anahtarını içermez |
 | Uygulama hacimleri | İsteğe bağlı [şifreli hacim yedeği](../../deploy/offsite/README.md) | Canlı dosya arşivi; veritabanı snapshot'ı değildir |
-| Ortam değerlerini açan anahtar | `/var/lib/kadran-exec/vault.key`, root 0600 | Ayrı ve güvenli kopya gerekir; olmadan mühürlü değerler açılamaz |
+| Ortam değerlerini açan anahtar | `/var/lib/kadran-exec/vault.key`, root 0600 | Ayrı ve güvenli kopya gerekir (`kadran vault save root@sunucu` onu Vynk'e kaydeder); olmadan mühürlü değerler açılamaz |
 | Offsite yedek | [age ile dış kopya](../../deploy/offsite/README.md) | Anahtar yönetimi ve düzenli kurtarma denemesi gerekir |
 
 Veritabanı dosyaları uygulama çalışırken değişebilir. `pg_dump` veya SQLite `.backup` gibi uygulamanın tutarlı çıktısını hacme yaz; ardından arşivle. Uygulama hacmini tek replika yapmak blue-green eski/yeni sürüm çakışmasını kaldırmaz.

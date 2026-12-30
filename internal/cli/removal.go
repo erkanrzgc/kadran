@@ -24,7 +24,7 @@ const (
 type remover interface {
 	ListLeftovers(ctx context.Context, opts bootstrap.KeyOptions) ([]bootstrap.Leftover, error)
 	RemoveLeftovers(ctx context.Context, opts bootstrap.KeyOptions, app string) ([]string, error)
-	Uninstall(ctx context.Context, opts bootstrap.KeyOptions, deleteData bool) error
+	Uninstall(ctx context.Context, opts bootstrap.KeyOptions, deleteData bool) ([]string, error)
 }
 
 type sshRemover struct{}
@@ -37,7 +37,7 @@ func (sshRemover) RemoveLeftovers(ctx context.Context, opts bootstrap.KeyOptions
 	return bootstrap.RemoveLeftovers(ctx, opts, app)
 }
 
-func (sshRemover) Uninstall(ctx context.Context, opts bootstrap.KeyOptions, deleteData bool) error {
+func (sshRemover) Uninstall(ctx context.Context, opts bootstrap.KeyOptions, deleteData bool) ([]string, error) {
 	return bootstrap.Uninstall(ctx, opts, deleteData)
 }
 
@@ -181,7 +181,11 @@ func (c *cli) runUninstall(ctx context.Context, args []string) int {
 	ctx, cancel := context.WithTimeout(ctx, removalTimeout)
 	defer cancel()
 	fmt.Fprintf(c.stdout, "Removing Kadran and its apps from %s…\n", opts.Host)
-	if err := r.Uninstall(ctx, opts, *o.remove); err != nil {
+	reopened, err := r.Uninstall(ctx, opts, *o.remove)
+	if len(reopened) > 0 {
+		fmt.Fprintf(c.stdout, "OPEN AGAIN: Kadran was blocking these ports, close them in your own firewall if you need to: %s\n", strings.Join(reopened, ", "))
+	}
+	if err != nil {
 		return c.fail(err)
 	}
 	fmt.Fprintln(c.stdout, "Kadran is gone from this server. Docker stays installed, and so does fail2ban with its SSH rule if you turned it on.")

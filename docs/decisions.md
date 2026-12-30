@@ -14759,11 +14759,11 @@ kullanılırken zaman aşımına düştü, tek başına iki koşu üst üste ge�
 - **Docker yanıt vermiyorsa hiçbir şey değişmez**: servisler gidip konteynerler kalsaydı onları yönetecek bir şey olmazdı.
 - **Sonunda kalan sayılır.** Adımlar tek tek düşebilir; betik kalan birim, dizin, kullanıcı, konteyner, ağ ve imajı adıyla yazıp hata verir. Yalnız hiçbiri kalmadıysa "kaldırıldı" denir.
 - **Kullanıcının olanlara dokunulmaz:** Docker, sshd'nin öbür ayarları, elle değiştirilmiş `daemon.json`. `security fail2ban` ile açılan SSH kuralı da kalır ve komut bunu söyler:
-  sessizce silmek sunucunun korumasını düşürürdü. Bağlı kalan diskin üstünden veri silinmez.
+  sessizce silmek sunucunun korumasını düşürürdü. Port engelleri Kadran'ın servisiyle yaşar, onlar gider: onay metni bunu söyler, komut açılan portları tek tek yazar. Bağlı kalan diskin üstünden veri silinmez.
 - **Kurulumla eşleşme testte:** `install.sh`'ın ve birimlerin yazdığı her yol ile açtığı her kullanıcı kaldırma betiğinde aranır.
 
 **Ölçülen (WSL'deki gerçek kurulum, systemd ve Docker'la; K-213 de aynı yerde):** eski sürüm kadrand'de `leftovers` reddetti. Silinen uygulamanın 62,5 MB verisi, 3 imajı ve ağı gitti,
 duran uygulamaların konteynerleri yeniden başlamadı. `-keep-data` 6 sn sürdü; bootstrap'tan sonra kasa anahtarı aynıydı, uygulama ve Postgres'i dağıtım yapılmadan birkaç saniyede açıldı,
 tabloya önceden yazılan satır okundu. `-delete-data` 5 sn sürdü; Kadran'dan dosya, birim, kullanıcı, konteyner, ağ ve imaj kalmadı, adsız disk de silindi. İkinci koşu "kurulu değil" dedi.
-fail2ban kuralının kaldığı bu denemede görüldü. Betiklerde ve komutta 21 mutant yakalandı.
+fail2ban kuralının kaldığı bu denemede görüldü. Betiklerde ve komutta 23 mutant yakalandı.
 **Ölçülmeyen:** `-sudo` ile kaldırma, uzak yedek açıkken kaldırma, gerçek bir VPS.

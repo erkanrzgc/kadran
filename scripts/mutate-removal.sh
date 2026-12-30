@@ -95,7 +95,7 @@ PY
 }
 
 mutate "başarısız kaldırma başarı sayılıyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestUninstall$' <<'EOF'
-s = s.replace('\tif strings.TrimSpace(out) != "removed" {', '\tif strings.TrimSpace(out) == "yok" {', 1)
+s = s.replace('err == nil && !removed', 'err == nil && !removed && out == "yok"', 1)
 EOF
 mutate "kurulumun yazdığı bir yol unutulmuş" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestUninstallCoversTheInstaller' <<'EOF'
 s = s.replace(' /etc/tmpfiles.d/kadran-proxy.conf', '', 1)
@@ -105,6 +105,9 @@ s = s.replace(' kadran-caddy kadran-git"', '"', 1)
 EOF
 mutate "geçersiz ad sunucuya gidiyor" internal/bootstrap/leftovers.go ./internal/bootstrap/ 'TestLeftovers$' <<'EOF'
 s = s.replace('} else if !ValidAppID(app) {', '} else if false {', 1)
+EOF
+mutate "açılan portlar kullanıcıya yazılmıyor" internal/cli/removal.go ./internal/cli/ 'TestRemovalCommands' <<'EOF'
+s = s.replace('if len(reopened) > 0 {', 'if len(reopened) > 99 {', 1)
 EOF
 mutate "veri seçimi sorulmuyor" internal/cli/removal.go ./internal/cli/ 'TestRemovalCommands' <<'EOF'
 s = s.replace('\tif *o.keep == *o.remove {', '\tif *o.keep && *o.remove {', 1)
@@ -146,6 +149,9 @@ s = s.replace('docker rm -f -v $ids', 'docker rm -f $ids', 1)
 EOF
 mutate "-keep-data imajları siliyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace('if [ "$data" = delete ]; then for i in $(images); do docker', 'if true; then for i in $(images); do docker', 1)
+EOF
+mutate "açılan portlar sunucudan okunmuyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
+s = s.replace("sed 's/^/reopened /'", "sed 's/^/x /'", 1)
 EOF
 mutate "bağlı diskin verisi siliniyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace('mountpoint -q /var/lib/kadran/volumes; then continue; fi', 'false; then continue; fi', 1)

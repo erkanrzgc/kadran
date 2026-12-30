@@ -258,8 +258,9 @@ func TestRemoteUninstallRealBash(t *testing.T) {
 		{"keep", kept, "root\nkadran\nerkan", "kadran/blog:aa\npostgres:17"},
 	} {
 		s := installedServer(t)
+		s.write("etc/kadran/ports.conf", "tcp 5432\nudp 53\nbozuk satır\n")
 		out, stderr, code := s.run(remoteUninstall, nil, tc.data)
-		if out != "removed" || code != 0 {
+		if out != "reopened tcp 5432\nreopened udp 53\nremoved" || code != 0 {
 			t.Fatalf("%s: %q, çıkış %d: %s", tc.data, out, code, stderr)
 		}
 		left := s.leftKadran()

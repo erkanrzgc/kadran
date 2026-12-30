@@ -15,6 +15,7 @@ type fakeRemover struct {
 	asked   string
 	found   []bootstrap.Leftover
 	removed []string
+	ports   []string
 	err     error
 }
 
@@ -38,9 +39,9 @@ func (f *fakeRemover) RemoveLeftovers(_ context.Context, o bootstrap.KeyOptions,
 	return f.removed, f.err
 }
 
-func (f *fakeRemover) Uninstall(_ context.Context, o bootstrap.KeyOptions, deleteData bool) error {
+func (f *fakeRemover) Uninstall(_ context.Context, o bootstrap.KeyOptions, deleteData bool) ([]string, error) {
 	f.ask(map[bool]string{true: "delete", false: "keep"}[deleteData], o)
-	return f.err
+	return f.ports, f.err
 }
 
 func TestRemovalCommands(t *testing.T) {
@@ -63,6 +64,8 @@ func TestRemovalCommands(t *testing.T) {
 		{"uninstall -delete-data" + root, fakeRemover{}, ExitOK, "delete" + root, "fail2ban with its SSH rule"},
 		{"uninstall -keep-data" + root, fakeRemover{}, ExitOK, "keep" + root, "starts your apps again"},
 		{"uninstall -delete-data" + root, fakeRemover{err: failed}, ExitError, "delete" + root, "still on the server"},
+		{"uninstall -keep-data" + root, fakeRemover{ports: []string{"tcp 5432", "udp 53"}}, ExitOK, "keep" + root, "OPEN AGAIN: Kadran was blocking these ports, close them in your own firewall if you need to: tcp 5432, udp 53"},
+		{"uninstall -keep-data" + root, fakeRemover{ports: []string{"tcp 5432"}, err: failed}, ExitError, "keep" + root, "need to: tcp 5432"},
 		// Sunucuya hiç gitmeyenler.
 		{"leftovers", fakeRemover{}, ExitUsage, "", "list or remove"},
 		{"leftovers drop" + root, fakeRemover{}, ExitUsage, "", "list or remove"},

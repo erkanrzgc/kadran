@@ -127,7 +127,7 @@
   "removal.show": "Göster",
   "removal.clean": "Hepsini sil",
   "removal.kadran": "Kadran’ı bu sunucudan kaldır",
-  "removal.kadran_help": "Kadran’ın burada çalıştırdığı bütün uygulamalar kapanır. Docker kurulu kalır. Sunucunun yönetici girişiyle çalışır.",
+  "removal.kadran_help": "Kadran’ın burada çalıştırdığı bütün uygulamalar kapanır, Kadran’la kapattığınız portlar yeniden açılır. Docker kurulu kalır. Sunucunun yönetici girişiyle çalışır.",
   "removal.keep": "Kaldır, veri kalsın",
   "removal.delete": "Veriyle birlikte kaldır",
   "cleanup.title": "Eski sürümler",

@@ -58,6 +58,7 @@ if [ "$data" = delete ]; then for i in $(images); do docker image rm "$i" >/dev/
 
 systemctl disable --now var-lib-kadran-volumes.mount >/dev/null 2>&1
 if mountpoint -q /var/lib/kadran/volumes; then umount /var/lib/kadran/volumes; fi
+[ ! -f /etc/kadran/ports.conf ] || grep -E '^(tcp|udp) [0-9]{1,5}$' /etc/kadran/ports.conf | sed 's/^/reopened /'
 if command -v nft >/dev/null 2>&1 && nft list table inet kadran_ports >/dev/null 2>&1; then
     nft delete table inet kadran_ports
 fi
@@ -119,18 +120,26 @@ fi
 echo removed`
 
 // Uninstall, Kadran'ı ve kurduğu uygulamaları sunucudan kaldırır. deleteData
-// yanlışsa veritabanı, kasa anahtarı ve uygulama verisi yerinde kalır.
-func Uninstall(ctx context.Context, opts KeyOptions, deleteData bool) error {
+// yanlışsa veritabanı, kasa anahtarı ve uygulama verisi yerinde kalır. Dönen
+// liste, `security close`un kapattığı ve artık açık olan portlardır ("tcp 5432");
+// kaldırma yarıda kalsa da doludur.
+func Uninstall(ctx context.Context, opts KeyOptions, deleteData bool) ([]string, error) {
 	data := "keep"
 	if deleteData {
 		data = "delete"
 	}
 	out, err := runRoot(ctx, opts, "uninstall", remoteUninstall, uninstallRefused, data)
-	if err != nil {
-		return err
+	var reopened []string
+	removed := false
+	for line := range strings.Lines(out) {
+		line = strings.TrimSpace(line)
+		if port, ok := strings.CutPrefix(line, "reopened "); ok {
+			reopened = append(reopened, port)
+		}
+		removed = line == "removed"
 	}
-	if strings.TrimSpace(out) != "removed" {
-		return errUnfinished
+	if err == nil && !removed {
+		err = errUnfinished
 	}
-	return nil
+	return reopened, err
 }

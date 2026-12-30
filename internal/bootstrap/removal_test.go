@@ -53,9 +53,9 @@ func TestLeftovers(t *testing.T) {
 func TestUninstall(t *testing.T) {
 	root := KeyOptions{Host: "root@srv.example"}
 	for deleteData, call := range map[bool]string{false: "uninstall keep", true: "uninstall delete"} {
-		log := sahteSSH(t, map[string]string{fakeRootEnv: "removed"})
-		if err := Uninstall(t.Context(), root, deleteData); err != nil {
-			t.Fatal(err)
+		log := sahteSSH(t, map[string]string{fakeRootEnv: "reopened tcp 5432\nremoved"})
+		if ports, err := Uninstall(t.Context(), root, deleteData); err != nil || !slices.Equal(ports, []string{"tcp 5432"}) {
+			t.Fatalf("portlar %v, %v", ports, err)
 		}
 		if calls := cagrilar(t, log); !slices.Equal(calls, []string{call}) {
 			t.Errorf("çağrılar %v", calls)
@@ -63,7 +63,7 @@ func TestUninstall(t *testing.T) {
 	}
 	for rc, want := range map[string]string{"": "did not confirm", "1": "sunucu dedi ki", "3": "sunucu dedi ki", "255": "could not connect"} {
 		sahteSSH(t, map[string]string{fakeRootEnv: "", fakeRootRCEnv: rc})
-		if err := Uninstall(t.Context(), root, true); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := Uninstall(t.Context(), root, true); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("çıkış %q: %v", rc, err)
 		}
 	}

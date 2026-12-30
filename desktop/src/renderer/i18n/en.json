@@ -127,7 +127,7 @@
   "removal.show": "Show",
   "removal.clean": "Delete all",
   "removal.kadran": "Remove Kadran from this server",
-  "removal.kadran_help": "Every app Kadran runs here goes offline. Docker stays installed. It runs with the server’s admin sign-in.",
+  "removal.kadran_help": "Every app Kadran runs here goes offline, and ports you closed with Kadran open again. Docker stays installed. It runs with the server’s admin sign-in.",
   "removal.keep": "Remove, keep the data",
   "removal.delete": "Remove with all data",
   "cleanup.title": "Old versions",

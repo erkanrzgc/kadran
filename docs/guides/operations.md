@@ -45,7 +45,7 @@ kadran uninstall -keep-data root@sunucu     # veri, imajlar ve kasa anahtarı ka
 kadran uninstall -delete-data root@sunucu   # hepsi silinir, geri alınamaz
 ```
 
-İkisi de bütün uygulamaları kapatır; servisleri, kullanıcıları, `/etc/kadran`'ı ve sshd ayarını kaldırır. Docker, güvenlik duvarın, Kadran'la açtıysan fail2ban ve SSH kuralı, kendi dosyaların kalır. Kaldırılamayan bir şey olursa adı yazılır ve komut hata verir; yeniden çalıştırabilirsin. DNS kayıtları ve GitHub erişimi sağlayıcılarında durur, onları orada kaldır.
+İkisi de bütün uygulamaları kapatır; servisleri, kullanıcıları, `/etc/kadran`'ı ve sshd ayarını kaldırır. `security close` ile kapattığın portlar **yeniden açılır**; komut onları sıralar, gerekiyorsa kendi güvenlik duvarında kapat. Docker, güvenlik duvarın, Kadran'la açtıysan fail2ban ve SSH kuralı, kendi dosyaların kalır. Kaldırılamayan bir şey olursa adı yazılır ve komut hata verir; yeniden çalıştırabilirsin. DNS kayıtları ve GitHub erişimi sağlayıcılarında durur, onları orada kaldır.
 
 ## Docker adres havuzu
 

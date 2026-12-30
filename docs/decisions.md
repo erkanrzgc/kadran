@@ -14609,6 +14609,9 @@ bağlama komutu, izinler ve yaptıkları Agents sayfasında. Sunucuda yeni bir �
 - **İzin genişletmek yerel onay ister**, daraltmak istemez: ele geçmiş bir arayüz yardımcıya sessizce yetki veremez.
 - **Başladığı kaydedilemeyen iş yapılmaz.** Okuma, kayıt yazılamasa da sürer. Kayıttaki yardımcı adı istemcinin kendi söylediğidir, kanıt değildir;
   sunucunun denetim kaydı işi kullanıcının anahtarıyla yazar.
+- **Aynı sunucu, aynı izin.** Adres önce tek biçime getirilir (`HOST`, `host:22`, `host.`): yoksa başka yazılan adres kapatılmış izni değil dosyasız
+  sunucununkini, yani okumayı alırdı. SSH takma adı ile gerçek adresi ayrı sunucu sayılır.
+- **Değişiklikler ayrı dosyada kaydedilir** ve listenin yarısı onlara ayrılır: çok okuyan yardımcı yaptığı dağıtımı listeden düşüremez.
 - **Uzun iş arkada sürer.** İstemciler aracı bir dakika kadar bekler; 45 saniyede bitmeyen dağıtımın sonucu `last_change` ile sorulur. Aynı anda tek
   değişiklik olur, istemci kapanınca süren iş iptal edilir. Derleme çıktısı yardımcıya gitmez: sır taşıyabilir.
 - **Sınır, kum havuzu değildir.** İzinler yalnız MCP yolunu tutar. Bu bilgisayarda komut çalıştırabilen yardımcı `kadran deploy`ı kendisi çağırabilir ya
@@ -14618,13 +14621,13 @@ bağlama komutu, izinler ve yaptıkları Agents sayfasında. Sunucuda yeni bir �
 - **Bağlama komutunda `--` tırnaklı.** PowerShell, npm'in kurduğu `.ps1` başlatıcılarına çıplak `--`yi vermez; Gemini ve OpenCode o zaman `-s`yi kendi
   bayrağı sanıp reddediyordu. Claude Code'un varsayılanı tek klasör olduğu için `--scope user` yazılır.
 - **Hangi programlar.** ChatGPT masaüstü uygulaması ve Codex MCP ayarını paylaşır (OpenAI belgesi), `codex mcp add` ikisini de bağlar; tarayıcıdaki ChatGPT
-  yalnız internetteki MCP sunucularına bağlanır. Google Gemini CLI'yi kişisel hesaplara kapattı ("This client is no longer supported"), bu yüzden önce Antigravity'nin
+  yalnız internetteki MCP sunucularına bağlanır. Google, Gemini CLI'yi 18 Haziran 2026'da kişisel hesaplara kapattı (Google Developers Blog; burada da öyle oldu), bu yüzden önce Antigravity'nin
   `agy` komutu yazılır. Ollama'nın kendi MCP ayarı yok; `ollama launch opencode` OpenCode'u onun modeliyle ve kendi ayarlarıyla açar.
 
 **Ölçülen:** Dört yardımcı WSL'deki deneme makinesinde gerçek Kadran'a bağlandı: Codex 0.179.0, Claude Code 2.1.332, Antigravity 1.6.1 (Gemini) ve OpenCode 2.5.1 ile
 Ollama'daki yerel `gemma4:e4b`. İzin dosyası yokken Codex okudu, dağıtımı geri çevrildi. Tek uygulamaya izin verilince dördü de onu dağıttı, izinsiz
 uygulama hepsinde reddedildi; Codex ve Claude Code ayrıca yedek aldı ve geri aldı. İşler sonucuyla kayda geçti; dağıtım sürerken öldürülen OpenCode'un işi "started" kaldı.
-Antigravity okuma araçlarını sormadan, dağıtımı kullanıcı izniyle çalıştırdı: araçların `readOnlyHint` işareti bunu ayırır. Sayfanın yazdığı izin dosyasını Windows'taki `kadran mcp` okudu.
+Antigravity etkileşimsiz kipte okumayı kendiliğinden çalıştırdı, dağıtımı kullanıcının kuralını isteyip reddetti; kural verilince çalıştırdı. Sayfanın yazdığı izin dosyasını Windows'taki `kadran mcp` okudu.
 Kabuğu açık bırakılan yerel model bir ara `kadran app list`i kendisi çalıştırdı: yukarıdaki sınırın gerçek örneği. Bağlama komutları geçici ayar klasörlerinde denendi:
 Codex, Gemini CLI 0.60.0 ve OpenCode PowerShell 7, Windows PowerShell 5.1 ve Git Bash'te, Codex ve Gemini cmd'de de; Claude Code PowerShell 7 ve cmd'de; `agy` Git Bash'te.
 **Ölçülmeyen:** LM Studio (kurulu ama konuşma modeli yoktu) ve ChatGPT uygulamasının kendisi; 45 saniyeden uzun dağıtımı gerçek bir yardımcının `last_change` ile izlemesi;

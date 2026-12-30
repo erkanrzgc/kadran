@@ -109,17 +109,68 @@ func TestUnreadableFileAllowsNothing(t *testing.T) {
 	}
 }
 
+// Kapatılan okuma, aynı sunucu başka yazılınca açılmaz.
+func TestOtherSpellingsShareThePermissions(t *testing.T) {
+	s := newStore(t)
+	if err := s.Save("kadran-client@web.example.com", Permissions{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, same := range []string{"web.example.com", " kadran-client@WEB.example.com:22 ", "Web.Example.com."} {
+		if p, err := s.Load(same); err != nil || p.Read {
+			t.Errorf("%q: %+v, %v", same, p, err)
+		}
+		if err := s.Append(same, Entry{ID: same, Tool: "alarms", Outcome: Denied}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.Recent("web.example.com"); err != nil || len(got) != 3 {
+		t.Errorf("%v, %v", got, err)
+	}
+	for _, other := range []string{"root@web.example.com", "web.example.com:2222", "/run/kadran/api.sock"} {
+		if p, err := s.Load(other); err != nil || !p.Read {
+			t.Errorf("%q: %+v, %v", other, p, err)
+		}
+	}
+}
+
+// Çok okuyan yardımcı, değiştirdiğini kayıttan düşüremez.
+func TestReadsDoNotPushOutChanges(t *testing.T) {
+	s := newStore(t)
+	at := time.Date(2026, 12, 30, 14, 0, 0, 0, time.UTC)
+	work := Entry{ID: "deploy", At: at, Tool: "deploy_app", App: "blog", Outcome: Started, Change: true}
+	if err := s.Append(server, work); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 * maxRecent {
+		if err := s.Append(server, Entry{ID: fmt.Sprint(i), At: at.Add(time.Duration(i+1) * time.Second), Tool: "alarms", Outcome: Done}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(s.log(server), []byte(strings.Repeat("x", maxLog)+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for i := range maxRecent {
+		if err := s.Append(server, Entry{ID: fmt.Sprint("son", i), At: at.Add(time.Hour), Tool: "alarms", Outcome: Denied}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.Recent(server)
+	if err != nil || len(got) != maxRecent || got[maxRecent-1].ID != "deploy" {
+		t.Errorf("%d kayıt, sonuncusu %+v, %v", len(got), got[len(got)-1], err)
+	}
+}
+
 func TestRecentShowsTheLastStateOfEachWork(t *testing.T) {
 	s := newStore(t)
-	if got, err := s.Recent(server); err != nil || len(got) != 0 {
+	if got, err := s.Recent(server); err != nil || got == nil || len(got) != 0 {
 		t.Errorf("boş kayıt: %v, %v", got, err)
 	}
 	at := time.Date(2026, 12, 30, 14, 0, 0, 0, time.UTC)
 	for _, e := range []Entry{
 		{ID: "1", At: at, Agent: "claude-code", Tool: "app_logs", App: "blog", Outcome: Done},
-		{ID: "2", At: at.Add(time.Minute), Agent: "codex", Tool: "deploy_app", App: "blog", Outcome: Started},
+		{ID: "2", At: at.Add(time.Minute), Agent: "codex", Tool: "deploy_app", App: "blog", Outcome: Started, Change: true},
 		{ID: "3", At: at.Add(2 * time.Minute), Agent: "codex", Tool: "alarms", Outcome: Denied},
-		{ID: "2", At: at.Add(9 * time.Minute), Agent: "codex", Tool: "deploy_app", App: "blog", Outcome: Failed},
+		{ID: "2", At: at.Add(9 * time.Minute), Agent: "codex", Tool: "deploy_app", App: "blog", Outcome: Failed, Change: true},
 	} {
 		if err := s.Append(server, e); err != nil {
 			t.Fatal(err)

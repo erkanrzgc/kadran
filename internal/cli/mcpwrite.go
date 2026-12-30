@@ -154,6 +154,7 @@ func (s *mcpSession) changing(tool string, action agents.Action, change mcpChang
 			_ = s.record(e, agents.Failed)
 			return "", fmt.Errorf("%s is still running; ask last_change for its result first", s.job.what)
 		}
+		e.Change = true
 		if s.record(e, agents.Started) != nil {
 			return "", errors.New("nothing was changed: Kadran could not record the work on this computer")
 		}

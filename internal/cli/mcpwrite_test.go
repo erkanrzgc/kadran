@@ -285,7 +285,7 @@ func TestUnrecordedWorkIsNotDone(t *testing.T) {
 	h := newAgent(t, agents.Permissions{Read: true, Backup: true})
 	// Kaydın yerine klasör: eklenemez.
 	files, _ := filepath.Glob(filepath.Join(h.store.Dir, "*.json"))
-	if err := os.Mkdir(strings.TrimSuffix(files[0], ".json")+".log", 0o700); err != nil {
+	if err := os.Mkdir(strings.TrimSuffix(files[0], ".json")+".changes.log", 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if text, failed := h.use("create_backup", ""); !failed || !strings.Contains(text, "nothing was changed") || len(h.rpc.calls) != 0 {

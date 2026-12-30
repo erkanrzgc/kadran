@@ -108,10 +108,13 @@ mutate "uygulama listesi denetlenmiyor" internal/agents/agents.go $AG 'TestWrite
 s = s.replace('(action == Deploy || action == Rollback) && !slices', 'action == Deploy && !slices', 1)
 EOF
 mutate "bozuk dosyada okuma açık kalıyor" internal/agents/agents.go $AG 'TestUnreadableFileAllowsNothing' <<'EOF'
-s = s.replace('dec.Decode(&body) != nil || body.Target != target || !body.Permissions.valid() {\n\t\treturn Permissions{}, ErrDamaged', 'dec.Decode(&body) != nil || body.Target != target || !body.Permissions.valid() {\n\t\treturn Permissions{Read: true}, ErrDamaged', 1)
+s = s.replace('dec.Decode(&body) != nil || body.Target != canonical(target) || !body.Permissions.valid() {\n\t\treturn Permissions{}, ErrDamaged', 'dec.Decode(&body) != nil || body.Target != canonical(target) || !body.Permissions.valid() {\n\t\treturn Permissions{Read: true}, ErrDamaged', 1)
 EOF
 mutate "başka sunucunun izni geçiyor" internal/agents/agents.go $AG 'TestUnreadableFileAllowsNothing' <<'EOF'
-s = s.replace('body.Target != target || ', '', 1)
+s = s.replace('body.Target != canonical(target) || ', '', 1)
+EOF
+mutate "başka yazılan adres izni atlıyor" internal/agents/agents.go $AG 'TestOtherSpellingsShareThePermissions' <<'EOF'
+s = s.replace('sha256.Sum256([]byte(canonical(target)))', 'sha256.Sum256([]byte(target))', 1)
 EOF
 mutate "bilinmeyen izin adı yutuluyor" internal/agents/agents.go $AG 'TestUnreadableFileAllowsNothing' <<'EOF'
 s = s.replace('\tdec.DisallowUnknownFields()\n', '', 1)
@@ -126,6 +129,12 @@ s = s.replace('\t\t\t\tlist[i].Outcome = e.Outcome\n\t\t\t\tcontinue\n', '\t\t\t
 EOF
 mutate "kayıt sınırsız büyüyor" internal/agents/log.go $AG 'TestLogStaysSmall' <<'EOF'
 s = s.replace('info.Size() >= maxLog', 'info.Size() >= 100*maxLog', 1)
+EOF
+mutate "okumalar değişikliği kayıttan düşürüyor" internal/agents/log.go $AG 'TestReadsDoNotPushOutChanges' <<'EOF'
+s = s.replace('\tif e.Change {\n\t\tpath = s.changes(target)\n\t}\n', '', 1)
+EOF
+mutate "değişiklik okuma kaydına yazılıyor" internal/cli/mcpwrite.go $CL 'TestUnrecordedWorkIsNotDone' <<'EOF'
+s = s.replace('\t\te.Change = true\n', '', 1)
 EOF
 mutate "agent'ın adı temizlenmeden yazılıyor" internal/agents/log.go $AG 'TestAgentNameIsCleaned' <<'EOF'
 s = s.replace('e.Agent = cleanName(e.Agent)', '_ = cleanName', 1)

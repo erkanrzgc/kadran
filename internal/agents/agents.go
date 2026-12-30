@@ -19,7 +19,10 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
+
+	"github.com/erkanrzgc/kadran/internal/client"
 )
 
 const (
@@ -89,9 +92,20 @@ func Default() (Store, error) {
 	return Store{Dir: filepath.Join(base, "kadran", "agents")}, nil
 }
 
+// canonical, aynı sunucunun farklı yazılışlarını birleştirir: yoksa `HOST` ya da
+// `host:22` yazan bağlantı, kapatılmış izni değil dosyasız sunucununkini alırdı.
+func canonical(target string) string {
+	t, err := client.ParseTarget(target)
+	if err != nil {
+		return target
+	}
+	t.SSHHost = strings.TrimSuffix(strings.ToLower(t.SSHHost), ".")
+	return t.String()
+}
+
 // file: hedef, dosya adına yazılamayan karakterler taşıyabildiği için özeti.
 func (s Store) file(target, suffix string) string {
-	sum := sha256.Sum256([]byte(target))
+	sum := sha256.Sum256([]byte(canonical(target)))
 	return filepath.Join(s.Dir, hex.EncodeToString(sum[:])[:16]+suffix)
 }
 
@@ -126,7 +140,7 @@ func (s Store) Load(target string) (Permissions, error) {
 	var body policyFile
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || body.Target != target || !body.Permissions.valid() {
+	if dec.Decode(&body) != nil || body.Target != canonical(target) || !body.Permissions.valid() {
 		return Permissions{}, ErrDamaged
 	}
 	return body.Permissions, nil
@@ -143,7 +157,7 @@ func (s Store) Save(target string, p Permissions) error {
 	apps := slices.Clone(p.Apps)
 	slices.Sort(apps)
 	p.Apps = append([]string{}, slices.Compact(apps)...)
-	raw, err := json.MarshalIndent(policyFile{Version: fileVersion, Target: target, Permissions: p}, "", "  ")
+	raw, err := json.MarshalIndent(policyFile{Version: fileVersion, Target: canonical(target), Permissions: p}, "", "  ")
 	if err != nil {
 		return err
 	}

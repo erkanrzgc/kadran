@@ -17,6 +17,7 @@ import (
 const (
 	maxLog       = 256 << 10
 	maxRecent    = 100
+	maxChanges   = 50 // maxRecent içinde değişikliklere ayrılan yer
 	maxAgentName = 40
 )
 
@@ -40,9 +41,13 @@ type Entry struct {
 	Tool    string  `json:"tool"`
 	App     string  `json:"app,omitempty"`
 	Outcome Outcome `json:"outcome"`
+	// Change, sunucuyu değiştirmeye başlamış iş. Ayrı dosyada durur: okumalar ve
+	// reddedilen denemeler onu kayıttan düşüremez.
+	Change bool `json:"change,omitempty"`
 }
 
-func (s Store) log(target string) string { return s.file(target, ".log") }
+func (s Store) log(target string) string     { return s.file(target, ".log") }
+func (s Store) changes(target string) string { return s.file(target, ".changes.log") }
 
 // Append, işi tek yazmayla ekler: aynı anda iki yardımcı yazabilir. Dolan kayıt
 // bir kez saklanır, daha eskisi silinir.
@@ -59,6 +64,9 @@ func (s Store) Append(target string, e Entry) error {
 		return fmt.Errorf("could not create the agents folder: %w", err)
 	}
 	path := s.log(target)
+	if e.Change {
+		path = s.changes(target)
+	}
 	if info, err := os.Stat(path); err == nil && info.Size() >= maxLog {
 		// Öteki süreç aynı anda taşıdıysa ya da dosya açıksa bir sonraki iş dener.
 		_ = os.Rename(path, path+".old")
@@ -73,10 +81,27 @@ func (s Store) Append(target string, e Entry) error {
 	})
 }
 
-// Recent, en yeni işler, yenisi önde. Bozuk satır atlanır.
+// Recent, en yeni işler, yenisi önde. Son değişiklikler her zaman içindedir.
 func (s Store) Recent(target string) ([]Entry, error) {
+	changes, err := readLog(s.changes(target))
+	if err != nil {
+		return nil, err
+	}
+	rest, err := readLog(s.log(target))
+	if err != nil {
+		return nil, err
+	}
+	changes = changes[:min(len(changes), maxChanges)]
+	// Boşken de nil değil: masaüstü listeyi bekler.
+	list := append(append([]Entry{}, changes...), rest[:min(len(rest), maxRecent-len(changes))]...)
+	slices.SortStableFunc(list, func(a, b Entry) int { return b.At.Compare(a.At) })
+	return list, nil
+}
+
+// readLog, bir kaydın işleri, yenisi önde. Bozuk satır atlanır.
+func readLog(current string) ([]Entry, error) {
 	list, at := []Entry{}, map[string]int{}
-	for _, path := range []string{s.log(target) + ".old", s.log(target)} {
+	for _, path := range []string{current + ".old", current} {
 		raw, err := readFile(path, 2*maxLog)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -100,7 +125,7 @@ func (s Store) Recent(target string) ([]Entry, error) {
 		}
 	}
 	slices.Reverse(list)
-	return list[:min(len(list), maxRecent)], nil
+	return list, nil
 }
 
 // cleanName, yardımcının söylediği adı tek satırlık kısa metne indirir.

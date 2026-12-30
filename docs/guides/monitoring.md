@@ -79,12 +79,20 @@ identify VPN processes. Check `ports` for `blocked, but SSH uses it` or `out of 
 
 ## Ask an AI assistant
 
-`kadran mcp` gives an AI assistant a read-only view of one server: status, apps, logs, alarms, traffic and backups. Add it to Claude Code with:
+`kadran mcp` connects an AI assistant to one server over MCP. The **Agents** page of the desktop app shows the command for Claude, ChatGPT, Gemini
+(Antigravity), OpenCode, Ollama and LM Studio. For Claude Code it is:
 
 ```sh
-claude mcp add kadran -- kadran mcp -s my-server
+claude mcp add --scope user kadran-my-server "--" kadran mcp -s my-server
 ```
 
-It cannot change anything, and it leaves out the values of environment variables, build errors and Kadran's list of visitor addresses. Logs are
+The assistant can read the status, apps, logs, alarms, traffic and the list of backups. On the Agents page you can also let it deploy, roll back
+and back up, and choose the apps this covers; the same page lists what it did. The choices are kept on this computer, for each server.
+
+- It can never delete anything, restore a backup or close a port through this connection.
+- The limits cover this connection only. An agent that can run commands on your computer can run `kadran` itself, or edit the file with your choices.
+- The name in the list is the one the agent gives itself.
+
+It leaves out the values of environment variables, build errors and Kadran's list of visitor addresses. Logs are
 different: `app_logs` passes them on exactly as the app wrote them, so a password or an address the app prints reaches the assistant, and whoever
 can write to that log can write text it will read.

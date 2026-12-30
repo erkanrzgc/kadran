@@ -55,12 +55,13 @@ export const SEARCH_PAGES = [
   { view: "servers", icon: "server" },
   { view: "backups", icon: "archive" },
   { view: "integrations", icon: "plug" },
+  { view: "agents", icon: "robot", detail: "MCP" },
   { view: "traffic", icon: "activity" },
   { view: "security", icon: "lock" },
   { view: "alarms", icon: "bell" },
   { view: "audit", icon: "shield" },
   { view: "help", icon: "help" },
-] as const satisfies readonly { view: FleetView; icon: LineIconName }[];
+] as const satisfies readonly { view: FleetView; icon: LineIconName; detail?: string }[];
 
 export interface SearchSources {
   rows: readonly Row[];
@@ -84,7 +85,7 @@ export function searchItems({ rows, profiles, platforms, dark, consoleOpen }: Se
     const { name, icon, color } = PLATFORMS[platform];
     return { key: `platform:${platform}`, group: "servers", label: name, detail: "", icon, color, go: { to: "platform", platform } };
   });
-  const pages = SEARCH_PAGES.map<SearchItem>(({ view, icon }) => ({ key: `page:${view}`, group: "pages", label: t(`nav.${view}`), detail: "", icon, go: { to: "view", view } }));
+  const pages = SEARCH_PAGES.map<SearchItem>(({ view, icon, ...page }) => ({ key: `page:${view}`, group: "pages", label: t(`nav.${view}`), detail: "detail" in page ? page.detail : "", icon, go: { to: "view", view } }));
   const settings = SETTINGS_SECTIONS.map<SearchItem>(({ key, icon }) => ({ key: `settings:${key}`, group: "pages", label: t(`settings.section.${key}`), detail: t("nav.settings"), icon, go: { to: "settings", section: key } }));
   const actions: SearchItem[] = [
     { key: "action:add_server", group: "actions", label: t("fleet.add_title"), detail: "", icon: "plus", go: { to: "add_server" } },

@@ -14596,3 +14596,36 @@ komutun çıktısında ne de iki programın dosyalarında düz yazı olarak bulu
 **Ölçülen (Vynk 1.1.0'ın GitHub paketi, geçici dizin, uydurma kasa):** indirme, denetim ve kurulum 4 sn, çalışırken güncelleme 4,6 sn sürdü. Kasa güncellemeden
 sonra açıldı, kaldırmadan sonra `vault.db` bayt bayt aynıydı, yeniden kurulunca içindeki kayıt yerindeydi. **Ölçülmeyen:** iki gerçek Vynk sürümü arasında
 güncelleme; eski sürüm aynı programın adı değiştirilmiş kopyasıydı.
+
+## K-208 — Agents sayfası: yardımcının izinleri ve değiştiren araçlar (2026-12-30)
+
+K-195 yalnız okuyordu ve masaüstünde görünmüyordu. Artık yardımcı, kullanıcının sunucu başına verdiği izinle dağıtabilir, geri alabilir ve yedek alabilir;
+bağlama komutu, izinler ve yaptıkları Agents sayfasında. Sunucuda yeni bir şey yok: aynı RPC'ler, aynı oturum, aynı denetim kaydı.
+
+- **Başlangıç yalnız okuma.** Dağıtma ve geri alma ayrıca seçilen uygulamalarda geçer. Silme, yedekten geri yükleme ve gizli değer okuma için araç
+  da izin de yoktur. Yardımcı commit ya da dal seçemez; uygulamanın kendi dalı dağıtılır.
+- **İzin bu bilgisayarda**, `kadran/agents` altında, sunucu adresinin özetiyle adlandırılmış dosyada (`internal/agents`). `kadran mcp` her çağrıda yeniden
+  okur: kapatılan izin açık oturumda da hemen geçer. Bozuk, başka sunucuya ait ya da daha yeni sürümün yazdığı dosyada okuma dahil hiçbir şeye izin yok.
+- **İzin genişletmek yerel onay ister**, daraltmak istemez: ele geçmiş bir arayüz yardımcıya sessizce yetki veremez.
+- **Başladığı kaydedilemeyen iş yapılmaz.** Okuma, kayıt yazılamasa da sürer. Kayıttaki yardımcı adı istemcinin kendi söylediğidir, kanıt değildir;
+  sunucunun denetim kaydı işi kullanıcının anahtarıyla yazar.
+- **Uzun iş arkada sürer.** İstemciler aracı bir dakika kadar bekler; 45 saniyede bitmeyen dağıtımın sonucu `last_change` ile sorulur. Aynı anda tek
+  değişiklik olur, istemci kapanınca süren iş iptal edilir. Derleme çıktısı yardımcıya gitmez: sır taşıyabilir.
+- **Sınır, kum havuzu değildir.** İzinler yalnız MCP yolunu tutar. Bu bilgisayarda komut çalıştırabilen yardımcı `kadran deploy`ı kendisi çağırabilir ya
+  da izin dosyasını değiştirebilir. K-195'in "zararı, değiştiren araç olmaması sınırlar" cümlesi yazma izni verilen sunucuda geçmez: günlükteki
+  bir metin yardımcıyı izinli bir işe kandırabilir. Sayfa ilkini açıkça yazar.
+- **Eski komut izinlere bakmaz.** v0.32'den eski `kadran` yalnız okur ama okuma kapatılsa da okur; sayfa komutun sürümünü sorup söyler.
+- **Bağlama komutunda `--` tırnaklı.** PowerShell, npm'in kurduğu `.ps1` başlatıcılarına çıplak `--`yi vermez; Gemini ve OpenCode o zaman `-s`yi kendi
+  bayrağı sanıp reddediyordu. Claude Code'un varsayılanı tek klasör olduğu için `--scope user` yazılır.
+- **Hangi programlar.** ChatGPT masaüstü uygulaması ve Codex MCP ayarını paylaşır (OpenAI belgesi), `codex mcp add` ikisini de bağlar; tarayıcıdaki ChatGPT
+  yalnız internetteki MCP sunucularına bağlanır. Google Gemini CLI'yi kişisel hesaplara kapattı ("This client is no longer supported"), bu yüzden önce Antigravity'nin
+  `agy` komutu yazılır. Ollama'nın kendi MCP ayarı yok; `ollama launch opencode` OpenCode'u onun modeliyle ve kendi ayarlarıyla açar.
+
+**Ölçülen:** Dört yardımcı WSL'deki deneme makinesinde gerçek Kadran'a bağlandı: Codex 0.179.0, Claude Code 2.1.332, Antigravity 1.6.1 (Gemini) ve OpenCode 2.5.1 ile
+Ollama'daki yerel `gemma4:e4b`. İzin dosyası yokken Codex okudu, dağıtımı geri çevrildi. Tek uygulamaya izin verilince dördü de onu dağıttı, izinsiz
+uygulama hepsinde reddedildi; Codex ve Claude Code ayrıca yedek aldı ve geri aldı. İşler sonucuyla kayda geçti; dağıtım sürerken öldürülen OpenCode'un işi "started" kaldı.
+Antigravity okuma araçlarını sormadan, dağıtımı kullanıcı izniyle çalıştırdı: araçların `readOnlyHint` işareti bunu ayırır. Sayfanın yazdığı izin dosyasını Windows'taki `kadran mcp` okudu.
+Kabuğu açık bırakılan yerel model bir ara `kadran app list`i kendisi çalıştırdı: yukarıdaki sınırın gerçek örneği. Bağlama komutları geçici ayar klasörlerinde denendi:
+Codex, Gemini CLI 0.60.0 ve OpenCode PowerShell 7, Windows PowerShell 5.1 ve Git Bash'te, Codex ve Gemini cmd'de de; Claude Code PowerShell 7 ve cmd'de; `agy` Git Bash'te.
+**Ölçülmeyen:** LM Studio (kurulu ama konuşma modeli yoktu) ve ChatGPT uygulamasının kendisi; 45 saniyeden uzun dağıtımı gerçek bir yardımcının `last_change` ile izlemesi;
+yerel onay kutusunun ekrandaki görünümü.

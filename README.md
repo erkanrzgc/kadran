@@ -119,7 +119,7 @@ Kadran builds your `Dockerfile` and moves traffic only after the new release ans
 | **Self-healing** | Stopped apps start again by themselves, also after a reboot |
 | **Server security** | Rejected sign-ins, fail2ban, waiting updates and open ports; close a port without locking yourself out |
 | **Sleeping apps** | Idle apps stop to free memory and wake up on the next visit |
-| **AI assistants** | `kadran mcp` gives Claude Code, Codex and others a read-only view of a server |
+| **AI assistants** | Claude, ChatGPT, Gemini and open models read a server over MCP; you choose if they may deploy, roll back or back up, and in which apps |
 
 ## Why it is different
 

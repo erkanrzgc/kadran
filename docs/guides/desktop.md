@@ -58,6 +58,13 @@ Hacimler ada göre birleştirilir; bağlamayı kaldırmak diskteki veriyi silmez
 - **Backups / Yedekler** kontrol veritabanı yedeklerini listeler ve yeni yedek alır. Bunlar uygulama hacimlerini içermez. Kurtarma için [operasyon rehberini](operations.md) kullan.
 - **Audit / Denetim** kayıtların aktörünü, parametrelerini ve sonucunu ayrıntıda gösterir. Doğrulama başarısızsa eski yeşil sonuç güncel gösterilmez. Son başarılı zaman görünür; sonuç beş dakika sonra eski sayılır. Önceden gözlenen bozuk zincir kanıtı hata ile silinmez.
 
+## Agents
+
+Claude, ChatGPT (Codex ile), Gemini (Antigravity ile) ve açık modelleri (OpenCode, Ollama, LM Studio) sunucuya MCP ile bağlar. **Connect / Bağla** kutusundaki komutu kendi
+terminalinde bir kez çalıştır; `kadran` komutu kurulu olmalı. **What can it do? / Ne yapabilir?** altında o sunucu için okuma, dağıtma, geri alma ve yedek alma izni verilir;
+dağıtma ve geri alma yalnız seçtiğin uygulamalarda geçer. İzin genişleten her değişiklik onay ister. **Recent work / Son işler** yardımcının yaptıklarını ve reddedilenleri gösterir.
+İzinler yalnız MCP bağlantısını sınırlar: bu bilgisayarda komut çalıştırabilen bir yardımcı `kadran`ı kendisi de çalıştırabilir (K-208).
+
 ## Görünüm
 
 **Settings / Ayarlar** altında iki tema var: **Açık** (varsayılan) ve **Koyu**. İkisinde de kenar çubuğu ve üst çubuk camdır: arkasında masaüstü bulanık görünür. İçerik camın içindeki opak panellerdedir. Windows 11'de pencere arka plana geçince de cam kalır. Bunu sağlayan Windows çağrısı yüklenemezse çerçeve arka planda opak olur. Yerel bulanıklığı olmayan sistemde ya da Windows'un saydamlık efektleri kapalıyken çerçeve hep opaktır. Eski sürümde **Cam** seçiliyse ayar **Açık**'a geçer. Dil ve yazı tipleri de buradadır; ayarlar bu bilgisayarda kalır.

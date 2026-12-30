@@ -67,6 +67,39 @@ func TestHandshakeAnswersInTheAskedVersion(t *testing.T) {
 	}
 }
 
+func TestToolsAnnounceWhatTheyChange(t *testing.T) {
+	s := &Server{Tools: []Tool{{Name: "bak"}, {Name: "ekle", Effect: Adds}, {Name: "degistir", Effect: Changes}}}
+	got := talk(t, s, hello, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	raw, err := json.Marshal(got[1]["result"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list struct {
+		Tools []struct{ Annotations map[string]bool }
+	}
+	if err := json.Unmarshal(raw, &list); err != nil || len(list.Tools) != 3 {
+		t.Fatalf("%s, %v", raw, err)
+	}
+	for i, want := range [][2]bool{{true, false}, {false, false}, {false, true}} {
+		hints := list.Tools[i].Annotations
+		if len(hints) < 3 || hints["readOnlyHint"] != want[0] || hints["destructiveHint"] != want[1] || hints["idempotentHint"] != want[0] {
+			t.Errorf("%d. araç: %v", i, hints)
+		}
+	}
+}
+
+func TestToolsLearnTheAgentsName(t *testing.T) {
+	var agent string
+	s := &Server{Tools: []Tool{{Name: "bak", Call: func(_ context.Context, a Args) (string, error) {
+		agent = a.Agent
+		return "", nil
+	}}}}
+	talk(t, s, hello, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"bak"}}`)
+	if agent != "test" {
+		t.Errorf("ad %q", agent)
+	}
+}
+
 func TestToolsAreAnnouncedReadOnlyAndClosed(t *testing.T) {
 	raw, _ := json.Marshal(initialized(t, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 	for _, want := range []string{`"readOnlyHint":true`, `"destructiveHint":false`, `"additionalProperties":false`, `"required":["app"]`, `"lines":{"description":"","type":"integer"}`} {

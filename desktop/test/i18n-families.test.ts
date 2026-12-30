@@ -13,6 +13,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { OUTCOMES, SWITCHES, TOOLS } from "../src/renderer/lib/agents.ts";
 import { BACKUP_KINDS } from "../src/renderer/lib/app-backups.ts";
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
@@ -100,6 +101,13 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "apps.tab_${}": appTabs(appsSrc),
     "settings.section.${}": SETTINGS_SECTIONS.map(({ key }) => key),
     "search.group.${}": SEARCH_GROUPS,
+    "agents.${}": SWITCHES,
+    "agents.${}_hint": SWITCHES,
+    "agents.note.${}": ["chatgpt", "gemini", "open"],
+    "agents.command.${}": ["missing", "old", "ready"],
+    "agents.problem.${}": ["damaged", "newer", "unreadable"],
+    "agents.tool.${}": TOOLS,
+    "agents.outcome.${}": Object.keys(OUTCOMES),
     "nav.${}": SEARCH_PAGES.map(({ view }) => view),
     "updates.${}": ["current", "available", "dev"],
     "signin.${}": SIGN_IN_POLICIES,

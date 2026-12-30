@@ -21,6 +21,7 @@ import { buttonsJourney } from "./buttons-journey.ts";
 import { databaseJourney } from "./databases-journey.ts";
 import { helpJourney } from "./help-journey.ts";
 import { storeJourney } from "./store-journey.ts";
+import { agentsJourney } from "./agents-journey.ts";
 import { integrationsJourney } from "./integrations-journey.ts";
 import { securityJourney } from "./security-journey.ts";
 import { overviewJourney } from "./overview-journey.ts";
@@ -160,6 +161,7 @@ async function themeJourney(win: Page): Promise<void> {
   await storeJourney(win, "light", "fake");
   await overviewJourney(win, "light");
   await integrationsJourney(win, "light");
+  await agentsJourney(win, "light");
   await securityJourney(win, "light");
   await helpJourney(win, "light");
   await trafficJourney(win, "light");
@@ -832,6 +834,7 @@ export async function journey(win: Page): Promise<void> {
   await storeJourney(win, "dark", "fake");
   await overviewJourney(win, "dark");
   await integrationsJourney(win, "dark");
+  await agentsJourney(win, "dark");
   await securityJourney(win, "dark");
   await helpJourney(win, "dark");
   await vercelJourney(win, "dark");

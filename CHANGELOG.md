@@ -5,7 +5,7 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
-Passwords and keys can go to a password manager instead of staying on the screen. Only the desktop app and the CLI change; servers need no upgrade.
+Passwords and keys can go to a password manager instead of staying on the screen, and AI agents can do more, within limits you set. Only the desktop app and the CLI change; servers need no upgrade.
 
 ### Added
 
@@ -20,6 +20,11 @@ Passwords and keys can go to a password manager instead of staying on the screen
   64-bit Windows computer. Kadran downloads one fixed version and checks its SHA-256 before installing it, needs no administrator rights, and goes
   back to the old version if an update does not start. The vault is kept apart from the program: updating or removing Vynk leaves it as it is.
   If you already run your own copy of Vynk, Kadran uses that one and does not install a second.
+- **Agents page (K-208).** Connect Claude, ChatGPT, Gemini, or open models through OpenCode, Ollama and LM Studio, with one command to copy. For
+  each server you choose whether agents may read, deploy, roll back or back up, and in which apps. They start with reading only, and giving them
+  more asks you to confirm. The page lists what every agent did and what it was refused.
+- **`kadran mcp` can deploy, roll back and back up (K-208)**, but only what you allowed on the Agents page. It still cannot delete anything,
+  restore a backup, or show passwords and keys saved in Kadran.
 
 ### Changed
 

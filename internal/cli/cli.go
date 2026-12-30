@@ -20,6 +20,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/agents"
 	"github.com/erkanrzgc/kadran/internal/bootstrap"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/domaincheck"
@@ -103,6 +104,8 @@ type cli struct {
 	sessions client.SessionStore
 	// Kayıtlı sunucu listesi (Path boş: kullanıcının yapılandırma dizini).
 	servers servers.Store
+	// `mcp`: yardımcının izinleri ve iş kaydı (Dir boş: kullanıcının yapılandırma dizini).
+	agents agents.Store
 	// `cloudflare`: anahtarın deposu (Dir boş: kullanıcının yapılandırma
 	// dizini) ve API adresi (boş: gerçeği).
 	secrets       localsecret.Store

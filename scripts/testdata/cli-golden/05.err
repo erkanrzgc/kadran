@@ -21,7 +21,7 @@ Commands:
   domain check <domain> [target]                                                                   checks a domain's DNS, ports and certificate
   audit <list|verify> [target]                                                                     reads and verifies the audit chain
   server <add|list|rm|rename> …                                                                    manages the saved server list
-  mcp [target]                                                                                     lets an AI assistant read this server (read-only, over stdio)
+  mcp [target]                                                                                     connects an AI assistant to this server (over stdio, read-only until you allow more)
   sidecar                                                                                          stdio JSON-RPC server for the desktop app
   bootstrap root@server | -sudo user@server                                                        installs or upgrades the server
   github <connect|status|disconnect> [target]                                                      connects private GitHub repositories

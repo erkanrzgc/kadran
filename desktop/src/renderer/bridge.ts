@@ -44,6 +44,37 @@ export interface VynkStatus {
   busy: boolean;
 }
 
+/** `kadran mcp` ile bağlanan yardımcının izne bağlı işleri (internal/agents). */
+export type AgentAction = "read" | "deploy" | "rollback" | "backup";
+
+export type AgentPermissions = Record<AgentAction, boolean> & {
+  /** Dağıtma ve geri alma yalnız bunlarda geçer. */
+  apps: string[];
+};
+
+export interface AgentEntry {
+  id: string;
+  at: string;
+  /** Yardımcının kendi söylediği ad. */
+  agent: string;
+  tool: string;
+  app?: string;
+  outcome: "started" | "done" | "failed" | "denied";
+}
+
+export interface AgentState {
+  permissions: AgentPermissions;
+  /** Boş değilse izin dosyası okunamadı ve hiçbir şeye izin yok. */
+  problem: "" | "damaged" | "newer" | "unreadable";
+  entries: AgentEntry[];
+}
+
+/** Bu bilgisayardaki `kadran` komutu. */
+export interface AgentCommand {
+  installed: boolean;
+  version: string;
+}
+
 /** Vynk'te köprüye açık bir ortam değişkeni kaydı: yalnız adlar. */
 export interface VynkEntry {
   readonly id: string;
@@ -175,6 +206,10 @@ export interface KadranBridge {
   /** Gizli kart kapandı: değerler Go tarafında da silinir. */
   consoleSecretClosed(runId: string): Promise<void>;
   /** Bu bilgisayardaki parola yöneticisi (K-207). */
+  agentState(target: string): Promise<AgentState>;
+  /** İzin genişliyorsa yerel onay ister. */
+  agentPermissions(target: string, permissions: AgentPermissions): Promise<Cancellable<AgentState>>;
+  agentCommand(): Promise<AgentCommand>;
   vynkInstalled(): Promise<boolean>;
   vynkEnvRecords(): Promise<VynkEntry[]>;
   vynkStatus(): Promise<VynkStatus>;
@@ -271,6 +306,9 @@ interface GoBridge {
   ConsoleState(server: string): Promise<ConsoleState>;
   ConsoleSetAdmin(on: boolean): Promise<boolean>;
   ConsoleSecretClosed(runId: string): Promise<void>;
+  AgentState(target: string): Promise<AgentState>;
+  AgentPermissions(target: string, permissions: AgentPermissions): Promise<unknown>;
+  AgentCommand(): Promise<AgentCommand>;
   VynkInstalled(): Promise<boolean>;
   VynkEnvRecords(): Promise<VynkEntry[]>;
   VynkStatus(): Promise<VynkStatus>;
@@ -412,6 +450,9 @@ export const bridge: KadranBridge = {
   consoleState: (server) => call((go) => go.ConsoleState(server)),
   consoleSetAdmin: (on) => call((go) => go.ConsoleSetAdmin(on)),
   consoleSecretClosed: (runId) => call((go) => go.ConsoleSecretClosed(runId)),
+  agentState: (target) => call((go) => go.AgentState(target)),
+  agentPermissions: (target, permissions) => call<Cancellable<AgentState>>((go) => go.AgentPermissions(target, permissions)),
+  agentCommand: () => call((go) => go.AgentCommand()),
   vynkInstalled: () => call((go) => go.VynkInstalled()),
   vynkEnvRecords: () => call((go) => go.VynkEnvRecords()),
   vynkStatus: () => call((go) => go.VynkStatus()),

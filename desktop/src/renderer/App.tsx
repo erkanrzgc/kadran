@@ -31,6 +31,7 @@ import type { Destination } from "./lib/overview.ts";
 import { PLATFORM_KEYS, isPlatform, type Platform } from "./lib/providers.ts";
 import { searchItems, type SearchTarget, type SettingsSection } from "./lib/search.ts";
 import type { VersionPayload } from "./lib/types.ts";
+import { AgentsScreen } from "./screens/AgentsScreen.tsx";
 import { AlarmsScreen } from "./screens/AlarmsScreen.tsx";
 import { AppsScreen } from "./screens/AppsScreen.tsx";
 import { AuditScreen } from "./screens/AuditScreen.tsx";
@@ -389,6 +390,8 @@ export function App() {
                 <HelpScreen />
               ) : view === "integrations" ? (
                 <IntegrationsScreen profiles={profiles} cards={cards} onRefresh={refreshCards} revision={gitHubRevision} prepare={(name, line) => prepare(name, line, false)} onGitHub={(target) => void openServer(target, "github")} onLogin={onLogin} />
+              ) : view === "agents" ? (
+                <AgentsScreen profiles={profiles} rows={inventory.rows} />
               ) : view === "security" ? (
                 <SecurityScreen profiles={profiles} cards={cards} onRefresh={refreshCards} prepare={(name, line) => prepare(name, line, false)} onLogin={onLogin} />
               ) : view === "servers" ? (

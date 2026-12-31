@@ -181,7 +181,7 @@ export function AgentsScreen({ profiles, rows }: Props) {
   const profile = profiles.find((p) => p.target === picked) ?? profiles[0];
   return (
     <div className="screen" data-testid="screen-agents">
-      <PageHead icon="robot" title={t("nav.agents")} note={t("agents.subtitle")}>
+      <PageHead icon="brain" title={t("nav.agents")} note={t("agents.subtitle")}>
         {profile && profiles.length > 1 ? profiles.length <= SIDE_BY_SIDE ? (
           <Segmented label={t("agents.server")} value={profile.target} onChange={setPicked} options={profiles.map((p) => ({ value: p.target, label: p.name, testId: `agents-server-${p.target}` }))} />
         ) : (

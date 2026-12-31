@@ -62,7 +62,7 @@ export function AlarmWatch({ cards, onIntegrations }: { cards: readonly FleetCar
         <article className="kart watch-card" data-testid="watch-delivery">
           <div className="kart-bas"><LineIcon name="bell" /><span className="kart-ad"><span>{t("watch.delivery")}</span></span></div>
           <div className="kart-ic">{cards.map((card) => <Delivery key={card.profile.target} card={card} />)}</div>
-          <div className="kart-alt head-actions"><button type="button" className="btn btn-ghost" onClick={onIntegrations} data-testid="watch-integrations"><LineIcon name="plug" />{t("nav.integrations")}</button></div>
+          <div className="kart-alt head-actions"><button type="button" className="btn btn-ghost" onClick={onIntegrations} data-testid="watch-integrations"><LineIcon name="puzzle" />{t("nav.integrations")}</button></div>
         </article>
       </div>
     </section>

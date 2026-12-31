@@ -84,6 +84,7 @@ var sidecarFixtures = map[string]proto.Message{
 	},
 	// Sahte sidecar her çağrıda diziyi bir saniye kaydırır (K-180).
 	"traffic.json": trafficFixture(),
+	"history.json": historyFixture(),
 	"audit-record.json": &kadranv1.AuditRecord{
 		Seq: 1,
 		Ts:  timestamppb.New(time.Date(2026, 10, 6, 18, 42, 10, 0, time.UTC)),
@@ -98,6 +99,26 @@ var sidecarFixtures = map[string]proto.Message{
 		Hash:     []byte{4, 5, 6},
 		Source:   kadranv1.AuditSource_AUDIT_SOURCE_DAEMON,
 	},
+}
+
+// historyFixture: üç saat trafik ve biri eksik ölçümlü üç nokta (K-218).
+func historyFixture() *kadranv1.GetHistoryResponse {
+	const at = 1_791_633_600
+	return &kadranv1.GetHistoryResponse{
+		AtUnix: at, StepSeconds: 300,
+		Traffic: []*kadranv1.HistoryHour{
+			{HourUnix: at - 7200, Requests: 1240, Errors: 3, CoveredSeconds: 3600},
+			{HourUnix: at - 3600, CoveredSeconds: 1200},
+			{HourUnix: at},
+		},
+		Host: []*kadranv1.HistoryPoint{
+			{
+				AtUnix: at - 600, CpuPermille: proto.Uint32(125), MemoryUsedBytes: proto.Uint64(1 << 30), MemoryTotalBytes: proto.Uint64(4 << 30),
+				DiskUsedBytes: proto.Uint64(9 << 30), DiskTotalBytes: proto.Uint64(38 << 30), NetRxPerSecond: proto.Uint64(2048), NetTxPerSecond: proto.Uint64(0),
+			},
+			{AtUnix: at},
+		},
+	}
 }
 
 func trafficFixture() *kadranv1.GetTrafficResponse {

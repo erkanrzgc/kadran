@@ -117,16 +117,31 @@ type policyFile struct {
 	Permissions Permissions `json:"permissions"`
 }
 
-// Load, sunucunun izinleri. Dosya yoksa yalnız okuma açıktır (K-195'in hâli);
-// okunamayan dosyada hiçbir şey.
+// Load, hedefli `kadran mcp`nin izinleri. Dosya yoksa yalnız okuma açıktır
+// (K-195'in hâli); okunamayan dosyada hiçbir şey.
 func (s Store) Load(target string) (Permissions, error) {
+	p, saved, err := s.LoadSaved(target)
+	if err == nil && !saved {
+		p.Read = true
+	}
+	return p, err
+}
+
+// LoadSaved, yalnız kullanıcının kaydettiği izinler; kaydedilmemişse saved=false
+// ve hiçbir şeye izin yok (K-222).
+func (s Store) LoadSaved(target string) (p Permissions, saved bool, err error) {
 	raw, err := readFile(s.policy(target), maxPolicy)
 	if errors.Is(err, fs.ErrNotExist) {
-		return Permissions{Read: true}, nil
+		return Permissions{}, false, nil
 	}
 	if err != nil {
-		return Permissions{}, err
+		return Permissions{}, false, err
 	}
+	p, err = parsePolicy(raw, canonical(target))
+	return p, err == nil, err
+}
+
+func parsePolicy(raw []byte, target string) (Permissions, error) {
 	var head struct {
 		Version int `json:"version"`
 	}
@@ -140,7 +155,7 @@ func (s Store) Load(target string) (Permissions, error) {
 	var body policyFile
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if dec.Decode(&body) != nil || body.Target != canonical(target) || !body.Permissions.valid() {
+	if dec.Decode(&body) != nil || body.Target != target || !body.Permissions.valid() {
 		return Permissions{}, ErrDamaged
 	}
 	return body.Permissions, nil

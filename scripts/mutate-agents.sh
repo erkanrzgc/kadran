@@ -104,16 +104,16 @@ BR=./desktop/internal/bridge/
 
 echo "== İzin dosyası =="
 mutate "dosya yokken dağıtmaya izin var" internal/agents/agents.go $AG 'TestMissingFileAllowsOnlyReading' <<'EOF'
-s = s.replace('return Permissions{Read: true}, nil', 'return Permissions{Read: true, Deploy: true}, nil', 1)
+s = s.replace('p.Read = true', 'p.Read, p.Deploy = true, true', 1)
 EOF
 mutate "uygulama listesi denetlenmiyor" internal/agents/agents.go $AG 'TestWritesStayInsideTheChosenApps' <<'EOF'
 s = s.replace('(action == Deploy || action == Rollback) && !slices', 'action == Deploy && !slices', 1)
 EOF
 mutate "bozuk dosyada okuma açık kalıyor" internal/agents/agents.go $AG 'TestUnreadableFileAllowsNothing' <<'EOF'
-s = s.replace('dec.Decode(&body) != nil || body.Target != canonical(target) || !body.Permissions.valid() {\n\t\treturn Permissions{}, ErrDamaged', 'dec.Decode(&body) != nil || body.Target != canonical(target) || !body.Permissions.valid() {\n\t\treturn Permissions{Read: true}, ErrDamaged', 1)
+s = s.replace('dec.Decode(&body) != nil || body.Target != target || !body.Permissions.valid() {\n\t\treturn Permissions{}, ErrDamaged', 'dec.Decode(&body) != nil || body.Target != target || !body.Permissions.valid() {\n\t\treturn Permissions{Read: true}, ErrDamaged', 1)
 EOF
 mutate "başka sunucunun izni geçiyor" internal/agents/agents.go $AG 'TestUnreadableFileAllowsNothing' <<'EOF'
-s = s.replace('body.Target != canonical(target) || ', '', 1)
+s = s.replace('body.Target != target || ', '', 1)
 EOF
 mutate "başka yazılan adres izni atlıyor" internal/agents/agents.go $AG 'TestOtherSpellingsShareThePermissions' <<'EOF'
 s = s.replace('sha256.Sum256([]byte(canonical(target)))', 'sha256.Sum256([]byte(target))', 1)

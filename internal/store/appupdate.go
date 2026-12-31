@@ -57,6 +57,7 @@ type AppUpdate struct {
 	RemovePart        string
 	SleepAfterMinutes *uint32
 	RequestLimit      *uint32
+	Pages             *SitePages
 	Previews          *Previews
 	Domain            *string
 	GitBranch         *string
@@ -137,7 +138,7 @@ type AppUpdate struct {
 // IsEmpty, hiçbir alanın belirtilmediğini söyler.
 func (u AppUpdate) IsEmpty() bool {
 	return u.AddPart == nil && u.RemovePart == "" && u.Domain == nil && u.GitBranch == nil &&
-		u.SleepAfterMinutes == nil && u.RequestLimit == nil &&
+		u.SleepAfterMinutes == nil && u.RequestLimit == nil && u.Pages == nil &&
 		u.Previews == nil &&
 		u.HealthPath == nil && u.Replicas == nil &&
 		len(u.Env) == 0 && len(u.EnvRemove) == 0 &&
@@ -249,6 +250,9 @@ func (u AppUpdate) applyTo(app *App) {
 	}
 	if u.RequestLimit != nil {
 		app.RequestLimit = *u.RequestLimit
+	}
+	if u.Pages != nil {
+		app.Pages = *u.Pages
 	}
 	if u.Gate != nil {
 		app.Gate = *u.Gate
@@ -442,7 +446,7 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 			env_json = ?, volumes_json = ?, updated_at = ?,
 			www = ?, redirects_json = ?, gate = ?, start_seconds = ?, stop_first = ?,
 			image = ?, image_user = ?, daily_backup = ?, pre_deploy = ?, post_deploy = ?, sleep_after_minutes = ?,
-			build_auto = ?, build_kind = ?, build_start = ?, request_limit = ?
+			build_auto = ?, build_kind = ?, build_start = ?, request_limit = ?, pages_json = ?
 		WHERE id = ?`
 
 	if _, err := tx.ExecContext(ctx, q, string(parts), string(states), string(previews),
@@ -450,7 +454,7 @@ func (s *Store) UpdateApp(ctx context.Context, id string, upd AppUpdate) (App, e
 		string(env), string(vols), app.UpdatedAt.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst,
 		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes,
-		app.Build.Auto, app.Build.Kind, app.Build.Start, app.RequestLimit, app.ID,
+		app.Build.Auto, app.Build.Kind, app.Build.Start, app.RequestLimit, app.Pages, app.ID,
 	); err != nil {
 		if isUniqueViolation(err) {
 			// Kimlik değişmiyor, dolayısıyla ihlal edilebilecek TEK kısıt

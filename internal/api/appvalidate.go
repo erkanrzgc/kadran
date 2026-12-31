@@ -89,6 +89,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 	if !proxydrv.ValidRequestLimit(spec.GetRequestLimit()) {
 		return fmt.Errorf("request_limit must be 0 or between %d and %d", proxydrv.MinRequestLimit, proxydrv.MaxRequestLimit)
 	}
+	if err := validatePages(spec); err != nil {
+		return err
+	}
 	if n := spec.GetStartSeconds(); n != 0 && (n < 30 || n > 900) {
 		return errors.New("start_seconds must be 0 or between 30 and 900")
 	}

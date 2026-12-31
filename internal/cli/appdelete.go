@@ -15,6 +15,9 @@ import (
 // kopyalı bir uygulamada bunlar ardışıktır (sidecar'ın lifecycleTimeout'u kadar).
 const appDeleteTimeout = 4 * time.Minute
 
+// appUninstallTimeout: -services kaldırmadan önce iki servisi de yedekler.
+const appUninstallTimeout = 30 * time.Minute
+
 // runAppDelete, uygulamayı ve izlerini kaldırır.
 //
 // ── Onay istemiyor, ve bu kasıtlı ───────────────────────────────────
@@ -39,7 +42,14 @@ func (c *cli) runAppDelete(ctx context.Context, args []string) int {
 			"options go BEFORE the app name")
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, appDeleteTimeout)
+	if *o.skipBackup && !*o.services {
+		return c.usageError("-skip-backup is only for -services: the app alone needs no final backup")
+	}
+	timeout := appDeleteTimeout
+	if *o.services {
+		timeout = appUninstallTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
 	conn, _, err := c.connect(ctx, fs.Arg(1))
@@ -48,7 +58,7 @@ func (c *cli) runAppDelete(ctx context.Context, args []string) int {
 	}
 	defer func() { _ = conn.Close() }()
 
-	resp, err := conn.RPC().DeleteApp(ctx, &kadranv1.DeleteAppRequest{AppId: fs.Arg(0), Live: *o.live})
+	resp, err := conn.RPC().DeleteApp(ctx, &kadranv1.DeleteAppRequest{AppId: fs.Arg(0), Live: *o.live, Services: *o.services, SkipBackup: *o.skipBackup})
 	if err != nil {
 		return c.fail(fmt.Errorf("app delete: %w", err))
 	}
@@ -81,9 +91,8 @@ func (c *cli) runAppDelete(ctx context.Context, args []string) int {
 	if kept := resp.GetVolumesKept(); len(kept) > 0 {
 		fmt.Fprintf(c.stdout,
 			"\n⚠ the DATA of %d volumes IS STILL ON DISK (not deleted): %s\n"+
-				"  Kadran never destroys persistent storage on its own. To free the "+
-				"space, remove the volume directory on the server by hand.\n",
-			len(kept), strings.Join(kept, ", "))
+				"  Delete it for good with: kadran leftovers remove %s root@server\n",
+			len(kept), strings.Join(kept, ", "), resp.GetAppId())
 	}
 	return ExitOK
 }
@@ -92,6 +101,8 @@ func (c *cli) runAppDelete(ctx context.Context, args []string) int {
 type appDeleteOpts struct {
 	asJSON *bool
 	live   *bool
+
+	services, skipBackup *bool
 }
 
 // appDeleteFlags, `app delete` için bayrak kümesini kurar; çalıştırma ve Inspect aynı kurucuyu kullanır.
@@ -99,5 +110,8 @@ func (c *cli) appDeleteFlags() (*flag.FlagSet, *appDeleteOpts) {
 	fs := c.newFlagSet("app delete")
 	asJSON := fs.Bool("json", false, "machine-readable JSON output")
 	live := fs.Bool("live", false, "delete the app even while it is live: its site goes offline, and a fresh sign-in code is needed")
-	return fs, &appDeleteOpts{asJSON: asJSON, live: live}
+	return fs, &appDeleteOpts{asJSON: asJSON, live: live,
+		services:   fs.Bool("services", false, "remove its database and Redis server too, after a final backup of each"),
+		skipBackup: fs.Bool("skip-backup", false, "with -services: do not take the final backups"),
+	}
 }

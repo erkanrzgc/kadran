@@ -113,6 +113,13 @@ type HTTPApp struct {
 type HTTPServer struct {
 	Listen []string `json:"listen"`
 	Routes []Route  `json:"routes,omitempty"`
+	// Errors, vekilin kendi hatasında (uygulamaya ulaşılamadı) gösterilen
+	// sayfalar. Uygulamanın yazdığı yanıtlar buraya düşmez.
+	Errors *HTTPErrors `json:"errors,omitempty"`
+}
+
+type HTTPErrors struct {
+	Routes []Route `json:"routes"`
 }
 
 type Route struct {
@@ -217,6 +224,11 @@ type AppRoute struct {
 	Gate string
 	// Limit, bir ziyaretçinin dakikadaki istek sınırı (K-210); 0 yok.
 	Limit uint32
+	// Maintenance doluysa istek uygulamaya gitmez, bu sayfa gösterilir (K-220).
+	// Hedef, sayaç ve sınır o zaman boştur: bakım yanıtı trafik sayılmaz.
+	Maintenance *SitePage
+	// Error, uygulamaya ulaşılamayınca gösterilen sayfa; nil ise Caddy'nin boş 502'si.
+	Error *SitePage
 	// Redirects, bu rotanın Domain alanına 308 ile yönlenen adlardır (verilen
 	// sırayla). Her ad geçerli bir alan adı olmalı ve hiçbir domaine ya da
 	// başka bir yönlendirmeye eşit olmamalı; aksi hâlde BuildConfig hata verir.
@@ -288,6 +300,7 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 	sort.Slice(routes, func(i, j int) bool { return routes[i].AppID < routes[j].AppID })
 
 	out := make([]Route, 0, len(routes))
+	var failed []Route // hata sayfaları
 	seen := make(map[string]string, len(routes))
 	counted := make(map[string]string, len(routes))
 	for _, r := range routes {
@@ -303,10 +316,16 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 		}
 		seen[r.Domain] = r.AppID
 
+		if r.Maintenance != nil && (!r.Maintenance.Valid() || r.Asleep || len(r.Upstreams) != 0 || r.Traffic != "" || r.Limit != 0 || r.Error != nil) {
+			return nil, fmt.Errorf("invalid maintenance page for %q", r.Domain)
+		}
+		if r.Error != nil && (!r.Error.Valid() || r.Asleep) {
+			return nil, fmt.Errorf("invalid error page for %q", r.Domain)
+		}
 		if r.Asleep && (len(r.Upstreams) != 0 || r.Traffic == "") {
 			return nil, fmt.Errorf("invalid sleeping route for %q", r.Domain)
 		}
-		if !r.Asleep && len(r.Upstreams) == 0 {
+		if !r.Asleep && r.Maintenance == nil && len(r.Upstreams) == 0 {
 			return nil, fmt.Errorf(
 				"no upstream for %s — a route that sends traffic nowhere "+
 					"would silently turn the app into a 502", r.AppID)
@@ -338,9 +357,15 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 			// Vekilden önce: parolasız istek uygulamaya ulaşmaz.
 			handle = append(handle, Handler{Handler: gateHandler, SHA256: r.Gate})
 		}
-		if r.Asleep {
+		if r.Error != nil {
+			failed = append(failed, Route{Match: []Match{{Host: []string{r.Domain}}}, Handle: []Handler{r.Error.handler(errorRetry)}, Terminal: true})
+		}
+		switch {
+		case r.Maintenance != nil:
+			handle = append(handle, r.Maintenance.handler(maintenanceRetry))
+		case r.Asleep:
 			handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic, Wake: true}, wakingPage())
-		} else {
+		default:
 			// Sıkıştırma vekilden önce gelmeli, yoksa yanıt çoktan yazılmış olur.
 			handle = append(handle, encodeHandler(), Handler{Handler: "reverse_proxy", Upstreams: r.Upstreams})
 		}
@@ -390,6 +415,10 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 			Routes: out,
 		},
 	}}
+
+	if len(failed) > 0 {
+		app.Servers[serverName].Errors = &HTTPErrors{Routes: failed}
+	}
 
 	// Varsayılan dışı portlar Caddy'ye AYRICA söylenmeli: yönlendirmenin
 	// hedefini bu alanlardan hesaplıyor. Boş bırakılsaydı 443'ü varsayar

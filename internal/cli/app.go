@@ -444,6 +444,7 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	if n := s.GetRequestLimit(); n != 0 {
 		fmt.Fprintf(c.stdout, "  Limit    : %s\n", limitLine(n))
 	}
+	c.printPages(s.GetPages())
 	if s.StartSeconds != nil && s.StopFirst != nil {
 		seconds := s.GetStartSeconds()
 		if seconds == 0 {

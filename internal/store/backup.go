@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -84,13 +85,18 @@ func snapshotBeforeMigrate(
 // varken.
 func pruneBackups(path string) {
 	matches, err := filepath.Glob(path + backupSuffix + "*")
-	if err != nil || len(matches) <= backupKeep {
+	if err != nil {
+		return
+	}
+	// Yarım kalan kopyanın `-journal` dosyası kopya değildir.
+	matches = slices.DeleteFunc(matches, func(name string) bool { return strings.HasSuffix(name, "-journal") })
+	if len(matches) <= backupKeep {
 		return
 	}
 	// Göç adları sıfır dolgulu (0001, 0002…), dolayısıyla sözlük sırası
 	// = kronolojik sıra.
 	sort.Strings(matches)
 	for _, old := range matches[:len(matches)-backupKeep] {
-		_ = os.Remove(old)
+		_ = removeAll(old)
 	}
 }

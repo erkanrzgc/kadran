@@ -119,8 +119,8 @@ func (l *Loop) cycle(ctx context.Context, async bool) time.Duration {
 type history struct{ zero, checked map[string]int64 }
 
 func (l *Loop) schedule(ctx context.Context, d store.Deployment, report *proxydrv.Activity, next history, async bool) bool {
-	if d.AsleepSince == 0 && (d.SleepAfterMinutes == 0 || d.Domain == "") {
-		return false
+	if d.AsleepSince == 0 && (d.SleepAfterMinutes == 0 || d.Domain == "" || d.Pages.Maintenance) {
+		return false // bakımda istek sayılmaz: sessizlik boşta olmak değildir
 	}
 	key := proxydrv.TrafficKey(d.AppID, d.AppCreatedAt)
 	a, ok := activity(report, key)
@@ -175,7 +175,7 @@ func (l *Loop) visit(ctx context.Context, d store.Deployment, key string, zero i
 	if err != nil {
 		return err
 	}
-	if cur.AsleepSince != d.AsleepSince || cur.ReleaseID != d.ReleaseID || cur.SleepAfterMinutes != d.SleepAfterMinutes ||
+	if cur.AsleepSince != d.AsleepSince || cur.ReleaseID != d.ReleaseID || cur.SleepAfterMinutes != d.SleepAfterMinutes || cur.Pages.Maintenance != d.Pages.Maintenance ||
 		cur.Domain != d.Domain || !cur.AppCreatedAt.Equal(d.AppCreatedAt) {
 		return nil
 	}

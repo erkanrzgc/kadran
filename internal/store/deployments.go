@@ -18,7 +18,9 @@ type Deployment struct {
 	SleepAfterMinutes uint32
 	// RequestLimit, rotanın parçası (App.RequestLimit).
 	RequestLimit uint32
-	AsleepSince  int64
+	// Pages de öyle (App.Pages); önizlemeye geçmez.
+	Pages       SitePages
+	AsleepSince int64
 
 	AppID     string
 	ReleaseID string
@@ -233,7 +235,7 @@ func (s *Store) ActiveDeployments(ctx context.Context) ([]Deployment, error) {
 const deploymentSelect = `
 	SELECT d.app_id, d.release_id, d.activated_at, a.domain, a.container_port, a.replicas,
 	       a.www, a.redirects_json, COALESCE((SELECT p.gate FROM apps p WHERE p.id = a.preview_of), a.gate), a.start_seconds, a.stop_first, a.created_at, a.sleep_after_minutes,a.asleep_since,
-	       COALESCE((SELECT p.request_limit FROM apps p WHERE p.id = a.preview_of), a.request_limit)
+	       COALESCE((SELECT p.request_limit FROM apps p WHERE p.id = a.preview_of), a.request_limit), a.pages_json
 	FROM deployments d
 	JOIN apps a ON a.id = d.app_id
 	WHERE d.deactivated_at IS NULL`
@@ -247,7 +249,7 @@ func scanDeployment(sc scanner) (Deployment, error) {
 	)
 	if err := sc.Scan(&d.AppID, &d.ReleaseID, &activatedAt,
 		&d.Domain, &d.ContainerPort, &d.Replicas,
-		&d.WWW, &redirects, &d.Gate, &d.StartSeconds, &d.StopFirst, &createdAt, &d.SleepAfterMinutes, &d.AsleepSince, &d.RequestLimit); err != nil {
+		&d.WWW, &redirects, &d.Gate, &d.StartSeconds, &d.StopFirst, &createdAt, &d.SleepAfterMinutes, &d.AsleepSince, &d.RequestLimit, &d.Pages); err != nil {
 		return Deployment{}, err
 	}
 	var err error

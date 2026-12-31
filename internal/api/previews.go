@@ -189,7 +189,11 @@ func (s *Server) removePreview(ctx context.Context, a store.App) error {
 	if a.PreviewOf == "" || !reservedPreview.MatchString(a.ID) {
 		return errors.New("refusing to remove a regular app")
 	}
-	live, err := s.checkDeletable(ctx, a.ID, true)
+	services, err := s.attachedServices(ctx, a.ID)
+	if err != nil {
+		return err
+	}
+	live, err := s.checkDeletable(ctx, a.ID, true, services, false)
 	if err != nil {
 		return err
 	}

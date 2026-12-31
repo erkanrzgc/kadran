@@ -148,6 +148,7 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		Parts:             partsFromProto(spec.GetParts()),
 		SleepAfterMinutes: spec.GetSleepAfterMinutes(),
 		RequestLimit:      spec.GetRequestLimit(),
+		Pages:             pagesFromProto(spec.GetPages()),
 
 		StartSeconds:   spec.GetStartSeconds(),
 		StopFirst:      spec.GetStopFirst(),
@@ -187,6 +188,7 @@ func appToProto(a store.App) *kadranv1.App {
 			Parts:             partsToProto(a.Parts),
 			SleepAfterMinutes: a.SleepAfterMinutes,
 			RequestLimit:      a.RequestLimit,
+			Pages:             pagesToProto(a.Pages),
 			Previews:          previewProto(a.Previews),
 			PreviewOf:         a.PreviewOf,
 			PreviewBranch:     a.PreviewBranch,

@@ -8,7 +8,8 @@ import (
 )
 
 // RouteSet is the complete capability exposed to the control plane. It has
-// no handler, response body, file path, admin address or listener fields.
+// no handler, raw response body, file path, admin address or listener fields:
+// a SitePage carries two plain texts and the broker builds the page itself.
 type RouteSet struct {
 	Routes []ProxyRoute `json:"routes"`
 	// Redirects, Routes içindeki bir domaine 308 ile yönlenen adlardır.
@@ -36,6 +37,9 @@ type ProxyRoute struct {
 	Gate string `json:"gate,omitempty"`
 	// Limit, bir ziyaretçinin dakikadaki istek sınırı; 0 yok. Traffic ister.
 	Limit uint32 `json:"limit,omitempty"`
+	// Maintenance ve Error, bkz. AppRoute.
+	Maintenance *SitePage `json:"maintenance,omitempty"`
+	Error       *SitePage `json:"error,omitempty"`
 }
 type ProxyUpstream struct {
 	IP   string `json:"ip"`
@@ -46,7 +50,9 @@ type ProxyUpstream struct {
 // idi; o sınıra dayanan bir küme anahtarlarla da sığmalı.
 //
 // Parola özeti (rota başına 74 bayt) ve istek sınırı (15 bayt) için de aynı pay.
-const MaxRouteRequest = 1<<20 + MaxRoutes*(64+80+16)
+// Bakım ya da hata sayfası (rotada yalnız biri olur): 480 karakter, UTF-8'de en
+// çok 4 bayt; JSON'da kaçırılan ASCII karakter 6 bayttır.
+const MaxRouteRequest = 1<<20 + MaxRoutes*(64+80+16+6*(MaxPageTitle+MaxPageText)+48)
 const MaxRoutes = 1024
 const MaxRouteUpstreams = 64
 const MaxRedirects = 1024
@@ -69,7 +75,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 		if !ValidDomain(r.Domain) {
 			return nil, fmt.Errorf("invalid proxy domain %q", r.Domain)
 		}
-		if (!r.Asleep && len(r.Upstreams) == 0) || len(r.Upstreams) > MaxRouteUpstreams {
+		if (!r.Asleep && r.Maintenance == nil && len(r.Upstreams) == 0) || len(r.Upstreams) > MaxRouteUpstreams {
 			return nil, fmt.Errorf("invalid upstream count for %q", r.Domain)
 		}
 		upstreams := make([]Upstream, 0, len(r.Upstreams))
@@ -92,7 +98,7 @@ func FixedConfig(set RouteSet) (*Config, error) {
 			seen[dial.Dial] = true
 			upstreams = append(upstreams, dial)
 		}
-		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate, Limit: r.Limit, Asleep: r.Asleep})
+		routes = append(routes, AppRoute{AppID: fmt.Sprintf("%04d", i), Domain: r.Domain, Upstreams: upstreams, Traffic: r.Traffic, Gate: r.Gate, Limit: r.Limit, Asleep: r.Asleep, Maintenance: r.Maintenance, Error: r.Error})
 		routeIndex[r.Domain] = i
 	}
 	// kadrand güvenilmez: hedef kümedeki bir domain olmalı, kaynak hiçbir
@@ -200,6 +206,10 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				set.Redirects = append(set.Redirects, ProxyRedirect{From: from, To: to})
 				continue
 			}
+			if closed, ok := maintenanceRoute(r); ok {
+				set.Routes = append(set.Routes, closed)
+				continue
+			}
 			if asleep, ok := sleepRoute(r); ok {
 				set.Routes = append(set.Routes, asleep)
 				continue
@@ -232,6 +242,9 @@ func SafeRoutes(cfg *Config) (RouteSet, error) {
 				route.Upstreams = append(route.Upstreams, ProxyUpstream{IP: addr.Addr().String(), Port: uint32(addr.Port())})
 			}
 			set.Routes = append(set.Routes, route)
+		}
+		if !takeErrors(srv, set.Routes) {
+			return set, fmt.Errorf("unsupported proxy error route")
 		}
 	}
 	fixed, err := FixedConfig(set)

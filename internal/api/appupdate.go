@@ -195,10 +195,16 @@ func (s *Server) UpdateApp(
 	// yoksa taşınırken atlanan bir eş sessiz kalırdı.
 	reportNames := namesChanged || (domainMoved && hasNames(current, app))
 	// İstek sınırı da rotanın parçası; aynı değer yinelenince de onarılır.
-	limitGiven := upd.RequestLimit != nil
-	if domainMoved || replicasChanged || namesChanged || gateGiven || limitGiven {
+	other := ""
+	if upd.RequestLimit != nil {
+		other = "request limit"
+	}
+	if upd.Pages != nil {
+		other = "site pages"
+	}
+	if domainMoved || replicasChanged || namesChanged || gateGiven || other != "" {
 		proxy, redirect, err := s.moveTraffic(ctx, appID, current, app,
-			domainMoved || replicasChanged, reportNames, gateGiven, limitGiven)
+			domainMoved || replicasChanged, reportNames, gateGiven, other)
 		if err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)
 		}
@@ -206,6 +212,9 @@ func (s *Server) UpdateApp(
 		resp.RedirectDetail = redirect
 		if gateChanged {
 			resp.GateDetail = gateDetail(app)
+		}
+		if upd.Pages != nil {
+			resp.PagesDetail = pagesDetail(app.Pages)
 		}
 	}
 	// Trafikten SONRA: önizlemeler temizlenemese de asıl uygulamanın adresi ve
@@ -309,9 +318,9 @@ func envNeedsRedeploy(appID string) string {
 // Tek uzlaştırma, iki cevap: rota (alan adı/replika) değiştiyse proxy
 // cevabı, adlar (www/yönlendirme) değiştiyse ya da domainle taşındıysa
 // (reportNames) redirect cevabı döner. Yalnız adlar değiştiyse proxy cevabı
-// BOŞ kalır.
+// BOŞ kalır. other, rotanın öbür değişen parçasının adıdır; yalnız hata metnine girer.
 func (s *Server) moveTraffic(
-	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateGiven, limitGiven bool,
+	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateGiven bool, other string,
 ) (proxy, redirect string, err error) {
 	from, to := before.Domain, after.Domain
 	res, err := s.reconciler.Reconcile(ctx)
@@ -322,8 +331,8 @@ func (s *Server) moveTraffic(
 		what := fmt.Sprintf("domain %q → %q", from, to)
 		if !routeChanged {
 			what = "redirect names"
-			if !reportNames && limitGiven {
-				what = "request limit"
+			if !reportNames && other != "" {
+				what = other
 			}
 		}
 		if gateGiven {
@@ -470,6 +479,10 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 		v := req.GetRequestLimit()
 		upd.RequestLimit = &v
 	}
+	if req.Pages != nil {
+		v := pagesFromProto(req.Pages)
+		upd.Pages = &v
+	}
 	if req.StartSeconds != nil {
 		v := req.GetStartSeconds()
 		upd.StartSeconds = &v
@@ -579,6 +592,10 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	if req.RequestLimit != nil {
 		params["request_limit"] = strconv.FormatUint(uint64(req.GetRequestLimit()), 10)
+	}
+	if p := req.GetPages(); p != nil {
+		params["maintenance"] = strconv.FormatBool(p.GetMaintenance())
+		params["error_page"] = strconv.FormatBool(p.GetErrorTitle() != "")
 	}
 	if req.Previews != nil {
 		params["previews"] = req.Previews.Branches

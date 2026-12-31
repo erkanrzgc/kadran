@@ -134,11 +134,12 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if err := o.build.check(); err != nil {
 		return c.usageError("%v", err)
 	}
-	if isEmptyUpdate(req) && !o.build.given() {
+	if isEmptyUpdate(req) && !o.build.given() && !o.pages.given() {
 		return c.usageError("nothing to change — " +
 			"use -daily-backup, -pre-deploy, -post-deploy, -sleep-after, -rate-limit, -start-seconds, -stop-first, -no-stop-first, -domain, -branch, -image, -user, -health-path, -replicas, -env, " +
 			"-env-rm, -auto-build, -no-auto-build, -build-type, -start, -volume, -volume-rm, -www, -no-www, -redirect, -redirect-rm, " +
-			"-previews, -preview-domain, -preview-env, -preview-env-rm, -protect or -no-protect")
+			"-previews, -preview-domain, -preview-env, -preview-env-rm, -maintenance, -maintenance-title, -maintenance-text, " +
+			"-error-title, -error-text, -protect or -no-protect")
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, *o.timeout)
@@ -193,6 +194,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if req.Build, err = o.build.update(ctx, conn.RPC(), req.GetAppId()); err != nil {
 		return c.failUpdate(err)
 	}
+	if req.Pages, err = o.pages.update(ctx, conn.RPC(), req.GetAppId()); err != nil {
+		return c.failUpdate(err)
+	}
 	if err := c.completePreviews(ctx, conn.RPC(), req, fs.Arg(1)); err != nil {
 		return c.failUpdate(err)
 	}
@@ -245,6 +249,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 		return c.failUpdate(err)
 	}
 	if err := buildApplied(req.Build, s); err != nil {
+		return c.failUpdate(err)
+	}
+	if err := pagesApplied(req.Pages, s); err != nil {
 		return c.failUpdate(err)
 	}
 	if s.GetPreDeploy() != wanted(req.PreDeploy, s.GetPreDeploy()) || s.GetPostDeploy() != wanted(req.PostDeploy, s.GetPostDeploy()) {
@@ -358,6 +365,9 @@ func (c *cli) runAppUpdate(ctx context.Context, args []string) int {
 	if d := resp.GetGateDetail(); d != "" {
 		fmt.Fprintf(c.stdout, "\n%s\n", d)
 	}
+	if d := resp.GetPagesDetail(); d != "" {
+		fmt.Fprintf(c.stdout, "\n%s\n", d)
+	}
 	// Env uyarısı da SUSULAMAZ ve ayrı basılıyor: env değişikliği
 	// çalışan konteynerlere ULAŞMAZ. Bunu yutmak, kullanıcının
 	// DATABASE_URL'in devreye girdiğini sanması demek — ve uygulama
@@ -383,6 +393,7 @@ type appUpdateOpts struct {
 	previews       previewFlags
 	start          *startFlags
 	build          *buildFlags
+	pages          *pageFlags
 	v              appUpdateFlags
 	env            *[]string
 	envRemove      *[]string
@@ -402,7 +413,7 @@ type appUpdateOpts struct {
 // appUpdateFlagSet, `app update` için bayrak kümesini kurar; çalıştırma ve Inspect aynı kurucuyu kullanır.
 func (c *cli) appUpdateFlagSet() (*flag.FlagSet, *appUpdateOpts) {
 	fs := c.newFlagSet("app update")
-	o := &appUpdateOpts{start: bindStart(fs), build: bindBuild(fs)}
+	o := &appUpdateOpts{start: bindStart(fs), build: bindBuild(fs), pages: bindPages(fs)}
 	fs.BoolVar(&o.build.off, "no-auto-build", false, "build with the repository's own Dockerfile again")
 	o.pre = fs.String("pre-deploy", "", "command to run with the new image before it takes over, e.g. 'npm run migrate'; an empty value removes it")
 	o.post = fs.String("post-deploy", "", "command to run once the new release is live; an empty value removes it")

@@ -448,12 +448,28 @@ func routesByHost(cfg *Config) map[string][]string {
 					for _, loc := range h.Headers["Location"] {
 						dials = append(dials, "redirect "+loc)
 					}
+					if page, ok := pageOf(h); ok {
+						dials = append(dials, "maintenance page "+page.Title+": "+page.Text)
+					}
 				}
 			}
 			for _, m := range r.Match {
 				for _, host := range m.Host {
 					out[host] = append(out[host], dials...)
 				}
+			}
+		}
+		if srv.Errors == nil {
+			continue
+		}
+		for _, r := range srv.Errors.Routes {
+			for _, h := range r.Handle {
+				page, ok := pageOf(h)
+				if !ok || len(r.Match) != 1 || len(r.Match[0].Host) != 1 {
+					continue
+				}
+				host := r.Match[0].Host[0]
+				out[host] = append(out[host], "error page "+page.Title+": "+page.Text)
 			}
 		}
 	}

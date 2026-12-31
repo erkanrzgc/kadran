@@ -52,6 +52,8 @@ const (
 	KindRedisBackup = "redis_backup"
 	// KindPartDown, bağlantı kabul etmeyen bir yan servistir (K-194); hedef uygulama.
 	KindPartDown = "part_down"
+	// KindAppSlow, ziyaretçiyi uzun bekleten bir uygulamadır (K-219); hedef uygulama.
+	KindAppSlow = "app_slow"
 	// KindLoginLockout, çok fazla yanlış TOTP kodu yüzünden kilitlenen bir
 	// anahtardır (K-155); hedef anahtarın parmak izi.
 	KindLoginLockout = "login_lockout"

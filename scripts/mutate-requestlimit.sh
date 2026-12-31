@@ -148,7 +148,7 @@ mutate "taşınan canlı rota eski sınırla kalıyor" internal/deploy/reconcile
 s = s.replace('Limit: p.limits[appID], ', '', 1)
 EOF
 mutate "sınır vekile gitmiyor" internal/api/appupdate.go ./internal/api/ 'TestRequestLimit' <<'EOF'
-s = s.replace('limitGiven := upd.RequestLimit != nil', 'limitGiven := upd.RequestLimit != nil && *upd.RequestLimit == 1', 1)
+s = s.replace('if upd.RequestLimit != nil {\n\t\tother', 'if upd.RequestLimit != nil && *upd.RequestLimit == 1 {\n\t\tother', 1)
 EOF
 
 echo "== İstemciler =="

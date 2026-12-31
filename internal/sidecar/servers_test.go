@@ -163,3 +163,22 @@ func TestSidecarServersDamagedFile(t *testing.T) {
 		t.Errorf("bozuk dosya değişti: %s", raw)
 	}
 }
+
+// Önizleme sonucu gösterir, dosyaya yazmaz (K-223).
+func TestSidecarServersImportPreview(t *testing.T) {
+	s := serversSidecar(t)
+	const profiles = `"profiles":[{"name":"a","target":"kadran-client@a"},{"name":"b","target":"-oProxyCommand=x"}]`
+	got := mustServers(t, s, "servers.import", `{"preview":true,`+profiles+`}`)
+	if len(got.Servers) != 1 || got.Imported != 1 || len(got.Skipped) != 1 {
+		t.Fatalf("%+v", got)
+	}
+	if list, err := s.deps.Servers.Load(); err != nil || len(list) != 0 {
+		t.Fatalf("önizleme yazdı: %+v %v", list, err)
+	}
+	if got := mustServers(t, s, "servers.import", `{`+profiles+`}`); len(got.Servers) != 1 {
+		t.Fatalf("%+v", got)
+	}
+	if list, _ := s.deps.Servers.Load(); len(list) != 1 {
+		t.Fatalf("uygulama yazmadı: %+v", list)
+	}
+}

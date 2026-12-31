@@ -20,19 +20,22 @@ type Server struct{ Name, Target string }
 type Alarm struct {
 	ID, Kind, Target string
 	// Since, açıldığı an. Düzelip yeniden açılan alarm aynı ID'yi taşır, Since'i değişir.
-	Since string `json:"since_unix"`
+	Since    string `json:"since_unix"`
+	Severity string `json:"severity"`
 }
 
 type opening struct{ id, since string }
 
 // Deps, izleyicinin dışarıdan aldıkları.
 type Deps struct {
-	Enabled  func() bool
+	Rules    func() Rules
 	Language func() string
 	Servers  func() ([]Server, error)
 	Alarms   func(ctx context.Context, target string) ([]Alarm, error)
 	Show     func(title, body string) error
 	Warn     func(string)
+	// Now, saat kaynağı; nil ise time.Now.
+	Now func() time.Time
 }
 
 // Watcher, sunucu başına en son okunan açık alarmları tutar.
@@ -42,7 +45,12 @@ type Watcher struct {
 }
 
 // New, izleyiciyi kurar.
-func New(deps Deps) *Watcher { return &Watcher{deps: deps, seen: map[string]map[opening]bool{}} }
+func New(deps Deps) *Watcher {
+	if deps.Now == nil {
+		deps.Now = time.Now
+	}
+	return &Watcher{deps: deps, seen: map[string]map[opening]bool{}}
+}
 
 // Run, ctx bitene dek dakikada bir yoklar.
 func (w *Watcher) Run(ctx context.Context) {
@@ -67,8 +75,11 @@ type reading struct {
 // Round, bir tur. Bir sunucunun ilk iyi okuması yalnız başlangıç noktasıdır:
 // Kadran açılırken zaten açık olan alarm bildirilmez. Düşen okuma başlangıç
 // noktasını silmez. Turda ne bulunursa bulunsun tek bildirim çıkar.
+//
+// Kapatılan türün alarmı görülmüş sayılır. Sessiz saatte bekletilen alarm
+// sayılmaz: saat bitince hâlâ açıksa o zaman bildirilir.
 func (w *Watcher) Round(ctx context.Context) {
-	if !w.deps.Enabled() {
+	if !w.deps.Rules().Enabled {
 		// Yeniden açılınca o ana dek birikenler bildirim yağdırmasın.
 		clear(w.seen)
 		return
@@ -79,7 +90,10 @@ func (w *Watcher) Round(ctx context.Context) {
 	}
 	listed := make(map[string]bool, len(servers))
 	fresh := []found{}
-	for _, r := range w.read(ctx, servers) {
+	readings := w.read(ctx, servers)
+	// Seçimler okumadan sonra alınır: okuma sürerken kapatıldıysa bildirim çıkmaz.
+	rules, at := w.deps.Rules(), w.deps.Now()
+	for _, r := range readings {
 		listed[r.server.Target] = true
 		if r.err != nil {
 			continue
@@ -88,8 +102,12 @@ func (w *Watcher) Round(ctx context.Context) {
 		now := make(map[opening]bool, len(r.alarms))
 		for _, a := range r.alarms {
 			key := opening{a.ID, a.Since}
+			isNew := known && !before[key]
+			if isNew && !rules.muted(a) && rules.waits(a, at) {
+				continue
+			}
 			now[key] = true
-			if known && !before[key] {
+			if isNew && !rules.muted(a) {
 				fresh = append(fresh, found{server: r.server.Name, alarm: a})
 			}
 		}
@@ -100,8 +118,7 @@ func (w *Watcher) Round(ctx context.Context) {
 			delete(w.seen, target)
 		}
 	}
-	// Okuma sürerken kapatıldıysa bildirim çıkmaz.
-	if len(fresh) == 0 || ctx.Err() != nil || !w.deps.Enabled() {
+	if len(fresh) == 0 || ctx.Err() != nil || !rules.Enabled {
 		return
 	}
 	title, body := message(w.deps.Language(), fresh)

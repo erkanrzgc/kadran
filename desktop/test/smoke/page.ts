@@ -182,7 +182,7 @@ export async function withStubs(win: Page, stubs: string, run: () => Promise<voi
 }
 
 /** withStubs içinde: düğmeye basar ve o basışın bu çağrıyı yaptığını doğrular (args baştan karşılaştırılır). */
-export async function clickCalls(win: Page, selector: string, method: string, ...args: (string | number)[]): Promise<void> {
+export async function clickCalls(win: Page, selector: string, method: string, ...args: (string | number | boolean)[]): Promise<void> {
   await evaluate(win, "void (window.calls.length = 0)");
   await click(win, selector);
   const wanted = JSON.stringify([method, ...args]);

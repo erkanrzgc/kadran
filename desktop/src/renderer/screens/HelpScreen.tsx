@@ -1,10 +1,15 @@
-import { bridge } from "../bridge.ts";
+import { useState } from "react";
+
+import { bridge, type Profile } from "../bridge.ts";
+import { FixList } from "../components/FixList.tsx";
 import { LineIcon } from "../components/LineIcon.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { Panel } from "../components/Panel.tsx";
+import { ProblemCheck } from "../components/ProblemCheck.tsx";
 import { useT } from "../i18n/I18nProvider.tsx";
 import { errorText } from "../lib/errors.ts";
 import { CONTACT, GUIDES, SHORTCUTS, type HelpTopic } from "../lib/help.ts";
+import type { VersionPayload } from "../lib/types.ts";
 import { useToast } from "../toast/ToastProvider.tsx";
 
 function Topics({ topics }: { topics: readonly HelpTopic[] }) {
@@ -20,15 +25,31 @@ function Topics({ topics }: { topics: readonly HelpTopic[] }) {
   ));
 }
 
-/** Rehberler, kısayollar ve iletişim. Bağlantılar tarayıcıda, GitHub'da açılır. */
-export function HelpScreen() {
+/** Çözümler, denetim, rehberler ve kısayollar. Bağlantılar tarayıcıda, GitHub'da açılır. */
+export function HelpScreen({ profiles, version }: { profiles: readonly Profile[]; version: VersionPayload | null }) {
   const t = useT();
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const showFix = (id: string) => {
+    setSearch("");
+    setOpen(id);
+    requestAnimationFrame(() => {
+      const head = document.querySelector<HTMLElement>(`[data-testid="fix-toggle-${id}"]`);
+      head?.scrollIntoView({ block: "center" });
+      head?.focus();
+    });
+  };
   return (
     <div className="screen" data-testid="screen-help">
       <PageHead icon="help" title={t("nav.help")} note={t("help.subtitle")} />
       <div className="help">
-        <Panel icon="book" title={t("help.guides")} flush><Topics topics={GUIDES} /></Panel>
         <div className="help-side">
+          <FixList search={search} onSearch={setSearch} open={open} onOpen={setOpen} />
+          <Panel icon="book" title={t("help.guides")} flush><Topics topics={GUIDES} /></Panel>
+        </div>
+        <div className="help-side">
+          <ProblemCheck profiles={profiles} version={version} onFix={showFix} />
+          <Panel icon="help" title={t("help.contact")} flush><Topics topics={CONTACT} /></Panel>
           <Panel icon="keyboard" title={t("help.shortcuts")} flush>
             <dl className="help-keys">
               {SHORTCUTS.map(({ key, keys, console: inConsole }) => (
@@ -39,7 +60,6 @@ export function HelpScreen() {
               ))}
             </dl>
           </Panel>
-          <Panel icon="help" title={t("help.contact")} flush><Topics topics={CONTACT} /></Panel>
         </div>
       </div>
     </div>

@@ -75,6 +75,9 @@ type fakeHost struct {
 	actions   []string
 	notified  []string
 	notifyErr error
+	// file, OpenFile'ın verdiği ve SaveFile'ın yazdığı dosya.
+	file     []byte
+	saveFile bool
 	// onLook, SetLook çağrıldığı anda koşar (sıra testleri için).
 	onLook func()
 }
@@ -96,6 +99,13 @@ func (h *fakeHost) Notify(title, body string) error {
 	h.notified = append(h.notified, title+"|"+body)
 	return h.notifyErr
 }
+func (h *fakeHost) SaveFile(_ string, body []byte) (bool, error) {
+	if h.saveFile {
+		h.file = body
+	}
+	return h.saveFile, nil
+}
+func (h *fakeHost) OpenFile(int64) ([]byte, error) { return h.file, nil }
 func (h *fakeHost) OpenURL(url string) error {
 	h.opened = append(h.opened, url)
 	return nil

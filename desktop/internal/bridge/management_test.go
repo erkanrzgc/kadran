@@ -347,6 +347,7 @@ func TestDispatcherErrorReachesUIRedacted(t *testing.T) {
 		"Status":        func(b *Bridge) (any, error) { return b.Status(target) },
 		"ResourceUsage": func(b *Bridge) (any, error) { return b.ResourceUsage(target, true) },
 		"Traffic":       func(b *Bridge) (any, error) { return b.Traffic(target, "blog", true) },
+		"History":       func(b *Bridge) (any, error) { return b.History(target, "blog", 24) },
 		"AuditList":     func(b *Bridge) (any, error) { return b.AuditList(target, json.RawMessage(`0`), json.RawMessage(`50`)) },
 		"AuditVerify":   func(b *Bridge) (any, error) { return b.AuditVerify(target) },
 		"AppsList":      func(b *Bridge) (any, error) { return b.AppsList(target) },
@@ -402,6 +403,21 @@ func TestTrafficPassesItsQuestion(t *testing.T) {
 	}
 	for _, bad := range [][2]string{{"-oProxyCommand=x", "blog"}, {target, "Blog"}, {target, "-x"}} {
 		if _, err := hs.b.Traffic(bad[0], bad[1], true); err == nil || hs.d.count() != 2 {
+			t.Fatalf("geçersiz %q çağrıya ulaştı", bad)
+		}
+	}
+}
+
+func TestHistoryPassesItsQuestion(t *testing.T) {
+	hs := newHarness(t, true)
+	if _, err := hs.b.History(target, "blog", 168); err != nil || hs.h.boxCount() != 0 {
+		t.Fatal(err, hs.h.boxCount())
+	}
+	if c := hs.d.calls[0]; c.method != "history" || c.params["app_id"] != "blog" || c.params["hours"] != uint32(168) && c.params["hours"] != float64(168) {
+		t.Fatalf("%s %+v", c.method, c.params)
+	}
+	for _, bad := range [][2]string{{"-oProxyCommand=x", ""}, {target, "-x"}} {
+		if _, err := hs.b.History(bad[0], bad[1], 24); err == nil || hs.d.count() != 1 {
 			t.Fatalf("geçersiz %q çağrıya ulaştı", bad)
 		}
 	}

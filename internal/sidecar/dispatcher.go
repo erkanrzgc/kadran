@@ -165,6 +165,24 @@ func (d *Dispatcher) Dispatch(ctx context.Context, method string, params json.Ra
 			return ProtoToJSON(resp)
 		})
 
+	case "history":
+		// Saatlik trafik ve kaynak geçmişi (K-218). app_id yalnız trafiği seçer.
+		var p struct {
+			targetParams
+			AppID string `json:"app_id"`
+			Hours uint32 `json:"hours"`
+		}
+		if err := decodeParams(params, &p); err != nil {
+			return nil, &Error{Code: CodeInvalidParams, Message: err.Error()}
+		}
+		return d.withConn(ctx, params, func(ctx context.Context, conn *client.Client) (any, error) {
+			resp, err := conn.RPC().GetHistory(ctx, &kadranv1.GetHistoryRequest{AppId: p.AppID, Hours: p.Hours})
+			if err != nil {
+				return nil, err
+			}
+			return ProtoToJSON(resp)
+		})
+
 	case "audit.list":
 		var p struct {
 			targetParams

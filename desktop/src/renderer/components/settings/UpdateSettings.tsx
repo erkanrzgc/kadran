@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 import { bridge } from "../../bridge.ts";
+import { useInventory } from "../../hooks/useInventory.ts";
+import { useStoreUpdates } from "../../hooks/useStoreUpdates.ts";
 import { useT } from "../../i18n/I18nProvider.tsx";
 import { errorText } from "../../lib/errors.ts";
 import { updateAvailable, type FleetCard } from "../../lib/fleet.ts";
@@ -14,6 +16,7 @@ import { CommandLine } from "../CommandLine.tsx";
 import { LineIcon } from "../LineIcon.tsx";
 import { Panel } from "../Panel.tsx";
 
+type Prepare = (server: string, line: string) => void;
 type Check = { latest: string } | { error: string } | "running" | null;
 
 /** Bu bilgisayardaki Kadran. Denetim yalnız düğmeyle; Kadran bir şey indirip kurmaz. */
@@ -59,8 +62,31 @@ function ServerVersion({ card, client }: { card: FleetCard; client: string | nul
   );
 }
 
-/** Güncellemeler: bu bilgisayar ve sunucular. */
-export function UpdateSettings({ version, cards }: { version: VersionPayload | null; cards: readonly FleetCard[] }) {
+/** Mağazadan kurulan ve bu sürümde yenisi olan uygulamalar. Yükseltme konsolda hazırlanır. */
+function StoreApps({ prepare }: { prepare: Prepare }) {
+  const t = useT();
+  const { installed, updates, unread, loading } = useStoreUpdates(useInventory().rows);
+  const state = installed === 0 ? "none" : loading ? "loading" : updates.length > 0 ? "new" : unread > 0 ? "unread" : "current";
+  return (
+    <Panel icon="layers" title={t("updates.store")} testId="update-store" state={state}>
+      <p className="hint">{t("updates.store_hint")}</p>
+      {updates.map((row) => (
+        <div className="set-line" key={row.key} data-testid={`update-app-${row.name}`}>
+          <LineIcon name="box" />
+          <div className="set-label"><strong>{row.name}</strong><span>{t("updates.store_new", { server: row.label })}</span></div>
+          <button type="button" className="btn btn-ghost" onClick={() => prepare(row.label, `app upgrade ${row.name}`)} data-testid={`update-app-go-${row.name}`}><LineIcon name="deploy" />{t("store.update_action")}</button>
+        </div>
+      ))}
+      {state === "none" ? <span className="empty">{t("updates.store_none")}</span> : null}
+      {state === "loading" ? <span className="empty">{t("resource.loading")}</span> : null}
+      {state === "current" ? <p className="meta">{t("updates.store_current", { count: installed })}</p> : null}
+      {unread > 0 ? <p className="meta is-warn">{t("updates.store_unread", { count: unread })}</p> : null}
+    </Panel>
+  );
+}
+
+/** Güncellemeler: bu bilgisayar, sunucular ve mağaza uygulamaları. */
+export function UpdateSettings({ version, cards, prepare }: { version: VersionPayload | null; cards: readonly FleetCard[]; prepare: Prepare }) {
   const t = useT();
   return (
     <>
@@ -69,6 +95,7 @@ export function UpdateSettings({ version, cards }: { version: VersionPayload | n
           <p className="hint">{t("updates.servers_hint")}</p>
           {cards.length === 0 ? <span className="empty">{t("settings.no_servers")}</span> : cards.map((card) => <ServerVersion key={card.profile.target} card={card} client={version?.version ?? null} />)}
       </Panel>
+      <StoreApps prepare={prepare} />
     </>
   );
 }

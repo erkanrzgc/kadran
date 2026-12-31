@@ -37,6 +37,20 @@
 .rq-bars > span:hover { background: var(--flat); }
 .rq-bars i { display: block; border-radius: 4px 4px 0 0; }
 .rq-bars .is-err + .is-all { border-radius: 0; }
+.rq-bars.is-hours { gap: 4px; }
+.rq-bars.is-hours > .is-unknown { border: 1px dashed var(--line); border-bottom: 0; }
+.rq-bars.is-hours > .is-now .is-all { filter: brightness(1.25); }
+.rq-hours { display: flex; gap: 4px; margin-right: 34px; font-size: 12px; color: var(--fg-faint); font-variant-numeric: tabular-nums; }
+.rq-hours > span { flex: 1; min-width: 0; white-space: nowrap; }
+/* Canlı alan: çizgi 2 px, altı aşağı doğru saydamlaşır. */
+.rq-area { position: absolute; inset: 0; }
+.rq-area svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.rq-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.rq-line.is-all { stroke: var(--series-1); }
+.rq-line.is-err { stroke: var(--series-2); }
+.rq-fade-from { stop-color: var(--series-1); stop-opacity: 0.38; }
+.rq-fade-to { stop-color: var(--series-1); stop-opacity: 0; }
+.rq-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--fg-faint); }
 .rq-axis { display: flex; justify-content: space-between; margin-right: 34px; font-size: 12px; color: var(--fg-faint); }
 
 @media (width < 900px) {

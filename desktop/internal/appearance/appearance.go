@@ -10,6 +10,7 @@ package appearance
 import (
 	"encoding/json"
 	"math"
+	"regexp"
 	"slices"
 	"unicode/utf16"
 )
@@ -56,6 +57,17 @@ type Appearance struct {
 	Notifications bool `json:"notifications"`
 	// VisitorIPs, Traffic sayfasında ziyaretçi adresleri istenir ve gösterilir (K-180).
 	VisitorIPs bool `json:"visitorIps"`
+	// MutedAlarms, Windows bildirimi istenmeyen alarm türleri; sıralı ve tekil (K-223).
+	MutedAlarms []string   `json:"mutedAlarms"`
+	QuietHours  QuietHours `json:"quietHours"`
+}
+
+// QuietHours, yalnız kritik alarmın bildirildiği aralık; gece yarısından
+// dakika. From, To'dan büyükse aralık gece yarısını aşar.
+type QuietHours struct {
+	Enabled bool `json:"enabled"`
+	From    int  `json:"from"`
+	To      int  `json:"to"`
 }
 
 // Defaults, varsayılan ayarlar: İngilizce, açık tema, gömülü yazı tipleri.
@@ -71,6 +83,8 @@ func Defaults() Appearance {
 		ConsoleHeight: DefaultConsoleHeight,
 		Notifications: true,
 		VisitorIPs:    true,
+		MutedAlarms:   []string{},
+		QuietHours:    QuietHours{From: 23 * 60, To: 8 * 60},
 	}
 }
 
@@ -159,5 +173,39 @@ func Sanitize(raw json.RawMessage) Appearance {
 		// Alanı olmayan eski dosyada açık: yalnız açık bir "false" kapatır.
 		Notifications: o["notifications"] != false,
 		VisitorIPs:    o["visitorIps"] != false,
+		MutedAlarms:   alarmKinds(o["mutedAlarms"]),
+		QuietHours:    quietHours(o["quietHours"], d.QuietHours),
 	}
+}
+
+// alarmKind, sunucudaki tür adlarının biçimi. Bilinen türlerin listesi burada
+// tutulmaz: yeni sunucunun türü de kapatılabilsin.
+var alarmKind = regexp.MustCompile(`^[a-z][a-z_]{1,39}$`)
+
+const maxMuted = 64
+
+func alarmKinds(v any) []string {
+	list, _ := v.([]any)
+	out := []string{}
+	for _, item := range list {
+		if s, ok := item.(string); ok && alarmKind.MatchString(s) && !slices.Contains(out, s) && len(out) < maxMuted {
+			out = append(out, s)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+func quietHours(v any, fallback QuietHours) QuietHours {
+	o, ok := v.(map[string]any)
+	if !ok {
+		return fallback
+	}
+	minute := func(v any, fallback int) int {
+		if f, ok := v.(float64); ok && f >= 0 && f < 24*60 && f == math.Trunc(f) {
+			return int(f)
+		}
+		return fallback
+	}
+	return QuietHours{Enabled: o["enabled"] == true, From: minute(o["from"], fallback.From), To: minute(o["to"], fallback.To)}
 }

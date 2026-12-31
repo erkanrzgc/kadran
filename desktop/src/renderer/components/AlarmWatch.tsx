@@ -16,12 +16,12 @@ function Group({ group, icon, cards }: { group: WatchGroup; icon: LineIconName; 
       <div className="kart-bas"><LineIcon name={icon} /><span className="kart-ad"><span>{t(`watch.${group}`)}</span></span></div>
       <div className="kart-ic">
         {WATCHED[group].map((kind) => {
-          const { text, tone, count } = watchState(kind, cards);
+          const { text, tone, count, version } = watchState(kind, cards);
           return (
             <div className="backup-line" key={kind.id} data-testid={`watch-kind-${kind.id}`} data-state={tone}>
               <LineIcon name={tone === "ok" ? "check" : tone === "bad" ? "alert" : "info"} size={14} />
               <span className="ov-line-name">{alarmTitle(kind.id, t)}</span>
-              <span className={`is-${tone}`}>{t(text, { count, total: cards.length })}</span>
+              <span className={`is-${tone}`}>{t(text, { count, total: cards.length, version })}</span>
             </div>
           );
         })}

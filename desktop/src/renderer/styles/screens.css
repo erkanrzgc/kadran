@@ -224,6 +224,15 @@
 .set-row { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 24px; align-items: center; padding: 8px 0; }
 /* Oturum seçenekleri: uzun açıklama sola, tek düğme sağa. */
 .sign-in-rows .set-row { grid-template-columns: minmax(0, 1fr) auto; }
+.quiet-row { display: flex; align-items: center; gap: 10px; }
+.quiet-time { width: 128px; flex: none; font-variant-numeric: tabular-nums; }
+.choice-group { columns: 2; column-gap: 32px; padding: 10px 0 4px; }
+.choice-group + .choice-group { border-top: 1px solid var(--line-soft); }
+.choice-group h3 { column-span: all; margin: 0 0 4px; font-size: 12px; font-weight: 400; color: var(--fg-faint); }
+.choice-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 13px; break-inside: avoid; }
+.transfer-preview { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.transfer-look { display: flex; align-items: center; gap: 8px; padding: 8px 0; font-size: 13px; }
+.transfer-actions { display: flex; gap: 8px; padding: 8px 0; }
 .settings-main .well { padding: 10px 16px; }
 .set-label strong { display: block; font-size: 13px; font-weight: 500; }
 .set-label span { display: block; margin-top: 2px; font-size: 12px; color: var(--fg-faint); }

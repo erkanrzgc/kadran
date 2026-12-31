@@ -88,7 +88,7 @@ func TestPruneDryRunIsChange(t *testing.T) {
 func TestDeletingALiveAppNamesTheOutage(t *testing.T) {
 	h := newHarness(t)
 	h.setAnswer(true)
-	for line, offline := range map[string]bool{"app delete -live web": true, "app delete -live=false web": false, "app delete web": false} {
+	for line, offline := range map[string]bool{"app delete -live web": true, "app delete -live=false web": false, "app delete -live -services web": true, "app delete -live -services -skip-backup web": true, "app delete web": false} {
 		id := h.start("hetzner", line)
 		if in := h.waitInput(id); in.Prompt != "type web to confirm: " {
 			t.Fatalf("%s: istem %q", line, in.Prompt)

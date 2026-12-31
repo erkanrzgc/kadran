@@ -43,8 +43,14 @@ type desktopAPIFixture struct {
 	// includeApps, GetResourceUsage'a gelen istek (K-166).
 	includeApps bool
 	traffic     *kadranv1.GetTrafficRequest
+	history     *kadranv1.GetHistoryRequest
 	// moved, son boş olmayan ortam değişikliği.
 	moved map[string]string
+}
+
+func (f *desktopAPIFixture) GetHistory(_ context.Context, r *kadranv1.GetHistoryRequest) (*kadranv1.GetHistoryResponse, error) {
+	f.history = r
+	return &kadranv1.GetHistoryResponse{StepSeconds: 300}, nil
 }
 
 func (f *desktopAPIFixture) GetTraffic(_ context.Context, r *kadranv1.GetTrafficRequest) (*kadranv1.GetTrafficResponse, error) {
@@ -185,6 +191,7 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 		{"apps.delete", map[string]any{"app_id": "blog", "confirmation": "blog"}, "volumes_kept", nil},
 		{"resources", map[string]any{"include_apps": true}, "apps_measured", true},
 		{"traffic", map[string]any{"app_id": "blog", "include_visitors": true}, "streams", float64(4)},
+		{"history", map[string]any{"app_id": "blog", "hours": 48}, "step_seconds", "300"},
 	}
 	for i, call := range calls {
 		params := call.params
@@ -209,7 +216,8 @@ func TestDesktopManagementRealUnixGRPCJourney(t *testing.T) {
 		}
 	}
 	if fixture.commit != sha || fixture.tail != 100 || fixture.app.Spec.Domain != "new.example.com" || !fixture.includeApps ||
-		fixture.traffic.GetAppId() != "blog" || !fixture.traffic.GetIncludeVisitors() {
+		fixture.traffic.GetAppId() != "blog" || !fixture.traffic.GetIncludeVisitors() ||
+		fixture.history.GetAppId() != "blog" || fixture.history.GetHours() != 48 {
 		t.Fatal("management fields did not reach actual gRPC")
 	}
 	if len(fixture.moved) == 0 {

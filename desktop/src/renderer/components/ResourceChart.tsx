@@ -25,6 +25,8 @@ interface Props {
    * dolar, yeni örnekte eskisinin yeri kaymaz). Verilmezse örnek sayısı.
    */
   slots?: number;
+  /** Örneğin anı; verilirse kutunun başında yazar. */
+  moment?: (index: number) => string;
 }
 
 /**
@@ -32,7 +34,7 @@ interface Props {
  * Üzerine gelince dikey çizgi ve o anın değerleri; iki seride lejant
  * (kimlik yalnız renge kalmasın).
  */
-export function ResourceChart({ series: raw, max, format, label, testId, slots = 0 }: Props) {
+export function ResourceChart({ series: raw, max, format, label, testId, slots = 0, moment }: Props) {
   const [hover, setHover] = useState<number | null>(null);
   const count = Math.max(slots, ...raw.map((s) => s.values.length));
   const series = raw.map((s) => ({ ...s, values: padStart(s.values, count) }));
@@ -60,6 +62,7 @@ export function ResourceChart({ series: raw, max, format, label, testId, slots =
       </svg>
       {hover !== null ? (
         <div className="chart-tip" style={tipStyle} role="status">
+          {moment ? <span>{moment(hover)}</span> : null}
           {series.map((s) => (
             <span key={s.key} className="chart-tip-row">
               <i className={`chart-swatch tone-${s.tone}`} aria-hidden="true" />

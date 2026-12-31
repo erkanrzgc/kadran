@@ -18,9 +18,12 @@ import { BACKUP_KINDS } from "../src/renderer/lib/app-backups.ts";
 import { BUILD_KINDS } from "../src/renderer/lib/builds.ts";
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
+import { HISTORY_RANGES } from "../src/renderer/lib/history.ts";
 import { CONTACT, GUIDES, SHORTCUTS } from "../src/renderer/lib/help.ts";
 import { CATEGORIES } from "../src/renderer/lib/catalog.ts";
 import { CHANNELS } from "../src/renderer/lib/integrations.ts";
+import { CHECKS, SAID } from "../src/renderer/lib/problem-check.ts";
+import { FIXES } from "../src/renderer/lib/fixes.ts";
 import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
 import { THEMES } from "../src/shared/appearance.ts";
@@ -100,6 +103,15 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "outcome.${}": [...OUTCOME_KEYS, "unspecified"],
     "alarm.${}": protoEnum(proto, "AlarmSeverity"),
     "watch.${}": Object.keys(WATCHED),
+    "pages.${}": ["maintenance", "error"],
+    "pages.${}_empty": ["maintenance", "error"],
+    "fix.${}.see": FIXES.map(({ id }) => id),
+    "fix.${}.why": FIXES.map(({ id }) => id),
+    "check.${}": CHECKS,
+    "check.level.${}": ["ok", "warn", "bad", "unknown"],
+    "check.said.${}": SAID,
+    "quiet.${}": ["from", "to"],
+    "history.${}": Object.keys(HISTORY_RANGES),
     "release.${}": protoEnum(proto, "ReleaseStatus"),
     "apps.tab_${}": appTabs(appsSrc),
     "settings.section.${}": SETTINGS_SECTIONS.map(({ key }) => key),

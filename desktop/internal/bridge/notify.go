@@ -24,7 +24,10 @@ func WatchAlarms(ctx context.Context, b *Bridge) { newAlarmWatcher(b).Run(ctx) }
 
 func newAlarmWatcher(b *Bridge) *notify.Watcher {
 	return notify.New(notify.Deps{
-		Enabled:  func() bool { return b.deps.Settings.Load(nil).Notifications },
+		Rules: func() notify.Rules {
+			a := b.deps.Settings.Load(nil)
+			return notify.Rules{Enabled: a.Notifications, Muted: a.MutedAlarms, Quiet: a.QuietHours.Enabled, QuietFrom: a.QuietHours.From, QuietTo: a.QuietHours.To}
+		},
 		Language: func() string { return b.deps.Settings.Load(nil).Language },
 		Servers: func() ([]notify.Server, error) {
 			profiles, err := b.ListServers()

@@ -1,0 +1,39 @@
+{
+  "at_unix": "1791633600",
+  "host": [
+    {
+      "at_unix": "1791633000",
+      "cpu_permille": 125,
+      "disk_total_bytes": "40802189312",
+      "disk_used_bytes": "9663676416",
+      "memory_total_bytes": "4294967296",
+      "memory_used_bytes": "1073741824",
+      "net_rx_per_second": "2048",
+      "net_tx_per_second": "0"
+    },
+    {
+      "at_unix": "1791633600"
+    }
+  ],
+  "step_seconds": "300",
+  "traffic": [
+    {
+      "covered_seconds": 3600,
+      "errors": "3",
+      "hour_unix": "1791626400",
+      "requests": "1240"
+    },
+    {
+      "covered_seconds": 1200,
+      "errors": "0",
+      "hour_unix": "1791630000",
+      "requests": "0"
+    },
+    {
+      "covered_seconds": 0,
+      "errors": "0",
+      "hour_unix": "1791633600",
+      "requests": "0"
+    }
+  ]
+}

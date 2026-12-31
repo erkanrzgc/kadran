@@ -20,6 +20,9 @@ import (
 // AgentState, Agents sayfasının bir sunucu için gösterdiği.
 type AgentState struct {
 	Permissions agents.Permissions `json:"permissions"`
+	// Saved: izinler hiç kaydedilmediyse false. Tek komutluk bağlantı burada bir
+	// şey yapamaz, eski hedefli bağlantı okuyabilir (K-222).
+	Saved bool `json:"saved"`
 	// Problem doluysa ("damaged", "newer", "unreadable") hiçbir şeye izin yoktur.
 	Problem string         `json:"problem"`
 	Entries []agents.Entry `json:"entries"`
@@ -33,8 +36,8 @@ func (b *Bridge) agentStore() (agents.Store, error) {
 }
 
 func agentState(store agents.Store, target string) AgentState {
-	p, err := store.Load(target)
-	state := AgentState{Permissions: p}
+	p, saved, err := store.LoadSaved(target)
+	state := AgentState{Permissions: p, Saved: saved}
 	switch {
 	case errors.Is(err, agents.ErrDamaged):
 		state.Problem = "damaged"
@@ -102,7 +105,7 @@ func (b *Bridge) AgentPermissions(target string, permissions json.RawMessage) (a
 	if err != nil {
 		return nil, errors.New("could not find the settings folder")
 	}
-	now, _ := store.Load(t) // okunamayan dosyada izin yok sayılır: her izin sorulur
+	now, _, _ := store.LoadSaved(t) // okunamayan dosyada izin yok sayılır: her izin sorulur
 	if widens(now, next) && (!b.deps.Fixture || t != fixtureTarget) {
 		ok, err := b.confirmBox(func(language confirm.Language) confirm.Box { return confirm.Agents(language, t, next) })
 		if err != nil {

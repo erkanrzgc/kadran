@@ -9,6 +9,7 @@ import { LineIcon } from "../LineIcon.tsx";
 import { Segmented } from "../Segmented.tsx";
 import { SetRow } from "../SetRow.tsx";
 import { Panel } from "../Panel.tsx";
+import { AlarmChoices } from "./AlarmChoices.tsx";
 
 /** Yeni alarmda Windows bildirimi. Yoklama Go'da: pencere gizliyken de sürer. */
 export function NotificationSettings() {
@@ -23,7 +24,7 @@ export function NotificationSettings() {
       .then(() => toast("notifications.sent"), (err: unknown) => toast("notifications.failed", { error: errorText(err) }))
       .finally(() => setSending(false));
   };
-  return (
+  return (<>
     <Panel icon="bell" title={t("notifications.title")}>
         <SetRow title={t("notifications.toggle")} hint={t("notifications.toggle_hint")}>
           <Segmented
@@ -38,5 +39,6 @@ export function NotificationSettings() {
         </SetRow>
         <p className="hint">{t("notifications.limits")}</p>
     </Panel>
-  );
+    <AlarmChoices />
+  </>);
 }

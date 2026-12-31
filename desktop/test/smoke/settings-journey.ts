@@ -1,4 +1,4 @@
-import { click, clickCalls, dismissToasts, evaluate, expect, noHorizontalOverflow, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
+import { click, clickCalls, dismissToasts, evaluate, expect, fill, noHorizontalOverflow, prepared, q, screenshot, text, waitFor, withStubs, type Page } from "./page.ts";
 
 const id = (name: string) => `[data-testid="${name}"]`;
 const open = async (win: Page, section: string) => {
@@ -28,6 +28,30 @@ async function updates(win: Page, theme: string) {
   await screenshot(win, `settings-updates-${theme}`);
 }
 
+/** Mağaza uygulamaları (K-223): canlı tarifi eski olan listede; düğme komutu o sunucuda hazırlar. */
+async function storeUpdates(win: Page, theme: string) {
+  await waitFor(win, `${q(id("update-store"))}?.dataset.state === "none"`, "no app from the store yet");
+  const source = '{ git_owner: "erkanrzgc", git_repo: "kadran", git_branch: "catalog", dockerfile_path: "n8n/Dockerfile" }';
+  const refresh = async () => {
+    await click(win, id("rail-apps"));
+    await click(win, id("sites-refresh"));
+  };
+  await withStubs(win, `{
+    AppsOverview: (real) => async (target) => { const data = await real(target); return target === "fake@test" ? { ...data, apps: data.apps.map((a) => a.name === "hello" ? { ...a, repository: "kadran", branch: "catalog" } : a) } : data; },
+    AppGet: (real) => async (target, name) => { const data = await real(target, name); if (name === "hello") Object.assign(data.app.spec, ${source}); return data; } }`, async () => {
+    await refresh();
+    await click(win, id("nav-settings"));
+    await open(win, "updates");
+    await waitFor(win, `${q(id("update-store"))}?.dataset.state === "new"`, "a store app with a newer recipe");
+    await evaluate(win, `void ${q(id("update-store"))}.scrollIntoView({ block: "center" })`);
+    await screenshot(win, `settings-store-updates-${theme}`);
+    await click(win, id("update-app-go-hello"));
+    await prepared(win, "app upgrade hello", "fake");
+  });
+  await refresh();
+  await click(win, id("nav-settings"));
+}
+
 /** Bildirimler: seçim kaydedilir, deneme gerçekten gönderilir, düşerse sebebi görünür. */
 async function notifications(win: Page, theme: string) {
   await open(win, "notifications");
@@ -55,8 +79,48 @@ async function notifications(win: Page, theme: string) {
     await evaluate(win, "void (delete window.noTray)");
   });
   await dismissToasts(win);
+  // Tür seçimi ve sessiz saatler (K-223) dosyaya yazılır; sonda ilk hâline döner.
+  const kept = async (expr: string, label: string) => {
+    for (let left = 50; left > 0; left--) {
+      if (await evaluate<boolean>(win, `window.go.bridge.Bridge.LoadAppearance().then(({ appearance: a }) => Boolean(${expr}))`)) return;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error(`not saved: ${label}`);
+  };
+  await click(win, id("choice-disk_low"));
+  await kept('a.mutedAlarms.includes("disk_low")', "a muted alarm");
+  await click(win, id("quiet-switch"));
+  await fill(win, id("quiet-from"), "22:30");
+  await kept("a.quietHours.enabled && a.quietHours.from === 1350", "quiet hours");
   await noHorizontalOverflow(win, `settings notifications ${theme}`);
   await screenshot(win, `settings-notifications-${theme}`);
+  await click(win, id("choice-disk_low"));
+  await click(win, id("quiet-switch"));
+  await fill(win, id("quiet-from"), "23:00");
+  await kept("!a.quietHours.enabled && a.quietHours.from === 1380 && a.mutedAlarms.length === 0", "the first choices again");
+}
+
+/** Taşıma (K-223): dosya yazılır, içindekiler önce gösterilir, onayla uygulanır. */
+async function transfer(win: Page, theme: string) {
+  await open(win, "transfer");
+  await withStubs(win, "{ ExportSettings: null }", () => clickCalls(win, id("transfer-export"), "ExportSettings"));
+  await waitFor(win, `${q(id("toast"))}?.textContent.includes("Saved")`, "the file is saved");
+  await dismissToasts(win);
+  await click(win, id("transfer-import"));
+  await waitFor(win, `${q(id("transfer-preview"))}?.textContent.includes("no new server")`, "known servers are not added again");
+  await click(win, id("transfer-look"));
+  expect(await evaluate<boolean>(win, `${q(id("transfer-apply"))}.disabled`), "nothing to add but Add is open");
+  await click(win, id("transfer-look"));
+  await withStubs(win, "{ ImportSettings: null }", () => clickCalls(win, id("transfer-apply"), "ImportSettings", true));
+  await waitFor(win, `!${q(id("transfer-preview"))}`, "the file is applied");
+  await dismissToasts(win);
+  await withStubs(win, `{ ReadSettingsFile: () => async () => ({ cancelled: false, added: [{ name: "home", target: "kadran-client@home.test" }], known: 2, skipped: [{ target: "bad target", reason: "invalid SSH target" }], appearance: true }) }`, async () => {
+    await click(win, id("transfer-import"));
+    await waitFor(win, `${q(id("transfer-preview"))}?.textContent.includes("home.test")`, "a new server is shown first");
+    await noHorizontalOverflow(win, `settings transfer ${theme}`);
+    await screenshot(win, `settings-transfer-${theme}`);
+    await click(win, id("transfer-cancel"));
+  });
 }
 
 /** Ayarların bölümleri: her düğme beklenen işi yapıyor mu? */
@@ -96,7 +160,9 @@ export async function settingsJourney(win: Page, theme: string): Promise<void> {
 
   await click(win, id("nav-settings"));
   await updates(win, theme);
+  await storeUpdates(win, theme);
   await notifications(win, theme);
+  await transfer(win, theme);
   await open(win, "appearance");
   expect(await evaluate<boolean>(win, `Boolean(${q(id("theme-light"))})`), "appearance section is empty");
   await dismissToasts(win);

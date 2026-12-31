@@ -31,6 +31,7 @@ var (
 			"auto_deploy_failed": "Auto-deploy needs attention",
 			"heal_exhausted":     "Kadran could not keep it running",
 			"app_crashing":       "It keeps crashing",
+			"app_slow":           "It answers slowly",
 			"backup_failed":      "The server backup failed",
 			"proxy_unreconciled": "The traffic settings could not be applied",
 			"disk_low":           "The disk is almost full",
@@ -50,6 +51,7 @@ var (
 			"auto_deploy_failed": "Otomatik dağıtımı kontrol edin",
 			"heal_exhausted":     "Kadran uygulamayı ayakta tutamadı",
 			"app_crashing":       "Uygulama sürekli çöküyor",
+			"app_slow":           "Uygulama yavaş yanıt veriyor",
 			"backup_failed":      "Sunucu yedeği alınamadı",
 			"proxy_unreconciled": "Trafik ayarları uygulanamadı",
 			"disk_low":           "Disk dolmak üzere",
@@ -67,7 +69,7 @@ var (
 
 // appKinds, hedefi uygulama adı olan türler. Ötekilerin hedefi (parmak izi,
 // iç adlar) kilit ekranında da görünebilen bildirime yazılmaz.
-var appKinds = map[string]bool{"auto_deploy_failed": true, "heal_exhausted": true, "app_crashing": true, "database_down": true, "database_backup": true, "redis_down": true, "redis_backup": true, "app_backup": true, "part_down": true}
+var appKinds = map[string]bool{"auto_deploy_failed": true, "heal_exhausted": true, "app_crashing": true, "app_slow": true, "database_down": true, "database_backup": true, "redis_down": true, "redis_backup": true, "app_backup": true, "part_down": true}
 
 func dictionary(language string) words {
 	if language == "tr" {

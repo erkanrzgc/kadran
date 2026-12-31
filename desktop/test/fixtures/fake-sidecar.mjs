@@ -38,6 +38,7 @@ const status = load("status.json");
 const verify = load("verify.json");
 const resourcesBase = load("resources.json");
 const trafficBase = load("traffic.json");
+const historyBase = load("history.json");
 const template = load("audit-record.json");
 // Hata biçimi gerçek sidecar'dan: internal/sidecar/error_test.go bu altın dosyayı üretir/denetler.
 // `message` sabit sınıf adı, gerçek sebep `data`'dadır.
@@ -87,7 +88,7 @@ const flakyConnected = new Set();
 let verificationCalls = 0;
 let backupCalls = 0;
 const resourceCalls = new Map();
-const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", build: { auto: false, kind: "", start: "" }, container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, pre_deploy: id === "hello" ? "npm run migrate" : "", post_deploy: "", parts: id === "hello" ? { items: [{ name: "mysql", source: { git_owner: "erkanrzgc", git_repo: "kadran", commit_sha: "a".repeat(40) } }] } : null, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
+const appSpec = (id) => ({ app_id: id, git_host: "github.com", git_owner: "team", git_repo: "site", git_branch: "main", dockerfile_path: "Dockerfile", build: { auto: false, kind: "", start: "" }, container_port: 3000, replicas: 1, health_path: "/healthz", domain: `${id}.example.com`, pages: { maintenance: false, maintenance_title: "", maintenance_text: "", error_title: "", error_text: "" }, limits: { memory_bytes: "536870912", cpu_millis: 1000, blkio_weight: 100 }, build_args: {}, env: { MODE: "old", OLD: "remove" }, pre_deploy: id === "hello" ? "npm run migrate" : "", post_deploy: "", parts: id === "hello" ? { items: [{ name: "mysql", source: { git_owner: "erkanrzgc", git_repo: "kadran", commit_sha: "a".repeat(40) } }] } : null, volumes: [{ name: "data", mount_path: "/app/data", read_only: false }] });
 const off = { enabled: false, branch: "", paused: false, seen_sha: "", checked_at: null, attempt_sha: "", release_id: "", outcome: "", detail: "", attempted_at: null, check_error: "" };
 const on = { ...off, enabled: true, branch: "main", seen_sha: "b".repeat(40), checked_at: "2026-10-10T13:00:00Z" };
 const buildError = "Build failed. Check the release and deploy manually.";
@@ -162,6 +163,7 @@ function serversCall(method, params) {
         next.push(entry(name, p.target, p.provider));
         imported++;
       }
+      if (params.preview) return { result: { servers: next, imported } };
       return { result: { ...writeServers(next).result, imported } };
     }
   }
@@ -221,6 +223,30 @@ function traffic(params) {
     apps: trafficBase.apps.filter(mine),
     visitors: params.include_visitors ? trafficBase.visitors.filter(mine).map((v) => ({ ...v, seen_unix: String(seen) })) : [],
   };
+}
+
+/**
+ * Geçmiş (K-218): history.json'un biçiminde, şimdiye göre bir gün dalgası. Altı saat
+ * önceki saat ve onun ölçümleri yok: ekran boşluğu göstermeli.
+ */
+function history(params) {
+  const hours = params.hours || 24;
+  const step = hours <= 24 ? 300 : hours <= 168 ? 1800 : 7200;
+  const now = Math.floor(Date.now() / 1000);
+  const current = now - (now % 3600);
+  const missing = current - 6 * 3600;
+  const wave = (at) => 0.5 + 0.5 * Math.sin((at / 86400) * 2 * Math.PI);
+  const scale = params.app_id ? 0.4 : 1;
+  const traffic = Array.from({ length: hours }, (_, i) => current - (hours - 1 - i) * 3600).filter((h) => h !== missing).map((h, i) => {
+    const requests = Math.round((300 + 1500 * wave(h)) * scale);
+    return { hour_unix: String(h), requests: String(requests), errors: String(i % 9 === 4 ? Math.round(requests / 30) : 0), covered_seconds: h === current ? now - current : 3600 };
+  });
+  const last = now - (now % step);
+  const host = Array.from({ length: Math.floor((hours * 3600) / step) }, (_, i) => last - i * step).reverse().filter((at) => at < missing || at >= missing + 3600).map((at) => ({
+    ...historyBase.host[0], at_unix: String(at), cpu_permille: Math.round(80 + 400 * wave(at)), memory_used_bytes: String(Math.round((1.2 + 0.8 * wave(at)) * 2 ** 30)),
+    net_rx_per_second: String(Math.round(40000 * wave(at))), net_tx_per_second: String(Math.round(90000 * wave(at + 9000))),
+  }));
+  return { ...historyBase, at_unix: String(now), step_seconds: String(step), traffic, host };
 }
 
 /** GitLab (K-215): bir sunucu bağlı, birinde anahtar bitmiş, biri eski, ötekiler bağlı değil. */
@@ -321,6 +347,11 @@ rl.on("line", (line) => {
       if (params.target === "fake@noalarms") { reply(rpcFail("call", "rpc error: code = Unimplemented desc = unknown method GetTraffic for service kadran.v1.KadranService")); return; }
       if (flakyConnected.has(params.target)) { reply(rpcFail("call", FLAKY_MESSAGE)); return; }
       reply({ result: traffic(params) });
+      return;
+    case "history":
+      if (params.target === "fake@noalarms") { reply(rpcFail("call", "rpc error: code = Unimplemented desc = unknown method GetHistory for service kadran.v1.KadranService")); return; }
+      if (flakyConnected.has(params.target)) { reply(rpcFail("call", FLAKY_MESSAGE)); return; }
+      reply({ result: history(params) });
       return;
     case "audit.list":
       reply({ result: auditList(params) });

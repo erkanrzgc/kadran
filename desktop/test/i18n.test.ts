@@ -61,6 +61,9 @@ test("İngilizce dosyada Türkçe harf yok", async () => {
  * Türkçe de düşer.
  */
 const SAME_IN_BOTH = new Set([
+  "check.disk",
+  "check.dns",
+  "check.site",
   "nav.agents",
   "agents.which",
   "form.kind.go",

@@ -8,6 +8,7 @@ import { KeyValues } from "../components/KeyValues.tsx";
 import type { Profile } from "../bridge.ts";
 import { Panel } from "../components/Panel.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
+import { ResourceHistory } from "../components/ResourceHistory.tsx";
 import { ResourcePanel } from "../components/ResourcePanel.tsx";
 import type { ServerView } from "../components/ServerPage.tsx";
 import { ServerRemoval } from "../components/ServerRemoval.tsx";
@@ -119,6 +120,7 @@ export function StatusScreen({ server, profile, card, revision, onEdit, onNaviga
       <div className={card ? "split" : "split is-single"}>
       <div className="split-main">
       <ResourcePanel target={target} />
+      <ResourceHistory target={target} revision={revision} />
 
       <Panel icon="activity" title={t("status.overview")} actions={<>
             <label className="live">

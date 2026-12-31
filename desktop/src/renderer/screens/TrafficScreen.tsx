@@ -7,14 +7,17 @@ import { LineIcon } from "../components/LineIcon.tsx";
 import { Segmented } from "../components/Segmented.tsx";
 import { ShareList, type ShareRow } from "../components/ShareList.tsx";
 import { Tile } from "../components/Tile.tsx";
-import { RequestColumns } from "../components/RequestColumns.tsx";
+import { HourBars } from "../components/HourBars.tsx";
+import { LiveArea } from "../components/LiveArea.tsx";
 import { Panel } from "../components/Panel.tsx";
 import { PageHead } from "../components/PageHead.tsx";
 import { Th } from "../components/Th.tsx";
+import { useHistory } from "../hooks/useHistory.ts";
 import { useTraffic } from "../hooks/useTraffic.ts";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import type { FleetCard } from "../lib/fleet.ts";
 import { decimal, formatCount, percentNumber, relativeTime } from "../lib/format.ts";
+import { hourSlots } from "../lib/history.ts";
 import { codeClass, duration, LONGEST_US, summary, type Traffic, type TrafficView } from "../lib/traffic.ts";
 
 const POLL_MS = 2_000;
@@ -55,6 +58,20 @@ function Tiles({ traffic }: { traffic: Traffic }) {
         <span className="res-sub">{t("traffic.streams_detail")}</span>
       </Tile>
     </div></div>
+  );
+}
+
+const DAY_UNREAD = { loading: "resource.loading", ready: "resource.loading", failed: "history.failed", signin: "history.signin", unsupported: "traffic.day_old" } as const;
+
+/** Son 24 saat, saat saat (K-218). Sunucu saklar: uygulama kapalıyken gelen istekler de burada. */
+function Day({ target, app, revision }: { target: string; app: string; revision: number }) {
+  const t = useT();
+  const { state, history } = useHistory(target, app, 24, revision);
+  return (
+    <Panel icon="clock" title={t("traffic.day")} testId="traffic-day" state={state}>
+      {history ? <HourBars slots={hourSlots(history)} testId="traffic-hours" /> : <p className="meta">{t(DAY_UNREAD[state])}</p>}
+      {history ? <p className="meta">{t("traffic.day_hint")}</p> : null}
+    </Panel>
   );
 }
 
@@ -165,8 +182,9 @@ export function TrafficScreen({ focus, profiles, cards, sessions, onLogin, onSer
           {state === "failed" ? <p className="fleet-note" role="status" data-testid="traffic-stale"><LineIcon name="alert" />{t("traffic.stale", { age: relativeTime(new Date(readAt!).toISOString(), Date.now(), language) })}</p> : null}
           <Tiles traffic={traffic} />
           <Panel icon="activity" title={t("traffic.chart")} actions={state === "live" ? <span className="res-live" data-testid="traffic-live"><i className="live-dot is-on" aria-hidden="true" />{t("res.live")}</span> : null}>
-            <RequestColumns requests={traffic.requests} errors={traffic.errors} testId="traffic-chart" step={1} size="lg" />
+            <LiveArea requests={traffic.requests} errors={traffic.errors} testId="traffic-chart" size="lg" />
           </Panel>
+          <Day target={profile!.target} app={app} revision={sessions[profile!.name] ?? 0} />
           <Lists traffic={traffic} app={app} visitors={<Visitors traffic={traffic} app={app} live={state === "live"} shown={shown} onShow={(visitorIps) => update({ visitorIps })} />} />
           <p className="meta">{t("traffic.hint")}</p>
         </>

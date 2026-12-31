@@ -15,6 +15,7 @@ import { useAppearance } from "./appearance/AppearanceProvider.tsx";
 import { useT } from "./i18n/I18nProvider.tsx";
 import { ConsoleCommandContext } from "./hooks/useConsoleCommand.ts";
 import { useConsole } from "./hooks/useConsole.ts";
+import { afterRemoval } from "./lib/app-jobs.ts";
 import { action as consoleAction } from "./lib/consoleKeys.ts";
 import { bump, isLoginLine, isConnectionLine, isSecurityLine, isSessionLine, isSignInLine, prepareLine, nextTarget, setRunning, type ConsoleTarget } from "./lib/consoleTarget.ts";
 import { useApplications } from "./hooks/useApplications.ts";
@@ -245,6 +246,7 @@ export function App() {
   const [sessionRevisions, setSessionRevisions] = useState<Record<string, number>>({});
   const [gitHubRevision, setGitHubRevision] = useState(0);
   // Ayrı sayaç: uygulama sayfasındaki yarım form başka bir komut bitince silinmesin.
+  const [followUp, setFollowUp] = useState<{ name: string; line: string } | null>(null);
   const [deletedRevisions, setDeletedRevisions] = useState<Record<string, number>>({});
   const activeName = profiles.find((p) => p.target === active)?.name ?? null;
   useEffect(() => {
@@ -267,7 +269,11 @@ export function App() {
       if (isSessionLine(line)) setSessionRevisions((all) => bump(all, name));
       if (isConnectionLine(line) || isSessionLine(line)) setGitHubRevision((n) => n + 1);
       if (isSecurityLine(line)) refreshCards();
-      if (prepared && exit === 0 && line.startsWith("app delete ")) setDeletedRevisions((all) => bump(all, name));
+      if (prepared && exit === 0 && line.startsWith("app delete ")) {
+        setDeletedRevisions((all) => bump(all, name));
+        const next = afterRemoval(line);
+        if (next) setFollowUp({ name, line: next });
+      }
       // Oturum alindi: GUI o sunucuyu yeniden acmayi dener.
       if (exit !== 0 || !isLoginLine(line)) return;
       const profile = profileByName(name);
@@ -332,6 +338,12 @@ export function App() {
     consoleApi.prepare({ ...draft, target: profileByName(name)?.target ?? "", database });
     setPromptFocus((n) => n + 1);
   };
+  // Bütün verisiyle kaldırma: dosyaları silen komut, konsol boşalınca yazılır.
+  useEffect(() => {
+    if (!followUp || consoleBusy) return;
+    setFollowUp(null);
+    prepare(followUp.name, followUp.line);
+  }, [followUp, consoleBusy]);
   const toConsole = useRef((_: string) => {});
   toConsole.current = (line) => {
     if (activeName) prepare(activeName, line);
@@ -387,7 +399,7 @@ export function App() {
               ) : view === "backups" ? (
                 <FleetBackupsScreen profiles={profiles} revision={consoleRevision} onOpen={(target) => void openServer(target, "backups")} onLogin={onLogin} onDatabases={() => navigate("databases")} prepare={prepare} />
               ) : view === "help" ? (
-                <HelpScreen />
+                <HelpScreen profiles={profiles} version={version} />
               ) : view === "integrations" ? (
                 <IntegrationsScreen profiles={profiles} cards={cards} onRefresh={refreshCards} revision={gitHubRevision} prepare={(name, line) => prepare(name, line, false)} onGitHub={(target) => void openServer(target, "github")} onLogin={onLogin} />
               ) : view === "agents" ? (
@@ -413,7 +425,7 @@ export function App() {
               ) : view === "audit" ? (
                 <FleetAudit {...listProps} />
               ) : (
-                <SettingsScreen section={settingsSection} onSection={setSettingsSection} profiles={profiles} version={version} cards={cards} installed={installed} onRemoveProfile={(target) => void removeProfile(target)} onPlatform={openPlatform} onOpen={listProps.onOpen} onLogin={onLogin} />
+                <SettingsScreen section={settingsSection} onSection={setSettingsSection} profiles={profiles} version={version} cards={cards} installed={installed} onRemoveProfile={(target) => void removeProfile(target)} onPlatform={openPlatform} onOpen={listProps.onOpen} onLogin={onLogin} onServers={setProfiles} prepare={prepare} />
               )}
             </main>
           ) : (

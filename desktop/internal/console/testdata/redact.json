@@ -43,6 +43,8 @@
   {"line": "db delete web \"123 456\"", "want": "db delete web ***"},
   {"line": "db 'delete' web 123456", "want": "db delete web ***"},
   {"line": "app auto-deploy on web abcdefghij", "want": "app auto-deploy on web ***"},
+  {"line": "app update -maintenance-title 123456 -error-text \"back at 1200\" web", "want": "app update -maintenance-title 123456 -error-text \"back at 1200\" web"},
+  {"line": "app update -error-title= -maintenance-text abcde-fghij web 123456", "want": "app update -error-title= -maintenance-text abcde-fghij web ***"},
   {"line": "app backup web 123456", "want": "app backup web ***"},
   {"line": "app restore web 20261226T031500Z abcde-fghij", "want": "app restore web 20261226T031500Z ***"},
   {"line": "app upgrade web \"123 456\"", "want": "app upgrade web ***"},

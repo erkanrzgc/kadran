@@ -12,15 +12,15 @@ async function open(win: Page) {
 const pick = (win: Page, target: string) => evaluate(win, `(() => { const el = ${q(id("agents-server"))}; el.value = ${JSON.stringify(target)}; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
 
 /** Sekiz iş; dosyaya yazılmaz, köprünün yanıtı değiştirilir. */
-const WORK = `() => async (target) => ({ permissions: { read: true, deploy: true, rollback: false, backup: false, apps: ["hello"] }, problem: "", entries: [
+const WORK = `() => async (target) => ({ permissions: { read: true, deploy: true, rollback: false, backup: false, apps: ["hello"] }, saved: true, problem: "", entries: [
   ["claude-code", "deploy_app", "hello", "started"], ["claude-code", "app_logs", "hello", "done"], ["codex-mcp-client", "rollback_app", "draft", "denied"], ["", "server_status", "", "done"],
   ["codex-mcp-client", "create_backup", "", "failed"], ["claude-code", "alarms", "", "done"], ["claude-code", "traffic", "", "done"], ["claude-code", "unknown_tool", "", "done"],
 ].map(([agent, tool, app, outcome], i) => ({ id: String(i), at: new Date(Date.now() - i * 60000).toISOString(), agent, tool, app, outcome })) })`;
 
 async function connect(win: Page, theme: string) {
   const line = () => text(win, `${id("agents-connect")} code`);
-  expect((await line()).startsWith("claude mcp add --scope user kadran-"), "no Claude Code command");
-  for (const [tab, start] of [["chatgpt", "codex mcp add kadran-"], ["gemini", "agy mcp add kadran-"], ["open", "opencode mcp add --global kadran-"]] as const) {
+  expect((await line()).startsWith("claude mcp add --scope user kadran \"--\""), "no Claude Code command");
+  for (const [tab, start] of [["chatgpt", "codex mcp add kadran "], ["gemini", "agy mcp add kadran "], ["open", "opencode mcp add --global kadran "]] as const) {
     await click(win, id(`agents-${tab}`));
     expect((await line()).startsWith(start), `no ${tab} command`);
     if (tab === "open") {
@@ -39,8 +39,9 @@ async function connect(win: Page, theme: string) {
 }
 
 /** Sahte sunucuda onay kutusu açılmaz; gerçek dosya (geçici APPDATA) yazılır ve geri alınır. */
-async function permissions(win: Page) {
-  await waitFor(win, `${checked("read")} === "true" && ${checked("deploy")} === "false"`, "only reading is allowed at first");
+async function permissions(win: Page, theme: string) {
+  // İkinci tema aynı dosyayı bulur: seçim artık kayıtlıdır.
+  await waitFor(win, `${checked("read")} === "false" && ${checked("deploy")} === "false" && ${theme === "light"} === Boolean(${q(id("agents-unsaved"))})`, "nothing is allowed at first");
   await click(win, id("agents-switch-deploy"));
   await waitFor(win, `${checked("deploy")} === "true"`, "deploy is allowed");
   expect((await text(win, id("agents-permissions"))).includes("Choose at least one app"), "deploying without an app has no warning");
@@ -65,7 +66,7 @@ async function refusals(win: Page) {
     await click(win, id("agents-switch-rollback"));
     await waitFor(win, `${q(id("agents-error"))}?.textContent === "disk full" && ${checked("rollback")} === "false"`, "a failed change says why");
   });
-  await withStubs(win, `{ AgentState: () => async () => ({ permissions: { read: false, deploy: false, rollback: false, backup: false, apps: [] }, problem: "newer", entries: [] }) }`, async () => {
+  await withStubs(win, `{ AgentState: () => async () => ({ permissions: { read: false, deploy: false, rollback: false, backup: false, apps: [] }, saved: false, problem: "newer", entries: [] }) }`, async () => {
     await waitFor(win, `${q(id("agents-problem"))} && ${q(id("agents-switch-read"))}?.disabled`, "a file from a newer Kadran is read only");
   });
   await waitFor(win, `!${q(id("agents-problem"))}`, "the next reading clears the problem");
@@ -115,7 +116,7 @@ export async function agentsJourney(win: Page, theme: string) {
   await pick(win, TARGET);
   await waitFor(win, `${q(id("agents-permissions"))} && ${q(id("agents-app-hello"))}`, "the server's apps");
   await connect(win, theme);
-  await permissions(win);
+  await permissions(win, theme);
   await refusals(win);
   await work(win, theme);
   await fewServers(win, theme);

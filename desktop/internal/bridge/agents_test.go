@@ -82,7 +82,7 @@ func TestAgentPermissionsRejectBadInput(t *testing.T) {
 func TestAgentStateShowsWorkAndProblems(t *testing.T) {
 	hs, store := agentHarness(t, true)
 	state, err := hs.b.AgentState(agentTarget)
-	if err != nil || !state.Permissions.Read || state.Problem != "" || state.Permissions.Apps == nil || state.Entries == nil {
+	if err != nil || state.Permissions.Read || state.Saved || state.Problem != "" || state.Permissions.Apps == nil || state.Entries == nil {
 		t.Errorf("ilk hâl: %+v, %v", state, err)
 	}
 	if err := store.Append(agentTarget, agents.Entry{ID: "1", Agent: "codex", Tool: "alarms", Outcome: agents.Done}); err != nil {

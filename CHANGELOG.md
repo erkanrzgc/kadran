@@ -5,6 +5,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.32.1 — 2026-12-31
+
 Traffic and server history, a maintenance page, one step to remove an app, and one command that connects an AI agent to all your servers.
 Upgrade the servers and the desktop app together to use all of it.
 

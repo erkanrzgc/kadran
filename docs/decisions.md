@@ -14888,3 +14888,8 @@ Gerçek Docker'da ntfy 30 sn, HedgeDoc 48 sn, n8n 179 sn, ClickHouse 353 sn'de g
 
 **Mutasyon (v0.32.1'in tamamı):** `scripts/mutate-history.sh`, 26 mutant, hepsi yakalandı. İlk koşuda üçü sağ kaldı: sayfa metnindeki HTML etiketi, kalkan uygulamanın açık yavaşlık alarmı ve tek sunucuda adsız değişiklik;
 kod üçünde de doğruydu, eksik olan testlerdi ve eklendi.
+
+**Yükseltme provası (atılabilir WSL makinesi, 31 Aralık):** Postgres ve Redis'li bir uygulama varken v0.32.0'dan geçiş 28 ✓, uygulama konteynerleri yeniden başlamadı; Caddy'nin kapısı 38 yoklamanın hepsinde yanıt verdi (site yanıtı o sırada ölçülmedi:
+deneme adının sertifikası yoktu). Yeni sürümde iç sertifikalı bir adla 11 dakikada 652 istek, hepsi 200; geçmişe 690 ölçülen saniyede 642 istek ve işlemci, bellek, ağ hızı yazıldı. Bakım sayfası gerçek Caddy'den 503 + `Retry-After: 120` döndü;
+`{env.HOME}`, `{file./etc/passwd}` ve `<b>` metin olarak kaldı. Kaldırma yanlış kodla hiçbir şeye dokunmadı; doğru kodla önce Postgres ve Redis yedeğini aldı, sonra kaldırdı; `leftovers remove` hepsini sildi.
+Mağaza aracı bugünkü 16 imajda aynı özeti, işlemciyi ve komutu okudu; Joomla ile TimescaleDB'nin sürümü etikette değil ortam değişkenindeydi, araç artık oradan da okuyor.

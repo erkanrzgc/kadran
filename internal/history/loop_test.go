@@ -118,11 +118,12 @@ func TestSlowAppRaisesAndClearsItsOwnAlarm(t *testing.T) {
 	if !reflect.DeepEqual(alarms.cleared, []string{"app_slow:blog"}) {
 		t.Errorf("%v", alarms.cleared)
 	}
-	// Yayından kalkan uygulamanın dizisi unutulur.
-	db.deps = nil
+	// Yayından kalkan uygulamanın dizisi unutulur, açık alarmı kapanır.
+	run(12_400_000, 3)
+	db.deps, alarms.cleared = nil, nil
 	l.traffic(t.Context(), true)
-	if len(l.slow) != 0 {
-		t.Error("dizi kaldı")
+	if len(l.slow) != 0 || !reflect.DeepEqual(alarms.cleared, []string{"app_slow:blog"}) {
+		t.Errorf("dizi %v, kapanan %v", l.slow, alarms.cleared)
 	}
 }
 

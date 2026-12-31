@@ -41,6 +41,19 @@ func TestSitePagesRoundTrip(t *testing.T) {
 	}
 }
 
+// Metin sayfada metin kalır: etiket de yer tutucu da çalışmaz.
+func TestPageTextIsNeverMarkup(t *testing.T) {
+	const evil = `<script>x</script>"&{env.HOME}`
+	page := SitePage{Title: evil, Text: evil}
+	h := page.handler("30")
+	if strings.Contains(h.Body, "<script") || strings.ContainsAny(h.Body, "{}") {
+		t.Errorf("metin sayfada çalışıyor: %s", h.Body)
+	}
+	if got, ok := pageOf(h); !ok || *got != page {
+		t.Errorf("metin geri okunmadı: %+v", got)
+	}
+}
+
 // Sayfası olmayan küme bugünkü yapılandırmayı bayt bayt üretir: yükseltme
 // çalışan siteleri yeniden yükletmez.
 func TestNoPagesChangeNothing(t *testing.T) {

@@ -37,6 +37,8 @@ Tracked in the open rather than hidden. Each is a real limitation today.
   their Turkish text, and a few stored state values (alarm severities in the database, the
   alarm sender's state file) stay Turkish because running servers depend on them (K-150,
   K-153).
+- **The slow-app alarm names the app, not the page**, and an app's own 404 or 500 answer is never replaced by Kadran's error page (K-219, K-220).
+- **Store updates are tried, not used.** The weekly job checks that an app opens and keeps its data; nobody signs in. The desktop list cannot say which updates are major (K-223, K-225).
 - **Without a Dockerfile, only Go, Python, Node.js and static sites** in the root of a GitHub or GitLab repository without symbolic links (K-209). Everything else
   needs a Dockerfile or a public image; there are no buildpacks. [Private builds](private-git.md)
   use an archive of the exact commit, not a clone: no `.git` directory, no submodules, no

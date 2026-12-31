@@ -29,6 +29,8 @@ Kontrol veritabanını geri yüklemek için: `kadran backup list <hedef>`, sonra
 
 ## Uygulamayı ya da Kadran'ı tamamen kaldırma
 
+Uygulamayı veritabanı, Redis'i ve yan servisleriyle birlikte kaldırmak için `kadran app delete -live -services blog` (masaüstünde uygulama sayfasındaki **Kaldır**). Kod ilk sorulur, son yedek alınır; yedek alınamazsa hiçbir şey kaldırılmaz (K-221).
+
 `kadran app delete` verinin yanlışlıkla gitmesini önlemek için diski, yedekleri ve imajları bırakır. Hepsini silmek için, uygulamayı sildikten sonra:
 
 ```bash

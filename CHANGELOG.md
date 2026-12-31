@@ -5,6 +5,37 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+Traffic and server history, a maintenance page, one step to remove an app, and one command that connects an AI agent to all your servers.
+Upgrade the servers and the desktop app together to use all of it.
+
+### Added
+
+- **History (K-218).** The Traffic page draws the last 60 seconds as a moving area and the last 24 hours as bars. A server's page shows its CPU, memory,
+  disk and network for a day, a week or a month. The server counts requests per hour and keeps 30 days; it stores no visitor addresses and no pages.
+  Time that was not measured stays empty instead of looking like zero.
+- **An alarm for slow apps (K-219).** Kadran warns you when an app keeps visitors waiting more than 10 seconds for three minutes in a row, and says when it is over.
+- **Maintenance page (K-220).** `kadran app update -maintenance blog`, or the switch on the app's page, shows visitors a short page while the app keeps
+  running. `-maintenance=false` ends it. You can write the page's words, and also a page for when the app does not answer. No new deploy is needed.
+- **Remove an app in one step (K-221).** **Uninstall** on the app's page asks for the code first, then removes the app with its database, Redis and side
+  services. You choose whether the data stays. In the CLI: `kadran app delete -live -services blog`.
+- **One MCP connection for all servers (K-222).** `claude mcp add --scope user kadran "--" kadran mcp`. An agent names the server it means. A server you
+  never set on the Agents page is closed to it. Commands that name one server keep working.
+- **Choose what notifies you (K-223).** Turn single kinds of alarm off and set quiet hours for the notifications of this computer. Critical alarms still come through.
+- **Move your settings to another computer (K-223).** Save the server list and the look of the app to a file and read it on the other one. Keys, codes and agent permissions are never in it.
+- **Store apps with an update, in one list (K-223).** Settings → Updates shows them for every server.
+- **Help that helps (K-224).** Search by what you see, for example "502"; press **Check** to test the connection, disk, app, DNS and certificate; copy a bug
+  summary after Kadran has removed names, addresses and secrets.
+- **The store is checked every week (K-225).** A scheduled job looks for new versions, installs each one over data of the old one, and proposes only those that kept working.
+  Every day another job checks that the images can still be downloaded.
+
+### Fixed
+
+- Cleaning up old database copies could count a leftover `-journal` file as a copy and keep one real copy fewer.
+
+### Changed
+
+- The Agents and Integrations pages have new icons.
+
 ## v0.32.0 — 2026-12-31
 
 Projects without a Dockerfile can be deployed, passwords and keys can go to a password manager instead of staying on the screen, and AI agents can do

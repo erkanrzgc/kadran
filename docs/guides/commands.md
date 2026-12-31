@@ -19,6 +19,7 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 | `app backup\|backups\|restore\|upgrade <app>` | Back up or restore app and side-service disks and managed databases, or upgrade a store app. Backups stop the app. Enable nightly backups with `app update -daily-backup <app>` (03:00–05:00 UTC) |
 | `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them). They use the app's start command, so keep passwords out of it |
 | `app files <app> [/folder]` | List a folder of the live release, or download a file with `-get /path` (read-only, at most 5 MB) |
+| `app update -maintenance <app>` | Show visitors a maintenance page while the app keeps running; `-maintenance=false` ends it |
 | `app update -pre-deploy\|-post-deploy '<command>' <app>` | Run a command with the new image before it takes over, or once it is live |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
 | `redis create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
@@ -27,6 +28,7 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 | `gitlab connect\|disconnect root@server`, `gitlab status` | Let the server read the private GitLab projects you choose ([guide](private-git.md#private-gitlab-projects)) |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
+| `app delete -live -services <app>` | Remove a live app with its database, Redis and side services. The data stays; a last backup is taken first unless you add `-skip-backup` |
 | `leftovers list\|remove root@server` | Show or delete for good the data, backups and images that deleted apps and previews left (`remove <app>` or `remove -all`) |
 | `uninstall -keep-data\|-delete-data root@server` | Remove Kadran and its apps from the server ([details](operations.md)) |
 | `key add\|list\|remove root@server` | Manage deploy-only keys for CI |

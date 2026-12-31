@@ -21,7 +21,9 @@ var errUnfinished = errors.New("uninstall: the server did not confirm that Kadra
 // Açılacak portlar iş başlamadan yazılır ve /etc/kadran en son silinir: bağlantı
 // kopsa da, yarım kalan iş yeniden koşsa da liste kaybolmaz.
 //
-// Adımlar tek tek düşebilir; betik durmaz, sonunda kalanı kendisi sayar.
+// Adımlar tek tek düşebilir; betik durmaz, sonunda kalanı kendisi sayar. Tek
+// istisna konteynerler: hepsinin gittiği görülmeden veriye dokunulmaz. Birimler
+// adıyla silinir; kullanıcının kendi kadran-… birimi kalır.
 // Docker'ın kendisi, güvenlik duvarı ve sshd'nin öbür ayarları kullanıcınındır;
 // `security fail2ban`in kuralı da kalır: silmek sunucunun SSH korumasını düşürürdü;
 // daemon.json yalnız Kadran'ın yazdığının aynısıysa silinir. Konteynerler
@@ -45,7 +47,12 @@ fi
 trap '' HUP PIPE
 [ ! -f /etc/kadran/ports.conf ] || grep -E '^(tcp|udp) [0-9]{1,5}$' /etc/kadran/ports.conf | sed 's/^/reopened /'
 
-own_units() { for u in "$units"/kadran*.timer "$units"/kadran*.socket "$units"/kadran*.service; do echo "${u##*/}"; done; }
+names="kadran-guard.timer kadran-notify.timer kadran-offsite.timer kadran-ports.timer kadran-volume-backup.timer"
+names="$names kadran-caddy-admin.socket kadran-git-admin.socket kadran-git-fetch.socket kadran-proxy.socket"
+names="$names kadrand.service kadran-exec.service kadran-git.service kadran-proxy.service kadran-caddy.service"
+names="$names kadran-guard.service kadran-notify.service kadran-notify-failure@.service kadran-offsite.service kadran-ports.service kadran-volume-backup.service"
+own_units() { for u in $names; do [ ! -e "$units/$u" ] || echo "$u"; done; }
+firewall() { command -v nft >/dev/null 2>&1 && nft list table inet kadran_ports >/dev/null 2>&1; }
 containers() { [ "$has_docker" = 0 ] || docker ps -aq --filter label=kadran.app_id; }
 networks() { [ "$has_docker" = 0 ] || docker network ls -q --filter label=kadran.app_id; }
 images() { [ "$has_docker" = 0 ] || docker image ls --format '{{.Repository}}:{{.Tag}}' | { grep '^kadran/' || true; } | { grep -v ':<none>$' || true; }; }
@@ -58,14 +65,16 @@ if [ -n "$ids" ]; then
     docker stop -t 30 $ids >/dev/null
     if [ "$data" = delete ]; then docker rm -f -v $ids >/dev/null; else docker rm -f $ids >/dev/null; fi
 fi
+if ! ids=$(containers) || [ -n "$ids" ]; then
+    echo "Docker could not remove every app, so no data was deleted. Kadran is stopped; run this again" >&2
+    exit 1
+fi
 for n in $(networks); do docker network rm "$n" >/dev/null; done
 if [ "$data" = delete ]; then for i in $(images); do docker image rm "$i" >/dev/null; done; fi
 
 systemctl disable --now var-lib-kadran-volumes.mount >/dev/null 2>&1
 if mountpoint -q /var/lib/kadran/volumes; then umount /var/lib/kadran/volumes; fi
-if command -v nft >/dev/null 2>&1 && nft list table inet kadran_ports >/dev/null 2>&1; then
-    nft delete table inet kadran_ports
-fi
+if firewall; then nft delete table inet kadran_ports; fi
 
 if [ -e /etc/ssh/sshd_config.d/60-kadran.conf ]; then
     rm -f /etc/ssh/sshd_config.d/60-kadran.conf
@@ -74,8 +83,8 @@ if [ -e /etc/ssh/sshd_config.d/60-kadran.conf ]; then
     fi
 fi
 
-rm -rf -- "$units"/kadran*.service "$units"/kadran*.socket "$units"/kadran*.timer "$units"/kadran*.d \
-    "$units"/var-lib-kadran-volumes.mount /etc/tmpfiles.d/kadran.conf /etc/tmpfiles.d/kadran-proxy.conf \
+for u in $names; do rm -rf -- "$units/$u" "$units/$u.d"; done
+rm -rf -- "$units"/var-lib-kadran-volumes.mount /etc/tmpfiles.d/kadran.conf /etc/tmpfiles.d/kadran-proxy.conf \
     /etc/tmpfiles.d/kadran-caddy.conf /usr/local/lib/kadran /run/kadran /run/kadran-*
 systemctl daemon-reload
 systemctl reset-failed 'kadran*' >/dev/null 2>&1
@@ -113,9 +122,14 @@ left=
 for u in $(own_units); do left="$left $u"; done
 for d in $gone /usr/local/lib/kadran /etc/ssh/sshd_config.d/60-kadran.conf; do [ ! -e "$d" ] || left="$left $d"; done
 for u in $users; do if id -u "$u" >/dev/null 2>&1; then left="$left user:$u"; fi; done
-for c in $(containers); do left="$left container:$c"; done
-for n in $(networks); do left="$left network:$n"; done
-if [ "$data" = delete ]; then for i in $(images); do left="$left $i"; done; fi
+if ids=$(containers) && linked=$(networks) && tagged=$(images); then
+    for c in $ids; do left="$left container:$c"; done
+    for n in $linked; do left="$left network:$n"; done
+    if [ "$data" = delete ]; then for i in $tagged; do left="$left $i"; done; fi
+else
+    left="$left (Docker did not answer)"
+fi
+if firewall; then left="$left firewall-table:kadran_ports"; fi
 if mountpoint -q /var/lib/kadran/volumes; then left="$left /var/lib/kadran/volumes"; fi
 if [ -n "$left" ]; then
     echo "still on the server:$left" >&2

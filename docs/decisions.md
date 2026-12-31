@@ -14800,3 +14800,22 @@ yedeksiz yapıyordu. O göç başarılı oldu, veri kaybı yok; kaybolan yalnız
 - **Boş hedef yeniden alınır.** Dolu kopyaya eskisi gibi dokunulmaz.
 
 **Ölçülen:** yeni test eski kodda düşüyor; üç yeni mutant yakalandı. **Ölçülmeyen:** gerçek bir elektrik kesintisi.
+
+## K-217 — v0.32 yayın öncesi inceleme ve Hetzner denemesi (2026-12-31)
+
+Codex dalı okuyup 13 bulgu yazdı; her biri kodda denetlendi. Onu gerçekti ve düzeltildi:
+
+- **Kaldırma, konteynerlerin gittiğini görmeden veriye dokunmuyor.** Docker yarıda çökerse eskiden veri siliniyor ve sonda "removed" yazılıyordu. Okunamayan liste artık "boş" sayılmıyor;
+  kalan güvenlik duvarı tablosu da söyleniyor.
+- **Kaldırma yalnız Kadran'ın kurduğu birimleri siler**, `kadran*` deseniyle değil. `TestUninstallCoversTheInstaller` listeyi `deploy/systemd` ile karşılaştırır.
+- **Artık temizliği veriyi kayıt okumasının hemen ardından siler**, yavaş Docker işlerinden önce. Aradaki kısa pencere kapanmadı: kilit, kadrand'ye yeni bir yüzey isterdi.
+- **İki geri yükleme aynı anda koşamaz** (`flock`). Boş güvenlik kopyası yeniden alınır; aynı saniyedeki yedekler birbirinin geçici dosyasını silmez.
+- **Python'da yerel paket kurulmadan önce `.kadran` silinir:** kurulum betiği aynı commit'in öbür uygulamasının başlatma komutunu okuyabiliyordu.
+- **Sunucu dalı her zaman `heads/` ile sorar:** GitLab'da adı `heads/x` olan dal `x` sanılıyordu.
+
+Reddedilenler: eski aracının yeni yürütücüyle konuşması (kurulum aracıyı önce yeniler); önceden var olan `kadran-*` kullanıcısı (ad Kadran'ındır, kurulum onu zaten devralır);
+`Procfile` komutunun çıktıda görünmesi (depodaki Dockerfile'ın satırları gibi deponun kendi içeriği).
+
+**Ölçülen (Hetzner, v0.31.0, geçici uygulama):** veritabanı 29 sn'de, Redis 13 sn'de hazır; ikisinin yedeği alındı; `*.pr032…sslip.io` altında dal önizlemesi ayardan 86 sn sonra canlı, HTTPS 200.
+Bunun için `erkanrzgc/kadran` yürütücünün `--allow-repo` listesine sahibin onayıyla eklendi. Uyku görülmedi: adres sertifikayla herkese açık olunca botlar en geç 4 dakikada bir istek attı,
+5 dakikalık süre dolmadı. **Ölçülmeyen:** canlı sunucuda uyku ve veritabanı geri yükleme.

@@ -167,7 +167,7 @@ func (s *Server) InspectBuild(ctx context.Context, req *kadranv1.InspectBuildReq
 		return nil, status.Error(codes.InvalidArgument, "give a repository and either a full commit or a branch")
 	}
 	if sha == "" {
-		if sha, err = git.ResolveBranch(ctx, repo, req.GetGitBranch()); err != nil {
+		if sha, err = git.ResolveBranch(ctx, repo, "heads/"+req.GetGitBranch()); err != nil {
 			return nil, err
 		}
 		if !github.ValidSHA(sha) {

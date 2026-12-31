@@ -192,8 +192,9 @@ type branch struct {
 
 func (b branch) valid() bool { return github.ValidBranch(b.Name) && github.ValidSHA(b.Commit.ID) }
 
-// ResolveBranch, dalın ucundaki commit'i verir. "heads/" öneki GitHub
-// çağrılarından gelir; GitLab'ın dal uç noktası zaten yalnız dallara bakar.
+// ResolveBranch, dalın ucundaki commit'i verir. Çağıran adın önüne
+// her zaman "heads/" koyar (GitHub'da etiketle karışmasın diye); adı "heads/x"
+// olan dal bu yüzden "heads/heads/x" gelir.
 func (s *Service) ResolveBranch(ctx context.Context, owner, repo, name string) (string, error) {
 	path, err := s.projectPath(owner, repo)
 	if err != nil {

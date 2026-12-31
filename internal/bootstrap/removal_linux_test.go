@@ -29,13 +29,14 @@ case "$1 $2" in
 "ps -a") sed 's/^c-//' "$D/containers";;
 "ps -aq") cat "$D/containers";;
 "image ls") case "$4" in
-    *Tag*) if [ -n "$5" ]; then grep "^$5:" "$D/images"; else cat "$D/images"; fi;;
+    *Tag*) if [ -n "$5" ]; then [ -z "$TEK_BOZUK" ] || exit 1; grep "^$5:" "$D/images"; else cat "$D/images"; fi;;
     *) cut -d: -f1 "$D/images";; esac;;
 "image rm") drop images "$3";;
-"network ls") a=$(app "$*"); if [ -n "$a" ]; then grep -xF "$a" "$D/networks"; else cat "$D/networks"; fi;;
+"network ls") [ -z "$AG_BOZUK" ] || [ "$3" != -q ] || exit 1; a=$(app "$*"); if [ -n "$a" ]; then grep -xF "$a" "$D/networks"; else cat "$D/networks"; fi;;
 "network rm") drop networks "$3";;
 "stop -t") ;;
-"rm -f") shift 2; [ "$1" != -v ] || shift; for c; do drop containers "$c"; done;;
+"rm -f") [ -z "$COKTU" ] || { mv "$D/bin/docker-kapali" "$D/bin/docker"; exit 1; }
+    shift 2; [ "$1" != -v ] || shift; for c; do drop containers "$c"; done;;
 *) echo "beklenmeyen docker $*" >&2; exit 9;;
 esac
 exit 0
@@ -47,19 +48,20 @@ func newRemovalServer(t *testing.T, state map[string]string) *removalServer {
 	s := &removalServer{t: t, root: root, bin: filepath.Join(root, "bin")}
 	log := "#!/bin/bash\necho \"${0##*/} $*\" >> \"$D/log\"\n"
 	files := map[string]string{
-		"bin/docker":     fakeDocker,
-		"bin/systemctl":  log,
-		"bin/sshd":       log + "exit ${SSHD_RC:-0}\n",
-		"bin/pkill":      log,
-		"bin/nft":        log,
-		"bin/umount":     log + "rm -f \"$D/mounted\"\n",
-		"bin/mountpoint": "#!/bin/bash\n[ -e \"$D/mounted\" ]\n",
-		"bin/sleep":      "#!/bin/bash\n",
-		"bin/id":         "#!/bin/bash\ngrep -qxF -- \"$2\" \"$D/users\"\n",
-		"bin/userdel":    log + "grep -vxF -- \"$1\" \"$D/users\" > \"$D/tmp\"; mv \"$D/tmp\" \"$D/users\"\n",
-		"bin/groupdel":   log,
-		"bin/getent":     "#!/bin/bash\n[ \"$1\" = passwd ] && echo \"root:x:0:0::$D/home:/bin/sh\"\ngrep -qxF -- \"$2\" \"$D/users\"\n",
-		"bin/setpriv":    "#!/bin/bash\n[ -z \"$ESKI\" ] || exit 2\ncat \"$D/apps\"\n",
+		"bin/docker":        fakeDocker,
+		"bin/systemctl":     log,
+		"bin/sshd":          log + "exit ${SSHD_RC:-0}\n",
+		"bin/pkill":         log,
+		"bin/docker-kapali": "#!/bin/bash\nexit 1\n",
+		"bin/nft":           log + "case $1 in list) [ -e \"$D/table\" ];; delete) [ -z \"$NFT_BOZUK\" ] && rm \"$D/table\";; esac\n",
+		"bin/umount":        log + "rm -f \"$D/mounted\"\n",
+		"bin/mountpoint":    "#!/bin/bash\n[ -e \"$D/mounted\" ]\n",
+		"bin/sleep":         "#!/bin/bash\n",
+		"bin/id":            "#!/bin/bash\ngrep -qxF -- \"$2\" \"$D/users\"\n",
+		"bin/userdel":       log + "grep -vxF -- \"$1\" \"$D/users\" > \"$D/tmp\"; mv \"$D/tmp\" \"$D/users\"\n",
+		"bin/groupdel":      log,
+		"bin/getent":        "#!/bin/bash\n[ \"$1\" = passwd ] && echo \"root:x:0:0::$D/home:/bin/sh\"\ngrep -qxF -- \"$2\" \"$D/users\"\n",
+		"bin/setpriv":       "#!/bin/bash\n[ -z \"$ESKI\" ] || exit 2\ncat \"$D/apps\"\n",
 	}
 	for _, name := range []string{"containers", "images", "networks", "users", "apps", "log"} {
 		files[name] = state[name]
@@ -203,6 +205,32 @@ func TestRemoteLeftoversRefuses(t *testing.T) {
 	if out, _, code := s.run(remoteLeftovers, []string{"BOZUK=image-rm"}, "remove", "old"); out != "" || code != 1 {
 		t.Errorf("silinemeyen imaj: %q, çıkış %d", out, code)
 	}
+	// Listelenemeyen imaj ya da ağ "yok" demek değildir.
+	for _, env := range []string{"TEK_BOZUK=1", "AG_BOZUK=1"} {
+		s := leftoversServer(t)
+		if out, _, code := s.run(remoteLeftovers, []string{env}, "remove", "old"); out != "" || code != 1 {
+			t.Errorf("%s: %q, çıkış %d", env, out, code)
+		}
+	}
+	s = leftoversServer(t)
+	if out, stderr, code := s.run(remoteLeftovers, []string{"BOZUK=image-ls"}, "remove", "-all"); out != "" || code != 3 || !strings.Contains(stderr, "nothing was removed") {
+		t.Errorf("adaylar okunamıyor: %q, çıkış %d: %s", out, code, stderr)
+	}
+}
+
+// Veri, denetimin hemen ardından gider: yavaş Docker işleri sürerken aynı adla
+// kurulan uygulamanın verisine dokunulmaz.
+func TestRemoteLeftoversKeepsRecreatedData(t *testing.T) {
+	s := leftoversServer(t)
+	const data = "var/lib/kadran/volumes/old/data/new"
+	s.write("bin/docker-asil", fakeDocker)
+	s.write("bin/docker", "#!/bin/bash\n[ \"$1 $2\" != \"image rm\" ] || { mkdir -p \"$D/var/lib/kadran/volumes/old/data\"; echo yeni > \"$D/"+data+"\"; }\nexec \"$D/bin/docker-asil\" \"$@\"\n")
+	if out, stderr, code := s.run(remoteLeftovers, nil, "remove", "old"); out != "old" || code != 0 {
+		t.Fatalf("silme: %q, çıkış %d: %s", out, code, stderr)
+	}
+	if s.read(data) != "yeni" {
+		t.Error("yeniden kurulan uygulamanın verisi silindi")
+	}
 }
 
 func installedServer(t *testing.T) *removalServer {
@@ -296,6 +324,51 @@ func TestRemoteUninstallRealBash(t *testing.T) {
 		if _, stderr, code := s.run(remoteUninstall, nil, "delete"); tc.data == "delete" && (code != uninstallRefused || !strings.Contains(stderr, "not installed")) {
 			t.Errorf("ikinci koşu: çıkış %d: %s", code, stderr)
 		}
+	}
+}
+
+func TestRemoteUninstallKeepsForeignUnits(t *testing.T) {
+	s := installedServer(t)
+	const own, dropIn = "etc/systemd/system/kadran-mine.service", "etc/systemd/system/kadran-mine.service.d/a.conf"
+	s.write(own, "x")
+	s.write(dropIn, "x")
+	if out, stderr, code := s.run(remoteUninstall, nil, "delete"); out != "removed" || code != 0 {
+		t.Fatalf("%q, çıkış %d: %s", out, code, stderr)
+	}
+	if !s.exists(own) || !s.exists(dropIn) || strings.Contains(s.read("log"), "kadran-mine") {
+		t.Error("kullanıcının kendi birimine dokunuldu")
+	}
+}
+
+// Docker yarıda yanıt vermezse konteynerin durumu bilinmez: veri yerinde kalır.
+func TestRemoteUninstallStopsWithoutDocker(t *testing.T) {
+	for name, env := range map[string]string{"Docker çöktü": "COKTU=1", "konteyner silinemedi": "BOZUK=rm"} {
+		s := installedServer(t)
+		out, stderr, code := s.run(remoteUninstall, []string{env}, "delete")
+		if out != "" || code != 1 || !strings.Contains(stderr, "no data was deleted") {
+			t.Errorf("%s: %q, çıkış %d: %s", name, out, code, stderr)
+		}
+		for _, path := range []string{"var/lib/kadran/volumes/blog/data/file", "var/lib/kadran/kadran.db", "etc/kadran/vault.pub"} {
+			if !s.exists(path) {
+				t.Errorf("%s: %s silindi", name, path)
+			}
+		}
+	}
+	// Son denetimde okunamayan Docker "kalan yok" demek değildir.
+	s := installedServer(t)
+	if out, stderr, code := s.run(remoteUninstall, []string{"AG_BOZUK=1"}, "delete"); out != "" || code != 1 || !strings.Contains(stderr, "Docker did not answer") {
+		t.Errorf("ağlar okunamıyor: %q, çıkış %d: %s", out, code, stderr)
+	}
+}
+
+func TestRemoteUninstallFirewallTable(t *testing.T) {
+	s := installedServer(t)
+	s.write("table", "")
+	if _, stderr, code := s.run(remoteUninstall, []string{"NFT_BOZUK=1"}, "delete"); code != 1 || !strings.Contains(stderr, "kadran_ports") {
+		t.Errorf("silinemeyen tablo: çıkış %d: %s", code, stderr)
+	}
+	if out, stderr, code := s.run(remoteUninstall, nil, "delete"); out != "removed" || code != 0 || s.exists("table") {
+		t.Errorf("ikinci koşu: %q, çıkış %d: %s", out, code, stderr)
 	}
 }
 

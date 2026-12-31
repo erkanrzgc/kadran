@@ -39,6 +39,7 @@ func TestDetectPicksTheKind(t *testing.T) {
 		"procfile":             {files("requirements.txt", "", "Procfile", "release: x\nweb: gunicorn a.wsgi\n", "manage.py", ""), Options{}, KindPython, "gunicorn a.wsgi"},
 		"django":               {files("requirements.txt", "Django", "manage.py", `os.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings.prod")`), Options{}, KindPython, "gunicorn shop.wsgi --bind 0.0.0.0:$PORT"},
 		"fastapi":              {files("pyproject.toml", "", "main.py", "api: FastAPI = FastAPI(title='x')"), Options{}, KindPython, "uvicorn main:api --host 0.0.0.0 --port $PORT"},
+		"yerel paketli python": {files("requirements.txt", "./lib\n", "main.py", "print(1)"), Options{}, KindPython, "python main.py"},
 		"düz python":           {files("requirements.txt", "", "main.py", "print(1)"), Options{}, KindPython, "python main.py"},
 		"elle başlatma":        {files("requirements.txt", ""), Options{Start: "python x.py"}, KindPython, "python x.py"},
 		"node":                 {files("package.json", next), Options{}, KindNode, "npm start"},
@@ -110,11 +111,12 @@ func TestDockerfilesFitTheExecutor(t *testing.T) {
 		files Files
 		opts  Options
 	}{
-		"go":     {files("go.mod", "go 1.27", "main.go", "package main"), Options{Start: evil}},
-		"python": {files("requirements.txt", ""), Options{Start: evil}},
-		"node":   {files("package.json", "{}"), Options{Start: evil}},
-		"spa":    {files("package.json", `{"scripts":{"build":"x"}}`), Options{}},
-		"static": {files("index.html", ""), Options{}},
+		"go":                 {files("go.mod", "go 1.27", "main.go", "package main"), Options{Start: evil}},
+		"python":             {files("requirements.txt", ""), Options{Start: evil}},
+		"python yerel paket": {files("requirements.txt", "./lib"), Options{Start: evil}},
+		"node":               {files("package.json", "{}"), Options{Start: evil}},
+		"spa":                {files("package.json", `{"scripts":{"build":"x"}}`), Options{}},
+		"static":             {files("index.html", ""), Options{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c.opts.BuildArgs = []string{"VITE_B", "VITE_A"}

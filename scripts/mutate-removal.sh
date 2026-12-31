@@ -171,6 +171,22 @@ EOF
 mutate "kullanıcının Docker ayarı siliniyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace('if [ "$now" = "$(pool 24)" ] || [ "$now" = "$(pool 16)" ]; then rm', 'if true; then rm', 1)
 EOF
+mutate "listelenemeyen imaj yok sayılıyor" internal/bootstrap/leftovers.go ./internal/bootstrap/ 'TestRemoteLeftovers' <<'EOF'
+s = s.replace('tagged=$(tags "$app") || ok=0', 'tagged=$(tags "$app") || true', 1)
+EOF
+mutate "veri Docker işlerinden sonra siliniyor" internal/bootstrap/leftovers.go ./internal/bootstrap/ 'TestRemoteLeftovers' <<'EOF'
+line = '    rm -rf --one-file-system -- "$v/$app" || ok=0\n'
+s = s.replace(line, '', 1).replace('    if [ "$ok" = 1 ]; then echo', line + '    if [ "$ok" = 1 ]; then echo', 1)
+EOF
+mutate "konteyneri duran uygulamanın verisi siliniyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
+s = s.replace('if ! ids=$(containers) || [ -n "$ids" ]; then', 'if false; then', 1)
+EOF
+mutate "yanıtsız Docker temiz sayılıyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
+s = s.replace('    left="$left (Docker did not answer)"', '    :', 1)
+EOF
+mutate "kalan güvenlik duvarı kuralı söylenmiyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
+s = s.replace('if firewall; then left=', 'if false; then left=', 1)
+EOF
 mutate "kalan şeyler söylenmiyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace('if [ -n "$left" ]; then', 'if false; then', 1)
 EOF

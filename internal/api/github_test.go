@@ -435,7 +435,7 @@ func TestResolveBranchUsesStoredRepo(t *testing.T) {
 	if resp.GetCommitSha() != fakeSHA {
 		t.Errorf("sha = %q", resp.GetCommitSha())
 	}
-	if f.resolved != [3]string{"erkanrzgc", "kadran", "release/1"} {
+	if f.resolved != [3]string{"erkanrzgc", "kadran", "heads/release/1"} {
 		t.Errorf("sahteye giden = %v", f.resolved)
 	}
 }

@@ -4,8 +4,10 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 )
 
 // Yedek alınırken öldürülen süreç hedef adı taşıyan boş bir dosya bırakmıştı
@@ -81,5 +83,43 @@ func TestVacuumIntoLeavesNoHalfFile(t *testing.T) {
 	}
 	if err := vacuumInto(t.Context(), db.db, next); err == nil {
 		t.Error("kopya geçici ada yazılmadı")
+	}
+}
+
+// Elle alınan yedek zamanlayıcıyla aynı saniyeye düşebilir.
+func TestSnapshotsInTheSameSecond(t *testing.T) {
+	db, _ := newSnapshotStore(t)
+	now := time.Now()
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			info, err := db.snapshotAt(t.Context(), now)
+			if err != nil {
+				t.Error(err)
+			} else if err := validateSnapshot(t.Context(), info.Path); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func TestEmptySafetyCopyIsTakenAgain(t *testing.T) {
+	_, path := newSnapshotStore(t)
+	if err := os.MkdirAll(SnapshotDir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 30 {
+		name := restorePrefix + time.Now().UTC().Add(time.Duration(i)*time.Second).Format(snapshotStamp) + snapshotExt
+		if err := os.WriteFile(filepath.Join(SnapshotDir(path), name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	safety, err := safetyCopy(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := validateSnapshot(t.Context(), safety); err != nil {
+		t.Error(err)
 	}
 }

@@ -270,7 +270,7 @@ func (s *Server) ResolveGitHubBranch(ctx context.Context, req *kadranv1.ResolveG
 	if !github.ValidBranch(req.GetBranch()) {
 		return nil, status.Error(codes.InvalidArgument, "invalid branch name")
 	}
-	sha, err := git.ResolveBranch(ctx, repoOf(app), req.GetBranch())
+	sha, err := git.ResolveBranch(ctx, repoOf(app), "heads/"+req.GetBranch())
 	if err != nil {
 		return nil, err
 	}

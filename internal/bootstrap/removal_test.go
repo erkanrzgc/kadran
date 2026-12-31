@@ -111,15 +111,20 @@ func TestRemovalIgnoresUnexpectedOutput(t *testing.T) {
 // Kurulum yeni bir yola yazar ya da yeni bir kullanıcı açarsa kaldırma da onu
 // bilmeli; yoksa "tertemiz kaldırıldı" yanlış olur.
 func TestUninstallCoversTheInstaller(t *testing.T) {
+	var names []string
+	for _, m := range regexp.MustCompile(`names="([^"]+)"`).FindAllStringSubmatch(remoteUninstall, -1) {
+		names = append(names, strings.Fields(m[1])...)
+	}
 	covered := func(path string) bool {
 		if strings.Contains(remoteUninstall, path) {
 			return true
 		}
-		// Betik bunları desenle siler ("$units"/kadran*.service, /run/kadran-*).
-		for _, prefix := range []string{"/etc/systemd/system/kadran", "/run/kadran-"} {
-			if strings.HasPrefix(path, prefix) {
-				return true
-			}
+		if unit, ok := strings.CutPrefix(path, "/etc/systemd/system/"); ok {
+			return slices.Contains(names, strings.TrimSuffix(unit, ".d"))
+		}
+		// Betik bunları desenle siler (/run/kadran-*).
+		if strings.HasPrefix(path, "/run/kadran-") {
+			return true
 		}
 		for _, dir := range []string{"/etc/kadran/", "/var/lib/kadran/", "/var/lib/kadran-exec/", "/run/kadran/"} {
 			if strings.HasPrefix(path, dir) && strings.Contains(remoteUninstall, strings.TrimSuffix(dir, "/")) {
@@ -168,6 +173,9 @@ func TestUninstallCoversTheInstaller(t *testing.T) {
 		t.Fatalf("birimler okunamadı: %v", err)
 	}
 	for _, unit := range units {
+		if name := filepath.Base(unit); strings.HasPrefix(name, "kadran") && filepath.Ext(name) != ".conf" {
+			check("deploy/systemd", "/etc/systemd/system/"+name)
+		}
 		body, err := os.ReadFile(unit) //nolint:gosec // depodaki birim dosyaları
 		if err != nil {
 			t.Fatal(err)

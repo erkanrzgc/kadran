@@ -7,7 +7,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 )
+
+var vacuumMu sync.Mutex
 
 // partialPath, yedek yazılırken kullanılan geçici ad: hiçbir yedek listesinin
 // desenine uymaz.
@@ -18,7 +21,11 @@ func partialPath(dest string) string {
 // vacuumInto, veritabanının tutarlı kopyasını dest'e koyar. dest ancak kopya
 // tamamlanıp diske indikten sonra oluşur: yarıda öldürülen süreç hedef adıyla
 // boş dosya bırakıyordu ve sonraki açılış onu yedek sayıyordu.
+//
+// Geçici ad hedefe bağlı olduğundan kopyalar sırayla alınır.
 func vacuumInto(ctx context.Context, db *sql.DB, dest string) (err error) {
+	vacuumMu.Lock()
+	defer vacuumMu.Unlock()
 	tmp := partialPath(dest)
 	if err := removeAll(tmp); err != nil {
 		return err

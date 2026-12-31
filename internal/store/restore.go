@@ -175,7 +175,7 @@ func safetyCopy(ctx context.Context, dbPath string) (string, error) {
 
 	dest := filepath.Join(dir,
 		restorePrefix+time.Now().UTC().Format(snapshotStamp)+snapshotExt)
-	if _, err := os.Stat(dest); err == nil {
+	if fi, err := os.Stat(dest); err == nil && fi.Size() > 0 {
 		// Aynı saniye içinde ikinci deneme: var olan kopya zaten bu anın
 		// görüntüsü.
 		return dest, nil

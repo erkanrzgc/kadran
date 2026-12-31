@@ -39,7 +39,8 @@ type Leftover struct {
 // olmayan uygulama (geri yüklenen eski yedekten sonra, K-211) artık DEĞİLDİR.
 // Adaylar kayıtlardan ÖNCE toplanır: arada kurulan uygulama kayıtta görünür.
 // Kayıt okunamıyorsa hiçbir şey artık sayılmaz. Silerken kayıt her uygulama için
-// yeniden okunur: uzun bir listede o ada bu arada yenisi kurulmuş olabilir.
+// yeniden okunur: uzun bir listede o ada bu arada yenisi kurulmuş olabilir. Veri
+// o okumanın hemen ardından, yavaş Docker işlerinden önce silinir.
 const remoteLeftovers = `set -euo pipefail
 id -u kadran >/dev/null 2>&1 || { echo "user kadran does not exist — is the server installed? run kadran bootstrap first" >&2; exit 3; }
 cd /
@@ -48,8 +49,8 @@ a=/var/lib/kadran-volume-backup
 stamp='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z'
 shopt -s nullglob
 candidates() {
-    docker image ls --format '{{.Repository}}:{{.Tag}}' | sed -n '/:<none>$/d; s#^kadran/\([^:]*\):.*#\1#p'
-    docker network ls --filter label=kadran.app_id --format '{{.Label "kadran.app_id"}}'
+    docker image ls --format '{{.Repository}}:{{.Tag}}' | sed -n '/:<none>$/d; s#^kadran/\([^:]*\):.*#\1#p' || return 1
+    docker network ls --filter label=kadran.app_id --format '{{.Label "kadran.app_id"}}' || return 1
     for d in "$v"/*/; do d=${d%/}; echo "${d##*/}"; done
 }
 in_use() {
@@ -59,7 +60,10 @@ in_use() {
 }
 tags() { docker image ls --format '{{.Repository}}:{{.Tag}}' "kadran/$1" | { grep -v ':<none>$' || true; }; }
 nets() { docker network ls -q --filter "label=kadran.app_id=$1"; }
-all=$(candidates | sort -u | { grep -xE '[a-z][a-z0-9-]{0,31}' || true; })
+all=$(candidates | sort -u | { grep -xE '[a-z][a-z0-9-]{0,31}' || true; }) || {
+    echo "could not read this server's images and networks, so nothing was removed" >&2
+    exit 3
+}
 u=$(in_use) || {
     echo "could not read this server's list of apps, so nothing was removed — upgrade the server with kadran bootstrap first" >&2
     exit 3
@@ -95,10 +99,12 @@ for app in $left; do
         continue
     fi
     ok=1
-    for t in $(tags "$app"); do docker image rm "$t" >/dev/null || ok=0; done
-    for n in $(nets "$app"); do docker network rm "$n" >/dev/null || ok=0; done
     rm -rf --one-file-system -- "$v/$app" || ok=0
     rm -f -- "$a/kadran-hacim-$app-"$stamp.tar.zst.age || ok=0
+    tagged=$(tags "$app") || ok=0
+    linked=$(nets "$app") || ok=0
+    for t in $tagged; do docker image rm "$t" >/dev/null || ok=0; done
+    for n in $linked; do docker network rm "$n" >/dev/null || ok=0; done
     if [ "$ok" = 1 ]; then echo "$app"; else rc=1; fi
 done
 exit "$rc"`

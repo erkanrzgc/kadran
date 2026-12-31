@@ -17,7 +17,7 @@ import (
 // Dosyalara root dokunmaz: yedeği kadran kullanıcısı olarak kadrand yerine koyar.
 
 const (
-	restoreNotFound = 3 // kurulu değil ya da yedek yok; hiçbir şey durdurulmadı
+	restoreNotFound = 3 // kurulu değil, yedek yok ya da başka geri yükleme sürüyor; hiçbir şey durdurulmadı
 	restoreUndone   = 4 // kadrand bu yedekle açılmadı, önceki durum geri kondu
 	restoreBroken   = 5 // önceki durum da geri konamadı
 )
@@ -29,12 +29,15 @@ func ValidBackupName(name string) bool { return backupName.MatchString(name) }
 
 // Kadrand her çıkışta yeniden başlatılır (EXIT) ve SSH'ın kopması betiği yarıda
 // kesmez (HUP, PIPE). umask: eski kadrand güvenlik kopyasını herkese okunur bırakıyordu. Güvenlik kopyasının adını kadrand'nin çıktısından değil
-// dizinden okur: çıktı metni sürüme göre değişebilir.
+// dizinden okur: çıktı metni sürüme göre değişebilir. Kilit, iki geri yüklemenin
+// birbirinin güvenlik kopyasını seçmesini önler.
 const remoteBackupRestore = `set -euo pipefail
 id -u kadran >/dev/null 2>&1 || { echo "user kadran does not exist — is the server installed? run kadran bootstrap first" >&2; exit 3; }
 d=/var/lib/kadran/backups
 [ -f "$d/$1" ] || { echo "this server has no backup named $1 — see kadran backup list" >&2; exit 3; }
 cd /
+exec 9>/run/kadran-restore.lock
+flock -n 9 || { echo "another restore is running on this server; nothing was changed" >&2; exit 3; }
 put() {
     setpriv --reuid kadran --regid kadran --clear-groups -- \
         env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin /usr/local/lib/kadran/kadrand --restore "$d/$1" 2>&1 >/dev/null

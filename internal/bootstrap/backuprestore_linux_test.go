@@ -26,6 +26,14 @@ func restoreServer(t *testing.T, env ...string) (run func(name string) (string, 
 		filepath.Join(backups, testBackup):                        "yedek",
 		filepath.Join(backups, "pre-restore-20260101T000000Z.db"): "eski",
 		filepath.Join(bin, "id"):                                  "#!/bin/sh\nexit ${ID_RC:-0}\n",
+		// Kilidin kendisi gerçek; KILITLI iken onu başka süreç tutuyor.
+		filepath.Join(bin, "flock"): `#!/bin/bash
+if [ -n "$KILITLI" ]; then
+    exec 8>"${GUNLUK%/*}/kadran-restore.lock"
+    /usr/bin/flock 8
+fi
+exec /usr/bin/flock "$@"
+`,
 		filepath.Join(bin, "systemctl"): `#!/bin/sh
 echo "$*" >> "$GUNLUK"
 [ "$1" = start ] || exit 0
@@ -47,7 +55,8 @@ echo "restored"
 		}
 	}
 	script := strings.ReplaceAll(remoteBackupRestore, "/var/lib/kadran/backups", backups)
-	if script == remoteBackupRestore {
+	script = strings.ReplaceAll(script, "/run/", dir+"/")
+	if !strings.Contains(script, backups) {
 		t.Fatal("yedek dizini betikte bulunamadı")
 	}
 	run = func(name string) (string, string, int) {
@@ -63,6 +72,15 @@ echo "restored"
 		return strings.ReplaceAll(strings.TrimSpace(string(b)), "\n", ", ")
 	}
 	return run, log
+}
+
+// İki geri yükleme birbirinin güvenlik kopyasını seçemez.
+func TestRemoteBackupRestoreRunsOnce(t *testing.T) {
+	run, log := restoreServer(t, "KILITLI=1")
+	stdout, stderr, code := run(testBackup)
+	if code != restoreNotFound || stdout != "" || !strings.Contains(stderr, "another restore") || log() != "" {
+		t.Errorf("çıkış %d, stdout %q, stderr %q, günlük %s", code, stdout, stderr, log())
+	}
 }
 
 func TestRemoteBackupRestoreRealBash(t *testing.T) {

@@ -87,7 +87,7 @@ func pythonInstall(f Files) string {
 	switch {
 	case f.has("requirements.txt"):
 		if pipNeedsFiles.Match(f["requirements.txt"]) {
-			return "COPY . .\n" + install + "requirements.txt\n"
+			return "COPY . .\nRUN rm -rf .kadran\n" + install + "requirements.txt\n"
 		}
 		return "COPY requirements.txt ./\n" + install + "requirements.txt\n"
 	case f.has("uv.lock"):

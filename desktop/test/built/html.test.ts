@@ -36,6 +36,7 @@ test("derlenmiş index.html'deki yollar göreli ve dosyalar mevcut", async () =>
   assert.ok(refs.length >= 2, `en az bir JS ve bir CSS bekleniyordu: ${refs.join(", ")}`);
   for (const ref of refs) {
     assert.match(ref, /^\.\//, `göreli olmayan yol: ${ref}`);
-    assert.ok(existsSync(join(outDir, ref)), `dosya yok: ${ref}`);
+    // Büyük dosyalar yalnız .gz olarak gömülür (K-212).
+    assert.ok(existsSync(join(outDir, ref)) || existsSync(join(outDir, `${ref}.gz`)), `dosya yok: ${ref}`);
   }
 });

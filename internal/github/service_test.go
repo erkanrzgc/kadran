@@ -155,19 +155,15 @@ func TestBuildArchivePicksTheRoute(t *testing.T) {
 		"bağlantısız": {false, "priv", true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			e := newEnv(t, connectedGH(), c.connected, nil)
 			var public []string
-			next := e.s.c.http.Transport
-			if next == nil {
-				next = http.DefaultTransport
-			}
-			e.s.c.http.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+			hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 				if r.URL.Host != "codeload.github.com" {
-					return next.RoundTrip(r)
+					return http.DefaultTransport.RoundTrip(r)
 				}
 				public = append(public, r.URL.Path+r.Header.Get("Authorization"))
 				return respond(200, nil, []byte("PUBLIC")), nil
-			})
+			})}
+			e := newEnvHTTP(t, connectedGH(), c.connected, nil, hc)
 			rc, err := e.s.BuildArchive(context.Background(), "octo", c.repo, testSHA)
 			if err != nil {
 				t.Fatal(err)

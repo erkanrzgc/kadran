@@ -104,6 +104,28 @@ func TestSnapshotsInTheSameSecond(t *testing.T) {
 	wg.Wait()
 }
 
+// Yarış Linux'ta çoğu koşuda görünmez; sırayı doğrudan ölç.
+func TestSnapshotsWaitForEachOther(t *testing.T) {
+	db, _ := newSnapshotStore(t)
+	snapshotMu.Lock()
+	done := make(chan error, 1)
+	go func() {
+		_, err := db.snapshotAt(context.Background(), time.Now())
+		done <- err
+	}()
+	select {
+	case <-done:
+		t.Error("ikinci yedek ilkini beklemedi")
+		snapshotMu.Unlock()
+		return
+	case <-time.After(time.Second):
+	}
+	snapshotMu.Unlock()
+	if err := <-done; err != nil {
+		t.Error(err)
+	}
+}
+
 func TestEmptySafetyCopyIsTakenAgain(t *testing.T) {
 	_, path := newSnapshotStore(t)
 	if err := os.MkdirAll(SnapshotDir(path), 0o700); err != nil {

@@ -42,9 +42,10 @@ func TestFS(t *testing.T) {
 		t.Errorf("bozuk dosya: %v", err)
 	}
 
+	// Windows türü kayıt defterinden okur: text/ ya da application/javascript.
 	w := httptest.NewRecorder()
 	http.FileServerFS(front).ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/assets/app.js", nil))
-	if w.Code != http.StatusOK || w.Body.String() != script || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/javascript") {
+	if w.Code != http.StatusOK || w.Body.String() != script || !strings.Contains(w.Header().Get("Content-Type"), "/javascript") {
 		t.Errorf("HTTP %d, %q, %d bayt", w.Code, w.Header().Get("Content-Type"), w.Body.Len())
 	}
 }

@@ -197,7 +197,7 @@ mutate "satır GitLab'ı söylemiyor" internal/sidecar/overview.go ./internal/si
 s = s.replace('a.Host = githost.GitLab', 'a.Host = ""', 1)
 EOF
 mutate "bilinmeyen site kaydediliyor" desktop/internal/fleet/model.go ./desktop/internal/fleet/ 'Test' <<'EOF'
-s = s.replace('a.Host != "" && a.Host != githost.GitLab', 'a.Host == githost.GitLab && a.Host == ""', 1)
+s = s.replace('a.Host != "" && a.Host != githost.GitLab', 'a.Host != "" && len(githost.GitLab) == 0', 1)
 EOF
 
 restore

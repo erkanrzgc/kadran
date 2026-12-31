@@ -59,20 +59,15 @@ func snapshotBeforeMigrate(
 	// Zaten varsa DOKUNULMAZ. Var olan kopya ilk denemeden önceki hâli
 	// taşıyor; üzerine yazmak, başarısız bir denemeden sonraki durumu
 	// "yedek" diye saklamak olurdu.
-	if _, err := os.Stat(dest); err == nil {
+	//
+	// Boş dosya kopya değildir: yarıda öldürülen eski sürümlerden kalmıştır.
+	if fi, err := os.Stat(dest); err == nil && fi.Size() > 0 {
 		return nil
 	}
-
-	// VACUUM INTO hedef dosyanın var OLMAMASINI ister; yukarıdaki kontrol
-	// bunu zaten garantiliyor.
-	//
-	// Yol BAĞLI PARAMETRE olarak geçiyor, dizgeye gömülmüyor. İlk hâli
-	// tek tırnakları elle kaçırıp birleştiriyordu ve gosec G202 verdi.
-	// ÖLÇÜLDÜ: `VACUUM INTO ?` bu sürücüde bağlı parametreyi kabul ediyor
-	// (küçük bir programla sınandı). Yani elle kaçırmaya da nolint'e de
-	// gerek yoktu — enjeksiyon sınıfı tamamen ortadan kalkıyor.
-	if _, err := db.ExecContext(ctx, "VACUUM INTO ?",
-		filepath.ToSlash(dest)); err != nil {
+	if err := removeAll(dest); err != nil {
+		return fmt.Errorf("could not remove the unfinished pre-migration backup (%s): %w", dest, err)
+	}
+	if err := vacuumInto(ctx, db, dest); err != nil {
 		return fmt.Errorf("could not take the pre-migration backup (%s): %w", dest, err)
 	}
 

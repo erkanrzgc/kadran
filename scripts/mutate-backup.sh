@@ -23,15 +23,18 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 STORE=internal/store/store.go
 BACKUP=internal/store/backup.go
+VACUUM=internal/store/vacuum.go
 BAK_STORE=$(mktemp)
 BAK_BACKUP=$(mktemp)
+BAK_VACUUM=$(mktemp)
 cp "$STORE" "$BAK_STORE"
 cp "$BACKUP" "$BAK_BACKUP"
-restore() { cp "$BAK_STORE" "$STORE"; cp "$BAK_BACKUP" "$BACKUP"; }
+cp "$VACUUM" "$BAK_VACUUM"
+restore() { cp "$BAK_STORE" "$STORE"; cp "$BAK_BACKUP" "$BACKUP"; cp "$BAK_VACUUM" "$VACUUM"; }
 trap restore EXIT
 
 fail=0
-WANT='TestFreshDatabaseTakesNoBackup|TestBrokenMigrationIsRecoverableFromBackup|TestBackupIsNotOverwrittenOnRetry|TestBackupsArePruned'
+WANT='TestFreshDatabaseTakesNoBackup|TestBrokenMigrationIsRecoverableFromBackup|TestBackupIsNotOverwrittenOnRetry|TestBackupsArePruned|TestInterruptedBackupIsTakenAgain|TestVacuumIntoLeavesNoHalfFile'
 
 # ── Taban YEŞİL olmalı ───────────────────────────────────────────────
 #
@@ -131,9 +134,18 @@ mutate "snapshot no-op yapıldı" "$BACKUP" \
 	}''','''	return nil''',1)"
 
 mutate "tekrar denemede üzerine yazıyor" "$BACKUP" \
-    "s=s.replace('''	if _, err := os.Stat(dest); err == nil {
+    "s=s.replace('''	if fi, err := os.Stat(dest); err == nil && fi.Size() > 0 {
 		return nil
 	}''','''	_ = os.Remove(dest)''',1)"
+
+mutate "boş dosya yedek sayılıyor" "$BACKUP" \
+    "s=s.replace('err == nil && fi.Size() > 0','err == nil && fi.Size() >= 0',1)"
+
+mutate "yarım kopya hedef adıyla yazılıyor" "$VACUUM" \
+    "s=s.replace('tmp := partialPath(dest)','tmp := dest',1)"
+
+mutate "yarım kopyanın kalıntısı silinmiyor" "$VACUUM" \
+    "s=s.replace('[]string{path, path + \"-journal\"}','[]string{}',1)"
 
 mutate "budama devre dışı" "$BACKUP" \
     "s=s.replace('''	sort.Strings(matches)

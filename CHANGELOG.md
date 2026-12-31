@@ -22,6 +22,8 @@ more, within limits you set. Upgrade the servers and the desktop app together to
 - **Restore Kadran's own data from the desktop app (K-211).** **Restore** next to a server backup, or `kadran backup restore <backup> root@server`, brings back your apps,
   settings and history. If Kadran can't start with that backup, the previous state comes back by itself. **Old versions** on an app's page shows and removes containers it no longer needs.
 - **Fixed: apps could not be deployed after restoring an older backup**, because a container with the next release number still existed.
+- **Fixed: an upgrade that was interrupted while copying the database left an empty file**, and the next start took it for the backup and changed the
+  database without one. The copy now gets its name only when it is complete, and an empty one is taken again.
 - **Limit how many requests one visitor can send (K-210).** `kadran app update -rate-limit 120 blog`, or **Request limit** on the app's page, answers
   a visitor who sends more than 120 requests in a minute with "too many requests" instead of passing them to the app. It also slows down guessing
   the password Kadran puts in front of an app. Off by default, needs no new deploy, and counts real visitors behind Cloudflare.

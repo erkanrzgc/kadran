@@ -103,11 +103,7 @@ func (s *Store) snapshotAt(ctx context.Context, now time.Time) (SnapshotInfo, er
 	// hata saymak yerine var olanı geçerli kabul ediyoruz — o dosya zaten
 	// bu saniyenin tutarlı görüntüsü.
 	if _, err := os.Stat(dest); err != nil {
-		// Yol BAĞLI PARAMETRE olarak geçiyor, dizgeye gömülmüyor:
-		// enjeksiyon sınıfını tamamen kapatıyor (gerekçe backup.go'da
-		// ölçüldü).
-		if _, err := s.db.ExecContext(ctx, "VACUUM INTO ?",
-			filepath.ToSlash(dest)); err != nil {
+		if err := vacuumInto(ctx, s.db, dest); err != nil {
 			return SnapshotInfo{}, fmt.Errorf(
 				"could not take a backup (%s): %w", dest, err)
 		}

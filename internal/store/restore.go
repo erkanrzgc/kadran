@@ -188,8 +188,7 @@ func safetyCopy(ctx context.Context, dbPath string) (string, error) {
 	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 
-	if _, err := db.ExecContext(ctx, "VACUUM INTO ?",
-		filepath.ToSlash(dest)); err != nil {
+	if err := vacuumInto(ctx, db, dest); err != nil {
 		return "", fmt.Errorf(
 			"could not take the safety copy before restoring (%s) — "+
 				"NOT continuing without a way back: %w", dest, err)

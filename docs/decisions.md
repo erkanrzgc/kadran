@@ -14786,4 +14786,17 @@ fail2ban kuralının kaldığı bu denemede görüldü. Betiklerde ve komutta 27
 - **Kapsam dışı:** kendi sunucundaki GitLab ve alt gruptaki projeler; ikincisi açık hata verir.
 
 **Ölçülen (gitlab.com, anahtarsız, 31 Aralık):** arşiv, dal ucu, dal listesi ve olmayan dal beklenen kodları döndü; adı değişen proje 301, geçersiz anahtar 401.
-**Ölçülmeyen:** gerçek bir ince ayarlı anahtar, onun kapsamadığı özel proje, herkese açık projenin Docker'la derlenmesi. Bunlar bir GitLab hesabı ve deneme sunucusu ister.
+**Ölçülen (WSL'deki gerçek kurulum, systemd ve Docker'la, bağlantısız):** herkese açık bir proje dalın ucunda olmayan bir commit'ten Docker'ın git'iyle derlenip yayına çıktı (21 sn); Dockerfile'sız
+statik site arşivden derlendi ve yanıt verdi; otomatik dağıtım açılınca dalın ucu okundu. Uydurma anahtarı GitLab reddetti, sunucuda dosya kalmadı ve günlüğe yazılmadı. Olmayan proje ve alt grup
+açık hata verdi.
+**Ölçülmeyen:** gerçek bir ince ayarlı anahtar ve onun kapsamadığı özel proje; bunlar bir GitLab hesabı ister. Birden çok dallı gerçek GitLab projesinde önizleme.
+
+## K-216 — Yarım kalan yedek, yedek sayılmaz (2026-12-31)
+
+GCP'de `kadran.db.pre-0016_autodeploy` 0 bayttı. `VACUUM INTO` doğrudan hedef ada yazıyordu; süreç o sırada ölünce hedef adıyla boş dosya kalıyor, sonraki açılış "kopya var" deyip göçü
+yedeksiz yapıyordu. O göç başarılı oldu, veri kaybı yok; kaybolan yalnız geri dönüş yolu. Sürecin o gün neden öldüğü bilinmiyor.
+
+- **Kopya geçici ada yazılır, diske indirilir, sonra adını alır** (`internal/store/vacuum.go`). Göç öncesi yedek, günlük yedek ve geri yüklemeden önceki kopya aynı yolu kullanır.
+- **Boş hedef yeniden alınır.** Dolu kopyaya eskisi gibi dokunulmaz.
+
+**Ölçülen:** yeni test eski kodda düşüyor; üç yeni mutant yakalandı. **Ölçülmeyen:** gerçek bir elektrik kesintisi.

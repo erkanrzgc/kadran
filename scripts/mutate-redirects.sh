@@ -187,7 +187,7 @@ mutate_in "$RECON" "yönlendirme kümesi küresel sınırı yok" \
     "s=s.replace('case p.redirectTo[name] == \"\" && len(p.redirectTo) >= proxydrv.MaxRedirects:','case false && p.redirectTo[name] == \"\" && len(p.redirectTo) >= proxydrv.MaxRedirects:',1)"
 
 mutate_in "$RECON" "atlanan uygulamanın yönlendirmesi taşınmıyor" \
-    "s=s.replace('Limit: p.limits[appID], Redirects: redirects})','Limit: p.limits[appID]})',1)"
+    "s=s.replace('Error: p.errors[appID], Redirects: redirects})','Error: p.errors[appID]})',1)"
 
 # -no-www atlanan uygulamada "kaldırıldı" der; süzgeç yoksa 308 canlıda kalır.
 mutate_in "$RECON" "atlanan uygulamanın kaldırılan yönlendirmesi taşınıyor" \

@@ -203,7 +203,7 @@ mutate "yukseltme uygulama kilidini almiyor" "$A" ./internal/api/ \
 
 mutate "silme uygulama kilidini almiyor" "$A" ./internal/api/ \
     "TestDatabaseChangesHold" \
-    "a,b=s.split('// deleteDatabase, servisi',1); b=_S(b).replace('	defer release()','	release()',1); s=a+'// deleteDatabase, servisi'+b"
+    "a,b=s.split('// deleteDatabase, uygulamanın',1); b=_S(b).replace('	defer release()','	release()',1); s=a+'// deleteDatabase, uygulamanın'+b"
 
 mutate "CLI kanitsiz bitisi basarili sayiyor" "$I" ./internal/cli/ \
     "TestDBCreateNeeds" \

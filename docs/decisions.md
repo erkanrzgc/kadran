@@ -14788,8 +14788,8 @@ fail2ban kuralının kaldığı bu denemede görüldü. Betiklerde ve komutta 27
 **Ölçülen (gitlab.com, anahtarsız, 31 Aralık):** arşiv, dal ucu, dal listesi ve olmayan dal beklenen kodları döndü; adı değişen proje 301, geçersiz anahtar 401.
 **Ölçülen (WSL'deki gerçek kurulum, systemd ve Docker'la, bağlantısız):** herkese açık bir proje dalın ucunda olmayan bir commit'ten Docker'ın git'iyle derlenip yayına çıktı (21 sn); Dockerfile'sız
 statik site arşivden derlendi ve yanıt verdi; otomatik dağıtım açılınca dalın ucu okundu. Uydurma anahtarı GitLab reddetti, sunucuda dosya kalmadı ve günlüğe yazılmadı. Olmayan proje ve alt grup
-açık hata verdi.
-**Ölçülmeyen:** gerçek bir ince ayarlı anahtar ve onun kapsamadığı özel proje; bunlar bir GitLab hesabı ister. Birden çok dallı gerçek GitLab projesinde önizleme.
+açık hata verdi. İki dallı bir projede desene uyan dal için önizleme kendiliğinden açıldı; o dalın kendi Dockerfile'ı bozuk olduğundan derlenmedi ve sebep `app show`da göründü.
+**Ölçülmeyen:** gerçek bir ince ayarlı anahtar ve onun kapsamadığı özel proje; bunlar bir GitLab hesabı ister.
 
 ## K-216 — Yarım kalan yedek, yedek sayılmaz (2026-12-31)
 

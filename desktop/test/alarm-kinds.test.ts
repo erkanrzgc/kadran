@@ -24,13 +24,16 @@ test("sunucunun bildiği her alarm türünün adı var ve sayfada izleniyor", as
 });
 
 test("sorun yok yalnız o koşulu izleyen ve okunan sunucular için denir", () => {
-  const crash = { id: "app_crashing", since: 31 };
+  const crash = { id: "app_crashing", since: "31" };
   assert.equal(watchState({ id: "disk_low" }, [card("v0.20.0", [])]).text, "watch.ok");
-  assert.deepEqual(watchState({ id: "disk_low" }, [card("v0.31.0", []), card("v0.31.0", null)]), { text: "watch.ok_some", tone: "ok", count: 1 });
+  assert.deepEqual(watchState({ id: "disk_low" }, [card("v0.31.0", []), card("v0.31.0", null)]), { text: "watch.ok_some", tone: "ok", count: 1, version: "" });
   assert.equal(watchState({ id: "disk_low" }, [card("v0.31.0", null)]).text, "watch.unknown");
-  assert.deepEqual(watchState({ id: "disk_low" }, [card("v0.31.0", ["disk_low", "disk_low"])]), { text: "watch.open", tone: "bad", count: 2 });
+  assert.deepEqual(watchState({ id: "disk_low" }, [card("v0.31.0", ["disk_low", "disk_low"])]), { text: "watch.open", tone: "bad", count: 2, version: "" });
   assert.equal(watchState(crash, [card("v0.30.0", [])]).text, "watch.needs");
   assert.equal(watchState(crash, [card("", [])]).text, "watch.needs");
   assert.equal(watchState(crash, [card("v1.0.0", [])]).text, "watch.ok");
-  assert.deepEqual(watchState(crash, [card("v0.30.0", []), card("v0.31.0-rc1", [])]), { text: "watch.ok_some", tone: "ok", count: 1 });
+  assert.deepEqual(watchState(crash, [card("v0.30.0", []), card("v0.31.0-rc1", [])]), { text: "watch.ok_some", tone: "ok", count: 1, version: "" });
+  const slow = { id: "app_slow", since: "32.1" };
+  assert.deepEqual(watchState(slow, [card("v0.32.0", [])]), { text: "watch.needs", tone: "muted", count: 0, version: "32.1" });
+  for (const v of ["v0.32.1", "v0.32.10", "v0.33.0"]) assert.equal(watchState(slow, [card(v, [])]).text, "watch.ok", v);
 });

@@ -61,6 +61,17 @@ export function leftoversLine(id: string | null): string {
   return `leftovers remove ${id === null ? "-all" : appId(id)}`;
 }
 
+/** Uygulamayı bağlı servisleriyle kaldırma (K-221). Veri silinecekse son yedek alınmaz: o da silinecek. */
+export function removeAppLine(id: string, data: "keep" | "delete"): string {
+  return `app delete -live -services ${data === "delete" ? "-skip-backup " : ""}${appId(id)}`;
+}
+
+/** "Bütün verisiyle" kaldırma bitince sırası gelen komut; başka satırda null. */
+export function afterRemoval(line: string): string | null {
+  const id = /^app delete -live -services -skip-backup ([a-z0-9][a-z0-9-]*)$/.exec(line)?.[1];
+  return id === undefined ? null : leftoversLine(id);
+}
+
 /** Kadran'ı sunucudan kaldırma (K-214); veri seçimi komutta açıkça yazar. */
 export function uninstallLine(data: "keep" | "delete"): string {
   return `uninstall -${data}-data`;

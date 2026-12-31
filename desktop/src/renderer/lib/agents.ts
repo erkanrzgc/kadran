@@ -7,24 +7,8 @@ import type { Tone } from "./chain.ts";
 export const AGENTS = ["claude", "chatgpt", "gemini", "open", "other"] as const;
 export type Agent = (typeof AGENTS)[number];
 
-/** İzin denetimi (K-208) bu sürümle geldi; eskisi izinleri okumaz, yalnız okur. */
-const FIRST_VERSION = [0, 32, 0] as const;
-
-/** Terminalde tırnak gerektirmeyen ad. */
-const PLAIN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
-const PLAIN_TARGET = /^[A-Za-z0-9][A-Za-z0-9._:@[\]-]*$/;
-
-/** Yardımcının ayarındaki ad: `kadran-<sunucu>`. */
-export function connectionName(server: string): string {
-  const slug = server.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("ı", "i").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
-  return slug ? `kadran-${slug}` : "kadran-server";
-}
-
-/** Sunucuyu kabukta güvenle anlatan argümanlar; adı boşluklu sunucuda adresi. */
-function serverArgs(server: string, target: string): string | null {
-  if (PLAIN.test(server)) return `-s ${server}`;
-  return PLAIN_TARGET.test(target) ? target : null;
-}
+/** Bütün sunucuları tek komutla bağlayan ilk sürüm (K-222); eskisi hedefsiz komutla yalnız bu bilgisayara bağlanır. */
+const FIRST_VERSION = [0, 32, 1] as const;
 
 export interface Connection {
   /** Komutu çalıştıracak ya da ayarı okuyacak program. */
@@ -34,29 +18,26 @@ export interface Connection {
   kind: "run" | "config" | "start";
 }
 
+const CONFIG = JSON.stringify({ mcpServers: { kadran: { command: "kadran", args: ["mcp"] } } }, null, 2);
+
+const run = (app: string, text: string): Connection => ({ app, text, kind: "run" });
+
 /**
- * Programın bağlama komutu ya da ayar dosyasına yazılacak bölüm. `--` tırnaklı: PowerShell,
- * npm'in kurduğu .ps1 başlatıcılarına çıplak `--`yi vermez, `-s` de programın kendi bayrağı sayılır.
+ * Programın bağlama komutu ya da ayar dosyasına yazılacak bölüm; kayıtlı bütün sunucular için tek (K-222).
+ * `--` tırnaklı: PowerShell, npm'in kurduğu .ps1 başlatıcılarına çıplak `--`yi vermez.
  */
-export function connections(agent: Agent, server: string, target: string): Connection[] {
-  const name = connectionName(server);
-  const args = serverArgs(server, target);
-  const config = `{\n  "mcpServers": {\n    ${JSON.stringify(name)}: {\n      "command": "kadran",\n      "args": ${JSON.stringify(["mcp", "-s", server])}\n    }\n  }\n}`;
-  const entry = (app: string, command: string): Connection => (args ? { app, text: command, kind: "run" } : { app, text: config, kind: "config" });
+export function connections(agent: Agent): Connection[] {
   switch (agent) {
-    case "claude": return [entry("Claude Code", `claude mcp add --scope user ${name} "--" kadran mcp ${args}`)];
-    case "chatgpt": return [entry("ChatGPT", `codex mcp add ${name} "--" kadran mcp ${args}`)];
-    case "gemini": return [
-      entry("Antigravity", `agy mcp add ${name} "--" kadran mcp ${args}`),
-      entry("Gemini CLI", `gemini mcp add --scope user ${name} kadran "--" mcp ${args}`),
-    ];
+    case "claude": return [run("Claude Code", 'claude mcp add --scope user kadran "--" kadran mcp')];
+    case "chatgpt": return [run("ChatGPT", 'codex mcp add kadran "--" kadran mcp')];
+    case "gemini": return [run("Antigravity", 'agy mcp add kadran "--" kadran mcp'), run("Gemini CLI", 'gemini mcp add --scope user kadran kadran "--" mcp')];
     case "open": return [
-      entry("OpenCode", `opencode mcp add --global ${name} "--" kadran mcp ${args}`),
+      run("OpenCode", 'opencode mcp add --global kadran "--" kadran mcp'),
       // Ollama'nın kendi MCP ayarı yok; OpenCode'u kendi modeliyle, OpenCode'un ayarlarına dokunmadan açar.
       { app: "Ollama", text: "ollama launch opencode", kind: "start" },
-      { app: "LM Studio", text: config, kind: "config" },
+      { app: "LM Studio", text: CONFIG, kind: "config" },
     ];
-    case "other": return [{ app: "", text: config, kind: "config" }];
+    case "other": return [{ app: "", text: CONFIG, kind: "config" }];
   }
 }
 

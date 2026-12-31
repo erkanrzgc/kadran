@@ -32,6 +32,16 @@ export interface Appearance {
   notifications: boolean;
   /** Traffic sayfasında ziyaretçi adresleri. */
   visitorIps: boolean;
+  /** Windows bildirimi istenmeyen alarm türleri. */
+  mutedAlarms: readonly string[];
+  /** Yalnız kritik alarmın bildirildiği aralık; gece yarısından dakika. */
+  quietHours: QuietHours;
+}
+
+export interface QuietHours {
+  enabled: boolean;
+  from: number;
+  to: number;
 }
 
 /**
@@ -56,5 +66,7 @@ export function defaultAppearance(): Appearance {
     consoleHeight: 340,
     notifications: true,
     visitorIps: true,
+    mutedAlarms: [],
+    quietHours: { enabled: false, from: 1380, to: 480 },
   };
 }

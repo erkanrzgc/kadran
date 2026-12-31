@@ -19,7 +19,7 @@ import (
 var Whitelist = []string{
 	"AppsOverview", "CheckSite", "ClearFleet", "FleetEnabled", "FleetSnapshot", "OpenApp", "SetFleetEnabled", "SiteIcon", "TestNotification",
 	"AddServer", "AlarmsList", "AgentCommand", "AgentPermissions", "AgentState", "AppBackups", "AppCreate", "AppDelete", "AppDeploy", "AppGet", "AppInspect", "AppLogs", "AppRollback", "AppUpdate", "AppsList",
-	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "Catalog", "Cloudflare", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSecretClosed", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "GitLabStatus", "LatestRelease", "ListServers", "LoadAppearance", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRelease", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "RemoveServer",
+	"AuditList", "AuditVerify", "BackupCreate", "BackupsList", "CancelRailway", "CancelVercel", "Catalog", "Cloudflare", "ConsoleCancel", "ConsoleComplete", "ConsoleInput", "ConsoleRun", "ConsoleSecretClosed", "ConsoleSetAdmin", "ConsoleState", "CopyText", "DatabaseBackups", "DatabasesList", "ExportSettings", "GitHubConnect", "GitHubDisconnect", "GitHubStatus", "GitLabStatus", "History", "ImportSettings", "LatestRelease", "ListServers", "LoadAppearance", "OpenCatalogSite", "OpenGitHub", "OpenHelp", "OpenRelease", "OpenRailway", "OpenVercel", "RailwayDeploy", "RailwayDeployments", "RailwayInstalled", "RailwayLogs", "RailwayRestart", "RailwayServices", "ReadSettingsFile", "RemoveServer",
 	"ResourceUsage", "SaveAppearance", "Services", "SessionStatus", "Status", "Traffic", "UpdateServer", "VaultCopies", "VercelDeployments", "VercelInstalled", "VercelProjects", "VercelPromote", "VercelRedeploy", "VercelRollback", "Version", "VynkEnvRecords", "VynkInstall", "VynkInstalled", "VynkOpen", "VynkRemove", "VynkSaveSecret", "VynkStatus", "VynkStop", "VynkUpdate", "WindowControl",
 }
 
@@ -90,7 +90,7 @@ func TestWindowControlAndCopy(t *testing.T) {
 func TestAppearanceGlassBeforeFile(t *testing.T) {
 	hs := newHarness(t, true)
 	bundle := hs.b.LoadAppearance()
-	if bundle.Appearance != appearance.Defaults() || bundle.Defaults != appearance.Defaults() || bundle.Material != appearance.Accent {
+	if !reflect.DeepEqual(bundle.Appearance, appearance.Defaults()) || !reflect.DeepEqual(bundle.Defaults, appearance.Defaults()) || bundle.Material != appearance.Accent {
 		t.Fatalf("%+v", bundle)
 	}
 	// Cam önce, dosya sonra (K-163): cam değişirken dosyada hâlâ eski tema var.
@@ -106,7 +106,7 @@ func TestAppearanceGlassBeforeFile(t *testing.T) {
 	if len(hs.h.looks) != 1 || hs.h.looks[0].Scheme != "dark" || hs.h.looks[0].Material != appearance.Accent {
 		t.Fatalf("cam: %+v", hs.h.looks)
 	}
-	if got := hs.b.LoadAppearance().Appearance; got != saved {
+	if got := hs.b.LoadAppearance().Appearance; !reflect.DeepEqual(got, saved) {
 		t.Fatalf("okunan %+v", got)
 	}
 	body, _ := json.Marshal(hs.b.LoadAppearance())

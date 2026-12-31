@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -23,8 +24,8 @@ func sanitize(t *testing.T, v any) Appearance {
 type m = map[string]any
 
 func TestDefaultsLightEnglish(t *testing.T) {
-	want := Appearance{Version: 2, Language: "en", Theme: "light", UIFont: Font{"", 400}, CodeFont: Font{"", 400}, ConsoleOpen: false, ConsoleHeight: 340, Notifications: true, VisitorIPs: true}
-	if Defaults() != want {
+	want := Appearance{Version: 2, Language: "en", Theme: "light", UIFont: Font{"", 400}, CodeFont: Font{"", 400}, ConsoleOpen: false, ConsoleHeight: 340, Notifications: true, VisitorIPs: true, MutedAlarms: []string{}, QuietHours: QuietHours{From: 1380, To: 480}}
+	if !reflect.DeepEqual(Defaults(), want) {
 		t.Fatalf("%+v", Defaults())
 	}
 }
@@ -82,7 +83,7 @@ func TestThemeUnknownFallsBackFontKept(t *testing.T) {
 
 func TestNotAnObjectGivesDefaults(t *testing.T) {
 	for _, raw := range []string{`null`, `42`, `"x"`, `[]`, `[1,2]`, `{bozuk`} {
-		if got := Sanitize(json.RawMessage(raw)); got != Defaults() {
+		if got := Sanitize(json.RawMessage(raw)); !reflect.DeepEqual(got, Defaults()) {
 			t.Errorf("%s → %+v", raw, got)
 		}
 	}
@@ -92,7 +93,7 @@ func TestOldVersionKeepsOnlyLanguage(t *testing.T) {
 	old := m{"version": 1, "mode": "clear", "tint": 96, "language": "tr", "uiFont": m{"family": "JetBrainsMono Nerd Font Mono", "weight": 500}}
 	want := Defaults()
 	want.Language = "tr"
-	if got := sanitize(t, old); got != want {
+	if got := sanitize(t, old); !reflect.DeepEqual(got, want) {
 		t.Fatalf("%+v", got)
 	}
 	if got := Sanitize(json.RawMessage(`{"version":"2","language":"tr","theme":"dark"}`)); got.Theme != "light" || got.Language != "tr" {
@@ -162,24 +163,24 @@ func TestStoreMissingDamagedAndRoundTrip(t *testing.T) {
 	s := Store{Dir: dir}
 	var warnings []string
 	warn := func(msg string) { warnings = append(warnings, msg) }
-	if got := s.Load(warn); got != Defaults() || len(warnings) != 0 {
+	if got := s.Load(warn); !reflect.DeepEqual(got, Defaults()) || len(warnings) != 0 {
 		t.Fatalf("yok: %+v %q", got, warnings)
 	}
 	if err := os.WriteFile(filepath.Join(dir, FileName), []byte("{ bu json değil"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Load(warn); got != Defaults() || len(warnings) != 1 {
+	if got := s.Load(warn); !reflect.DeepEqual(got, Defaults()) || len(warnings) != 1 {
 		t.Fatalf("bozuk: %+v %q", got, warnings)
 	}
 	saved, err := s.Save(json.RawMessage(`{"version":2,"language":"tr","uiFont":{"family":"<X>","weight":9999},"extra":"atılır"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.Language != "tr" || saved.UIFont.Weight != 900 || s.Load(nil) != saved {
+	if saved.Language != "tr" || saved.UIFont.Weight != 900 || !reflect.DeepEqual(s.Load(nil), saved) {
 		t.Fatalf("%+v", saved)
 	}
 	body, _ := os.ReadFile(filepath.Join(dir, FileName))
-	want := "{\n  \"version\": 2,\n  \"language\": \"tr\",\n  \"theme\": \"light\",\n  \"uiFont\": {\n    \"family\": \"<X>\",\n    \"weight\": 900\n  },\n  \"codeFont\": {\n    \"family\": \"\",\n    \"weight\": 400\n  },\n  \"consoleOpen\": false,\n  \"consoleHeight\": 340,\n  \"notifications\": true,\n  \"visitorIps\": true\n}\n"
+	want := "{\n  \"version\": 2,\n  \"language\": \"tr\",\n  \"theme\": \"light\",\n  \"uiFont\": {\n    \"family\": \"<X>\",\n    \"weight\": 900\n  },\n  \"codeFont\": {\n    \"family\": \"\",\n    \"weight\": 400\n  },\n  \"consoleOpen\": false,\n  \"consoleHeight\": 340,\n  \"notifications\": true,\n  \"visitorIps\": true,\n  \"mutedAlarms\": [],\n  \"quietHours\": {\n    \"enabled\": false,\n    \"from\": 1380,\n    \"to\": 480\n  }\n}\n"
 	if string(body) != want {
 		t.Fatalf("dosya biçimi beklenenden farklı:\n%s", body)
 	}
@@ -249,5 +250,16 @@ func TestChosenOldDefaultHeightSurvives(t *testing.T) {
 	}
 	if got := s.Load(nil).ConsoleHeight; got != DefaultConsoleHeight {
 		t.Fatalf("eski dosyadaki 240: %d", got)
+	}
+}
+
+func TestAlarmChoices(t *testing.T) {
+	got := sanitize(t, m{"version": 2, "mutedAlarms": []any{"redis_down", "disk_low", "disk_low", "A", "x y", 4, "../x"}, "quietHours": m{"enabled": true, "from": 0, "to": 1439}})
+	if !slices.Equal(got.MutedAlarms, []string{"disk_low", "redis_down"}) || got.QuietHours != (QuietHours{true, 0, 1439}) {
+		t.Errorf("%+v", got)
+	}
+	got = sanitize(t, m{"version": 2, "mutedAlarms": "disk_low", "quietHours": m{"enabled": "yes", "from": 1440, "to": 1.5}})
+	if got.MutedAlarms == nil || len(got.MutedAlarms) != 0 || got.QuietHours != (QuietHours{false, 1380, 480}) {
+		t.Errorf("bozuk değerler: %+v", got)
 	}
 }

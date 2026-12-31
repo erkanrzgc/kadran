@@ -37,6 +37,8 @@ type serverRemoveParams struct {
 
 type serverImportParams struct {
 	Profiles []serverAddParams `json:"profiles"`
+	// Preview, sonucu döner ama dosyaya yazmaz.
+	Preview bool `json:"preview"`
 }
 
 // serverList, bütün yöntemlerin sonucu: güncel liste. İçe aktarmada ayrıca
@@ -102,11 +104,18 @@ func (d *Dispatcher) dispatchServers(method string, params json.RawMessage) (any
 		}
 		imported := 0
 		var skipped []servers.Skipped
-		list, err = store.Update(func(l []servers.Server) ([]servers.Server, error) {
+		apply := func(l []servers.Server) ([]servers.Server, error) {
 			next, n, sk := servers.Import(l, in)
 			imported, skipped = n, sk
 			return next, nil
-		})
+		}
+		if p.Preview {
+			if list, err = store.Load(); err == nil {
+				list, err = apply(list)
+			}
+		} else {
+			list, err = store.Update(apply)
+		}
 		if err == nil {
 			return serverList{Servers: nonNil(list), Imported: &imported, Skipped: skipped}, nil
 		}

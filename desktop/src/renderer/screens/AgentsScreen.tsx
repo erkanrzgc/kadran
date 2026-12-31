@@ -62,7 +62,7 @@ function useAgents(target: string) {
   return { state, error, saving, save };
 }
 
-function Connect({ profile }: { profile: Profile }) {
+function Connect() {
   const t = useT();
   const [agent, setAgent] = useState<Agent>("claude");
   const [command, setCommand] = useState<AgentCommand | null>(null);
@@ -82,9 +82,9 @@ function Connect({ profile }: { profile: Profile }) {
         { value: "other", label: t("agents.other"), testId: "agents-other" },
       ]} />
     }>
-      {connections(agent, profile.name, profile.target).map(({ app, text, kind }) => (
+      {connections(agent).map(({ app, text, kind }) => (
         <div className="agents-connection" key={agent + app} data-testid="agents-connection">
-          <p className="agents-text">{t(kind === "run" ? "agents.run_once" : kind === "start" ? "agents.start_ollama" : app ? "agents.add_config" : "agents.add_config_any", { server: profile.name, app })}</p>
+          <p className="agents-text">{t(kind === "run" ? "agents.run_once" : kind === "start" ? "agents.start_ollama" : app ? "agents.add_config" : "agents.add_config_any", { app })}</p>
           <CommandLine command={text} />
         </div>
       ))}
@@ -106,6 +106,7 @@ function Permissions({ profile, apps, state, saving, save }: { profile: Profile;
   const list = choices(apps, now);
   return (
     <Panel icon="shield" title={t("agents.can")} note={profile.name} testId="agents-permissions">
+      {state.saved || problem ? null : <p className="agents-never" data-testid="agents-unsaved"><LineIcon name="lock" /><span>{t("agents.unsaved")}</span></p>}
       {problem ? <p className="operation-message is-bad" role="alert" data-testid="agents-problem">{t(`agents.problem.${problem}`)}</p> : null}
       {SWITCHES.map((action) => (
         <Line key={action} title={t(`agents.${action}`)} hint={t(`agents.${action}_hint`)}>
@@ -164,7 +165,6 @@ function ServerAgents({ profile, rows }: { profile: Profile; rows: readonly Row[
   const apps = rows.filter((row) => row.profile?.target === profile.target).map((row) => row.name);
   return (
     <div className="agents">
-      <Connect profile={profile} />
       {error ? <p className="operation-message is-bad" role="alert" data-testid="agents-error">{error}</p> : null}
       {state ? <>
         <Permissions profile={profile} apps={apps} state={state} saving={saving} save={save} />
@@ -179,9 +179,10 @@ export function AgentsScreen({ profiles, rows }: Props) {
   const t = useT();
   const [picked, setPicked] = useState("");
   const profile = profiles.find((p) => p.target === picked) ?? profiles[0];
+  // Komut bütün sunucular için tek; seçici yalnız izinleri ve işleri değiştirir.
   return (
     <div className="screen" data-testid="screen-agents">
-      <PageHead icon="robot" title={t("nav.agents")} note={t("agents.subtitle")}>
+      <PageHead icon="brain" title={t("nav.agents")} note={t("agents.subtitle")}>
         {profile && profiles.length > 1 ? profiles.length <= SIDE_BY_SIDE ? (
           <Segmented label={t("agents.server")} value={profile.target} onChange={setPicked} options={profiles.map((p) => ({ value: p.target, label: p.name, testId: `agents-server-${p.target}` }))} />
         ) : (
@@ -190,6 +191,7 @@ export function AgentsScreen({ profiles, rows }: Props) {
           </select>
         ) : null}
       </PageHead>
+      {profile ? <Connect /> : null}
       {profile ? <ServerAgents key={profile.target} profile={profile} rows={rows} /> : <p className="meta" data-testid="agents-empty">{t("agents.no_server")}</p>}
     </div>
   );

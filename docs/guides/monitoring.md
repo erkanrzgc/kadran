@@ -17,13 +17,15 @@ the [quality completion record](../quality/2026-10-11-completion.md).
 | **Ready-made services** | Browse with `kadran service list`, attach a private database with `kadran service add blog mysql`, or remove it with `kadran service remove blog mysql` and keep its data |
 | **Live logs** | `kadran logs -f <app>`, `-part mysql` for a side service; container logs are capped at 3 × 10 MiB |
 | **Live traffic** | The desktop's Traffic page: requests per second, errors, answer time, most opened pages and visitors' IP addresses for the last minute. Counted in the proxy's memory (about 2 µs per request, measured), never written to disk; addresses are collected only while the page shows them and up to 30 s after |
+| **History** | Requests and errors per hour, and the server's CPU, memory, disk and network every 5 minutes, kept for 30 days. No addresses or pages are stored. A gap means nothing was measured (K-218) |
+| **Maintenance page** | `kadran app update -maintenance blog` answers visitors with a short page (503) while the app keeps running; `-maintenance=false` ends it. `-maintenance-title`, `-maintenance-text`, `-error-title` and `-error-text` set the words; the error page appears only when the app does not answer (K-220) |
 | **Health supervisor** | Restarts failed releases with backoff and works without a connected client. After a reboot the apps come back on their own (sites answer ~19 s after the kernel boots) |
 | **Hang detection** | If the daemon's loops stall or its database pool runs dry, it stops pinging systemd's watchdog (`WatchdogSec=60s`); systemd restarts it and a goroutine dump lands in the journal. Measured under real systemd in CI (K-115) |
 | **Scaling, env vars, volumes** | `app update -replicas/-env/-volume`. Volumes are mounted `nodev,nosuid` |
 | **Pruning** | Removes old releases' containers and always keeps the rollback target |
 | **Backups** | Hourly SQLite snapshots with a tested restore path. Optional [encrypted offsite copy](../../deploy/offsite/README.md) with `age` public-key encryption: the server cannot decrypt its own past backups |
 | **Volume backups** *(optional)* | Nightly, encrypted before anything leaves the unit. It can read every volume but has no network and no sockets. An archive restored from R2 on another machine matched the original file for file (owner, mode, checksum) |
-| **Alarms** | Heal exhausted, backup failed, proxy not reconciled, low disk. Edge-triggered and persisted, so a restart does not fire them again. `kadran alarms` and the journal |
+| **Alarms** | Heal exhausted, backup failed, proxy not reconciled, low disk, app slower than 10 s for three minutes. Edge-triggered and persisted, so a restart does not fire them again. `kadran alarms` and the journal |
 | **Alarm delivery** *(optional)* | Alarms, offsite failures and core-service crashes go to [Telegram, Gmail, Discord or Slack](../../deploy/notify/README.md). The daemon still has no network and cannot read their keys. A real alarm arrived within 34 s; a killed daemon was reported in 69 s while the site answered 937 of 937 requests |
 | **Security checks** | Rejected SSH sign-ins, whether fail2ban really blocks, waiting updates and listening ports, for every server. [Details](#security-checks) |
 | **Heartbeat** *(optional)* | A free-tier Cloudflare Worker ([`deploy/nabiz`](../../deploy/nabiz/README.md)) tells you when the alarm sender goes silent for 15 minutes, meaning it or the whole server is down |
@@ -80,12 +82,15 @@ identify VPN processes. Check `ports` for `blocked, but SSH uses it` or `out of 
 
 ## Ask an AI assistant
 
-`kadran mcp` connects an AI assistant to one server over MCP. The **Agents** page of the desktop app shows the command for Claude, ChatGPT, Gemini
+`kadran mcp` connects an AI assistant to your saved servers over MCP. The **Agents** page of the desktop app shows the command for Claude, ChatGPT, Gemini
 (Antigravity), OpenCode, Ollama and LM Studio. For Claude Code it is:
 
 ```sh
-claude mcp add --scope user kadran-my-server "--" kadran mcp -s my-server
+claude mcp add --scope user kadran "--" kadran mcp
 ```
+
+The assistant names the server it means. A server you have not set on the Agents page is closed to it. To connect only one server, name it:
+`kadran mcp -s my-server`; there reading is on from the start.
 
 The assistant can read the status, apps, logs, alarms, traffic and the list of backups. On the Agents page you can also let it deploy, roll back
 and back up, and choose the apps this covers; the same page lists what it did. The choices are kept on this computer, for each server.

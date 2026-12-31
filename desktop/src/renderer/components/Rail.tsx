@@ -53,8 +53,8 @@ export function Rail({ view, serverOpen, counts, version, onNavigate, onSearch }
         <p className="nav-group">{t("nav.group.infrastructure")}</p>
         <NavButton icon="server" label={t("nav.servers")} {...item("servers")} testId="rail-servers" active={onServers} count={counts.servers || undefined} />
         <NavButton icon="archive" label={t("nav.backups")} {...item("backups")} testId="rail-backups" />
-        <NavButton icon="plug" label={t("nav.integrations")} {...item("integrations")} testId="rail-integrations" />
-        <NavButton icon="robot" label={t("nav.agents")} {...item("agents")} testId="rail-agents" />
+        <NavButton icon="puzzle" label={t("nav.integrations")} {...item("integrations")} testId="rail-integrations" />
+        <NavButton icon="brain" label={t("nav.agents")} {...item("agents")} testId="rail-agents" />
         <p className="nav-group">{t("nav.group.monitoring")}</p>
         <NavButton icon="activity" label={t("nav.traffic")} {...item("traffic")} testId="rail-traffic" />
         <NavButton icon="lock" label={t("nav.security")} {...item("security")} testId="rail-security" />

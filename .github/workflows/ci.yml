@@ -203,7 +203,9 @@ jobs:
         env:
           KADRAN_TEST_REAL_SUDO: ${{ runner.os == 'Linux' && '1' || '' }}
           KADRAN_TEST_REQUIRE_KASA_TOOLS: ${{ runner.os == 'Linux' && '1' || '' }}
-        run: go test -race -count=1 ./...
+        # Windows koşucusunda internal/api 340–577 sn sürüyor; go'nun 10 dakikalık
+        # varsayılan sınırı 31 Aralık'ta takılmayan bir koşuyu düşürdü.
+        run: go test -race -count=1 -timeout 20m ./...
 
       # İstemciyi kuran `irm | iex` betiği sahte bir yayına karşı koşuyor
       # (K-159). İki kabukta: kullanıcıların çoğunda hazır olan 5.1'dir.

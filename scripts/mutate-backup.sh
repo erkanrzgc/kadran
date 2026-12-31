@@ -150,7 +150,7 @@ mutate "yarım kopyanın kalıntısı silinmiyor" "$VACUUM" \
 mutate "budama devre dışı" "$BACKUP" \
     "s=s.replace('''	sort.Strings(matches)
 	for _, old := range matches[:len(matches)-backupKeep] {
-		_ = os.Remove(old)
+		_ = removeAll(old)
 	}''','''	sort.Strings(matches)''',1)"
 
 mutate "budama yanlış uçtan siliyor (en yenileri atıyor)" "$BACKUP" \

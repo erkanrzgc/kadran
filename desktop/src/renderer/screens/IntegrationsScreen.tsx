@@ -179,7 +179,7 @@ export function IntegrationsScreen({ profiles, cards, onRefresh, revision, prepa
   const cloudflare = useManagementQuery(useMemo(() => () => bridge.cloudflare(), [revision]));
   return (
     <div className="screen" data-testid="screen-integrations">
-      <PageHead icon="plug" title={t("nav.integrations")} note={t("integrations.subtitle")}>
+      <PageHead icon="puzzle" title={t("nav.integrations")} note={t("integrations.subtitle")}>
         <div className="head-actions">
           <RefreshButton disabled={github.loading || gitlab.loading} onClick={() => { onRefresh(); void github.reload(); void gitlab.reload(); void cloudflare.reload(); }} testId="integrations-refresh" />
         </div>

@@ -1,4 +1,4 @@
-import { click, evaluate, expect, fill, noHorizontalOverflow, prepared, q, screenshot, waitFor, type Page } from "./page.ts";
+import { click, evaluate, expect, fill, noHorizontalOverflow, prepared, q, screenshot, text, waitFor, type Page } from "./page.ts";
 
 const id = (name: string) => `[data-testid="${name}"]`;
 const row = (place: string, name = "hello") => id("fleet-app-row") + `[data-place="${place}"][data-name="${name}"]`;
@@ -192,6 +192,25 @@ async function branchPreviews(win: Page) {
   await choose(win, test);
 }
 
+/** Bakım modu ve hata sayfası (K-220): anahtar ve metinler konsola yazılır, görünüm yazarken değişir. */
+async function pages(win: Page) {
+  await evaluate(win, `void ${q(id("app-pages"))}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "app-pages");
+  await click(win, id("maintenance-switch"));
+  await prepared(win, "app update -maintenance hello", "fake");
+  await click(win, id("pages-edit-maintenance"));
+  expect((await text(win, id("pages-preview"))).includes("Down for maintenance"), "Kadran's own words are missing in the preview");
+  await fill(win, id("pages-title-input"), "Back at 18:00");
+  await waitFor(win, `${q(id("pages-preview"))}?.textContent.includes("Back at 18:00")`, "the preview follows the title");
+  await screenshot(win, "app-pages-dialog");
+  await click(win, id("pages-prepare"));
+  await prepared(win, "app update -maintenance-title 'Back at 18:00' -maintenance-text= hello", "fake");
+  await click(win, id("pages-edit-error"));
+  await fill(win, id("pages-text-input"), "no title");
+  expect(await evaluate<boolean>(win, `${q(id("pages-prepare"))}.disabled`), "a page without a title can be saved");
+  await click(win, id("pages-cancel"));
+}
+
 /** Uyuyan uygulama (K-204): "Uyuyor" yazar ve denetim ona istek atmaz; istek onu uyandırırdı. */
 async function sleeping(win: Page) {
   const note = q(id("sites-note"));
@@ -213,6 +232,11 @@ async function sleeping(win: Page) {
   await screenshot(win, "app-limit");
   await evaluate(win, `(() => { const el = ${q(limit)}; el.value = "120"; el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
   await prepared(win, "app update -rate-limit 120 hello", "fake");
+  await pages(win);
+  await click(win, id("uninstall-keep"));
+  await prepared(win, "app delete -live -services hello", "fake");
+  await click(win, id("uninstall-delete"));
+  await prepared(win, "app delete -live -services -skip-backup hello", "fake");
   await click(win, id("cleanup-check"));
   await prepared(win, "prune -dry-run hello", "fake");
   await click(win, id("cleanup-run"));

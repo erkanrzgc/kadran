@@ -6,6 +6,7 @@ import { ConsoleSettings } from "../components/settings/ConsoleSettings.tsx";
 import { NotificationSettings } from "../components/settings/NotificationSettings.tsx";
 import { SecuritySettings } from "../components/settings/SecuritySettings.tsx";
 import { ServerSettings } from "../components/settings/ServerSettings.tsx";
+import { TransferSettings } from "../components/settings/TransferSettings.tsx";
 import { UpdateSettings } from "../components/settings/UpdateSettings.tsx";
 import type { Installed } from "../hooks/usePlatforms.ts";
 import { useT } from "../i18n/I18nProvider.tsx";
@@ -27,10 +28,13 @@ interface Props {
   onPlatform: (platform: Platform) => void;
   onOpen: (target: string, view: ServerView) => void;
   onLogin: (name: string) => void;
+  /** İçe aktarılan listenin son hâli. */
+  onServers: (profiles: Profile[]) => void;
+  prepare: (server: string, line: string) => void;
 }
 
 /** Ayarlar: solda bölümler, sağda seçilen bölüm. */
-export function SettingsScreen({ section, onSection, profiles, version, cards, installed, onRemoveProfile, onPlatform, onOpen, onLogin }: Props) {
+export function SettingsScreen({ section, onSection, profiles, version, cards, installed, onRemoveProfile, onPlatform, onOpen, onLogin, onServers, prepare }: Props) {
   const t = useT();
   return (
     <form className="screen settings" onSubmit={(event) => event.preventDefault()} data-testid="screen-settings">
@@ -51,7 +55,8 @@ export function SettingsScreen({ section, onSection, profiles, version, cards, i
           {section === "servers" ? <ServerSettings profiles={profiles} onRemove={onRemoveProfile} /> : null}
           {section === "notifications" ? <NotificationSettings /> : null}
           {section === "console" ? <ConsoleSettings /> : null}
-          {section === "updates" ? <UpdateSettings version={version} cards={cards} /> : null}
+          {section === "updates" ? <UpdateSettings version={version} cards={cards} prepare={prepare} /> : null}
+          {section === "transfer" ? <TransferSettings onServers={onServers} /> : null}
         </div>
       </div>
     </form>

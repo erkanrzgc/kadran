@@ -142,15 +142,15 @@ mutate "vekil hatasina ragmen kayit kapaniyor" "$D" ./internal/deploy/ \
 # Veritabanı korunuyor (K-171)
 mutate "veritabani varken silme reddedilmiyor" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('	if service != \"\" {','	if service != \"\" && false {',1)"
+    "s=s.replace('if len(services) > 0 && !withServices {','if len(services) > 99 && !withServices {',1)"
 
 mutate "veritabani listesi hatasi yutuluyor" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('len(containers) == 0 {\n\t\treturn \"\", \"\", err','len(containers) == 0 {\n\t\treturn \"\", \"\", nil',1)"
+    "s=s.replace('s.exec.ListDatabase(ctx, appID)\n\tif err != nil {\n\t\treturn nil, err','s.exec.ListDatabase(ctx, appID)\n\tif err != nil {\n\t\treturn nil, nil',1)"
 
 mutate "API yalniz konteynere bakiyor, kayda degil" "$A" ./internal/api/ \
     "TestDeleteRefusesWhileDatabaseExists" \
-    "s=s.replace('return postgres, removePostgres, nil\n\t} else','return \"\", \"\", nil\n\t} else',1)"
+    "s=s.replace('if err == nil || running {','if (err == nil && kind.redis) || running {',1)"
 
 mutate "DEPO veritabani kaydini silmeye engel saymiyor" "$S" ./internal/store/ \
     "TestDeleteAppRefusesWhileDatabaseRecordExists" \

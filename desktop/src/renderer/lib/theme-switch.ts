@@ -21,9 +21,9 @@ export function saveDelay(prev: Appearance, next: Appearance): number {
   return next.theme !== prev.theme || next.visitorIps !== prev.visitorIps ? 0 : SAVE_DELAY_MS;
 }
 
-/** Sıfırlama görünüm içindir: kapatılmış bildirimleri ve gizlenmiş adresleri geri açmaz. */
+/** Sıfırlama görünüm içindir: bildirim seçimlerini ve gizlenmiş adresleri geri açmaz. */
 export function resetLook(defaults: Appearance, current: Appearance): Appearance {
-  return { ...defaults, notifications: current.notifications, visitorIps: current.visitorIps };
+  return { ...defaults, notifications: current.notifications, visitorIps: current.visitorIps, mutedAlarms: current.mutedAlarms, quietHours: current.quietHours };
 }
 
 /** base.css bu sınıf varken bütün animasyonları kapatır. */

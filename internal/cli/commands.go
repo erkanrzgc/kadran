@@ -171,7 +171,7 @@ func tree() []Command {
 				{Name: "rm", Class: ClassBanned, flags: plainFlags("server rm")},
 				{Name: "rename", Class: ClassBanned, flags: plainFlags("server rename")},
 			}},
-		{Name: "mcp", Args: "[target]", Summary: "connects an AI assistant to this server (over stdio, read-only until you allow more)",
+		{Name: "mcp", Args: "[target]", Summary: "connects an AI assistant to your saved servers, or to one target (over stdio; the Agents page of the desktop app sets what it may do)",
 			Class: ClassBanned, run: (*cli).runMCP, flags: fsOnly((*cli).mcpFlags)},
 		{Name: "sidecar", Summary: "stdio JSON-RPC server for the desktop app",
 			Class: ClassBanned, NoTarget: true, run: (*cli).runSidecar, flags: fsOnly((*cli).sidecarFlags)},

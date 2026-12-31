@@ -103,7 +103,7 @@ ok "READY geldi ($(ozellik ActiveState))"
 # main'in bir döngüye damga vermeyi unutmadığının tek kanıtı bu satır
 # (Beat.Mark nil'de sessiz). Satır sonuna kadar eşleşir: listeye giren ya da
 # listeden düşen her döngü burada görünür.
-if gunluk | grep -q 'watched_loops=auto-deploy,previews,supervisor,sleep,proxy-watch,disk,backup,database-backup$'; then
+if gunluk | grep -q 'watched_loops=auto-deploy,previews,supervisor,sleep,proxy-watch,disk,history,backup,database-backup$'; then
     ok "döngüler izleniyor (otomatik dağıtım dahil)"
 else
     bad "izlenen döngü listesi eksik ya da yok: $(gunluk | grep 'watchdog' | tail -2)"

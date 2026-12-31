@@ -1,0 +1,103 @@
+{
+  "errors": {
+    "routes": [
+      {
+        "match": [
+          {
+            "host": [
+              "b.example.com"
+            ]
+          }
+        ],
+        "handle": [
+          {
+            "handler": "static_response",
+            "status_code": 503,
+            "body": "\u003c!doctype html\u003e\u003chtml\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\"\u003e\u003cmeta name=\"robots\" content=\"noindex\"\u003e\u003cmeta name=\"color-scheme\" content=\"light dark\"\u003e\u003ctitle\u003eKapalı\u003c/title\u003e\u003c/head\u003e\u003cbody style=\"margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif\"\u003e\u003ch1 style=\"margin:0;font-size:24px;font-weight:600\"\u003eKapalı\u003c/h1\u003e\u003cp style=\"margin:8px 0 0;max-width:36em;opacity:.7\"\u003eBirazdan \u0026amp; sonra\u003c/p\u003e\u003c/body\u003e\u003c/html\u003e",
+            "headers": {
+              "Cache-Control": [
+                "no-store"
+              ],
+              "Content-Type": [
+                "text/html; charset=utf-8"
+              ],
+              "Retry-After": [
+                "30"
+              ]
+            }
+          }
+        ],
+        "terminal": true
+      }
+    ]
+  },
+  "routes": [
+    {
+      "match": [
+        {
+          "host": [
+            "a.example.com"
+          ]
+        }
+      ],
+      "handle": [
+        {
+          "handler": "kadran_gate",
+          "sha256": "a80b568a237f50391d2f1f97beaf99564e33d2e1c8a2e5cac21ceda701570312"
+        },
+        {
+          "handler": "static_response",
+          "status_code": 503,
+          "body": "\u003c!doctype html\u003e\u003chtml\u003e\u003chead\u003e\u003cmeta charset=\"utf-8\"\u003e\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\"\u003e\u003cmeta name=\"robots\" content=\"noindex\"\u003e\u003cmeta name=\"color-scheme\" content=\"light dark\"\u003e\u003ctitle\u003eBakım \u0026lt;1\u0026gt;\u003c/title\u003e\u003c/head\u003e\u003cbody style=\"margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box;font:16px/1.6 system-ui,sans-serif\"\u003e\u003ch1 style=\"margin:0;font-size:24px;font-weight:600\"\u003eBakım \u0026lt;1\u0026gt;\u003c/h1\u003e\u003cp style=\"margin:8px 0 0;max-width:36em;opacity:.7\"\u003e\u0026#123;env.PATH\u0026#125; \u0026#34;ve\u0026#34; \\\u0026#123;file./etc/passwd\\\u0026#125;\u003c/p\u003e\u003c/body\u003e\u003c/html\u003e",
+          "headers": {
+            "Cache-Control": [
+              "no-store"
+            ],
+            "Content-Type": [
+              "text/html; charset=utf-8"
+            ],
+            "Retry-After": [
+              "120"
+            ]
+          }
+        }
+      ],
+      "terminal": true
+    },
+    {
+      "match": [
+        {
+          "host": [
+            "b.example.com"
+          ]
+        }
+      ],
+      "handle": [
+        {
+          "handler": "kadran_traffic",
+          "key": "fedcba9876543210fedcba9876543210"
+        },
+        {
+          "handler": "encode",
+          "encodings": {
+            "gzip": {},
+            "zstd": {}
+          },
+          "prefer": [
+            "zstd",
+            "gzip"
+          ]
+        },
+        {
+          "handler": "reverse_proxy",
+          "upstreams": [
+            {
+              "dial": "172.17.0.2:80"
+            }
+          ]
+        }
+      ],
+      "terminal": true
+    }
+  ]
+}

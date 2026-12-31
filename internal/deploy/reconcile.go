@@ -299,11 +299,12 @@ func (rc *Reconciler) release() { <-rc.gate }
 // plan, SQLite'taki durumdan rotaları ve atlanan uygulamaları çıkarır.
 type plan struct {
 	routes         []proxydrv.AppRoute
-	skippedDomains map[string]string   // uygulama → alan adı (atlananlar)
-	traffic        map[string]string   // uygulama → trafik sayaçlarının anahtarı
-	gates          map[string]string   // uygulama → İSTENEN Kadran parolasının özeti
-	limits         map[string]uint32   // uygulama → İSTENEN istek sınırı
-	skippedNames   map[string][]string // uygulama → İSTENEN yönlendirme adları (atlananlar)
+	skippedDomains map[string]string             // uygulama → alan adı (atlananlar)
+	traffic        map[string]string             // uygulama → trafik sayaçlarının anahtarı
+	gates          map[string]string             // uygulama → İSTENEN Kadran parolasının özeti
+	limits         map[string]uint32             // uygulama → İSTENEN istek sınırı
+	errors         map[string]*proxydrv.SitePage // uygulama → İSTENEN hata sayfası
+	skippedNames   map[string][]string           // uygulama → İSTENEN yönlendirme adları (atlananlar)
 	// uygulama → çalışan replikalar (yalnız iyileştirmesi sürenlerde dolu)
 	skippedRunning map[string][]proxydrv.Upstream
 	res            Result
@@ -375,7 +376,7 @@ func (p plan) carrySkippedRoutes(live *proxydrv.Config) []proxydrv.AppRoute {
 				redirects = append(redirects, name)
 			}
 		}
-		routes = append(routes, proxydrv.AppRoute{AppID: appID, Domain: domain, Upstreams: ups, Traffic: p.traffic[appID], Gate: p.gates[appID], Limit: p.limits[appID], Redirects: redirects})
+		routes = append(routes, proxydrv.AppRoute{AppID: appID, Domain: domain, Upstreams: ups, Traffic: p.traffic[appID], Gate: p.gates[appID], Limit: p.limits[appID], Error: p.errors[appID], Redirects: redirects})
 	}
 	return routes
 }
@@ -400,7 +401,7 @@ func stillRunning(live, running []proxydrv.Upstream) []proxydrv.Upstream {
 // plan'ı kurar. Çağıran rc.gate'i tutmalı.
 // except adlı uygulama hiç yokmuş gibi davranılır.
 func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
-	p := plan{traffic: map[string]string{}, gates: map[string]string{}, limits: map[string]uint32{}, skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
+	p := plan{traffic: map[string]string{}, gates: map[string]string{}, limits: map[string]uint32{}, errors: map[string]*proxydrv.SitePage{}, skippedDomains: map[string]string{}, skippedNames: map[string][]string{},
 		skippedRunning: map[string][]proxydrv.Upstream{},
 		res:            Result{Skipped: map[string]string{}, SkippedRedirects: map[string]string{}},
 		domains:        map[string]string{}, redirectTo: map[string]string{}}
@@ -420,6 +421,7 @@ func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
 		p.traffic[d.AppID] = proxydrv.TrafficKey(d.AppID, d.AppCreatedAt)
 		p.gates[d.AppID] = d.Gate
 		p.limits[d.AppID] = d.RequestLimit
+		p.errors[d.AppID] = errorPage(d)
 	}
 
 	p.routes = make([]proxydrv.AppRoute, 0, len(deps))
@@ -455,7 +457,14 @@ func (rc *Reconciler) plan(ctx context.Context, except string) (plan, error) {
 				redirects = append(redirects, name)
 			}
 		}
+		if page := maintenancePage(d.Pages); page != nil {
+			// Sayaç ve sınır yok: bakım yanıtı trafiğe hata olarak yazılmaz.
+			p.routes = append(p.routes, proxydrv.AppRoute{AppID: d.AppID, Domain: d.Domain, Gate: d.Gate, Maintenance: page, Redirects: redirects})
+			p.res.Routed = append(p.res.Routed, d.AppID)
+			continue
+		}
 		p.routes = append(p.routes, proxydrv.AppRoute{
+			Error:     p.errors[d.AppID],
 			AppID:     d.AppID,
 			Domain:    d.Domain,
 			Upstreams: ups,
@@ -488,7 +497,7 @@ func (rc *Reconciler) build(routes []proxydrv.AppRoute) (*proxydrv.Config, error
 // İyileştirmesi süren uygulamada ikisi de dolu: adresler yeni rota değil,
 // taşınan canlı rotadan ölü replikaları elemek içindir (bkz. stillRunning).
 func (rc *Reconciler) upstreamsFor(ctx context.Context, d store.Deployment) ([]proxydrv.Upstream, string) {
-	if d.AsleepSince != 0 {
+	if d.AsleepSince != 0 || d.Pages.Maintenance {
 		return nil, ""
 	}
 	reps, err := rc.replicas.ListReplicas(ctx, d.AppID)

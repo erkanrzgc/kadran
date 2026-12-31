@@ -76,4 +76,6 @@
 .app-line > div { flex: 1 1 200px; min-width: 0; display: grid; gap: 3px; justify-items: start; }
 .app-line strong { font-weight: 500; font-size: 13px; }
 .app-line code { max-width: 100%; font-size: 12px; overflow-wrap: anywhere; }
+.visitor-view { display: grid; place-content: center; justify-items: center; gap: 4px; min-height: 120px; padding: 16px; text-align: center; color: var(--fg-dim); background: var(--flat); border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.visitor-view strong { font-size: 16px; font-weight: 600; color: var(--fg); }
 .app-line .btn { font-size: 12px; padding: 0 9px; }

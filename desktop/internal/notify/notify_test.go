@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAutoDeployAlarmText(t *testing.T) {
@@ -34,11 +35,18 @@ type fixture struct {
 	showErr  error
 	listErr  error
 	onRead   func()
+	rules    Rules
+	now      time.Time
 }
 
 func (f *fixture) watcher() *Watcher {
 	return New(Deps{
-		Enabled:  func() bool { return f.on },
+		Rules: func() Rules {
+			rules := f.rules
+			rules.Enabled = f.on
+			return rules
+		},
+		Now:      func() time.Time { return f.now },
 		Language: func() string { return f.language },
 		Servers:  func() ([]Server, error) { return f.servers, f.listErr },
 		Alarms: func(_ context.Context, target string) ([]Alarm, error) {
@@ -229,5 +237,53 @@ func TestReopenedAlarmIsNew(t *testing.T) {
 	w.Round(t.Context())
 	if len(f.shown) != 1 {
 		t.Fatalf("gösterilen %q", f.shown)
+	}
+}
+
+func TestMutedKindIsNotShownLater(t *testing.T) {
+	f := newFixture()
+	f.rules.Muted = []string{"redis_down"}
+	w := f.watcher()
+	w.Round(t.Context())
+	f.alarms["a@one"] = []Alarm{disk, redis}
+	w.Round(t.Context())
+	f.expect(t, "kapatılan tür", "New alarm on hetzner|The disk is almost full")
+	f.rules.Muted = nil
+	w.Round(t.Context())
+	f.expect(t, "tür yeniden açılınca eski alarm")
+}
+
+func TestQuietHoursHoldWarnings(t *testing.T) {
+	f := newFixture()
+	f.rules = Rules{Quiet: true, QuietFrom: 23 * 60, QuietTo: 8 * 60}
+	at := func(hour, minute int) { f.now = time.Date(2027, 1, 2, hour, minute, 0, 0, time.Local) }
+	at(23, 0)
+	w := f.watcher()
+	w.Round(t.Context())
+	lockout := Alarm{ID: "l", Kind: "login_lockout", Severity: "ALARM_SEVERITY_CRITICAL"}
+	f.alarms["a@one"] = []Alarm{disk, redis, lockout}
+	w.Round(t.Context())
+	f.expect(t, "gece yalnız kritik", "New alarm on hetzner|Too many wrong sign-in codes")
+	// Düzelen alarm sabah bildirilmez.
+	f.alarms["a@one"] = []Alarm{disk, lockout}
+	at(7, 59)
+	w.Round(t.Context())
+	f.expect(t, "sessiz saatin sonu")
+	at(8, 0)
+	w.Round(t.Context())
+	f.expect(t, "sabah hâlâ açık olan", "New alarm on hetzner|The disk is almost full")
+	w.Round(t.Context())
+	f.expect(t, "ikinci kez")
+}
+
+func TestQuietRange(t *testing.T) {
+	for _, c := range []struct {
+		from, to, at int
+		want         bool
+	}{{60, 120, 60, true}, {60, 120, 120, false}, {60, 120, 59, false}, {1380, 480, 0, true}, {1380, 480, 480, false}, {1380, 480, 1379, false}, {60, 60, 60, false}} {
+		now := time.Date(2027, 1, 2, c.at/60, c.at%60, 0, 0, time.Local)
+		if got := (Rules{Quiet: true, QuietFrom: c.from, QuietTo: c.to}).waits(disk, now); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
 	}
 }

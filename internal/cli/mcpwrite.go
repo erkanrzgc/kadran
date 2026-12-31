@@ -47,13 +47,23 @@ func (c *cli) newMCPSession(target string, timeout time.Duration) (*mcpSession, 
 		}
 	}
 	own := *c
-	own.stderr = &lockedWriter{w: c.stderr}
+	if _, locked := c.stderr.(*lockedWriter); !locked {
+		own.stderr = &lockedWriter{w: c.stderr}
+	}
 	return &mcpSession{cli: &own, target: target, timeout: timeout, store: store, patience: mcpPatience}, nil
+}
+
+func (s *mcpSession) permissions() (agents.Permissions, error) {
+	if s.explicit {
+		p, _, err := s.store.LoadSaved(s.target)
+		return p, err
+	}
+	return s.store.Load(s.target)
 }
 
 // permit, işe izin yoksa yardımcıya gösterilecek nedeni döner.
 func (s *mcpSession) permit(action agents.Action, app string) error {
-	p, err := s.store.Load(s.target)
+	p, err := s.permissions()
 	switch {
 	case errors.Is(err, agents.ErrDamaged), errors.Is(err, agents.ErrNewer):
 	case err != nil:

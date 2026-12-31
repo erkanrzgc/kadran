@@ -542,8 +542,8 @@ async function managementJourney(win: Page): Promise<void> {
   });
   await click(win, '[data-testid="app-tab-configuration"]');
   // Yayındaki uygulama: silme komutu yalnız konsola yazılır, pencere açılmaz (K-181).
-  await click(win, '[data-testid="app-delete"]');
-  await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "app delete -live hello"`, "deleting a live app is prepared in the console");
+  await click(win, '[data-testid="uninstall-keep"]');
+  await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "app delete -live -services hello"`, "removing a live app is prepared in the console");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="operation-dialog"]')})`)), "deleting a live app opened the plain confirmation");
   await fill(win, '[data-testid="console-input"]', "");
   await click(win, '[data-testid="console-close"]');
@@ -751,6 +751,10 @@ async function resourceJourney(win: Page): Promise<void> {
   expect((await text(win, '[data-testid="res-network"] .tile-value')) === "in 87.9 KiB/s", "network in rate");
   expect((await text(win, '[data-testid="res-memory"] .res-sub')) === "no swap", "swap line");
   expect((await text(win, '[data-testid="resource-details"]')).includes("0.42 · 0.31 · 0.25 on 2 cores"), "load row");
+  await click(win, '[data-testid="history-month"]');
+  await waitFor(win, `${q('[data-testid="history-month"]')}?.getAttribute("aria-checked") === "true" && ${q('[data-testid="history-cpu"]')}`, "the history of a month");
+  await evaluate(win, `void ${q('[data-testid="history-cpu"]')}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "resource-history");
   // fake@test'in executor'ı erişilemez: uygulamalar "ölçülemedi", "uygulama yok" DEĞİL (K-166).
   const appsNote = q('[data-testid="app-usage-placeholder"]');
   await waitFor(win, `${appsNote}?.textContent.includes("could not be measured")`, "unmeasured applications are not 'no applications'");

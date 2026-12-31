@@ -52,6 +52,10 @@ service KadranService {
   // Sayılar ters vekilin belleğinden gelir, hiçbir yerde saklanmaz.
   rpc GetTraffic(GetTrafficRequest) returns (GetTrafficResponse);
 
+  // GetHistory, saatlik trafik ve sunucu kaynaklarının geçmişi (K-218). Salt
+  // okunur; adres ve sayfa yolu taşımaz.
+  rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse);
+
   // ── Uygulamalar ────────────────────────────────────────────────────
 
   // CreateApp, yeni bir uygulama tanımı kaydeder. Hiçbir şey derlemez
@@ -385,7 +389,7 @@ message AlarmInfo {
   string id = 1;
 
   // Alarm türü: heal_exhausted, app_crashing, auto_deploy_failed, backup_failed, proxy_unreconciled,
-  // disk_low, database_down, database_backup, redis_down, redis_backup, app_backup, part_down, login_lockout,
+  // disk_low, database_down, database_backup, redis_down, redis_backup, app_backup, part_down, app_slow, login_lockout,
   // login_recovery.
   string kind = 2;
 
@@ -711,6 +715,58 @@ message TrafficApp {
   uint32 errors = 3;
 }
 
+// SitePages, ziyaretçinin uygulama yerine gördüğü sayfalar (K-220). Metinler düz
+// yazıdır (başlık en çok 80, metin 400 karakter, tek satır); HTML gösterilmez.
+message SitePages {
+  // Açıkken istek uygulamaya gitmez; uygulama çalışmaya devam eder.
+  bool maintenance = 1;
+  // Boşsa Kadran'ın kendi metni.
+  string maintenance_title = 2;
+  string maintenance_text = 3;
+  // Uygulamaya ulaşılamayınca. Başlık boşsa sayfa yok: boş 502 yanıtı.
+  string error_title = 4;
+  string error_text = 5;
+}
+
+message GetHistoryRequest {
+  // Boşsa bütün uygulamaların toplamı. Kaynaklar her zaman sunucunundur.
+  string app_id = 1;
+  // En çok 720 (30 gün); 0 ise 24.
+  uint32 hours = 2;
+}
+
+message GetHistoryResponse {
+  // Sunucunun saati, Unix saniyesi.
+  int64 at_unix = 1;
+  // Kaydı olan saatler, eskiden yeniye. Eksik saat "ölçülmedi" demektir.
+  repeated HistoryHour traffic = 2;
+  // step_seconds'lık ortalamalar, eskiden yeniye. Eksik nokta boşluktur.
+  repeated HistoryPoint host = 3;
+  int64 step_seconds = 4;
+}
+
+message HistoryHour {
+  int64 hour_unix = 1;
+  uint64 requests = 2;
+  // 5xx yanıtlar.
+  uint64 errors = 3;
+  // Saatin ölçülen saniyesi (en çok 3600).
+  uint32 covered_seconds = 4;
+}
+
+// HistoryPoint: yok "ölçülemedi" demek, sıfır "sıfır".
+message HistoryPoint {
+  int64 at_unix = 1;
+  // Binde: 1000 bütün çekirdekler dolu.
+  optional uint32 cpu_permille = 2;
+  optional uint64 memory_used_bytes = 3;
+  optional uint64 memory_total_bytes = 4;
+  optional uint64 disk_used_bytes = 5;
+  optional uint64 disk_total_bytes = 6;
+  optional uint64 net_rx_per_second = 7;
+  optional uint64 net_tx_per_second = 8;
+}
+
 message GetResourceUsageRequest {
   // false: yalnız host (filo kartı). true: uygulamalar da; bunun için
   // kadrand executor'a sorar.
@@ -935,6 +991,10 @@ message AppSpec {
   // Bir ziyaretçinin dakikada gönderebileceği istek (K-210); 0 sınır yok, yoksa
   // 30–100000. Önizlemelerde asıl uygulamanınki geçer.
   uint32 request_limit = 31;
+
+  // Bakım ve hata sayfaları (K-220). Sunucu yanıtta her zaman doldurur; yokluğu
+  // "eski sunucu" demektir. Önizlemeye geçmez.
+  SitePages pages = 32;
 }
 
 message AppBuild {
@@ -1236,6 +1296,8 @@ message UpdateAppRequest {
   AppBuild build = 28;
   // Belirtilmezse dokunulmaz; dağıtım beklemeden geçerli olur.
   optional uint32 request_limit = 29;
+  // Verilirse sayfaların tamamı değişir; dağıtım beklemeden geçerli olur.
+  SitePages pages = 30;
 }
 
 message UpdateAppResponse {
@@ -1277,6 +1339,9 @@ message UpdateAppResponse {
 
   // Kadran parolasının durumu. BOŞ ise dokunulmadı.
   string gate_detail = 6;
+
+  // Bakım ve hata sayfalarının durumu. BOŞ ise dokunulmadı.
+  string pages_detail = 7;
 }
 
 message ListAppsRequest {}
@@ -1420,6 +1485,14 @@ message DeleteAppRequest {
   // Canlı olsa da sil: site kapanır. Eski istemci göndermez; ona bugünkü ret
   // döner.
   bool live = 2;
+
+  // Uygulamanın Postgres'i ve Redis'i de kaldırılsın (K-221). Yoksa onlar
+  // dururken silme reddedilir. Verileri yine diskte kalır.
+  bool services = 3;
+
+  // Son yedekleri alınmadan kaldırılsın. Yoksa ikisi de kaldırmadan ÖNCE
+  // yedeklenir; biri alınamazsa hiçbir şey kaldırılmaz.
+  bool skip_backup = 4;
 }
 
 // DeleteAppResponse, NEYİN yok edildiğini sayar.

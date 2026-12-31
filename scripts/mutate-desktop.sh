@@ -695,7 +695,7 @@ mutate_go internal/bridge/updates.go "düşen okuma bilinen sayfayı değiştiri
 
 echo "== Alarm bildirimi (K-179) =="
 mutate_go internal/notify/notify.go "açılıştaki alarmlar bildiriliyor" \
-    "s=s.replace('if known && !before[key]','if (known || !known) && !before[key]',1)"
+    "s=s.replace('isNew := known && !before[key]','isNew := (known || !known) && !before[key]',1)"
 mutate_go internal/notify/notify.go "yeniden açılan alarm bildirilmiyor" \
     "s=s.replace('key := opening{a.ID, a.Since}','key := opening{a.ID, \"\"}',1)"
 mutate_go internal/notify/notify.go "düşen okuma bilinen alarmları siliyor" \
@@ -703,7 +703,7 @@ mutate_go internal/notify/notify.go "düşen okuma bilinen alarmları siliyor" \
 mutate_go internal/notify/notify.go "kapalıyken biriken alarmlar bildiriliyor" \
     "s=s.replace('\\t\\tclear(w.seen)\\n','',1)"
 mutate_go internal/notify/notify.go "okuma sürerken kapatılınca yine bildiriliyor" \
-    "s=s.replace('ctx.Err() != nil || !w.deps.Enabled()','ctx.Err() != nil',1)"
+    "s=s.replace('ctx.Err() != nil || !rules.Enabled {','ctx.Err() != nil {',1)"
 mutate_go internal/notify/text.go "parmak izi kilit ekranına yazılıyor" \
     "s=s.replace('\\tif appKinds[a.Kind] {','\\tif a.Target != \"\" {',1)"
 mutate_go internal/notify/text.go "sunucudan gelen ad arıtılmıyor" \

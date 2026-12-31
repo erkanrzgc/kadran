@@ -2,7 +2,7 @@ import type { Profile } from "../../bridge.ts";
 import { useLanguage, useT } from "../../i18n/I18nProvider.tsx";
 import { formatCount } from "../../lib/format.ts";
 import type { MergedTraffic } from "../../lib/overview-detail.ts";
-import { RequestColumns } from "../RequestColumns.tsx";
+import { LiveArea } from "../LiveArea.tsx";
 import { ShareList } from "../ShareList.tsx";
 
 const PAGES = 3;
@@ -14,7 +14,7 @@ export function LiveTraffic({ traffic, profiles }: { traffic: MergedTraffic; pro
   const serverName = (target: string) => profiles.find((p) => p.target === target)?.name ?? target;
   return (
     <div className="ov-live">
-      <RequestColumns requests={traffic.requests} errors={traffic.errors} testId="overview-traffic-chart" />
+      <LiveArea requests={traffic.requests} errors={traffic.errors} testId="overview-traffic-chart" />
       <ShareList testId="overview-pages" empty={t("traffic.no_pages")} rows={traffic.pages.slice(0, PAGES).map((page) => ({
         key: `${page.target}:${page.app}:${page.path}`, label: <span className="mono">{page.path}</span>, note: `${page.app} · ${serverName(page.target)}`, count: page.count, value: formatCount(page.count, language),
       }))} />

@@ -50,6 +50,11 @@ type Host interface {
 	Confirm(box confirm.Box) (bool, error)
 	// Notify, Windows bildirimi gösterir.
 	Notify(title, body string) error
+	// SaveFile, yerini kullanıcıya sorup dosyayı yazar; false: vazgeçti.
+	SaveFile(name string, body []byte) (bool, error)
+	// OpenFile, kullanıcının seçtiği dosyayı okur; nil: vazgeçti. max bayttan
+	// büyük dosya hatadır.
+	OpenFile(max int64) ([]byte, error)
 }
 
 // Deps, köprünün dışarıdan aldıkları.
@@ -85,6 +90,7 @@ type Bridge struct {
 	sites    sitePage
 	services servicePage
 	release  releasePage
+	transfer transferPage
 
 	gateMu sync.Mutex
 	active map[string]bool
@@ -170,6 +176,20 @@ func (b *Bridge) Traffic(target, appID string, includeVisitors bool) (any, error
 		}
 	}
 	return b.dispatch("traffic", map[string]any{"target": t, "app_id": appID, "include_visitors": includeVisitors})
+}
+
+// History, sunucunun sakladığı saatlik trafik ve kaynak ölçümleri (K-218).
+func (b *Bridge) History(target, appID string, hours uint32) (any, error) {
+	t, err := guard.Target(target)
+	if err != nil {
+		return nil, err
+	}
+	if appID != "" {
+		if appID, err = guard.AppID(appID); err != nil {
+			return nil, err
+		}
+	}
+	return b.dispatch("history", map[string]any{"target": t, "app_id": appID, "hours": hours})
 }
 
 // AuditList, denetim kayıtlarını sayfalı okur.

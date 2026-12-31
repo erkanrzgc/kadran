@@ -21,6 +21,7 @@ import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type G
 import type { VynkPick } from "./lib/management.ts";
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
+import { parseHistory, type History } from "./lib/history.ts";
 import { parseTraffic, type Traffic } from "./lib/traffic.ts";
 import type { AuditListPayload, StatusPayload, VerifyPayload, VersionPayload } from "./lib/types.ts";
 import { parseSignIn, type SignIn } from "./lib/sign-in.ts";
@@ -66,6 +67,8 @@ export interface AgentEntry {
 
 export interface AgentState {
   permissions: AgentPermissions;
+  /** Hiç kaydedilmediyse false: tek komutluk bağlantı burada bir şey yapamaz (K-222). */
+  saved: boolean;
   /** Boş değilse izin dosyası okunamadı ve hiçbir şeye izin yok. */
   problem: "" | "damaged" | "newer" | "unreadable";
   entries: AgentEntry[];
@@ -93,6 +96,16 @@ export interface Profile {
   provider?: string;
   /** `kadran bootstrap -s <ad>` için yönetici hedefi kayıtlı mı? Hedefin kendisi arayüze gelmez. */
   hasAdmin?: boolean;
+}
+
+/** Ayar dosyasının yapacağı değişiklik; uygulanmadan önce gösterilir. */
+export interface ImportPreview {
+  cancelled: boolean;
+  added: Profile[];
+  /** Adresi zaten kayıtlı olanlar; onlara dokunulmaz. */
+  known: number;
+  skipped: { target: string; reason: string }[];
+  appearance: boolean;
 }
 
 export interface AppearanceBundle {
@@ -164,6 +177,8 @@ export interface KadranBridge {
   resources(target: string, includeApps: boolean): Promise<ResourceSnapshot>;
   /** Son dakikanın istekleri; appId boşsa bütün uygulamalar. */
   traffic(target: string, appId: string, includeVisitors: boolean): Promise<Traffic>;
+  /** Saatlik trafik ve kaynak geçmişi (K-218); en çok 720 saat. */
+  history(target: string, appId: string, hours: number): Promise<History>;
   auditList(target: string, afterSeq: number, limit: number): Promise<AuditListPayload>;
   auditVerify(target: string): Promise<VerifyPayload>;
   signIn(target: string): Promise<SignIn>;
@@ -190,6 +205,11 @@ export interface KadranBridge {
   removeServer(target: string): Promise<Profile[]>;
   /** Eski listenin göç sonucu; Wails sürümünde göç yok (K-165), hep null. */
   serversImportStatus(): Promise<{ result: "imported" | "already" | "failed"; skipped: string[] } | null>;
+  /** Ayar dosyası (K-223): yeri Windows'un kutusunda seçilir; false: vazgeçildi. */
+  exportSettings(): Promise<boolean>;
+  readSettingsFile(): Promise<ImportPreview>;
+  /** Son okunan dosyayı uygular. */
+  importSettings(withAppearance: boolean): Promise<{ servers: Profile[]; appearance: Appearance | null }>;
   loadAppearance(): Promise<AppearanceBundle>;
   saveAppearance(appearance: Appearance): Promise<Appearance>;
   windowControl(action: WindowAction): Promise<void>;
@@ -275,6 +295,7 @@ interface GoBridge {
   Status(target: string): Promise<unknown>;
   ResourceUsage(target: string, includeApps: boolean): Promise<unknown>;
   Traffic(target: string, appId: string, includeVisitors: boolean): Promise<unknown>;
+  History(target: string, appId: string, hours: number): Promise<unknown>;
   AuditList(target: string, afterSeq: number, limit: number): Promise<unknown>;
   AuditVerify(target: string): Promise<unknown>;
   SessionStatus(target: string): Promise<unknown>;
@@ -297,6 +318,9 @@ interface GoBridge {
   AddServer(profile: Profile): Promise<Profile[]>;
   UpdateServer(target: string, change: { name: string; provider: string }): Promise<Profile[]>;
   RemoveServer(target: string): Promise<Profile[]>;
+  ExportSettings(): Promise<boolean>;
+  ReadSettingsFile(): Promise<ImportPreview>;
+  ImportSettings(withAppearance: boolean): Promise<{ servers: Profile[]; appearance: Appearance | null }>;
   LoadAppearance(): Promise<AppearanceBundle>;
   SaveAppearance(appearance: Appearance): Promise<Appearance>;
   WindowControl(action: WindowAction): Promise<void>;
@@ -414,6 +438,7 @@ export const bridge: KadranBridge = {
   openHelp: (topic) => call((go) => go.OpenHelp(topic)),
   status: (target) => call((go) => go.Status(target)),
   resources: (target, includeApps) => call<unknown>((go) => go.ResourceUsage(target, includeApps)).then(parseResources),
+  history: (target, appId, hours) => call<unknown>((go) => go.History(target, appId, hours)).then(parseHistory),
   traffic: (target, appId, includeVisitors) => call<unknown>((go) => go.Traffic(target, appId, includeVisitors)).then(parseTraffic),
   auditList: (target, afterSeq = 0, limit = 50) => call((go) => go.AuditList(target, afterSeq, limit)),
   auditVerify: (target) => call((go) => go.AuditVerify(target)),
@@ -438,6 +463,9 @@ export const bridge: KadranBridge = {
   updateServer: (target, change) => call((go) => go.UpdateServer(target, change)),
   removeServer: (target) => call((go) => go.RemoveServer(target)),
   serversImportStatus: () => Promise.resolve(null),
+  exportSettings: () => call((go) => go.ExportSettings()),
+  readSettingsFile: () => call((go) => go.ReadSettingsFile()),
+  importSettings: (withAppearance) => call((go) => go.ImportSettings(withAppearance)),
   loadAppearance: () => call((go) => go.LoadAppearance()),
   saveAppearance: (appearance) => call((go) => go.SaveAppearance(appearance)),
   windowControl: (action) => call((go) => go.WindowControl(action)),

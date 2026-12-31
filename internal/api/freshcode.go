@@ -57,6 +57,7 @@ var freshCode = map[string]bool{
 	kadranv1.KadranService_VerifyAuditChain_FullMethodName:      false,
 	kadranv1.KadranService_GetResourceUsage_FullMethodName:      false,
 	kadranv1.KadranService_GetTraffic_FullMethodName:            false,
+	kadranv1.KadranService_GetHistory_FullMethodName:            false,
 	kadranv1.KadranService_CreateApp_FullMethodName:             false,
 	kadranv1.KadranService_UpdateApp_FullMethodName:             false,
 	kadranv1.KadranService_ListApps_FullMethodName:              false,

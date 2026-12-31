@@ -13,6 +13,7 @@ export const SETTINGS_SECTIONS = [
   { key: "notifications", icon: "bell" },
   { key: "console", icon: "terminal" },
   { key: "updates", icon: "refresh" },
+  { key: "transfer", icon: "archive" },
 ] as const satisfies readonly { key: string; icon: LineIconName }[];
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]["key"];
 
@@ -54,8 +55,8 @@ export const SEARCH_PAGES = [
   { view: "domains", icon: "globe" },
   { view: "servers", icon: "server" },
   { view: "backups", icon: "archive" },
-  { view: "integrations", icon: "plug" },
-  { view: "agents", icon: "robot", detail: "MCP" },
+  { view: "integrations", icon: "puzzle" },
+  { view: "agents", icon: "brain", detail: "MCP" },
   { view: "traffic", icon: "activity" },
   { view: "security", icon: "lock" },
   { view: "alarms", icon: "bell" },

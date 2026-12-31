@@ -268,7 +268,7 @@ mutate "silinen Redis in alarmi acik kaliyor" internal/api/server.go ./internal/
 
 mutate "app delete Redis kaydini gormuyor" internal/api/appdelete.go ./internal/api/ \
     "TestDeleteRefusesWhile" \
-    "s=s.replace('return redis, removeRedis, nil\n\t} else','return \"\", \"\", nil\n\t} else',1)"
+    "s=s.replace('if err == nil || running {','if (err == nil && !kind.redis) || running {',1)"
 
 mutate "app delete kayitsiz Redis icin db delete diyor" internal/appdb/names.go ./internal/api/ \
     "TestDeleteRefusesWhile" \

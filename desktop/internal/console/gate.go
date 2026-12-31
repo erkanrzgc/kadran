@@ -315,6 +315,12 @@ func effectKey(inv cli.Invocation) string {
 	if key == "prune" && inv.Class == cli.ClassChange {
 		return "prune -dry-run"
 	}
+	if key == "app delete" && flagOn(inv.Flags["services"]) {
+		if flagOn(inv.Flags["skip-backup"]) {
+			return "app delete -services -skip-backup"
+		}
+		return "app delete -services"
+	}
 	if key == "app delete" && flagOn(inv.Flags["live"]) {
 		return "app delete -live"
 	}

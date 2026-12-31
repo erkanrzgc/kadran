@@ -241,3 +241,25 @@ func TestBackupsArePruned(t *testing.T) {
 		t.Error("en eski yedek korunmuş — budama yanlış uçtan siliyor")
 	}
 }
+
+// SQLite'ın yarım bıraktığı `-journal` dosyası kopya sayılmaz: sayılsaydı her
+// biri gerçek bir kopyanın yerini alırdı. Kopyası silinen günlük de kalmaz.
+func TestPruneCountsOnlyDatabaseCopies(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "kadran.db")
+	name := func(i int) string { return path + backupSuffix + "000" + string(rune('0'+i)) + "_x" }
+	for i := 1; i <= backupKeep+1; i++ {
+		for _, file := range []string{name(i), name(i) + "-journal"} {
+			if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	pruneBackups(path)
+	for i := 1; i <= backupKeep+1; i++ {
+		_, copyErr := os.Stat(name(i))
+		_, journalErr := os.Stat(name(i) + "-journal")
+		if kept := i > 1; (copyErr == nil) != kept || (journalErr == nil) != kept {
+			t.Errorf("%d: kopya %v, günlük %v; kalmalı mı: %v", i, copyErr, journalErr, kept)
+		}
+	}
+}

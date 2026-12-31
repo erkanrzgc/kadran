@@ -239,7 +239,7 @@ func TestGitHubDisconnectBoxTexts(t *testing.T) {
 // eklenirse liste büyür ve test düşer. Ağacın göstermediği iki anahtar
 // (prune'ın dry-run kipi ve yönetici ayarı) elle eklenir.
 func consoleEffectKeys() []string {
-	keys := []string{"prune -dry-run", "app delete -live", "console admin"}
+	keys := []string{"prune -dry-run", "app delete -live", "app delete -services", "app delete -services -skip-backup", "console admin"}
 	var walk func(prefix []string, cmds []cli.Command)
 	walk = func(prefix []string, cmds []cli.Command) {
 		for _, c := range cmds {

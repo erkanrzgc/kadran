@@ -244,6 +244,10 @@ func (s *stubService) GetResourceUsage(context.Context, *kadranv1.GetResourceUsa
 	return nil, status.Error(codes.Unimplemented, "saplama kaynak ölçmez")
 }
 
+func (s *stubService) GetHistory(context.Context, *kadranv1.GetHistoryRequest) (*kadranv1.GetHistoryResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "saplama geçmiş tutmaz")
+}
+
 func (s *stubService) GetTraffic(context.Context, *kadranv1.GetTrafficRequest) (*kadranv1.GetTrafficResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "saplama trafik ölçmez")
 }

@@ -14828,3 +14828,63 @@ Bunun için `erkanrzgc/kadran` yürütücünün `--allow-repo` listesine sahibin
 **Yayın (31 Aralık 05:17 TR):** v0.32.0, etiket `2f5b04b0`; iki temiz derlemede ve yayından geri indirilen dosyalarda `SHA256SUMS` aynı. Yükseltme önce atılabilir makinede v0.31.0'dan denendi.
 GCP 74 sn, 80 istekte 0 hata; Hetzner 65 sn, `www` için 74 istekte 1 hata (Caddy yenilendi). İkisinde 28 ✓, zincirler geçerli, konteynerler yeniden başlamadı.
 Uyku canlıda sonradan görüldü: geçici uygulama iki kez, önizlemesi bir kez uyudu ve ziyaretçiyle uyandı; bir uyanmada 503 bekleme yanıtı yaklaşık 5 sn sürdü.
+
+## K-218 — Trafik ve kaynak geçmişi (2026-12-31)
+
+`kadrand` 30 saniyede bir her uygulamanın saniyelik sayacını okur, saate toplar; beş dakikada bir işlemci, bellek, disk ve ağ sayacını yazar (göç 0028, `internal/history`). Saklama 30 gün.
+
+- **Saniye bir kez sayılır:** son sayılan saniye sayılarla aynı işlemde saklanır; yeniden başlatma son dakikayı ikinci kez eklemez.
+- **Ölçülmeyen sıfır değildir:** ölçülemeyen alan NULL, `covered` o saatin ölçülen saniyesidir. Ağ sayacı küçülürse (yeniden başlatma) o aralık boşluktur.
+- **Ziyaretçi adresi ve sayfa yolu yazılmaz.** `GetHistory` yalnız yöneticiye açıktır.
+
+## K-219 — Yavaş uygulama alarmı (2026-12-31)
+
+p95 > 10 sn ve en az 5 yanıt olan dakika "yavaş"tır; art arda 3 yavaş dakika açar, 5 normal dakika kapatır. Eşik "büyük"tür: p95 dilim içinde tahmin edilir ve 5–10 sn dilimindeki tek yanıt tam 10 verebilir.
+**Alarm uygulamayı söyler, sayfayı değil:** sayfa başına süre için Caddy modülü değişmeliydi, o da yükseltmede siteleri kısa süre durdururdu.
+
+## K-220 — Bakım ve hata sayfası (2026-12-31)
+
+Sayfa Kadran'ın kalıbıdır, kullanıcı yalnız başlık (80) ve ileti (400 karakter) yazar (göç 0029). **Ham HTML alınmaz:** Caddy sabit yanıtın gövdesindeki `{file…}` ve `{env…}` yer tutucularını açar,
+ham HTML sunucudaki dosyayı okutabilirdi. Sayfayı `kadran-proxy` kurar; süslü ayraç `&#123;` olur. Gerçek Caddy ile `{env.X}`, `{file./etc/passwd}` ve `\{` denendi, hiçbiri açılmadı.
+
+- Bakımda 503 + `Retry-After: 120`. Bakımdaki uygulama uyutulmaz; uyuyan uygulama ziyaretle uyanmaz. Bakım yanıtı trafik sayacına girmez.
+- Hata sayfası yalnız uygulamaya ulaşılamayınca çıkar (502/503/504); uygulamanın kendi yanıtına dokunulmaz, bu yüzden ayrı 404 sayfası yok.
+
+## K-221 — Tek adımda kaldırma (2026-12-31)
+
+`DeleteApp` iki alan aldı: `services` (veritabanı, Redis ve yan servisler de gider) ve `skip_backup`. **Kod ilk sorulur**; kod yanlışsa hiçbir şey değişmez. Veri kalacaksa önce son yedek alınır, alınamazsa hiçbir şey kaldırılmaz.
+Dosyaları silmek root ister: `kadran leftovers remove <ad>` ardından kullanıcının kendi SSH'ıyla koşar, `kadrand` yeni yetki almadı. Masaüstü bu ikinci komutu hazırlar; ikinci onayı kullanıcı verir.
+
+## K-222 — Bütün sunucular için tek MCP bağlantısı (2026-12-31)
+
+Hedefsiz `kadran mcp` kayıtlı bütün sunucuları açar; `list_servers` adları ve izinleri verir. Değiştiren araçlar `server` ister. Yalnız kayıtlı ad kabul edilir, adres değil.
+**İzni hiç kaydedilmemiş sunucu bu kipte kapalıdır**; tek hedefli eski komutta bugünkü "yalnız okuma" kalır. Bağlantı ilk araç çağrısında kurulur, birinin hatası diğerini kapatmaz.
+
+## K-223 — Ayarlar: bildirim seçimi, taşıma, mağaza güncellemeleri (2026-12-31)
+
+- **Seçim yalnız bu bilgisayarın bildirimini etkiler.** Alarm sayfası ve sunucudan giden Telegram/e-posta değişmez; ekran bunu söyler. Kritik alarm sessiz saatte de çıkar; ötekiler bitişi bekler ve hâlâ açıksa gösterilir.
+- **Dosyada** sunucu adı, hedefi ve görünüm vardır; oturum, anahtar, kod ve ajan izni yoktur. İçe aktarma önce ne ekleneceğini gösterir, var olan adı ezmez, geçersiz hedefi reddeder.
+- **Mağaza listesi** kurulu uygulamanın commit'ini tarifteki commit ile karşılaştırır. Sürüm numarasını bilmez, bu yüzden büyük atlamayı işaretleyemez.
+
+## K-224 — Yardım: çözümler, denetim, hata özeti (2026-12-31)
+
+14 çözüm kartı hata metniyle aranır. **Check** yalnız var olan salt okunur çağrıları kullanır; ölçülemeyen satır "bilinmiyor" yazar. Hata özeti serbest metni süzmek yerine **izinli alanlardan** kurulur; üstüne bir de ad, adres, e-posta
+ve anahtar temizliği geçer. Metin kopyalanmadan önce gösterilir. Openship'ten yalnız fikir alındı, kod alınmadı.
+
+## K-225 — Mağaza imajlarının haftalık denemesi (2026-12-31)
+
+`internal/catalog/refresh`, tariflerin imajlarını kimliksiz sorar. Yeni özet bulunca **eski sürümü kurar, veri koyar, aynı diskle yeni sürüme geçer, konteyneri silip bir kez daha kurar**; her açılışta sağlık ve veri denetlenir.
+Sınırlar yürütücününkiyle aynıdır (yetkisiz, `no-new-privileges`, süreç ve bellek sınırı). `store.yml` günlük ve haftalık koşar.
+
+- **HEAD ile sorulur:** Docker Hub indirme sayacına yazmaz; manifest yalnız değişen imaj için okunur.
+- **Yabancı imaj koşturan iş yalnız okur;** yazma izni olan iş hiçbir imaj koşturmaz. Dal ve istek açar, `main`'e ve `catalog`'a yazmaz, birleştirmez. İstek metnine konteyner günlüğü girmez. Denemenin sonuç dosyasından yalnız geçti/kaldı alınır, yazılacak imaj ilk işin listesindendir; Go önbelleği işler arasında paylaşılmaz.
+- **Deneme root olarak yabancı konteynerin yazdığı diske dokunur:** işaret dosyası bağlantı izlemeden yazılır ve okunur.
+- **Sınanmayan:** giriş yapılmaz, uygulama kullanılmaz. Büyük sürüm atlaması işaretlenir ki notları insan okusun; sürümünü yazmayan imajda "bilinmiyor" yazar.
+- Depo ayarı işlerin istek açmasına izin vermiyor; açılana kadar iş dalı ve bağlantıyı bırakır.
+
+**Ölçülen (yerel, 31 Aralık):** 369 tarif, 359 imaj 25 sn'de soruldu; biri (HedgeDoc) kayıt deposundan silinmiş, kurulumu bugün bozuk; yeni imajı denemeden geçti, tarifi sahibin onayını bekliyor. 69 tarifin yeni imajı 44 sn'de bulundu.
+Gerçek Docker'da ntfy 30 sn, HedgeDoc 48 sn, n8n 179 sn, ClickHouse 353 sn'de geçti; Postgres ve Redis isteyen Docmost da geçti. Açılmayan yeni sürüm ve bulunmayan özet reddedildi, geride konteyner, ağ ve denenen imaj kalmadı (Kadran'ın Postgres ve Redis imajları sonraki deneme için kalır).
+**Ölçülmeyen:** işlerin GitHub'daki zamanlanmış koşusu.
+
+**Mutasyon (v0.32.1'in tamamı):** `scripts/mutate-history.sh`, 26 mutant, hepsi yakalandı. İlk koşuda üçü sağ kaldı: sayfa metnindeki HTML etiketi, kalkan uygulamanın açık yavaşlık alarmı ve tek sunucuda adsız değişiklik;
+kod üçünde de doğruydu, eksik olan testlerdi ve eklendi.

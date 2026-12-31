@@ -46,7 +46,9 @@ Uygulama ayrıntısında canlı sürüm ile derleme durumu ayrı gösterilir. �
 
 **Deploy / Dağıt** dal, etiket veya tam 40 haneli küçük harf commit kabul eder. Dal çözümü bu bilgisayarda yapılır; sunucuya sabit commit gider. Özel depoda tam commit kullan. İşlem sırasında düğmeler kilitlenir; çıktı en fazla 512 KiB tutulur. Zaman aşımı kesin geri alma anlamına gelmez: yeniden dağıtmadan önce geçmişi yenile. **Rollback / Geri al** önceki aktif sürüme döner; keyfi bir eski sürüm seçimi desteklenmez.
 
-Dağıtım, geri alma ve silme penceresinde uygulamanın adını birebir yaz. Durum değiştiren HER işlem (oluşturma, değiştirme, dağıtım, geri alma, silme, yedek) ayrıca ana süreçte yerel onay ister; varsayılan düğme Vazgeç'tir ve aynı anda tek onay kutusu açılır. Kutu sunucuyu, uygulamayı ve neyin değişeceğini gösterir; ortam değişkenlerinin ve build argümanlarının yalnız adları görünür, değerleri asla. Kutuda vazgeçersen işlem penceresi kapanır ve ekranda "vazgeçildi" iletisi kalır. Canlı sürümü olan uygulama silinemez. Silme kalıcı hacim verisini silmez; hacimlerin sunucuda kaldığını sonuç belirtir.
+Dağıtım, geri alma ve silme penceresinde uygulamanın adını birebir yaz. Durum değiştiren HER işlem (oluşturma, değiştirme, dağıtım, geri alma, silme, yedek) ayrıca ana süreçte yerel onay ister; varsayılan düğme Vazgeç'tir ve aynı anda tek onay kutusu açılır. Kutu sunucuyu, uygulamayı ve neyin değişeceğini gösterir; ortam değişkenlerinin ve build argümanlarının yalnız adları görünür, değerleri asla. Kutuda vazgeçersen işlem penceresi kapanır ve ekranda "vazgeçildi" iletisi kalır. Canlı uygulama, sayfasındaki **Uninstall / Kaldır** ile veritabanı ve yan servisleriyle birlikte kaldırılır; verinin kalıp kalmayacağını sen seçersin (K-221). Veriyi de silmek ikinci bir onay ister.
+
+**Maintenance / Bakım** anahtarı ziyaretçiye kısa bir sayfa gösterir, uygulama çalışmaya devam eder (K-220).
 
 ## Yapılandırma ve veri
 
@@ -71,6 +73,13 @@ Claude, ChatGPT (Codex ile), Gemini (Antigravity ile) ve açık modelleri (OpenC
 terminalinde bir kez çalıştır; `kadran` komutu kurulu olmalı. **What can it do? / Ne yapabilir?** altında o sunucu için okuma, dağıtma, geri alma ve yedek alma izni verilir;
 dağıtma ve geri alma yalnız seçtiğin uygulamalarda geçer. İzin genişleten her değişiklik onay ister. **Recent work / Son işler** yardımcının yaptıklarını ve reddedilenleri gösterir.
 İzinler yalnız MCP bağlantısını sınırlar: bu bilgisayarda komut çalıştırabilen bir yardımcı `kadran`ı kendisi de çalıştırabilir (K-208).
+
+## Ayarlar ve Yardım
+
+- **Notifications / Bildirimler:** hangi alarmların bu bilgisayarda bildirim çıkaracağı ve sessiz saatler. Kritik alarm sessiz saatte de çıkar; Telegram ve e-posta değişmez.
+- **Updates / Güncellemeler:** masaüstü, sunucular ve güncellemesi olan mağaza uygulamaları.
+- **Move settings / Ayarları taşı:** sunucu listesi ve görünüm bir dosyaya yazılır, başka bilgisayarda okunur. Anahtar, kod ve ajan izni dosyada yoktur (K-223).
+- **Help / Yardım:** hata metniyle aranan çözümler, sunucuyu ve siteyi denetleyen **Check** düğmesi ve sırları çıkarılmış hata özeti (K-224).
 
 ## Görünüm
 

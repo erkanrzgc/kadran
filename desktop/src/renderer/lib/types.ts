@@ -110,9 +110,12 @@ export interface AppSpec {
   /** Dal önizlemeleri (K-202); kapalıysa ya da eski sunucuda boş. */
   previews?: { branches: string; domain: string; env_keys: string[] } | null;
   preview_of?: string; preview_branch?: string;
+  /** Bakım ve hata sayfaları (K-220); eski sunucuda yoktur. */
+  pages?: SitePages | null;
   /** Uygulamanın yanındaki konteynerler (K-194); eski sunucuda yoktur. */
   parts?: { items: AppPart[] } | null;
 }
+export interface SitePages { maintenance: boolean; maintenance_title: string; maintenance_text: string; error_title: string; error_text: string }
 /** Kaynağı boş parça uygulamanın kendi deposundan derlenir. */
 export interface AppPart { name: string; source?: { git_owner: string; git_repo: string } | null }
 export interface AppUpdate {

@@ -32,6 +32,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/gitclient"
 	"github.com/erkanrzgc/kadran/internal/grpcserve"
 	"github.com/erkanrzgc/kadran/internal/health"
+	"github.com/erkanrzgc/kadran/internal/history"
 	"github.com/erkanrzgc/kadran/internal/hostmetrics"
 	"github.com/erkanrzgc/kadran/internal/liveness"
 	"github.com/erkanrzgc/kadran/internal/logutil"
@@ -401,6 +402,8 @@ func run() error {
 		registerLoop(beats, "proxy-watch", proxyWatchInterval))
 
 	go watchDisk(shutdown, exec, alarms, *diskEvery, registerLoop(beats, "disk", *diskEvery))
+	go history.New(db, proxy, alarms, hostmetrics.Default().Read).
+		Run(shutdown, registerLoop(beats, "history", history.Interval).Mark)
 
 	// Zamanlı yedekleme. Gözetmenle aynı kapanış bağlamını paylaşıyor:
 	// tek iptal kaynağı, tanımlı kapanış.

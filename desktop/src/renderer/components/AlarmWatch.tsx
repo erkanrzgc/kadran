@@ -16,12 +16,12 @@ function Group({ group, icon, cards }: { group: WatchGroup; icon: LineIconName; 
       <div className="kart-bas"><LineIcon name={icon} /><span className="kart-ad"><span>{t(`watch.${group}`)}</span></span></div>
       <div className="kart-ic">
         {WATCHED[group].map((kind) => {
-          const { text, tone, count } = watchState(kind, cards);
+          const { text, tone, count, version } = watchState(kind, cards);
           return (
             <div className="backup-line" key={kind.id} data-testid={`watch-kind-${kind.id}`} data-state={tone}>
               <LineIcon name={tone === "ok" ? "check" : tone === "bad" ? "alert" : "info"} size={14} />
               <span className="ov-line-name">{alarmTitle(kind.id, t)}</span>
-              <span className={`is-${tone}`}>{t(text, { count, total: cards.length })}</span>
+              <span className={`is-${tone}`}>{t(text, { count, total: cards.length, version })}</span>
             </div>
           );
         })}
@@ -62,7 +62,7 @@ export function AlarmWatch({ cards, onIntegrations }: { cards: readonly FleetCar
         <article className="kart watch-card" data-testid="watch-delivery">
           <div className="kart-bas"><LineIcon name="bell" /><span className="kart-ad"><span>{t("watch.delivery")}</span></span></div>
           <div className="kart-ic">{cards.map((card) => <Delivery key={card.profile.target} card={card} />)}</div>
-          <div className="kart-alt head-actions"><button type="button" className="btn btn-ghost" onClick={onIntegrations} data-testid="watch-integrations"><LineIcon name="plug" />{t("nav.integrations")}</button></div>
+          <div className="kart-alt head-actions"><button type="button" className="btn btn-ghost" onClick={onIntegrations} data-testid="watch-integrations"><LineIcon name="puzzle" />{t("nav.integrations")}</button></div>
         </article>
       </div>
     </section>

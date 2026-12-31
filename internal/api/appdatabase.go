@@ -297,18 +297,26 @@ func (s *Server) ListDatabaseBackups(
 	return &kadranv1.ListDatabaseBackupsResponse{Backups: backups}, nil
 }
 
-// deleteDatabase, servisi kaldırır; veri diskte kalır.
+// deleteDatabase, uygulamanın sırasını alıp servisi kaldırır.
 func (s *Server) deleteDatabase(
+	ctx context.Context, svc databaseService, appID string, skipBackup bool,
+) (dbsetup.Deleted, error) {
+	release, err := s.acquireApp(ctx, appID)
+	if err != nil {
+		return dbsetup.Deleted{}, s.completed(ctx, svc.action+".delete", appTarget(appID),
+			map[string]string{"skip_backup": strconv.FormatBool(skipBackup)}, err)
+	}
+	defer release()
+	return s.removeDatabase(ctx, svc, appID, skipBackup)
+}
+
+// removeDatabase, servisi kaldırır; veri diskte kalır. Çağıran uygulamanın
+// sırasını tutmalı.
+func (s *Server) removeDatabase(
 	ctx context.Context, svc databaseService, appID string, skipBackup bool,
 ) (dbsetup.Deleted, error) {
 	action, tgt := svc.action+".delete", appTarget(appID)
 	params := map[string]string{"skip_backup": strconv.FormatBool(skipBackup)}
-
-	release, err := s.acquireApp(ctx, appID)
-	if err != nil {
-		return dbsetup.Deleted{}, s.completed(ctx, action, tgt, params, err)
-	}
-	defer release()
 
 	deleted, err := svc.Delete(ctx, appID, skipBackup)
 	if err != nil {

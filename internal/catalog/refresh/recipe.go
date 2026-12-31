@@ -45,14 +45,15 @@ func recipes() []catalog.App {
 }
 
 type pinned struct {
-	image string
-	pin   catalog.Pin
+	image    string
+	pin      catalog.Pin
+	download uint64
 }
 
 func images(app catalog.App) []pinned {
-	out := []pinned{{app.Image, app.Pin}}
+	out := []pinned{{app.Image, app.Pin, app.Download}}
 	for _, p := range app.Parts {
-		out = append(out, pinned{p.Image, p.Pin})
+		out = append(out, pinned{p.Image, p.Pin, p.Download})
 	}
 	return out
 }

@@ -218,10 +218,11 @@ func newer(ctx context.Context, r *registry, p pinned) (*Change, error) {
 	if err != nil || digest == p.pin.Digest {
 		return nil, err
 	}
-	pin, download, err := r.inspect(ctx, p.image, digest)
+	fresh, err := r.inspect(ctx, p.image, digest)
 	if err != nil {
 		return nil, err
 	}
+	pin := fresh.pin
 	for _, processor := range p.pin.Arch {
 		if !slices.Contains(pin.Arch, processor) {
 			return nil, fmt.Errorf("the new image has no %s version", processor)
@@ -232,5 +233,46 @@ func newer(ctx context.Context, r *registry, p pinned) (*Change, error) {
 	if err != nil && !gone {
 		return nil, err
 	}
-	return &Change{Gone: gone, Image: p.image, Old: p.pin.Digest, OldVersion: p.pin.Version, Pin: pin, Download: download}, nil
+	change := &Change{Gone: gone, Image: p.image, Old: p.pin.Digest, OldVersion: p.pin.Version, Pin: pin, Download: fresh.size}
+	if gone {
+		return change, nil
+	}
+	old, err := r.inspect(ctx, p.image, p.pin.Digest)
+	if err != nil {
+		return nil, err
+	}
+	change.Download = grownBy(p.download, old.size, fresh.size)
+	if pin.Version == "" {
+		change.Pin.Version = sameVariable(old.env, fresh.env, p.pin.Version)
+	}
+	return change, nil
+}
+
+// grownBy: tarifteki boyut, Kadran'ın eklediği katmanları da sayar; onlar imajı
+// kurmadan bilinmez. Bu yüzden yalnız taban imajın farkı eklenir.
+func grownBy(listed, before, after uint64) uint64 {
+	if listed+after <= before {
+		return after
+	}
+	return listed + after - before
+}
+
+// sameVariable, etiketi olmayan imajın sürümünü eskisinin durduğu değişkenden
+// okur (Joomla'da JOOMLA_VERSION); öyle bir değişken yoksa boş döner.
+func sameVariable(before, after []string, version string) string {
+	if version == "" {
+		return ""
+	}
+	for _, entry := range before {
+		name, value, _ := strings.Cut(entry, "=")
+		if value != version {
+			continue
+		}
+		for _, candidate := range after {
+			if found, ok := strings.CutPrefix(candidate, name+"="); ok {
+				return found
+			}
+		}
+	}
+	return ""
 }

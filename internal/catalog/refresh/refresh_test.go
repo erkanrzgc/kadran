@@ -54,14 +54,10 @@ func TestEveryRecipeCanBeRewritten(t *testing.T) {
 			if _, err := parseReference(p.image); err != nil {
 				t.Errorf("%s: %v", app.ID, err)
 			}
-			download := app.Download
-			if i > 0 {
-				download = app.Parts[i-1].Download
-			}
 			pin := p.pin
 			pin.Digest, pin.Version = fmt.Sprintf("sha256:%064d", i+1), "99.1"
 			changes = append(changes, Change{Image: p.image, Old: p.pin.Digest, Pin: pin, Download: 4321 + uint64(i)})
-			back = append(back, Change{Image: p.image, Old: pin.Digest, Pin: p.pin, Download: download})
+			back = append(back, Change{Image: p.image, Old: pin.Digest, Pin: p.pin, Download: p.download})
 		}
 		next, err := rewrite(raw, changes)
 		if err != nil {
@@ -211,6 +207,23 @@ func TestFindReadsOnlyChangedImages(t *testing.T) {
 	if c.Old != digestOf('a') || c.Pin.Digest != digestOf('b') || !slices.Equal(c.Pin.Arch, []string{"amd64", "arm64"}) ||
 		c.Pin.Entrypoint == nil || !slices.Equal(c.Pin.Cmd, []string{"serve"}) || c.Pin.Version != "2.0.0" || c.Download != 4 {
 		t.Fatalf("%+v", c)
+	}
+}
+
+func TestSizeAndVersionComeFromTheOldImageToo(t *testing.T) {
+	for _, c := range []struct{ listed, before, after, want uint64 }{{100, 80, 90, 110}, {100, 80, 70, 90}, {10, 80, 60, 60}, {35, 35, 35, 35}} {
+		if got := grownBy(c.listed, c.before, c.after); got != c.want {
+			t.Errorf("%+v: %d", c, got)
+		}
+	}
+	before, after := []string{"PATH=/bin", "JOOMLA_VERSION=6.2.2"}, []string{"JOOMLA_VERSION=6.3.0", "PATH=/bin"}
+	if got := sameVariable(before, after, "6.2.2"); got != "6.3.0" {
+		t.Errorf("sürüm %q", got)
+	}
+	for _, version := range []string{"", "9.9"} {
+		if got := sameVariable(before, after, version); got != "" {
+			t.Errorf("%q için uydurma sürüm %q", version, got)
+		}
 	}
 }
 

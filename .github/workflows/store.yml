@@ -152,7 +152,8 @@ jobs:
           go run ./internal/catalog/refresh apply "$RUNNER_TEMP/updates/updates.json" "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP"/results/*/results.json
         env:
           SHA256: ${{ needs.find.outputs.sha256 }}
-      - run: go test ./internal/catalog/...
+      # Yalnız üretilmiş kod istemeyen paketler: bu iş buf kurmaz.
+      - run: go test ./internal/catalog ./internal/catalog/gen ./internal/catalog/refresh
       - name: Branch and pull request
         env:
           GH_TOKEN: ${{ github.token }}

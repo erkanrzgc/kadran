@@ -178,12 +178,20 @@ type manifest struct {
 	} `json:"layers"`
 }
 
-// inspect, yeni özetin tarifte duran bilgilerini ve indirme boyutunu (MB) okur.
-func (r *registry) inspect(ctx context.Context, image, digest string) (pin catalog.Pin, download uint64, err error) {
-	pin = catalog.Pin{Digest: digest}
+// facts, bir özetin tarifte duran bilgileri. size, sıkıştırılmış katmanların
+// boyutudur (MB); env, imajın kendi ortam değişkenleri.
+type facts struct {
+	pin  catalog.Pin
+	size uint64
+	env  []string
+}
+
+// inspect, özetin bilgilerini imajı indirmeden okur.
+func (r *registry) inspect(ctx context.Context, image, digest string) (facts, error) {
+	pin := catalog.Pin{Digest: digest}
 	ref, err := parseReference(image)
 	if err != nil {
-		return pin, 0, err
+		return facts{}, err
 	}
 	fetch := func(path string, into any) error {
 		resp, err := r.ask(ctx, http.MethodGet, ref, path) //nolint:bodyclose // decode kapatır
@@ -194,7 +202,7 @@ func (r *registry) inspect(ctx context.Context, image, digest string) (pin catal
 	}
 	var index, m manifest
 	if err := fetch("manifests/"+digest, &index); err != nil {
-		return pin, 0, err
+		return facts{}, err
 	}
 	m = index
 	if len(index.Manifests) > 0 {
@@ -211,11 +219,11 @@ func (r *registry) inspect(ctx context.Context, image, digest string) (pin catal
 		}
 		main, ok := perProcessor[processors[0]]
 		if !ok {
-			return pin, 0, fmt.Errorf("the image has no %s version", processors[0])
+			return facts{}, fmt.Errorf("the image has no %s version", processors[0])
 		}
 		m = manifest{}
 		if err := fetch("manifests/"+main, &m); err != nil {
-			return pin, 0, err
+			return facts{}, err
 		}
 	}
 	var config struct {
@@ -223,11 +231,12 @@ func (r *registry) inspect(ctx context.Context, image, digest string) (pin catal
 		Config       struct {
 			Entrypoint []string          `json:"Entrypoint"`
 			Cmd        []string          `json:"Cmd"`
+			Env        []string          `json:"Env"`
 			Labels     map[string]string `json:"Labels"`
 		} `json:"config"`
 	}
 	if err := fetch("blobs/"+m.Config.Digest, &config); err != nil {
-		return pin, 0, err
+		return facts{}, err
 	}
 	if len(pin.Arch) == 0 {
 		pin.Arch = []string{config.Architecture}
@@ -235,8 +244,9 @@ func (r *registry) inspect(ctx context.Context, image, digest string) (pin catal
 	// Tarifte boş komut null değil boş listedir.
 	pin.Entrypoint, pin.Cmd = append([]string{}, config.Config.Entrypoint...), append([]string{}, config.Config.Cmd...)
 	pin.Version = config.Config.Labels["org.opencontainers.image.version"]
+	var size uint64
 	for _, layer := range m.Layers {
-		download += layer.Size
+		size += layer.Size
 	}
-	return pin, max(1, (download+megabyte/2)/megabyte), nil
+	return facts{pin, max(1, (size+megabyte/2)/megabyte), config.Config.Env}, nil
 }

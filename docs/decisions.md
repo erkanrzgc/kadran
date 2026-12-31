@@ -14893,3 +14893,10 @@ kod üçünde de doğruydu, eksik olan testlerdi ve eklendi.
 deneme adının sertifikası yoktu). Yeni sürümde iç sertifikalı bir adla 11 dakikada 652 istek, hepsi 200; geçmişe 690 ölçülen saniyede 642 istek ve işlemci, bellek, ağ hızı yazıldı. Bakım sayfası gerçek Caddy'den 503 + `Retry-After: 120` döndü;
 `{env.HOME}`, `{file./etc/passwd}` ve `<b>` metin olarak kaldı. Kaldırma yanlış kodla hiçbir şeye dokunmadı; doğru kodla önce Postgres ve Redis yedeğini aldı, sonra kaldırdı; `leftovers remove` hepsini sildi.
 Mağaza aracı bugünkü 16 imajda aynı özeti, işlemciyi ve komutu okudu; Joomla ile TimescaleDB'nin sürümü etikette değil ortam değişkenindeydi, araç artık oradan da okuyor.
+
+**Yayın (31 Aralık 18:25 TR):** v0.32.1, etiket `ceb20c07`; iki temiz derlemede ve taslaktan geri indirilen 11 dosyada `SHA256SUMS` aynı, `Packages` yeşil. Birleştirme (PR #78) 21/21 yeşil; `main` koşusunda "Mutasyon (kurulum dosyası)"
+adımı bir kez taban ölçümünde düştü, yalnız o iş yeniden koşunca geçti. Nedeni bilinmiyor: `mutate-installer.ts` denetimin çıktısını yazmıyor.
+**Canlı:** GCP 18:28, Hetzner 18:36 TR; ikisi de çıkış 0, 28 ✓, vekil ve `portfolio` konteyneri yeniden başlamadı, uyarı ve alarm yok. Hetzner yükseltilirken `www.erkanrzgc.dev`'in 87 yoklaması da 200. GCP'de alan adı yok, orada trafik ölçülemez.
+Geçmiş iki sunucuda da yazılıyor: GCP'de işlemci %0,8–1,1 ve ağ hızı 10 dakikada göründü; Hetzner'de `portfolio`nun ilk 181 saniyesinde 73 istek. Budanan `pre-0016` kopyası önce `/root/kadran-eski-kopyalar/`a alındı.
+Bu bilgisayarda sessiz kurulum çıkış 0; `kadran mcp` iki sunucuyu da listeledi, kayıtsız izinle ikisi de kapalı.
+**Ölçülmeyen (canlı):** iki adımlı giriş kodu istediği için `status`, `audit verify`, `leftovers list` ve masaüstündeki geçmiş ekranı.

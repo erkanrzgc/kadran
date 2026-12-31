@@ -5,6 +5,8 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+## v0.32.0 — 2026-12-31
+
 Projects without a Dockerfile can be deployed, passwords and keys can go to a password manager instead of staying on the screen, and AI agents can do
 more, within limits you set. Upgrade the servers and the desktop app together to use all of it.
 

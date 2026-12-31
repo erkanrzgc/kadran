@@ -2,28 +2,28 @@
 class Kadran < Formula
   desc "Deploy and run applications on your own servers over SSH"
   homepage "https://github.com/erkanrzgc/kadran"
-  version "0.31.0"
+  version "0.32.0"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
-      url "https://github.com/erkanrzgc/kadran/releases/download/v0.31.0/kadran-v0.31.0-darwin-arm64"
-      sha256 "8ccb7772171858834b4d62c2650b402880cc3a641c18e19b4a1a5f1e83aaf4cb"
+      url "https://github.com/erkanrzgc/kadran/releases/download/v0.32.0/kadran-v0.32.0-darwin-arm64"
+      sha256 "747dce21e052c1bbb18fe235473c83647855b413370a11c0a7fa3e628d1c0122"
     end
     on_intel do
-      url "https://github.com/erkanrzgc/kadran/releases/download/v0.31.0/kadran-v0.31.0-darwin-amd64"
-      sha256 "7391643a48835ff9ed74de235f2099d0993e44b0b93a8e2dc14b1029a1ca35eb"
+      url "https://github.com/erkanrzgc/kadran/releases/download/v0.32.0/kadran-v0.32.0-darwin-amd64"
+      sha256 "db61f1d90150734246f96d539890a4c261e1c02442e5b031709e8261da3f8dd1"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/erkanrzgc/kadran/releases/download/v0.31.0/kadran-v0.31.0-linux-arm64"
-      sha256 "55846beb6e8b893964d04644da89f435d2b1c30088bdc4b9b496e9421f1f046a"
+      url "https://github.com/erkanrzgc/kadran/releases/download/v0.32.0/kadran-v0.32.0-linux-arm64"
+      sha256 "2b6fedbd23e8749b7041000dd48e2526795815a9633e18700db9e468aed27f07"
     end
     on_intel do
-      url "https://github.com/erkanrzgc/kadran/releases/download/v0.31.0/kadran-v0.31.0-linux-amd64"
-      sha256 "b8a1b72ff8957b0066bdcff2069515c6d0c2204efa235cb4a7e61d7a8811b42b"
+      url "https://github.com/erkanrzgc/kadran/releases/download/v0.32.0/kadran-v0.32.0-linux-amd64"
+      sha256 "90294d74b4efabfb7a0ecd79d690e3fbb56d3855fad300199c90f6cec0a70cda"
     end
   end
 

@@ -14823,4 +14823,8 @@ görür. Önizleme yalnız deponun kendi dallarından açılır; arayüz ve kıl
 
 **Ölçülen (Hetzner, v0.31.0, geçici uygulama):** veritabanı 29 sn'de, Redis 13 sn'de hazır; ikisinin yedeği alındı; `*.pr032…sslip.io` altında dal önizlemesi ayardan 86 sn sonra canlı, HTTPS 200.
 Bunun için `erkanrzgc/kadran` yürütücünün `--allow-repo` listesine sahibin onayıyla eklendi. Uyku görülmedi: adres sertifikayla herkese açık olunca botlar en geç 4 dakikada bir istek attı,
-5 dakikalık süre dolmadı. **Ölçülmeyen:** canlı sunucuda uyku ve veritabanı geri yükleme.
+5 dakikalık süre dolmadı. **Ölçülmeyen:** canlı sunucuda veritabanı geri yükleme.
+
+**Yayın (31 Aralık 05:17 TR):** v0.32.0, etiket `2f5b04b0`; iki temiz derlemede ve yayından geri indirilen dosyalarda `SHA256SUMS` aynı. Yükseltme önce atılabilir makinede v0.31.0'dan denendi.
+GCP 74 sn, 80 istekte 0 hata; Hetzner 65 sn, `www` için 74 istekte 1 hata (Caddy yenilendi). İkisinde 28 ✓, zincirler geçerli, konteynerler yeniden başlamadı.
+Uyku canlıda sonradan görüldü: geçici uygulama iki kez, önizlemesi bir kez uyudu ve ziyaretçiyle uyandı; bir uyanmada 503 bekleme yanıtı yaklaşık 5 sn sürdü.

@@ -56,6 +56,7 @@ Tracked in the open rather than hidden. Each is a real limitation today.
 - **Deleting an app or a preview leaves its images on the disk** until you run `kadran leftovers remove` (K-213). Images of old releases of an app you
   still have, and Docker's build cache, are not cleaned up,
   and neither are unnamed Docker volumes that an image created on its own for a deleted app.
-- **Not measured on a live server yet:** restoring an app database or Redis (K-171, K-172), and an app going to sleep (K-204). Both were tested with real
-  Docker on test machines. A new public address is scanned by bots within minutes, and every visit keeps the app awake: a short sleep time may never be reached.
+- **Not measured on a live server yet:** restoring an app database or Redis (K-171, K-172). Both were tested with real
+  Docker on test machines.
+- **Sleeping needs a quiet address (K-204).** A new public address is scanned by bots within minutes, and every visit keeps the app awake: a short sleep time may never be reached.
 - **Not measured with a real token yet:** private GitLab projects (K-215).

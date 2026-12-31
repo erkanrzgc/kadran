@@ -3,6 +3,7 @@
 package bootstrap
 
 import (
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -354,8 +355,23 @@ func TestRemoteUninstallStopsWithoutDocker(t *testing.T) {
 			}
 		}
 	}
-	// Son denetimde okunamayan Docker "kalan yok" demek değildir.
+	// Komutu silinmiş Docker'ın konteynerleri hâlâ çalışıyor olabilir.
 	s := installedServer(t)
+	l, err := net.Listen("unix", filepath.Join(s.root, "run/docker.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	noDocker := strings.Replace(remoteUninstall, "command -v docker", "command -v docker-yok", 1)
+	if out, stderr, code := s.run(noDocker, nil, "delete"); out != "" || code != uninstallRefused || !strings.Contains(stderr, "nothing was changed") {
+		t.Errorf("docker komutu yok: %q, çıkış %d: %s", out, code, stderr)
+	}
+	// Kalacak imajların listesi okunamasa da kaldırma biter.
+	if out, stderr, code := installedServer(t).run(remoteUninstall, []string{"BOZUK=image-ls"}, "keep"); out != "removed" || code != 0 {
+		t.Errorf("imajlar okunamıyor, veri kalıyor: %q, çıkış %d: %s", out, code, stderr)
+	}
+	// Son denetimde okunamayan Docker "kalan yok" demek değildir.
+	s = installedServer(t)
 	if out, stderr, code := s.run(remoteUninstall, []string{"AG_BOZUK=1"}, "delete"); out != "" || code != 1 || !strings.Contains(stderr, "Docker did not answer") {
 		t.Errorf("ağlar okunamıyor: %q, çıkış %d: %s", out, code, stderr)
 	}

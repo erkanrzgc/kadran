@@ -17,7 +17,7 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 | `backup create\|list` | Snapshots of Kadran's own database |
 | `backup restore <backup> root@server` | Put one back: apps, settings, history and two-step sign-in go back to that time ([details](operations.md)). App data is not touched |
 | `app backup\|backups\|restore\|upgrade <app>` | Back up or restore app and side-service disks and managed databases, or upgrade a store app. Backups stop the app. Enable nightly backups with `app update -daily-backup <app>` (03:00–05:00 UTC) |
-| `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them) |
+| `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them). They use the app's start command, so keep passwords out of it |
 | `app files <app> [/folder]` | List a folder of the live release, or download a file with `-get /path` (read-only, at most 5 MB) |
 | `app update -pre-deploy\|-post-deploy '<command>' <app>` | Run a command with the new image before it takes over, or once it is live |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |

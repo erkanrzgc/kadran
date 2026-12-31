@@ -43,6 +43,8 @@ if command -v docker >/dev/null 2>&1; then
     docker version >/dev/null 2>&1 || {
         echo "Docker does not answer, so the apps could not be removed; nothing was changed. Start Docker and try again" >&2; exit 3; }
     has_docker=1
+elif [ -S /run/docker.sock ]; then
+    echo "Docker runs on this server but its command is missing, so the apps could not be removed; nothing was changed" >&2; exit 3
 fi
 trap '' HUP PIPE
 [ ! -f /etc/kadran/ports.conf ] || grep -E '^(tcp|udp) [0-9]{1,5}$' /etc/kadran/ports.conf | sed 's/^/reopened /'
@@ -122,7 +124,7 @@ left=
 for u in $(own_units); do left="$left $u"; done
 for d in $gone /usr/local/lib/kadran /etc/ssh/sshd_config.d/60-kadran.conf; do [ ! -e "$d" ] || left="$left $d"; done
 for u in $users; do if id -u "$u" >/dev/null 2>&1; then left="$left user:$u"; fi; done
-if ids=$(containers) && linked=$(networks) && tagged=$(images); then
+if ids=$(containers) && linked=$(networks) && { [ "$data" = keep ] || tagged=$(images); }; then
     for c in $ids; do left="$left container:$c"; done
     for n in $linked; do left="$left network:$n"; done
     if [ "$data" = delete ]; then for i in $tagged; do left="$left $i"; done; fi

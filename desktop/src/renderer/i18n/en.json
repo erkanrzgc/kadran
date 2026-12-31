@@ -104,7 +104,7 @@
   "previews.domain": "Domain for the previews",
   "previews.domain_help": "Point *.{domain} to this server first. Leave this empty for a free test address.",
   "previews.free": "Left empty: you get a free test address made from your server’s IP.",
-  "previews.empty_start": "Previews start empty. They don't get this app's variables, disks or databases. If the app has a password, its previews have the same one.",
+  "previews.empty_start": "Previews start empty. They don't get this app's variables, disks or databases. They do use its start command, so keep passwords out of it. If the app has a password, its previews have the same one.",
   "previews.waiting": "No matching branch yet. New branches appear here within a minute or two.",
   "previews.missing": "Not given to previews: {names}. Add test values with “kadran app update -preview-env NAME=value” in a terminal.",
   "previews.of": "Preview of {name}, branch {branch}. It follows the branch by itself and goes away when the branch is deleted.",

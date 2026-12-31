@@ -187,6 +187,9 @@ EOF
 mutate "kalan güvenlik duvarı kuralı söylenmiyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace('if firewall; then left=', 'if false; then left=', 1)
 EOF
+mutate "komutu silinmiş Docker yok sayılıyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
+s = s.replace('elif [ -S /run/docker.sock ]; then', 'elif false; then', 1)
+EOF
 mutate "kalan şeyler söylenmiyor" internal/bootstrap/uninstall.go ./internal/bootstrap/ 'TestRemoteUninstall' <<'EOF'
 s = s.replace('if [ -n "$left" ]; then', 'if false; then', 1)
 EOF

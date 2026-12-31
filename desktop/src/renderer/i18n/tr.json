@@ -104,7 +104,7 @@
   "previews.domain": "Önizlemelerin alan adı",
   "previews.domain_help": "Önce *.{domain} kaydını bu sunucuya yönlendir. Ücretsiz deneme adresi için boş bırak.",
   "previews.free": "Boş bırakılırsa sunucunun IP'sinden ücretsiz bir deneme adresi verilir.",
-  "previews.empty_start": "Önizlemeler boş başlar: bu uygulamanın değişkenleri, diskleri ve veritabanları onlara verilmez. Uygulamanın parolası varsa önizlemelerde de aynı parola sorulur.",
+  "previews.empty_start": "Önizlemeler boş başlar: bu uygulamanın değişkenleri, diskleri ve veritabanları onlara verilmez. Başlatma komutunu ise kullanırlar; ona parola yazma. Uygulamanın parolası varsa önizlemelerde de aynı parola sorulur.",
   "previews.waiting": "Eşleşen dal henüz yok. Yeni dallar bir iki dakika içinde burada görünür.",
   "previews.missing": "Önizlemelere verilmeyenler: {names}. Deneme değerlerini terminalde “kadran app update -preview-env AD=değer” ile ekle.",
   "previews.of": "{name} uygulamasının {branch} dalı. Dalı kendisi izler, dal silinince kaybolur.",

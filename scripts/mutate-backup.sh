@@ -34,7 +34,7 @@ restore() { cp "$BAK_STORE" "$STORE"; cp "$BAK_BACKUP" "$BACKUP"; cp "$BAK_VACUU
 trap restore EXIT
 
 fail=0
-WANT='TestFreshDatabaseTakesNoBackup|TestBrokenMigrationIsRecoverableFromBackup|TestBackupIsNotOverwrittenOnRetry|TestBackupsArePruned|TestInterruptedBackupIsTakenAgain|TestVacuumIntoLeavesNoHalfFile|TestSnapshotsInTheSameSecond'
+WANT='TestFreshDatabaseTakesNoBackup|TestBrokenMigrationIsRecoverableFromBackup|TestBackupIsNotOverwrittenOnRetry|TestBackupsArePruned|TestInterruptedBackupIsTakenAgain|TestVacuumIntoLeavesNoHalfFile'
 
 # ── Taban YEŞİL olmalı ───────────────────────────────────────────────
 #
@@ -146,9 +146,6 @@ mutate "yarım kopya hedef adıyla yazılıyor" "$VACUUM" \
 
 mutate "yarım kopyanın kalıntısı silinmiyor" "$VACUUM" \
     "s=s.replace('[]string{path, path + \"-journal\"}','[]string{}',1)"
-
-mutate "kopyalar aynı anda alınıyor" "$VACUUM" \
-    "s=s.replace('	vacuumMu.Lock()\\n	defer vacuumMu.Unlock()\\n','',1)"
 
 mutate "budama devre dışı" "$BACKUP" \
     "s=s.replace('''	sort.Strings(matches)

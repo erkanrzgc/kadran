@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/anchor"
@@ -74,12 +75,18 @@ func (s *Store) Snapshot(ctx context.Context) (SnapshotInfo, error) {
 	return s.snapshotAt(ctx, time.Now().UTC())
 }
 
+// snapshotMu: elle alınan yedek zamanlayıcıyla aynı saniyeye düşebilir; ikisi
+// aynı geçici adı ve aynı çapa dosyasını kullanır.
+var snapshotMu sync.Mutex
+
 // snapshotAt, saati DIŞARIDAN alır.
 //
 // Testler zamanı kontrol edebilmeli: budamanın doğru dosyayı sildiğini
 // sınamak için birden fazla damga üretmek gerekiyor ve gerçek saatle
 // beklemek testi ya yavaş ya da kırılgan yapardı.
 func (s *Store) snapshotAt(ctx context.Context, now time.Time) (SnapshotInfo, error) {
+	snapshotMu.Lock()
+	defer snapshotMu.Unlock()
 	// Bellek veritabanının dosyası yok; yedeklenecek bir şey de yok.
 	if s.path == ":memory:" || s.path == "" {
 		return SnapshotInfo{}, fmt.Errorf("an in-memory database cannot be backed up")

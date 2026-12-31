@@ -187,6 +187,9 @@ mutate "uretim yolunda budama cagrisi kaldirildi" "$SNAP" \
     "s=s.replace('''\tpruneSnapshots(dir)
 \treturn info, nil''','''\treturn info, nil''',1)"
 
+mutate "kopyalar aynı anda alınıyor" "$SNAP" \
+    "s=s.replace('	snapshotMu.Lock()\\n	defer snapshotMu.Unlock()\\n','',1)"
+
 mutate "yedek zamanı dosya adı yerine sabit" "$SNAP" \
     "s=s.replace('''	t, err := time.Parse(snapshotStamp, base)
 	if err != nil {

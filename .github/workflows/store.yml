@@ -53,6 +53,8 @@ jobs:
       contents: read
     outputs:
       shares: ${{ steps.shares.outputs.shares }}
+      # Dosyanın adı denemelerin yazabildiği depodadır; özeti değildir.
+      sha256: ${{ steps.shares.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,6 +72,7 @@ jobs:
           of=$(((count + 5) / 6))
           ((of <= 16)) || of=16
           echo "shares=$(jq -cn --argjson of "$of" '[range(1; $of + 1) | "\(.)/\($of)"]')" >>"$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum updates.json | cut -d' ' -f1)" >>"$GITHUB_OUTPUT"
           echo "$count recipes have a newer image, tried in $of parts" >>"$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -100,11 +103,15 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: updates
+          path: ${{ runner.temp }}/updates
       - run: go build -o refresh ./internal/catalog/refresh
       # Disklerin sahibini ayarlamak root ister.
-      - run: sudo ./refresh try updates.json results.json "$SHARE"
+      - run: |
+          echo "$SHA256  $RUNNER_TEMP/updates/updates.json" | sha256sum -c -
+          sudo ./refresh try "$RUNNER_TEMP/updates/updates.json" results.json "$SHARE"
         env:
           SHARE: ${{ matrix.share }}
+          SHA256: ${{ needs.find.outputs.sha256 }}
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -115,7 +122,7 @@ jobs:
   # Yazma izni yalnız burada; bu iş hiçbir imaj koşturmaz.
   propose:
     name: Open the pull request
-    needs: try
+    needs: [find, try]
     if: ${{ !cancelled() && needs.try.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -133,18 +140,24 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: results-*
-          path: results
+          path: ${{ runner.temp }}/results
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: updates
-      # Sonuçlardan yalnız geçti/kaldı alınır; yazılacak imaj updates.json'dadır.
-      - run: go run ./internal/catalog/refresh apply updates.json summary.md results/*/results.json
+          path: ${{ runner.temp }}/updates
+      # Sonuçlardan yalnız geçti/kaldı alınır; yazılacak imaj find'ın listesindedir. İki dosya da
+      # deponun dışına iner: fazladan bir dosya kaynak kodun yerine geçemez.
+      - run: |
+          echo "$SHA256  $RUNNER_TEMP/updates/updates.json" | sha256sum -c -
+          go run ./internal/catalog/refresh apply "$RUNNER_TEMP/updates/updates.json" "$RUNNER_TEMP/summary.md" "$RUNNER_TEMP"/results/*/results.json
+        env:
+          SHA256: ${{ needs.find.outputs.sha256 }}
       - run: go test ./internal/catalog/...
       - name: Branch and pull request
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cat summary.md >>"$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/summary.md" >>"$GITHUB_STEP_SUMMARY"
           if git diff --quiet -- internal/catalog; then
             echo "Nothing passed the trial, so there is no pull request." >>"$GITHUB_STEP_SUMMARY"
             exit 0
@@ -156,6 +169,6 @@ jobs:
           gh auth setup-git
           git push origin "HEAD:refs/heads/$branch"
           # Depo ayarı işlerin istek açmasına izin vermiyorsa dal yine hazırdır.
-          if ! gh pr create --base main --head "$branch" --title 'update store apps' --body-file summary.md; then
+          if ! gh pr create --base main --head "$branch" --title 'update store apps' --body-file "$RUNNER_TEMP/summary.md"; then
             echo "::warning::GitHub did not let this job open a pull request. Open it from https://github.com/$GITHUB_REPOSITORY/compare/$branch"
           fi

@@ -13,6 +13,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/catalog"
 	"github.com/erkanrzgc/kadran/internal/deploy"
 	"github.com/erkanrzgc/kadran/internal/execclient"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	pb "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/preview"
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
@@ -20,7 +21,11 @@ import (
 	"github.com/erkanrzgc/kadran/internal/vault/vaulttest"
 )
 
-func (f *fakeGit) ListBranches(context.Context, string, string) (*pb.ListBranchesResponse, error) {
+func (f *fakeGit) ListBranches(_ context.Context, repo githost.Repo) (*pb.ListBranchesResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.host = repo.Host
+	f.listed = append(f.listed, repo.Host)
 	return f.page, f.err
 }
 func branches(names ...string) *pb.ListBranchesResponse {

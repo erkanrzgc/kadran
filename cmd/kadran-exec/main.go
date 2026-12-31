@@ -62,12 +62,12 @@ func run() error {
 		showVersion  = flag.Bool("version", false, "print the version and exit")
 		vaultKey     = flag.String("vault-key", defaultVaultKey, "vault key (K-123)")
 		debug        = flag.Bool("debug", false, "verbose logging (also enabled by KADRAN_DEBUG=1)")
-		gitHosts     = flag.String("allow-git-host", kadranexec.DefaultGitHost,
+		gitHosts     = flag.String("allow-git-host", kadranexec.DefaultGitHost+",gitlab.com",
 			"git hosts allowed for ImageBuild (comma-separated)")
 		gitRepos = flag.String("allow-repo", "",
-			"owner/repo pairs allowed to be built (comma-separated; empty = no extra "+
-				"limit). When given, it intersects every build; private repositories "+
-				"are otherwise allowed by the GitHub app installation")
+			"repositories allowed to be built: owner/repo on GitHub, gitlab.com/owner/repo "+
+				"on GitLab (comma-separated; empty = no extra limit). When given, it "+
+				"intersects every build, on top of what you shared with Kadran there")
 	)
 	flag.Parse()
 
@@ -154,10 +154,10 @@ func run() error {
 
 	seq, _ := journal.Head()
 	// Ek depo kısıtının durumu KASTEN günlüğe yazılıyor. Yürütücüde jeton yok
-	// (K-167): özel depoların izin listesi GitHub'daki uygulama kurulumudur ve
+	// (K-167): özel depoların izin listesi kullanıcının GitHub ya da GitLab'daki seçimidir ve
 	// --allow-repo verilmişse onunla kesişir. Boş liste "ek kısıt yok" demektir,
 	// "her şey açık" değil; operatör hangisinin geçerli olduğunu buradan görür.
-	repoLimit := "none (no extra limit; the GitHub app installation decides for private repositories)"
+	repoLimit := "none (no extra limit; private repositories need to be shared with Kadran on GitHub or GitLab)"
 	if n := len(splitHosts(*gitRepos)); n > 0 {
 		repoLimit = fmt.Sprintf("%d depo", n)
 	}

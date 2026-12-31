@@ -494,3 +494,20 @@ func TestBoxNamesTheImage(t *testing.T) {
 		t.Errorf("güncelleme kutusu:\n%s", update)
 	}
 }
+
+func TestBuildSettingsAreShown(t *testing.T) {
+	create := Build(English, Request{Kind: KindCreate, Target: "u@h", Spec: decode(t, `{"app_id":"web","git_host":"github.com","build":{"auto":true,"kind":"node","start":"npm run x"}}`)}).Detail
+	for _, want := range []string{"Kadran builds it as Node.js", "Start command: npm run x"} {
+		if !strings.Contains(create, want) {
+			t.Errorf("%q yok:\n%s", want, create)
+		}
+	}
+	for raw, want := range map[string]string{`{"build":{"auto":true}}`: "proje türünü tanır", `{"build":{"auto":false}}`: "Deponun Dockerfile'ıyla"} {
+		if got := Build(Turkish, Request{Kind: KindUpdate, Target: "u@h", App: "web", Update: decode(t, raw)}).Detail; !strings.Contains(got, want) {
+			t.Errorf("%s: %q yok:\n%s", raw, want, got)
+		}
+	}
+	if plain := Build(English, Request{Kind: KindCreate, Target: "u@h", Spec: decode(t, `{"app_id":"web","build":{"auto":false}}`)}).Detail; strings.Contains(plain, "Built with") {
+		t.Errorf("kapalı ayar oluşturmada satır yazdı:\n%s", plain)
+	}
+}

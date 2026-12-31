@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
@@ -43,16 +44,16 @@ func (l *Loop) apply(ctx context.Context, id string, b *backoff) error {
 	if err != nil {
 		return err
 	}
-	if !a.Enabled || a.Paused() || a.Host != "github.com" {
+	if !a.Enabled || a.Paused() || !githost.Supported(a.Host) {
 		return nil
 	}
 	b.bind(a)
-	sha, err := l.Git.ResolveBranch(ctx, a.Owner, a.Repo, "heads/"+a.Branch)
+	sha, err := l.Git.ResolveBranch(ctx, repoOf(a), "heads/"+a.Branch)
 	if err == nil && !github.ValidSHA(sha) {
-		err = errors.New("invalid GitHub commit")
+		err = errors.New("invalid commit")
 	}
 	if err != nil {
-		return l.checkFailed(ctx, id, err, "Cannot read the branch. Check the GitHub connection and branch.")
+		return l.checkFailed(ctx, a, err, "Cannot read the branch. Check the "+githost.Label(a.Host)+" connection and branch.")
 	}
 	attempt := a.SeenSHA != "" && a.SeenSHA != sha
 	if attempt {
@@ -73,21 +74,25 @@ func (l *Loop) apply(ctx context.Context, id string, b *backoff) error {
 	return l.deploy(ctx, id, sha)
 }
 
-func (l *Loop) checkFailed(ctx context.Context, id string, err error, detail string) error {
+func repoOf(a store.AutoDeploy) githost.Repo {
+	return githost.Repo{Host: a.Host, Owner: a.Owner, Name: a.Repo}
+}
+
+func (l *Loop) checkFailed(ctx context.Context, a store.AutoDeploy, err error, detail string) error {
 	if status.Code(err) == codes.ResourceExhausted {
-		detail = "GitHub rate limit reached."
+		detail = githost.Label(a.Host) + " rate limit reached."
 	}
-	return errors.Join(err, l.DB.AutoCheckFailed(ctx, id, detail))
+	return errors.Join(err, l.DB.AutoCheckFailed(ctx, a.AppID, detail))
 }
 
 func (l *Loop) checkRepository(ctx context.Context, a store.AutoDeploy) error {
-	repoID, err := l.Git.RepositoryID(ctx, a.Owner, a.Repo)
+	repoID, err := l.Git.RepositoryID(ctx, repoOf(a))
 	if err != nil {
-		return l.checkFailed(ctx, a.AppID, err, "Cannot read the repository. Check the GitHub connection and repository.")
+		return l.checkFailed(ctx, a, err, "Cannot read the repository. Check the "+githost.Label(a.Host)+" connection and repository.")
 	}
 	if a.RepoID <= 0 || repoID != a.RepoID {
 		l.raise(ctx, a.AppID, repositoryChanged)
-		return l.checkFailed(ctx, a.AppID, errRepositoryChanged, repositoryChanged)
+		return l.checkFailed(ctx, a, errRepositoryChanged, repositoryChanged)
 	}
 	return nil
 }

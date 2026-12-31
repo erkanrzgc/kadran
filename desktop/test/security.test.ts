@@ -92,7 +92,7 @@ test("filo toplamı eksik sunucuyu söyler", () => {
 });
 
 test("düğmelerin yazdığı komutlar", () => {
-  assert.deepEqual(Object.values(securityLine), ["security bans", "security unban ", "security fail2ban", "security updates", "security updates -install", "security close ", "security open "]);
+  assert.deepEqual(Object.values(securityLine), ["security bans", "security unban ", "security fail2ban", "security updates", "security updates -install", "security close ", "security open ", "vault save", "vault save -again"]);
 });
 
 test("kapatılan port: kaydın anı yoksa bilinmiyor, dinleyicisi görünmese de listede", () => {

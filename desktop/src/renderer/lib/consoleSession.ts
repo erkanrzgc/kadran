@@ -18,6 +18,10 @@
  * Kaydedilmemiş kart açıkken yeni satır çalışmaz (canRun): tek gösterilen
  * kurtarma kodları ne sonraki bir hatayla silinir ne de yeni bir kartın
  * altında kalır.
+ *
+ * Bir daha okunamayan değerler (`keep`: üretilen parola, kurtarma kodları)
+ * `kept`te de durur ve yalnız closeCard ile silinir: dakikalar süren kurulumda
+ * panel kapansa ya da komut hata verse parola kaybolmaz, panel açılınca görünür.
  */
 
 import type { ConsoleEvent } from "../bridge.ts";
@@ -52,6 +56,8 @@ export interface ConsoleSession {
   readonly inputSecret: boolean;
   /** Gizli çıktı kartı; kapalıyken null (boş dize değil). */
   readonly card: string | null;
+  /** Kartın bir daha okunamayacak kısmı; yoksa null. */
+  readonly kept: string | null;
   /** Kartı üreten çalışmanın kimliği; kart kapalıyken null. */
   readonly cardRun: string | null;
   /** Panel acik mi. Kapaliyken gizli cikti karta girmez (yalniz not satiri). */
@@ -59,7 +65,7 @@ export interface ConsoleSession {
 }
 
 export function initialSession(): ConsoleSession {
-  return { buffer: emptyBuffer(), starting: false, run: null, runServer: null, echoLine: null, root: false, finished: [], input: false, inputSecret: false, card: null, cardRun: null, panelOpen: false };
+  return { buffer: emptyBuffer(), starting: false, run: null, runServer: null, echoLine: null, root: false, finished: [], input: false, inputSecret: false, card: null, kept: null, cardRun: null, panelOpen: false };
 }
 
 /** Çalışma var ya da başlıyor: istem kilitli, sunucu sabit. */
@@ -88,8 +94,11 @@ export function promptServer(s: ConsoleSession, selected: string): string {
 export function isRootLine(line: string): boolean {
   const words = splitWords(line);
   if (words[0] === "kadran") words.shift();
+  if (words[0] === "uninstall") return true;
+  if (words[0] === "leftovers") return ["list", "remove"].includes(words[1] ?? "");
+  if (words[0] === "gitlab") return ["connect", "disconnect"].includes(words[1] ?? "");
   if (words[0] === "key") return ["list", "add", "remove"].includes(words[1] ?? "");
-  return words[0] === "totp" && words[1] === "reset";
+  return (words[0] === "totp" && words[1] === "reset") || (words[0] === "vault" && words[1] === "save") || (words[0] === "backup" && words[1] === "restore");
 }
 
 /**
@@ -144,7 +153,7 @@ function claim(s: ConsoleSession, id: string): ConsoleSession | null {
 
 function finishRun(s: ConsoleSession, id: string, exit: number, at: number): ConsoleSession {
   // R14: sıfırla biten komutta kart açık kalır (totp enable kurtarma kodlarını
-  // en son basar); sıfır dışında hemen kapanır. R17: yalnız kartı üreten
+  // en son basar); sıfır dışında tek seferlik değerler dışındaki kısmı hemen gider. R17: yalnız kartı üreten
   // çalışmanın bitişi; başka çalışmanın hatası kartı silmez.
   const closes = exit !== 0 && s.cardRun === id;
   return {
@@ -154,9 +163,13 @@ function finishRun(s: ConsoleSession, id: string, exit: number, at: number): Con
     run: null,
     input: false,
     finished: [...s.finished, { run: id, line: s.echoLine }].slice(-FINISHED_KEPT),
-    card: closes ? null : s.card,
-    cardRun: closes ? null : s.cardRun,
+    ...(closes ? onlyKept(s) : {}),
   };
+}
+
+/** Karttan yeniden okunabilen kısım (TOTP kurulumunun QR'ı) gider, tek seferlik değerler kalır. */
+function onlyKept(s: ConsoleSession): Pick<ConsoleSession, "card" | "cardRun"> {
+  return { card: s.kept, cardRun: s.kept === null ? null : s.cardRun };
 }
 
 /** Go'dan gelen konsol olayı. `console:use` arayüzün işidir (kenar çubuğu), burada yok sayılır. */
@@ -182,9 +195,10 @@ export function applyEvent(s: ConsoleSession, event: ConsoleEvent, secretNote: s
       const last = owner.buffer.lines[owner.buffer.lines.length - 1];
       const noted = owner.card !== null || (last?.stream === "note" && last.text === secretNote);
       const buffer = noted ? owner.buffer : append(owner.buffer, "note", `${secretNote}\n`);
-      // Panel kapalıyken sır hiçbir yerde tutulmaz: kart null kalır, parça düşer.
-      if (!owner.panelOpen) return { ...owner, buffer };
-      return { ...owner, buffer, card: (owner.card ?? "") + event.data.data, cardRun: event.data.run };
+      const { run, data, keep } = event.data;
+      // Panel kapalıyken yeniden okunabilen sır hiçbir yerde tutulmaz: parça düşer.
+      if (!owner.panelOpen && !keep) return { ...owner, buffer };
+      return { ...owner, buffer, card: (owner.card ?? "") + data, kept: keep ? (owner.kept ?? "") + data : owner.kept, cardRun: run };
     }
     case "console:done": {
       const owner = claim(s, event.data.run);
@@ -221,13 +235,13 @@ export function answerFailed(s: ConsoleSession, runId: string, message: string):
 
 /** "Kaydettim": kart kapanır, içerik ve sahibi durumdan gider. */
 export function closeCard(s: ConsoleSession): ConsoleSession {
-  return s.card === null && s.cardRun === null ? s : { ...s, card: null, cardRun: null };
+  return s.card === null && s.cardRun === null ? s : { ...s, card: null, kept: null, cardRun: null };
 }
 
-/** Panel açıldı ya da kapandı. Kapanınca kart silinir; komut ve kimliği durmaz. */
+/** Panel açıldı ya da kapandı. Kapanınca kartın yalnız tek seferlik değerleri kalır; komut ve kimliği durmaz. */
 export function setPanelOpen(s: ConsoleSession, open: boolean): ConsoleSession {
   if (open) return s.panelOpen ? s : { ...s, panelOpen: true };
-  return { ...closeCard(s), panelOpen: false };
+  return { ...s, ...onlyKept(s), panelOpen: false };
 }
 
 export function closePanel(s: ConsoleSession): ConsoleSession {

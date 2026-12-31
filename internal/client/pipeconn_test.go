@@ -266,11 +266,19 @@ func (s *stubService) GetGitHubStatus(context.Context, *kadranv1.GetGitHubStatus
 	return nil, status.Error(codes.Unimplemented, "saplama GitHub durumunu bilmez")
 }
 
+func (s *stubService) GetGitLabStatus(context.Context, *kadranv1.GetGitLabStatusRequest) (*kadranv1.GetGitLabStatusResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "saplama GitLab durumunu bilmez")
+}
+
 func (s *stubService) DisconnectGitHub(context.Context, *kadranv1.DisconnectGitHubRequest) (*kadranv1.DisconnectGitHubResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "saplama GitHub bağlantısını kesmez")
 }
 
 func (s *stubService) ResolveGitHubBranch(context.Context, *kadranv1.ResolveGitHubBranchRequest) (*kadranv1.ResolveGitHubBranchResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "saplama dal çözmez")
+}
+
+func (s *stubService) InspectBuild(context.Context, *kadranv1.InspectBuildRequest) (*kadranv1.InspectBuildResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "saplama dal çözmez")
 }
 

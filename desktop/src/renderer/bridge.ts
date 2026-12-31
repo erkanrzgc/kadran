@@ -8,14 +8,17 @@
  * yönetim yanıtlarının biçimini denetlemek (management-results).
  */
 
+import type { BuildInfo } from "./lib/builds.ts";
 import type { AppBackups } from "./lib/app-backups.ts";
 import type { CatalogApp } from "./lib/catalog.ts";
 import type { ServiceInfo } from "./lib/services.ts";
+import { parseGitLabConnection, type GitLabConnection } from "./lib/gitlab.ts";
 import type { CloudflareState } from "./lib/integrations.ts";
 import type { Appearance, Material } from "../shared/appearance.ts";
 import type { FleetSnapshot, OverviewApp, SiteResult } from "./lib/applications.ts";
 import { isCancelled, type Cancellable } from "../shared/management.ts";
 import { parseGitHubConnection, parseGitHubPrompt, type GitHubConnection, type GitHubPrompt } from "./lib/github.ts";
+import type { VynkPick } from "./lib/management.ts";
 import { validateManagementResult } from "./lib/management-results.ts";
 import { parseResources, type ResourceSnapshot } from "./lib/resources.ts";
 import { parseTraffic, type Traffic } from "./lib/traffic.ts";
@@ -25,6 +28,63 @@ import * as rw from "./lib/railway.ts";
 import * as vc from "./lib/vercel.ts";
 import type { Backup, DatabaseApp, Engine } from "./lib/databases.ts";
 import type { AppSpec, AppUpdate, AppsListPayload, AppGetPayload, AppWritePayload, AppDeletePayload, RollbackPayload, DeployPayload, LogsPayload, AlarmsPayload, BackupsPayload, BackupCreatePayload } from "./lib/types.ts";
+
+/** Bu bilgisayardaki Vynk (internal/vynk); "unknown": kurulu sürüm durumunu söyleyemiyor. */
+export type VynkState = "missing" | "running" | "stopped" | "unknown";
+
+/** Mağazadaki Vynk kartının durumu (desktop/internal/vynkapp). */
+export interface VynkStatus {
+  state: VynkState;
+  /** Kadran kurdu; değilse kullanıcının kendi kopyası, Kadran ona dokunmaz. */
+  managed: boolean;
+  version?: string;
+  /** Kurulabilecek ya da güncellenebilecek sürüm. */
+  available?: string;
+  /** Kasanın dizini. */
+  data?: string;
+  /** Kurma, güncelleme ya da kaldırma sürüyor. */
+  busy: boolean;
+}
+
+/** `kadran mcp` ile bağlanan yardımcının izne bağlı işleri (internal/agents). */
+export type AgentAction = "read" | "deploy" | "rollback" | "backup";
+
+export type AgentPermissions = Record<AgentAction, boolean> & {
+  /** Dağıtma ve geri alma yalnız bunlarda geçer. */
+  apps: string[];
+};
+
+export interface AgentEntry {
+  id: string;
+  at: string;
+  /** Yardımcının kendi söylediği ad. */
+  agent: string;
+  tool: string;
+  app?: string;
+  outcome: "started" | "done" | "failed" | "denied";
+}
+
+export interface AgentState {
+  permissions: AgentPermissions;
+  /** Boş değilse izin dosyası okunamadı ve hiçbir şeye izin yok. */
+  problem: "" | "damaged" | "newer" | "unreadable";
+  entries: AgentEntry[];
+}
+
+/** Bu bilgisayardaki `kadran` komutu. */
+export interface AgentCommand {
+  installed: boolean;
+  version: string;
+}
+
+/** Vynk'te köprüye açık bir ortam değişkeni kaydı: yalnız adlar. */
+export interface VynkEntry {
+  readonly id: string;
+  readonly title: string;
+  readonly app: string;
+  readonly server: string;
+  readonly fields: readonly string[];
+}
 
 export interface Profile {
   name: string;
@@ -45,7 +105,7 @@ export interface AppearanceBundle {
 export type ConsoleEvent =
   | { name: "console:output"; data: { run: string; stream: "out" | "err"; data: string } }
   | { name: "console:input"; data: { run: string; prompt: string; secret: boolean } }
-  | { name: "console:secret"; data: { run: string; data: string } }
+  | { name: "console:secret"; data: { run: string; data: string; keep: boolean } }
   | { name: "console:done"; data: { run: string; exit: number } }
   | { name: "console:use"; data: { server: string } }
   | { name: "console:clear"; data: Record<string, never> };
@@ -112,8 +172,11 @@ export interface KadranBridge {
   appBackups(target: string): Promise<AppBackups>;
   appsList(target: string): Promise<AppsListPayload>;
   appGet(target: string, appId: string): Promise<AppGetPayload>;
-  appCreate(target: string, spec: AppSpec): Promise<Cancellable<AppWritePayload>>;
-  appUpdate(target: string, appId: string, update: AppUpdate): Promise<Cancellable<AppWritePayload>>;
+  /** Daha kurulmamış depo nasıl derlenir (K-209). */
+  appInspect(target: string, host: string, owner: string, repo: string, branch: string): Promise<BuildInfo>;
+  /** `fromVynk`: değerleri onaydan sonra Vynk'ten okunacak ortam değişkenleri. */
+  appCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
+  appUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<Cancellable<AppWritePayload>>;
   appDelete(target: string, appId: string, confirmation: string): Promise<Cancellable<AppDeletePayload>>;
   appDeploy(target: string, appId: string, ref: string): Promise<Cancellable<DeployPayload>>;
   appRollback(target: string, appId: string, confirmation: string): Promise<Cancellable<RollbackPayload>>;
@@ -134,6 +197,7 @@ export interface KadranBridge {
   /** GitHub bağlantısı (K-167): durum, cihaz akışını başlatma, bağlantıyı kesme. */
   githubStatus(target: string): Promise<GitHubConnection>;
   githubConnect(target: string): Promise<GitHubPrompt>;
+  gitlabStatus(target: string): Promise<GitLabConnection>;
   githubDisconnect(target: string, confirmation: string): Promise<Cancellable<unknown>>;
   /** Yalnız GitHub bağlantı akışının dört adresi; Go tarafı başkasını reddeder. */
   openGitHub(url: string): Promise<void>;
@@ -144,6 +208,27 @@ export interface KadranBridge {
   consoleComplete(server: string, line: string, cursor: number): Promise<string[]>;
   consoleState(server: string): Promise<ConsoleState>;
   consoleSetAdmin(on: boolean): Promise<boolean>;
+  /** Gizli kart kapandı: değerler Go tarafında da silinir. */
+  consoleSecretClosed(runId: string): Promise<void>;
+  /** Bu bilgisayardaki parola yöneticisi (K-207). */
+  agentState(target: string): Promise<AgentState>;
+  /** İzin genişliyorsa yerel onay ister. */
+  agentPermissions(target: string, permissions: AgentPermissions): Promise<Cancellable<AgentState>>;
+  agentCommand(): Promise<AgentCommand>;
+  vynkInstalled(): Promise<boolean>;
+  vynkEnvRecords(): Promise<VynkEntry[]>;
+  vynkStatus(): Promise<VynkStatus>;
+  vynkInstall(): Promise<void>;
+  vynkUpdate(): Promise<void>;
+  /** Programı siler, kasa kalır. */
+  vynkRemove(): Promise<void>;
+  /** Arka planda başlatır ve kendi penceresini açar. */
+  vynkOpen(): Promise<void>;
+  vynkStop(): Promise<void>;
+  /** Kasa anahtarı Vynk'e kaydedilmiş sunucular: hedef → tarih. */
+  vaultCopies(): Promise<Readonly<Record<string, string>>>;
+  /** Karttaki değerleri Vynk'e kaydeder; kullanıcı Vynk'te onaylayana kadar bekler. */
+  vynkSaveSecret(runId: string): Promise<void>;
   /**
    * Konsol olaylarına abone olur; dönen işlev aboneliği bırakır. İki şeye
    * hazır ol: bir çalıştırmanın olayları consoleRun kimliği döndürmeden ÖNCE
@@ -198,8 +283,9 @@ interface GoBridge {
   AppBackups(target: string): Promise<unknown>;
   AppsList(target: string): Promise<unknown>;
   AppGet(target: string, appId: string): Promise<unknown>;
-  AppCreate(target: string, spec: AppSpec): Promise<unknown>;
-  AppUpdate(target: string, appId: string, update: AppUpdate): Promise<unknown>;
+  AppInspect(target: string, host: string, owner: string, repo: string, branch: string): Promise<unknown>;
+  AppCreate(target: string, spec: AppSpec, fromVynk: VynkPick | null): Promise<unknown>;
+  AppUpdate(target: string, appId: string, update: AppUpdate, fromVynk: VynkPick | null): Promise<unknown>;
   AppDelete(target: string, appId: string, confirmation: string): Promise<unknown>;
   AppDeploy(target: string, appId: string, ref: string): Promise<unknown>;
   AppRollback(target: string, appId: string, confirmation: string): Promise<unknown>;
@@ -216,6 +302,7 @@ interface GoBridge {
   WindowControl(action: WindowAction): Promise<void>;
   CopyText(text: string): Promise<void>;
   GitHubStatus(target: string): Promise<unknown>;
+  GitLabStatus(target: string): Promise<unknown>;
   GitHubConnect(target: string): Promise<unknown>;
   GitHubDisconnect(target: string, confirmation: string): Promise<unknown>;
   OpenGitHub(url: string): Promise<void>;
@@ -225,6 +312,20 @@ interface GoBridge {
   ConsoleComplete(server: string, line: string, cursor: number): Promise<string[]>;
   ConsoleState(server: string): Promise<ConsoleState>;
   ConsoleSetAdmin(on: boolean): Promise<boolean>;
+  ConsoleSecretClosed(runId: string): Promise<void>;
+  AgentState(target: string): Promise<AgentState>;
+  AgentPermissions(target: string, permissions: AgentPermissions): Promise<unknown>;
+  AgentCommand(): Promise<AgentCommand>;
+  VynkInstalled(): Promise<boolean>;
+  VynkEnvRecords(): Promise<VynkEntry[]>;
+  VynkStatus(): Promise<VynkStatus>;
+  VynkInstall(): Promise<void>;
+  VynkUpdate(): Promise<void>;
+  VynkRemove(): Promise<void>;
+  VynkOpen(): Promise<void>;
+  VynkStop(): Promise<void>;
+  VaultCopies(): Promise<Record<string, string>>;
+  VynkSaveSecret(runId: string): Promise<void>;
 }
 
 /** Wails çalışma zamanından yalnız olay aboneliği. */
@@ -322,8 +423,9 @@ export const bridge: KadranBridge = {
   appBackups: (target) => managed("apps.backups", (go) => go.AppBackups(target)),
   appsList: (target) => managed("apps.list", (go) => go.AppsList(target)),
   appGet: (target, appId) => managed("apps.get", (go) => go.AppGet(target, appId)),
-  appCreate: (target, spec) => managed("apps.create", (go) => go.AppCreate(target, spec)),
-  appUpdate: (target, appId, update) => managed("apps.update", (go) => go.AppUpdate(target, appId, update)),
+  appInspect: (target, host, owner, repo, branch) => managed("apps.inspect", (go) => go.AppInspect(target, host, owner, repo, branch)),
+  appCreate: (target, spec, fromVynk) => managed("apps.create", (go) => go.AppCreate(target, spec, fromVynk)),
+  appUpdate: (target, appId, update, fromVynk) => managed("apps.update", (go) => go.AppUpdate(target, appId, update, fromVynk)),
   appDelete: (target, appId, confirmation) => managed("apps.delete", (go) => go.AppDelete(target, appId, confirmation)),
   appDeploy: (target, appId, ref) => managed("apps.deploy", (go) => go.AppDeploy(target, appId, ref)),
   appRollback: (target, appId, confirmation) => managed("apps.rollback", (go) => go.AppRollback(target, appId, confirmation)),
@@ -341,6 +443,7 @@ export const bridge: KadranBridge = {
   windowControl: (action) => call((go) => go.WindowControl(action)),
   copyText: (text) => call((go) => go.CopyText(text)),
   githubStatus: (target) => call<unknown>((go) => go.GitHubStatus(target)).then(parseGitHubConnection),
+  gitlabStatus: (target) => call<unknown>((go) => go.GitLabStatus(target)).then(parseGitLabConnection),
   githubConnect: (target) =>
     call<unknown>((go) => go.GitHubConnect(target)).then((value) => {
       const prompt = parseGitHubPrompt(value);
@@ -355,5 +458,19 @@ export const bridge: KadranBridge = {
   consoleComplete: (server, line, cursor) => call((go) => go.ConsoleComplete(server, line, cursor)),
   consoleState: (server) => call((go) => go.ConsoleState(server)),
   consoleSetAdmin: (on) => call((go) => go.ConsoleSetAdmin(on)),
+  consoleSecretClosed: (runId) => call((go) => go.ConsoleSecretClosed(runId)),
+  agentState: (target) => call((go) => go.AgentState(target)),
+  agentPermissions: (target, permissions) => call<Cancellable<AgentState>>((go) => go.AgentPermissions(target, permissions)),
+  agentCommand: () => call((go) => go.AgentCommand()),
+  vynkInstalled: () => call((go) => go.VynkInstalled()),
+  vynkEnvRecords: () => call((go) => go.VynkEnvRecords()),
+  vynkStatus: () => call((go) => go.VynkStatus()),
+  vynkInstall: () => call((go) => go.VynkInstall()),
+  vynkUpdate: () => call((go) => go.VynkUpdate()),
+  vynkRemove: () => call((go) => go.VynkRemove()),
+  vynkOpen: () => call((go) => go.VynkOpen()),
+  vynkStop: () => call((go) => go.VynkStop()),
+  vaultCopies: () => call((go) => go.VaultCopies()),
+  vynkSaveSecret: (runId) => call((go) => go.VynkSaveSecret(runId)),
   onConsoleEvent: subscribeConsole,
 };

@@ -162,6 +162,9 @@ type Handler struct {
 
 	// kadran_gate
 	SHA256 string `json:"sha256,omitempty"`
+
+	// kadran_limit; sayacı Key ile bulunur.
+	PerMinute uint32 `json:"per_minute,omitempty"`
 }
 
 // Upstream, vekilin bağlanacağı arka uçtur.
@@ -212,6 +215,8 @@ type AppRoute struct {
 	// Gate, uygulamanın önündeki parolanın SHA-256'sı (64 hex); boşsa herkese
 	// açık.
 	Gate string
+	// Limit, bir ziyaretçinin dakikadaki istek sınırı (K-210); 0 yok.
+	Limit uint32
 	// Redirects, bu rotanın Domain alanına 308 ile yönlenen adlardır (verilen
 	// sırayla). Her ad geçerli bir alan adı olmalı ve hiçbir domaine ya da
 	// başka bir yönlendirmeye eşit olmamalı; aksi hâlde BuildConfig hata verir.
@@ -319,6 +324,12 @@ func BuildConfig(opts BuildOptions) (*Config, error) {
 			if !r.Asleep {
 				handle = append(handle, Handler{Handler: trafficHandler, Key: r.Traffic, Gated: r.Gate != ""})
 			}
+		}
+		if r.Limit != 0 {
+			if !ValidRequestLimit(r.Limit) || r.Traffic == "" {
+				return nil, fmt.Errorf("invalid request limit for %q", r.Domain)
+			}
+			handle = append(handle, Handler{Handler: limitHandler, Key: r.Traffic, PerMinute: r.Limit})
 		}
 		if r.Gate != "" {
 			if !ValidGate(r.Gate) {

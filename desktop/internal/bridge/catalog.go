@@ -70,15 +70,22 @@ func (b *Bridge) Services() []ServiceInfo {
 	return out
 }
 
+// vynkPage, Vynk'in kendi sayfası.
+const vynkPage = "https://github.com/erkanrzgc/vynk"
+
 // OpenCatalogSite, tarifin kendi sitesini açar. Arayüz adres değil kimlik
 // yollar.
 func (b *Bridge) OpenCatalogSite(id string) error {
-	app, ok := catalog.Find(id)
-	if !ok {
-		return errors.New("unknown app")
+	site := vynkPage
+	if id != "vynk" { // Vynk bir sunucu tarifi değil, bu bilgisayarın uygulaması
+		app, ok := catalog.Find(id)
+		if !ok {
+			return errors.New("unknown app")
+		}
+		site = app.Site
 	}
-	if !b.openAllowed(app.Site) {
+	if !b.openAllowed(site) {
 		return nil
 	}
-	return b.deps.Host.OpenURL(app.Site)
+	return b.deps.Host.OpenURL(site)
 }

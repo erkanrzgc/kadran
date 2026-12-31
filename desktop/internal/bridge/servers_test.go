@@ -52,7 +52,7 @@ func TestServerResultsCarryOnlyUIFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Profile{{Name: "a", Target: "kadran-client@a", Provider: "Hetzner", HasAdmin: true}, {Name: "b", Target: "kadran-client@b"}}
+	want := []Profile{{Name: "a", Target: "kadran-client@a", Provider: "Hetzner", HasAdmin: true, admin: "root@x"}, {Name: "b", Target: "kadran-client@b"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%+v", got)
 	}

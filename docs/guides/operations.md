@@ -14,7 +14,7 @@ Bir istemci zaman aşımı, sunucuda hiçbir değişim olmadığını kanıtlama
 |---|---|---|
 | Kontrol SQLite veritabanı | Saatlik yedek / `kadran backup create` | Uygulama hacimlerini ve executor anahtarını içermez |
 | Uygulama hacimleri | İsteğe bağlı [şifreli hacim yedeği](../../deploy/offsite/README.md) | Canlı dosya arşivi; veritabanı snapshot'ı değildir |
-| Ortam değerlerini açan anahtar | `/var/lib/kadran-exec/vault.key`, root 0600 | Ayrı ve güvenli kopya gerekir; olmadan mühürlü değerler açılamaz |
+| Ortam değerlerini açan anahtar | `/var/lib/kadran-exec/vault.key`, root 0600 | Ayrı ve güvenli kopya gerekir (`kadran vault save root@sunucu` onu Vynk'e kaydeder); olmadan mühürlü değerler açılamaz |
 | Offsite yedek | [age ile dış kopya](../../deploy/offsite/README.md) | Anahtar yönetimi ve düzenli kurtarma denemesi gerekir |
 
 Veritabanı dosyaları uygulama çalışırken değişebilir. `pg_dump` veya SQLite `.backup` gibi uygulamanın tutarlı çıktısını hacme yaz; ardından arşivle. Uygulama hacmini tek replika yapmak blue-green eski/yeni sürüm çakışmasını kaldırmaz.
@@ -25,7 +25,27 @@ Veritabanı dosyaları uygulama çalışırken değişebilir. `pg_dump` veya SQL
 
 Proxy onarımında `kadran-proxy.socket/service` de gerekir. Ham Caddy soketini daemon grubuna açmak bir onarım yöntemi değildir. Docker ağ havuzunun `172.16.0.0/12` sınırına uygun olduğunu kontrol et. Broker dışarı dial edemez; Caddy uygulama trafiği ve ACME bağlantılarını kurar.
 
-Kontrol veritabanını geri yüklemeden önce daemon'u durdur, mevcut dosyanın ve gerekli anahtarların güvenli kopyasını al; sürüme uygun README/backup kurtarma adımlarını uygula. Docker'daki durum ile veritabanındaki geçmişi birlikte doğrula. Bu yükseltmede canlı kurtarma denemesi yapılmış sayılmaz.
+Kontrol veritabanını geri yüklemek için: `kadran backup list <hedef>`, sonra `kadran backup restore <dosya adı> root@sunucu` (masaüstünde sunucunun Backups sekmesi, K-211). Komut kadrand'yi kısa süre durdurur, şimdiki durumu `pre-restore-…db` adıyla saklar ve kadrand bu yedekle açılmazsa onu geri koyar; aynı komut o dosyayla geri dönüş yoludur. Yedekten sonra değişen uygulamayı yeniden dağıt. Yedekten sonra kurulan uygulama listede olmaz ve adresi kapanır; konteyneri sunucuda çalışmaya devam eder. Aynı adla yeniden oluşturup dağıtınca toplanır. Yedekten sonra eklenen uygulama veritabanının parolası da kaybolur.
+
+## Uygulamayı ya da Kadran'ı tamamen kaldırma
+
+`kadran app delete` verinin yanlışlıkla gitmesini önlemek için diski, yedekleri ve imajları bırakır. Hepsini silmek için, uygulamayı sildikten sonra:
+
+```bash
+kadran leftovers list root@sunucu           # silinenlerden ne kalmış
+kadran leftovers remove blog root@sunucu    # yalnız blog; hepsi için -all
+```
+
+Kaydı ya da konteyneri duran uygulamaya dokunulmaz. Uzak depoya gönderdiğin kopyalar silinmez.
+
+Kadran'ın kendisi için veri seçimini açıkça yaz (K-214):
+
+```bash
+kadran uninstall -keep-data root@sunucu     # veri, imajlar ve kasa anahtarı kalır; bootstrap uygulamaları yeniden açar
+kadran uninstall -delete-data root@sunucu   # hepsi silinir, geri alınamaz
+```
+
+İkisi de bütün uygulamaları kapatır; servisleri, kullanıcıları, `/etc/kadran`'ı ve sshd ayarını kaldırır. `security close` ile kapattığın portlar **yeniden açılır**; komut onları sıralar, gerekiyorsa kendi güvenlik duvarında kapat. Docker, güvenlik duvarın, Kadran'la açtıysan fail2ban ve SSH kuralı, kendi dosyaların kalır. Kaldırılamayan bir şey olursa adı yazılır ve komut hata verir; yeniden çalıştırabilirsin. DNS kayıtları ve GitHub erişimi sağlayıcılarında durur, onları orada kaldır.
 
 ## Docker adres havuzu
 

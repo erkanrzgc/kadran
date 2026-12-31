@@ -48,8 +48,13 @@ func TestExpandServerFlag(t *testing.T) {
 		{"bootstrap -s gcp -sudo=false", "bootstrap -sudo -sudo=false ops@198.51.100.7"},
 		{"key list -s hetzner", "key list root@203.0.113.10"},
 		{"key add -s gcp -deploy blog k.pub", "key add -sudo -deploy blog k.pub ops@198.51.100.7"},
+		{"vault save -s gcp -again", "vault save -sudo -again ops@198.51.100.7"},
+		{"backup restore -s gcp kadran-20261230T120000Z.db", "backup restore -sudo kadran-20261230T120000Z.db ops@198.51.100.7"},
+		{"uninstall -s gcp -keep-data", "uninstall -sudo -keep-data ops@198.51.100.7"},
 		{"totp reset -s gcp", "totp reset -sudo ops@198.51.100.7"},
 		{"totp status -s gcp", "totp status " + gcpTarget},
+		{"gitlab connect -s gcp", "gitlab connect -sudo ops@198.51.100.7"},
+		{"gitlab status -s gcp", "gitlab status " + gcpTarget},
 		{"notify telegram -s hetzner", "notify telegram root@203.0.113.10"},
 		{"notify test gmail -s gcp", "notify test -sudo gmail ops@198.51.100.7"},
 		// Yardım bağlanmaz: yönetici hedefi olmayan kayıtta da çıkar, hedef eklenmez.
@@ -197,11 +202,17 @@ func adminCLI(t *testing.T) (*cli, *bytes.Buffer, *sahteAnahtarlar, *bool) {
 	c.stdout = out
 	keys := &sahteAnahtarlar{}
 	c.keys = keys
+	c.vault = &fakeVault{missing: true}
 	reset := false
+	c.restoreBackup = func(context.Context, bootstrap.KeyOptions, string) (string, error) {
+		reset = true
+		return "", nil
+	}
 	c.totpReset = func(context.Context, bootstrap.KeyOptions, io.Writer) error {
 		reset = true
 		return nil
 	}
+	c.remover = &fakeRemover{called: &reset}
 	_ = errOut
 	return c, out, keys, &reset
 }
@@ -213,6 +224,12 @@ func TestAdminCommandsWithTargetNeverRun(t *testing.T) {
 		{"key", "add", "-s", "hetzner", "-deploy", "blog", "k.pub", "root@other"},
 		{"key", "remove", "-s", "hetzner", "SHA256:x", "root@other"},
 		{"totp", "reset", "-s", "hetzner", "root@other"},
+		{"vault", "save", "-s", "hetzner", "root@other"},
+		{"backup", "restore", "-s", "hetzner", "kadran-20261230T120000Z.db", "root@other"},
+		{"leftovers", "list", "-s", "hetzner", "root@other"},
+		{"leftovers", "remove", "-s", "hetzner", "blog", "root@other"},
+		{"leftovers", "remove", "-s", "hetzner", "-all", "root@other"},
+		{"uninstall", "-s", "hetzner", "-delete-data", "root@other"},
 	} {
 		c, out, keys, reset := adminCLI(t)
 		if code := c.run(t.Context(), args); code == ExitOK {
@@ -232,6 +249,13 @@ func TestAdminGuardRefusesOtherTarget(t *testing.T) {
 		{"bootstrap", func(c *cli) int { return c.runBootstrap(t.Context(), []string{"root@other"}) }},
 		{"key list", func(c *cli) int { return c.runKey(t.Context(), []string{"list", "root@other"}) }},
 		{"totp reset", func(c *cli) int { return c.runTotp(t.Context(), []string{"reset", "root@other"}) }},
+		{"vault save", func(c *cli) int { return c.runVault(t.Context(), []string{"save", "root@other"}) }},
+		{"backup restore", func(c *cli) int {
+			return c.runBackup(t.Context(), []string{"restore", "kadran-20261230T120000Z.db", "root@other"})
+		}},
+		{"leftovers list", func(c *cli) int { return c.runLeftovers(t.Context(), []string{"list", "root@other"}) }},
+		{"leftovers remove", func(c *cli) int { return c.runLeftovers(t.Context(), []string{"remove", "blog", "root@other"}) }},
+		{"uninstall", func(c *cli) int { return c.runUninstall(t.Context(), []string{"-delete-data", "root@other"}) }},
 	} {
 		c, out, keys, reset := adminCLI(t)
 		// run() -s'yi çözmüş gibi: sayı denetimi geçer, yalnız ikinci kilit kalır.

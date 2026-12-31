@@ -17,6 +17,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/client"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/totp"
+	"github.com/erkanrzgc/kadran/internal/vynk"
 )
 
 // ── İki aşamalı giriş komutları (K-155) ───────────────────────────────
@@ -479,10 +480,9 @@ func (c *cli) runTotpEnable(ctx context.Context, raw string, recovery bool) int 
 	}
 
 	fmt.Fprintln(c.stdout, "TOTP is on.")
-	fmt.Fprintln(c.sensitive(), "recovery codes (shown once, store them offline):")
-	for _, rc := range r.GetRecoveryCodes() {
-		fmt.Fprintf(c.sensitive(), "  %s\n", rc)
-	}
+	codes := r.GetRecoveryCodes()
+	c.reveal("recovery codes (shown once, store them offline):\n  "+strings.Join(codes, "\n  ")+"\n",
+		vynk.Record{Type: "note", Title: "Kadran recovery codes", Fields: map[string]string{"notes": strings.Join(codes, "\n")}})
 	exp := r.GetExpiresAt().AsTime()
 	if err := c.saveSession(raw, r.GetSessionToken(), exp); err != nil {
 		return c.fail(err)

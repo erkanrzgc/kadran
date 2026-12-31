@@ -33,7 +33,8 @@ export function BrandTile({ icon, color, ink, size = "md" }: Props) {
   );
 }
 
-/** Uygulamanın geldiği yer: Docker imajı ya da GitHub deposu. */
-export function SourceTile({ image, size }: { image: boolean; size: "xs" | "sm" }) {
-  return image ? <BrandTile icon="docker" color="#1d63ed" ink="#fff" size={size} /> : <BrandTile icon="github" color="#24292f" size={size} />;
+/** Uygulamanın geldiği yer: Docker imajı, GitLab ya da GitHub deposu. */
+export function SourceTile({ image, host, size }: { image: boolean; host?: string | undefined; size: "xs" | "sm" }) {
+  if (image) return <BrandTile icon="docker" color="#1d63ed" ink="#fff" size={size} />;
+  return host === "gitlab.com" ? <BrandTile icon="gitlab" color="#fc6d26" ink="#fff" size={size} /> : <BrandTile icon="github" color="#24292f" size={size} />;
 }

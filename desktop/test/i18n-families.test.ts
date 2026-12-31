@@ -13,7 +13,9 @@ import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { OUTCOMES, SWITCHES, TOOLS } from "../src/renderer/lib/agents.ts";
 import { BACKUP_KINDS } from "../src/renderer/lib/app-backups.ts";
+import { BUILD_KINDS } from "../src/renderer/lib/builds.ts";
 import { outcomes } from "../src/renderer/lib/auto-deploy.ts";
 import { OUTCOME_KEYS } from "../src/renderer/lib/chain.ts";
 import { CONTACT, GUIDES, SHORTCUTS } from "../src/renderer/lib/help.ts";
@@ -22,6 +24,7 @@ import { CHANNELS } from "../src/renderer/lib/integrations.ts";
 import { SEARCH_GROUPS, SEARCH_PAGES, SETTINGS_SECTIONS } from "../src/renderer/lib/search.ts";
 import { SIGN_IN_POLICIES } from "../src/renderer/lib/sign-in.ts";
 import { THEMES } from "../src/shared/appearance.ts";
+import { VYNK_ERRORS } from "../src/renderer/lib/vynk.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererDir = join(here, "..", "src", "renderer");
@@ -64,7 +67,10 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
       "never", "inactive", "unknown", "outside_history", "failed", "stored"],
     "domains.${}": ["server", "elsewhere", "missing"],
     "store.category.${}": ["all", ...CATEGORIES],
+    "form.kind.${}": BUILD_KINDS,
     "store.need.${}": ["postgres", "redis"],
+    "vynk.error.${}": VYNK_ERRORS,
+    "vynk.state.${}": ["missing", "running", "stopped", "unknown"],
     "services.blocked.${}": ["image", "added", "taken"],
     "appbackups.kind.${}": BACKUP_KINDS,
     "store.fit.${}": ["fits", "memory", "disk", "arch", "unknown"],
@@ -72,8 +78,8 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "help.topic.${}": [...GUIDES, ...CONTACT].map((h) => h.topic),
     "help.about.${}": [...GUIDES, ...CONTACT].map((h) => h.topic),
     "help.key.${}": SHORTCUTS.map((s) => s.key),
-    "integrations.about.${}": ["github", ...CHANNELS],
-    "integrations.action.${}": ["connect", "test", "off"],
+    "integrations.about.${}": ["github", "gitlab", ...CHANNELS],
+    "integrations.action.${}": ["connect", "renew", "test", "off"],
     "security.action.${}": ["close", "open"],
     "security.state.${}": ["loading", "totp", "unreachable", "old", "missing", "unknown"],
     "security.fail2ban.${}": ["none", "stopped", "running", "broken", "unknown"],
@@ -82,6 +88,7 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "operation.${}_body": actions,
     "action.${}": actions,
     "jobs.${}": ["pre", "post"],
+    "removal.${}": ["show", "clean", "keep", "delete"],
     "jobs.${}_help": ["pre", "post"],
     "jobs.${}_none": ["pre", "post"],
     "db.${}": ["db", "redis", "running", "stopped", "creating", "deleting", "upgrade", "delete"],
@@ -97,6 +104,13 @@ test("şablonlu t(`…`) çağrılarının her ailesi tanımlı ve üyeleri en+t
     "apps.tab_${}": appTabs(appsSrc),
     "settings.section.${}": SETTINGS_SECTIONS.map(({ key }) => key),
     "search.group.${}": SEARCH_GROUPS,
+    "agents.${}": SWITCHES,
+    "agents.${}_hint": SWITCHES,
+    "agents.note.${}": ["chatgpt", "gemini", "open"],
+    "agents.command.${}": ["missing", "old", "ready"],
+    "agents.problem.${}": ["damaged", "newer", "unreadable"],
+    "agents.tool.${}": TOOLS,
+    "agents.outcome.${}": Object.keys(OUTCOMES),
     "nav.${}": SEARCH_PAGES.map(({ view }) => view),
     "updates.${}": ["current", "available", "dev"],
     "signin.${}": SIGN_IN_POLICIES,

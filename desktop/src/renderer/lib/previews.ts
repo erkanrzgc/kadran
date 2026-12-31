@@ -1,5 +1,6 @@
 import { quoteWord, validCommand } from "./app-jobs.ts";
 import { fromStore } from "./applications.ts";
+import { readableHost } from "./builds.ts";
 import { APP_NAME, AUTO_DOMAIN } from "./catalog.ts";
 import type { AppSpec } from "./types.ts";
 
@@ -7,9 +8,9 @@ import type { AppSpec } from "./types.ts";
 const MAX_NAME = 27;
 const MAX_PATTERN = 255;
 
-/** Önizleme yalnız GitHub deposundan derlenen uygulamada açılır; mağaza, imaj ve önizlemenin kendisi değil. */
+/** Önizleme yalnız GitHub ya da GitLab deposundan derlenen uygulamada açılır; mağaza, imaj ve önizlemenin kendisi değil. */
 export function canPreview(spec: AppSpec): boolean {
-  return spec.git_host === "github.com" && !spec.image && !spec.preview_of && !fromStore(spec.git_repo, spec.git_branch) && spec.app_id.length <= MAX_NAME;
+  return readableHost(spec.git_host) && !spec.image && !spec.preview_of && !fromStore(spec.git_repo, spec.git_branch) && spec.app_id.length <= MAX_NAME;
 }
 
 /** "off" komutta kapatmak demektir; o adlı dal için desen yazılamaz. */

@@ -4,7 +4,14 @@ Kadran masaüstü, SSH üzerinden kendi sunucunu yönetir. Uygulama özel SSH an
 
 ## Kurulum
 
-v0.19.0'dan başlayarak yayın dosyaları arasında [`Kadran-Setup.exe`](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) var (K-173). 64 bit Windows 10 ve üstü gerekir; macOS ve Linux'ta masaüstü yok. Yalnız senin Windows hesabına, `%LOCALAPPDATA%\Programs\KadranDesktop` dizinine kurar, yönetici izni istemez ve Başlat menüsüne kısayol koyar.
+v0.19.0'dan başlayarak yayın dosyaları arasında [`Kadran-Setup.exe`](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) var (K-173). 64 bit Windows 10 ve üstü gerekir; macOS ve Linux'ta masaüstü yok. Yalnız senin Windows hesabına kurar, yönetici izni istemez ve Başlat menüsüne kısayol koyar. İlk kurulumda klasörü seçebilirsin (varsayılan `%LOCALAPPDATA%\Programs\KadranDesktop`); güncelleme aynı klasörde kalır.
+
+v0.32.0'dan başlayarak kurulum iki ek sunar, ikisi de pencerede işaretli gelir (K-212):
+
+- **`kadran` komutu:** terminal ve Agents sayfası içindir. `%LOCALAPPDATA%\Programs\kadran` dizinine kurulur ve kullanıcı `Path`'ine eklenir; komutu görmek için yeni bir terminal aç.
+- **Masaüstü kısayolu.**
+
+Sonraki kurulumlar seçimini hatırlar. İşaretini kaldırdığın eki, kurulum koyduysa kaldırır; daha önce `get-kadran.ps1` ile kurduğun komutu yalnız günceller, hiç silmez.
 
 Dosya henüz imzalı değil: Windows "bilinmeyen yayıncı" uyarısı gösterebilir. Çalıştırmadan önce özetini yayındaki [`SHA256SUMS`](https://github.com/erkanrzgc/kadran/releases/latest/download/SHA256SUMS) satırıyla karşılaştır:
 
@@ -14,11 +21,11 @@ Dosya henüz imzalı değil: Windows "bilinmeyen yayıncı" uyarısı gösterebi
 
 Bu, bozuk ya da eksik inen dosyayı yakalar. Özet de aynı yayın sayfasından geldiği için ele geçirilmiş bir GitHub hesabına karşı korumaz.
 
-**Güncelleme:** Kadran'ı kapat, yeni `Kadran-Setup.exe`'yi çalıştır. Yeni sürüm bildirimi yok. **Kaldırma:** Windows Ayarlar > Uygulamalar > Kadran. Sunucu listen, ayarların ve SSH anahtarların kalır; ayarları da silmek istersen `%AppData%\kadran-desktop` dizinini sil (sunucu listesi `%AppData%\kadran`'da ve CLI ile ortaktır). **Sessiz kurulum:** `Kadran-Setup.exe /S`; çıkış kodu 0 değilse kurulum tamamlanmadı, uygulama açıksa 2 döner ve hiçbir şey değişmez.
+**Güncelleme:** Kadran'ı kapat, yeni `Kadran-Setup.exe`'yi çalıştır. Yeni sürüm bildirimi yok. **Kaldırma:** Windows Ayarlar > Uygulamalar > Kadran. Sunucu listen, ayarların ve SSH anahtarların kalır; ayarları da silmek istersen `%AppData%\kadran-desktop` dizinini sil (sunucu listesi `%AppData%\kadran`'da ve CLI ile ortaktır). **Sessiz kurulum:** `Kadran-Setup.exe /S`, eklerle `/S /CLI=1 /DESKTOP=1` (sorulmadan kurulmazlar); çıkış kodu 0 değilse kurulum tamamlanmadı, uygulama açıksa 2 döner ve hiçbir şey değişmez.
 
 ## Derleme
 
-Bugün yalnız Windows'ta derlenir ve çalışır (Wails, K-165). Gerekenler: Go 1.26.12+, Node 22.18+, NSIS 3.13 (`winget install --id NSIS.NSIS --exact --version 3.13`), [`buf`](https://buf.build/docs/installation) ve `buf.gen.yaml`'daki iki yerel eklenti. Depo kökünde `buf generate`, sonra `desktop/` içinde `npm ci` ve `npm run dist`. Çıktı `desktop/dist/` altında: tek başına çalışan `Kadran.exe`, `THIRD_PARTY_NOTICES.txt` ve ikisini kuran `Kadran-Setup.exe`; hiçbiri imzalı değil. `npm run check:installer` kurulum dosyasını hesabında gerçekten kurar, günceller ve kaldırır; Kadran kuruluysa başlamaz. Pencereyi Windows'un WebView2'si çizer; Windows 10 ve 11'de kurulu gelir. Kenar çubuğundaki sürüm, ikilinin derlendiği etikettir.
+Bugün yalnız Windows'ta derlenir ve çalışır (Wails, K-165). Gerekenler: Go 1.26.12+, Node 22.18+, NSIS 3.13 (`winget install --id NSIS.NSIS --exact --version 3.13`), [`buf`](https://buf.build/docs/installation) ve `buf.gen.yaml`'daki iki yerel eklenti. Depo kökünde `buf generate`, sonra `desktop/` içinde `npm ci` ve `npm run dist`. Çıktı `desktop/dist/` altında: tek başına çalışan `Kadran.exe`, `kadran-cli.exe` (`kadran` komutu), `THIRD_PARTY_NOTICES.txt` ve hepsini kuran `Kadran-Setup.exe`; hiçbiri imzalı değil. `npm run check:installer` kurulum dosyasını hesabında gerçekten kurar, günceller ve kaldırır; Kadran kuruluysa başlamaz. Pencereyi Windows'un WebView2'si çizer; Windows 10 ve 11'de kurulu gelir. Kenar çubuğundaki sürüm, ikilinin derlendiği etikettir.
 
 ## İlk bağlantı
 
@@ -33,7 +40,7 @@ Uygulama **Sunucular** ekranında açılır: kayıtlı her sunucu bir kart. Kart
 
 ## Uygulamalar
 
-**Applications / Uygulamalar** altında uygulama oluştur, kaynak deposunu ve Dockerfile'ı seç; port, sağlık yolu, alan adı, replika ve zorunlu kaynak sınırlarını belirle. Kaynak ve konteyner portu oluşturulduktan sonra bu formdan değişmez; ayrı uygulama tanımı gerektirir.
+**Applications / Uygulamalar** altında uygulama oluştur, kaynak deposunu seç. Depo adı yazılınca Kadran oraya bakar: Dockerfile varsa onu kullanır, yoksa tanıdığı türü (Go, Python, Node.js, site) söyler; tür ve başlatma komutu değiştirilebilir (K-209). Port, sağlık yolu, alan adı, replika ve zorunlu kaynak sınırlarını belirle. Kaynak ve konteyner portu oluşturulduktan sonra bu formdan değişmez; ayrı uygulama tanımı gerektirir.
 
 Uygulama ayrıntısında canlı sürüm ile derleme durumu ayrı gösterilir. “Built” bir imajın üretildiğini söyler; “Live” trafiğin o sürüme yönlendirildiğini söyler. Eski sunucu canlı sürüm bilgisini sağlamazsa arayüz “bilinmiyor” gösterir.
 
@@ -45,6 +52,10 @@ Dağıtım, geri alma ve silme penceresinde uygulamanın adını birebir yaz. Du
 
 Ortam değişkenlerinin mevcut değerleri sunucudan geri okunmaz. Bir alan adını değiştirirken gizli değerlerin korunması gerekir; düzenleyicide yalnız açıkça değiştirdiğin değerler gönderilir. Yeni değerler age ile mühürlenir, ancak çalışan konteyner ortamında düz metin bulunur. Dockerfile çıktısına veya build argümanlarına sır yazma.
 
+Parola yöneticisi [Vynk](https://github.com/erkanrzgc/vynk)'i mağazadan bu bilgisayara kurabilirsin (64 bit Windows). Kasası `%LOCALAPPDATA%\Vynk\data` altındadır; güncelleme ve kaldırma ona dokunmaz. Onu Kadran'dan aç: program klasöründeki `Vynk.bat` ayrı, boş bir kasa açar.
+
+Bilgisayarında Vynk varsa ortam değişkenlerini **Vynk'ten al** ile de seçebilirsin. Formda yalnız değişken adları görünür; değerler Kadran'ın onay kutusundan ve Vynk'teki onayından sonra okunup doğrudan sunucuya gider. Yalnız Vynk'te köprüye açtığın kayıtlar listelenir. Kadran'ın ürettiği parolalar bir kez kartta görünür: **Vynk'e kaydet** onları kasana yazar, kartı kapatınca silinirler. Sunucunun kasa anahtarını Güvenlik sayfasından aynı şekilde kaydet; o anahtar ekrana hiç gelmez.
+
 Hacimler ada göre birleştirilir; bağlamayı kaldırmak diskteki veriyi silmez. Replikalar ve eski/yeni sürüm aynı dizini kullanır. SQLite veya tek yazarlı veritabanını blue-green sırasında iki sürüme açma. Harici veritabanı ya da uygulamaya özel bakım prosedürü kullan.
 
 ## Log, alarm, yedek ve denetim
@@ -53,6 +64,13 @@ Hacimler ada göre birleştirilir; bağlamayı kaldırmak diskteki veriyi silmez
 - **Alarms / Alarmlar** etkin arızaları gösterir. Yerel liste dışarı bildirim teslimini kanıtlamaz; Telegram isteğe bağlı ayrı kurulumdur.
 - **Backups / Yedekler** kontrol veritabanı yedeklerini listeler ve yeni yedek alır. Bunlar uygulama hacimlerini içermez. Kurtarma için [operasyon rehberini](operations.md) kullan.
 - **Audit / Denetim** kayıtların aktörünü, parametrelerini ve sonucunu ayrıntıda gösterir. Doğrulama başarısızsa eski yeşil sonuç güncel gösterilmez. Son başarılı zaman görünür; sonuç beş dakika sonra eski sayılır. Önceden gözlenen bozuk zincir kanıtı hata ile silinmez.
+
+## Agents
+
+Claude, ChatGPT (Codex ile), Gemini (Antigravity ile) ve açık modelleri (OpenCode, Ollama, LM Studio) sunucuya MCP ile bağlar. **Connect / Bağla** kutusundaki komutu kendi
+terminalinde bir kez çalıştır; `kadran` komutu kurulu olmalı. **What can it do? / Ne yapabilir?** altında o sunucu için okuma, dağıtma, geri alma ve yedek alma izni verilir;
+dağıtma ve geri alma yalnız seçtiğin uygulamalarda geçer. İzin genişleten her değişiklik onay ister. **Recent work / Son işler** yardımcının yaptıklarını ve reddedilenleri gösterir.
+İzinler yalnız MCP bağlantısını sınırlar: bu bilgisayarda komut çalıştırabilen bir yardımcı `kadran`ı kendisi de çalıştırabilir (K-208).
 
 ## Görünüm
 

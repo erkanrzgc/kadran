@@ -25,7 +25,7 @@ const PAGE = {
   clock: "clock", lock: "lock-key", alert: "warning", info: "info", play: "play", stop: "stop", palette: "palette", home: "house",
   plus: "plus", close: "x", check: "check", chevron: "caret-down", back: "caret-left", next: "caret-right", more: "dots-three",
   search: "magnifying-glass", refresh: "arrows-clockwise", rollback: "arrow-counter-clockwise", external: "arrow-square-out", copy: "copy",
-  trash: "trash", edit: "pencil-simple", link: "link", branch: "git-branch", list: "list-bullets", machine: "desktop-tower", plug: "plugs",
+  trash: "trash", edit: "pencil-simple", link: "link", branch: "git-branch", list: "list-bullets", machine: "desktop-tower", plug: "plugs", robot: "robot",
   book: "book-open", keyboard: "keyboard", bug: "bug", idea: "lightbulb", help: "lifebuoy",
   user: "user", cpu: "cpu", memory: "memory", disk: "hard-drive", box: "package", hash: "hash",
 };
@@ -33,7 +33,7 @@ const PAGE = {
 const GLASS = {
   overview: "squares-four-fill", layers: "stack-fill", database: "database-fill", deploy: "rocket-launch-fill", globe: "globe-hemisphere-west-fill",
   server: "hard-drives-fill", archive: "archive-fill", activity: "pulse-fill", bell: "bell-fill", shield: "shield-check-fill", lock: "lock-key-fill",
-  plug: "plugs-connected-fill", help: "lifebuoy-fill", settings: "gear-six-fill", search: "magnifying-glass-bold", plus: "plus-bold", close: "x-bold",
+  plug: "plugs-connected-fill", robot: "robot-fill", help: "lifebuoy-fill", settings: "gear-six-fill", search: "magnifying-glass-bold", plus: "plus-bold", close: "x-bold",
 };
 
 const res = await fetch(`https://registry.npmjs.org/@phosphor-icons/core/-/core-${VERSION}.tgz`);

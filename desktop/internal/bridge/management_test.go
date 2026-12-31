@@ -33,8 +33,8 @@ type mutation struct {
 func mutations() []mutation {
 	update := `{"domain":"new.example.com","env":{"DB_PASSWORD":"` + secret + `"},"env_remove":["OLD_KEY"],"volumes":[{"name":"cache","mount_path":"/app/cache","read_only":true}],"volume_remove":["scratch"]}`
 	return []mutation{
-		{"AppCreate", "apps.create", func(b *Bridge, t string) (any, error) { return b.AppCreate(t, json.RawMessage(validSpec())) }},
-		{"AppUpdate", "apps.update", func(b *Bridge, t string) (any, error) { return b.AppUpdate(t, "blog", json.RawMessage(update)) }},
+		{"AppCreate", "apps.create", func(b *Bridge, t string) (any, error) { return b.AppCreate(t, json.RawMessage(validSpec()), nil) }},
+		{"AppUpdate", "apps.update", func(b *Bridge, t string) (any, error) { return b.AppUpdate(t, "blog", json.RawMessage(update), nil) }},
 		{"AppDeploy", "apps.deploy", func(b *Bridge, t string) (any, error) {
 			return b.AppDeploy(t, "blog", "0123456789abcdef0123456789abcdef01234567")
 		}},
@@ -134,7 +134,7 @@ func TestFixtureSkipsOnlyFakeTest(t *testing.T) {
 
 func TestCreateBoxShowsDefinitionButNeverEnvValues(t *testing.T) {
 	hs := newHarness(t, true)
-	if _, err := hs.b.AppCreate(target, json.RawMessage(validSpec())); err != nil {
+	if _, err := hs.b.AppCreate(target, json.RawMessage(validSpec()), nil); err != nil {
 		t.Fatal(err)
 	}
 	text := hs.h.boxes[0].Message + "\n" + hs.h.boxes[0].Detail
@@ -157,7 +157,7 @@ func TestUpdateBoxOnlyChangedFields(t *testing.T) {
 	for _, lang := range []string{"en", "tr"} {
 		hs := newHarness(t, true)
 		hs.language(t, lang)
-		if _, err := hs.b.AppUpdate(target, "blog", json.RawMessage(`{"domain":"new.example.com","env":{"DB_PASSWORD":"`+secret+`"},"env_remove":["OLD_KEY"],"volume_remove":["scratch"]}`)); err != nil {
+		if _, err := hs.b.AppUpdate(target, "blog", json.RawMessage(`{"domain":"new.example.com","env":{"DB_PASSWORD":"`+secret+`"},"env_remove":["OLD_KEY"],"volume_remove":["scratch"]}`), nil); err != nil {
 			t.Fatal(err)
 		}
 		text := hs.h.boxes[0].Detail
@@ -208,7 +208,7 @@ func TestInvisibleCharactersEscapedInBox(t *testing.T) {
 	hs := newHarness(t, true)
 	health := "/ok" + string(rune(0x202e)) + "evil"
 	raw, _ := json.Marshal(map[string]string{"health_path": health})
-	if _, err := hs.b.AppUpdate(target, "blog", raw); err != nil {
+	if _, err := hs.b.AppUpdate(target, "blog", raw, nil); err != nil {
 		t.Fatal(err)
 	}
 	if strings.ContainsRune(hs.h.boxes[0].Detail, 0x202e) || !strings.Contains(hs.h.boxes[0].Detail, string(rune(92))+"u202e") {
@@ -236,6 +236,7 @@ func TestReadsNeverAsk(t *testing.T) {
 		func() (any, error) { return hs.b.DatabaseBackups(target, "blog", "redis") },
 		func() (any, error) { return hs.b.AppBackups(target) },
 		func() (any, error) { return hs.b.AppGet(target, "blog") },
+		func() (any, error) { return hs.b.AppInspect(target, "github.com", "o", "r", "main") },
 		func() (any, error) { return hs.b.AppLogs(target, "blog", 100) },
 		func() (any, error) { return hs.b.AlarmsList(target) },
 		func() (any, error) { return hs.b.BackupsList(target) },
@@ -249,7 +250,7 @@ func TestReadsNeverAsk(t *testing.T) {
 	for _, c := range hs.d.calls {
 		methods = append(methods, c.method)
 	}
-	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,databases.list,databases.backups,apps.backups,apps.get,apps.logs,alarms.list,backups.list,session.status" {
+	if hs.h.boxCount() != 0 || strings.Join(methods, ",") != "apps.list,databases.list,databases.backups,apps.backups,apps.get,apps.inspect,apps.logs,alarms.list,backups.list,session.status" {
 		t.Fatalf("kutu %d, %v", hs.h.boxCount(), methods)
 	}
 }
@@ -270,11 +271,11 @@ func TestBadConfirmationTargetOrPayloadNeverAsks(t *testing.T) {
 			t.Errorf("hedef %q kabul edildi", bad)
 		}
 	}
-	if _, err := hs.b.AppCreate(target, json.RawMessage(`{"app_id":"blog","git_host":"Evil.com"}`)); err == nil {
+	if _, err := hs.b.AppCreate(target, json.RawMessage(`{"app_id":"blog","git_host":"Evil.com"}`), nil); err == nil {
 		t.Error("geçersiz yük kabul edildi")
 	}
 	for _, key := range []string{"domain", "git_branch", "health_path", "replicas"} {
-		if _, err := hs.b.AppUpdate(target, "blog", json.RawMessage(`{"`+key+`":null}`)); err == nil || !strings.Contains(err.Error(), "must not be null") {
+		if _, err := hs.b.AppUpdate(target, "blog", json.RawMessage(`{"`+key+`":null}`), nil); err == nil || !strings.Contains(err.Error(), "must not be null") {
 			t.Errorf("%s null: %v", key, err)
 		}
 	}
@@ -350,6 +351,7 @@ func TestDispatcherErrorReachesUIRedacted(t *testing.T) {
 		"AuditVerify":   func(b *Bridge) (any, error) { return b.AuditVerify(target) },
 		"AppsList":      func(b *Bridge) (any, error) { return b.AppsList(target) },
 		"AppGet":        func(b *Bridge) (any, error) { return b.AppGet(target, "blog") },
+		"AppInspect":    func(b *Bridge) (any, error) { return b.AppInspect(target, "github.com", "o", "r", "main") },
 		"AppLogs":       func(b *Bridge) (any, error) { return b.AppLogs(target, "blog", 100) },
 		"AlarmsList":    func(b *Bridge) (any, error) { return b.AlarmsList(target) },
 		"BackupsList":   func(b *Bridge) (any, error) { return b.BackupsList(target) },

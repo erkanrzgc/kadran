@@ -20,6 +20,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/agents"
 	"github.com/erkanrzgc/kadran/internal/bootstrap"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/domaincheck"
@@ -28,6 +29,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/registry"
 	"github.com/erkanrzgc/kadran/internal/servers"
 	"github.com/erkanrzgc/kadran/internal/version"
+	"github.com/erkanrzgc/kadran/internal/vynk"
 )
 
 // Çıkış kodları. Betikler ve cron bunlara bakar.
@@ -66,10 +68,12 @@ type cli struct {
 
 	// Env kancalari (nil: bugunku davranis).
 	sensitiveOut io.Writer
-	command      func(ctx context.Context, name string, args ...string) *exec.Cmd
-	getenvFn     func(string) string
-	lookupEnv    func(string) (string, bool)
-	homeDirFn    func() (string, error)
+	// `Env.Reveal` (nil: sensitive).
+	revealFn  func(text string, r vynk.Record)
+	command   func(ctx context.Context, name string, args ...string) *exec.Cmd
+	getenvFn  func(string) string
+	lookupEnv func(string) (string, bool)
+	homeDirFn func() (string, error)
 
 	// Testlerin değiştirdiği bağımlılıklar; nil ise gerçekleri kullanılır.
 	resolver    domaincheck.Resolver
@@ -96,16 +100,26 @@ type cli struct {
 	keys keyManager
 	// `notify`: bildirim kanalları (nil: gerçek ssh).
 	notify notifier
+	// `gitlab`: sunucudaki GitLab anahtarı (nil: gerçek ssh).
+	gitlab gitlabConnector
 	// TOTP oturum jetonları (Dir boş: kullanıcının yapılandırma dizini).
 	sessions client.SessionStore
 	// Kayıtlı sunucu listesi (Path boş: kullanıcının yapılandırma dizini).
 	servers servers.Store
+	// `mcp`: yardımcının izinleri ve iş kaydı (Dir boş: kullanıcının yapılandırma dizini).
+	agents agents.Store
 	// `cloudflare`: anahtarın deposu (Dir boş: kullanıcının yapılandırma
 	// dizini) ve API adresi (boş: gerçeği).
 	secrets       localsecret.Store
 	cloudflareAPI string
 	// `totp reset`: root yolundan sıfırlama (nil: gerçek ssh).
 	totpReset func(ctx context.Context, opts bootstrap.KeyOptions, out io.Writer) error
+	// `backup restore`: root yolundan geri yükleme (nil: gerçek ssh).
+	restoreBackup restoreBackupFn
+	// `leftovers` ve `uninstall`: root yolu (nil: gerçek ssh).
+	remover remover
+	// `vault save`: sunucudan okuma ve Vynk (nil: gerçekleri).
+	vault vaultKeeper
 
 	// done, komutun iptali (Ctrl+C): istem okurken de dinlenir.
 	done <-chan struct{}
@@ -139,7 +153,7 @@ func (c *cli) run(ctx context.Context, args []string) int {
 	}
 
 	// Bayrak hataları ve kayıtlı sunucu araması argümanı aynen gösterebilir.
-	if err := CheckNotifyArgs(args); err != nil {
+	if err := CheckSecretArgs(args); err != nil {
 		return c.usageError("%s", err)
 	}
 

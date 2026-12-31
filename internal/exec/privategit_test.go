@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"io"
 	"testing"
+
+	"github.com/erkanrzgc/kadran/internal/autobuild"
 )
 
 func gitArchive(t *testing.T, entries ...*tar.Header) []byte {
@@ -221,5 +223,32 @@ func TestCapWriterRejectsWritesBeyondItsBudget(t *testing.T) {
 	}
 	if _, err := c.Write([]byte("x")); !errors.Is(err, errArchiveTooLarge) {
 		t.Fatalf("write after the budget is spent = %v", err)
+	}
+}
+
+// Kadran'ın yazdığı Dockerfile'ı taşıyan arşivi yürütücü olduğu gibi kabul eder (K-209).
+func TestInjectedArchivePassesTheRewriter(t *testing.T) {
+	var mixed, out bytes.Buffer
+	plan := autobuild.Plan{Dockerfile: "FROM x\n"}
+	if err := autobuild.Inject(&mixed, bytes.NewReader(goodGitArchive(t)), autobuild.DefaultLimits, map[string]string{plan.Path(): plan.Dockerfile}); err != nil {
+		t.Fatal(err)
+	}
+	if err := rewritePrivateArchive(context.Background(), &mixed, &out, defaultArchiveLimits); err != nil {
+		t.Fatal(err)
+	}
+	for tr := tar.NewReader(&out); ; {
+		h, err := tr.Next()
+		if err != nil {
+			t.Fatalf("%s bağlamda yok: %v", plan.Path(), err)
+		}
+		if h.Name == plan.Path() {
+			break
+		}
+	}
+	if err := validateDockerfilePath(plan.Path()); err != nil {
+		t.Error(err)
+	}
+	if l := autobuild.DefaultLimits; l.Compressed != defaultArchiveLimits.compressed || l.Expanded != defaultArchiveLimits.expanded || l.Entries != defaultArchiveLimits.entries {
+		t.Error("sınırlar ayrıştı")
 	}
 }

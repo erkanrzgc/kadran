@@ -21,7 +21,7 @@ const (
 	dArchive      = kadranv1.FetchArchiveResponse_DECISION_ARCHIVE
 	dNotConnected = kadranv1.FetchArchiveResponse_DECISION_NOT_CONNECTED
 	dNotCovered   = kadranv1.FetchArchiveResponse_DECISION_NOT_COVERED
-	publicHint    = "if it is private, install the GitHub app on it: see kadran github status"
+	publicHint    = "if it is private, share it with Kadran: see kadran github status or kadran gitlab status"
 )
 
 func TestDecisionTimeoutDefaultIsFiveSeconds(t *testing.T) {
@@ -58,13 +58,15 @@ func paramOf(t *testing.T, raw, key string) string {
 // stubFetcher, soketsiz (Windows'ta da koşan) sahte GitFetcher'dır.
 type stubFetcher struct {
 	calls    atomic.Int32
+	last     atomic.Pointer[kadranv1.GitSource]
 	decision kadranv1.FetchArchiveResponse_Decision
 	file     *os.File
 	err      error
 }
 
-func (s *stubFetcher) Fetch(context.Context, *kadranv1.GitSource) (kadranv1.FetchArchiveResponse_Decision, *os.File, error) {
+func (s *stubFetcher) Fetch(_ context.Context, src *kadranv1.GitSource) (kadranv1.FetchArchiveResponse_Decision, *os.File, error) {
 	s.calls.Add(1)
+	s.last.Store(src)
 	return s.decision, s.file, s.err
 }
 
@@ -79,20 +81,19 @@ func TestAllowRepoStillIntersects(t *testing.T) {
 	}
 }
 
-func TestFetchOnlyAskedForDefaultHost(t *testing.T) {
+// Site kadran-git'e söylenir: aynı ad iki sitede ayrı iki depodur.
+func TestFetchIsToldTheHost(t *testing.T) {
 	srv := newTestServer(t)
 	cf := &stubFetcher{decision: dNotConnected}
 	srv.gitFetch = cf
-	srv.allowedGitHosts = []string{DefaultGitHost, "git.example.com"}
-	req := validBuildRequest()
-	req.Source.Host = "git.example.com"
-	_ = srv.ImageBuild(req, newBuildStream())
-	if cf.calls.Load() != 0 {
-		t.Fatal("decision asked for a non-GitHub host")
-	}
-	_ = srv.ImageBuild(validBuildRequest(), newBuildStream())
-	if cf.calls.Load() != 1 {
-		t.Fatal("decision not asked for github.com")
+	srv.allowedGitHosts = []string{DefaultGitHost, "gitlab.com"}
+	for _, host := range srv.allowedGitHosts {
+		req := validBuildRequest()
+		req.Source.Host = host
+		_ = srv.ImageBuild(req, newBuildStream())
+		if got := cf.last.Load().GetHost(); got != host {
+			t.Fatalf("asked about %q, want %q", got, host)
+		}
 	}
 }
 
@@ -131,8 +132,8 @@ func TestContextSourceOnBothPaths(t *testing.T) {
 	}{
 		{"no fetcher", nil, "public"},
 		{"not connected", &stubFetcher{decision: dNotConnected}, "public"},
-		{"archive error", &stubFetcher{decision: dArchive, err: errors.New("private archive download failed")}, "github-app"},
-		{"archive file", &stubFetcher{decision: dArchive, file: tmp}, "github-app"},
+		{"archive error", &stubFetcher{decision: dArchive, err: errors.New("private archive download failed")}, "kadran-git"},
+		{"archive file", &stubFetcher{decision: dArchive, file: tmp}, "kadran-git"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := newTestServer(t) // Docker ulaşılamaz: kayıt BAŞARISIZ yazılır

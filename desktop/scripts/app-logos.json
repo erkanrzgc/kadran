@@ -1319,6 +1319,10 @@
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/vikunja.webp",
     "sha256": "7ce05dde7b3197e69c0fc3718d85406065575813a8b1dcc3531b0f1906a13049"
   },
+  "vynk": {
+    "source": "https://raw.githubusercontent.com/erkanrzgc/vynk/3ba192dfb6b47720b43d991edb1d30f1b5f95f58/assets/vynk-icon-192.png",
+    "sha256": "787c34c90dd1914b502e67f822b3dea71a260b9f78747e33dd84481b13b70c21"
+  },
   "wakapi": {
     "source": "https://raw.githubusercontent.com/homarr-labs/dashboard-icons/a3b1928ca23eb004d33577c7473474aeb0d58bef/webp/wakapi.webp",
     "sha256": "c713af4a2444374ab2db8181887eb596a723a138a63ebbb25c7e307c53e11530"

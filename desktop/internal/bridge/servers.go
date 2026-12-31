@@ -24,6 +24,8 @@ type Profile struct {
 	Target   string `json:"target"`
 	Provider string `json:"provider,omitempty"`
 	HasAdmin bool   `json:"hasAdmin,omitempty"`
+	// admin arayüze gitmez (dışa açık değil).
+	admin string
 }
 
 // reasons, dağıtıcının çevrilebilir sebepleri (internal/sidecar/servers.go).
@@ -70,7 +72,7 @@ func toProfiles(result any) ([]Profile, error) {
 		if s.Name == nil || s.Target == nil {
 			return nil, invalid
 		}
-		out = append(out, Profile{Name: *s.Name, Target: *s.Target, Provider: s.Provider, HasAdmin: s.Admin != ""})
+		out = append(out, Profile{Name: *s.Name, Target: *s.Target, Provider: s.Provider, HasAdmin: s.Admin != "", admin: s.Admin})
 	}
 	return out, nil
 }

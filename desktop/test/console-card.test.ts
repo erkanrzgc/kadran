@@ -34,7 +34,7 @@ const OTHER = "fedcba9876543210";
 const T0 = 1_000_000;
 
 const out = (run: string, data: string, stream: "out" | "err" = "out"): ConsoleEvent => ({ name: "console:output", data: { run, stream, data } });
-const secret = (run: string, data: string): ConsoleEvent => ({ name: "console:secret", data: { run, data } });
+const secret = (run: string, data: string, keep = false): ConsoleEvent => ({ name: "console:secret", data: { run, data, keep } });
 const done = (run: string, exit: number): ConsoleEvent => ({ name: "console:done", data: { run, exit } });
 const input = (run: string, prompt: string, secret = false): ConsoleEvent => ({ name: "console:input", data: { run, prompt, secret } });
 const apply = (s: ConsoleSession, e: ConsoleEvent): ConsoleSession => applyEvent(s, e, NOTE, T0);
@@ -72,6 +72,33 @@ test("secret arriving while the panel is closed never enters state", () => {
   assert.equal(setPanelOpen(s, true).card, null);
   // Oturum kapalı başlar: açılış senkronundan önce gelen sır da düşer.
   assert.equal(apply(started(begin(initialSession(), "h", "totp enable", T0), RUN), secret(RUN, "X1")).card, null);
+});
+
+// Kurulum dakikalar sürer: üretilen parola bir daha okunamaz, yalnız kullanıcı kapatınca silinir.
+test("a value that cannot be shown again survives a closed panel and a failed run", () => {
+  const installing = apply(running("hetzner", "app install"), secret(RUN, "PW-1\n", true));
+  for (const exit of [0, 1]) {
+    let s = apply(closePanel(installing), done(RUN, exit));
+    assert.equal(s.card, "PW-1\n", `exit ${exit}`);
+    s = setPanelOpen(s, true);
+    assert.deepEqual([s.card, s.cardRun, canRun(s)], ["PW-1\n", RUN, false]);
+    s = closeCard(s);
+    assert.deepEqual([s.card, s.kept, s.cardRun, canRun(s)], [null, null, null, true]);
+    assert.equal(JSON.stringify(s).includes("PW-1"), false);
+  }
+  // Panel kapalıyken gelen de tutulur; tamponda yine yalnız not vardır.
+  const hidden = apply(setPanelOpen(running(), false), secret(RUN, "PW-2\n", true));
+  assert.equal(hidden.card, "PW-2\n");
+  assert.equal(allText(hidden).includes("PW-2"), false);
+});
+
+test("closing the panel drops the QR and keeps the recovery codes", () => {
+  let s = apply(running("hetzner", "totp enable"), secret(RUN, "QR\n"));
+  s = apply(s, secret(RUN, "recovery-1\n", true));
+  assert.equal(s.card, "QR\nrecovery-1\n");
+  s = closePanel(s);
+  assert.equal(s.card, "recovery-1\n");
+  assert.equal(JSON.stringify(s).includes("QR"), false);
 });
 
 test("server change keeps running prompt", () => {
@@ -274,6 +301,13 @@ test("the prompt shows # only while a root-class line runs", () => {
   assert.equal(isRootLine("key list"), true);
   assert.equal(isRootLine("kadran key add ./k.pub"), true);
   assert.equal(isRootLine("totp reset"), true);
+  assert.equal(isRootLine("vault save -again"), true);
+  assert.equal(isRootLine("backup restore kadran-20261230T120000Z.db"), true);
+  assert.equal(isRootLine("leftovers remove blog"), true);
+  assert.equal(isRootLine("kadran uninstall -keep-data"), true);
+  assert.equal(isRootLine("gitlab connect"), true);
+  assert.equal(isRootLine("gitlab status"), false);
+  assert.equal(isRootLine("backup list"), false);
   assert.equal(isRootLine("totp status"), false);
   assert.equal(isRootLine("status"), false);
   assert.equal(begin(initialSession(), "hetzner", "key list", T0).root, true);

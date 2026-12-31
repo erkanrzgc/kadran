@@ -32,6 +32,11 @@
 .store-table dd { margin: 2px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .store-login { display: flex; gap: 8px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--fg-dim); }
 .store-login svg { flex: none; margin-top: 1px; }
+.store-login .dot { flex: none; align-self: center; }
+.vynk-note span { overflow-wrap: anywhere; }
+.vynk-remove { margin-right: auto; }
+.vynk-remove-ask { justify-content: flex-end; }
+.vynk-remove-ask > div { flex-basis: 100%; }
 .store-fit { margin: -8px 0 0; font-size: 12px; color: var(--fg-dim); }
 .store-fit[data-level="ok"] { color: var(--ok); }
 .store-fit[data-level="bad"] { color: var(--bad); }

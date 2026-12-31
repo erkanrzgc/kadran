@@ -74,7 +74,7 @@ func savedNames(list []servers.Server) string {
 // help, CLI'ın komut listesini (okuma sınıfıyla) basar, ardından konsol
 // kısayollarını yazar.
 func (r *Runner) help(rs *runState) int {
-	rio := r.newRunIO(rs, false)
+	rio := r.newRunIO(rs, plan{})
 	exit := r.d.Run(rs.ctx, []string{"help"}, rio.env)
 	fmt.Fprint(rio.env.Stdout, consoleHelp)
 	return exit

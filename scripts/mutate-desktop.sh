@@ -454,9 +454,9 @@ mutate_go internal/bridge/management.go "kapı devre dışı (aynı işi iki kez
 # Her durum değiştiren yöntemin onaylı akışı AYRI ayrı atlatılır: biri
 # doğrudan dağıtıcıya giderse öbürlerinin testi onu örtemez.
 mutate_go internal/bridge/management.go "oluşturma onaysız gidiyor" \
-    "s=s.replace('return b.mutate(app, confirm.Request{Kind: confirm.KindCreate, Target: t, Spec: s}, \"apps.create\",','_ = app; return b.dispatch(\"apps.create\",',1)"
+    "s=s.replace('return b.mutateWith(app, confirm.Request{Kind: confirm.KindCreate, Target: t, Spec: s}, \"apps.create\",','_ = app; return b.unasked(\"apps.create\",',1)+'\nfunc (b *Bridge) unasked(m string, f func() (map[string]any, error)) (any, error) { p, e := f(); if e != nil { return nil, e }; return b.dispatch(m, p) }\n'"
 mutate_go internal/bridge/management.go "güncelleme onaysız gidiyor" \
-    "s=s.replace('return b.mutate(id, confirm.Request{Kind: confirm.KindUpdate, Target: t, App: id, Update: u}, \"apps.update\",','return b.dispatch(\"apps.update\",',1)"
+    "s=s.replace('return b.mutateWith(id, confirm.Request{Kind: confirm.KindUpdate, Target: t, App: id, Update: u}, \"apps.update\",','_ = u; return b.unasked(\"apps.update\",',1)+'\nfunc (b *Bridge) unasked(m string, f func() (map[string]any, error)) (any, error) { p, e := f(); if e != nil { return nil, e }; return b.dispatch(m, p) }\n'"
 mutate_go internal/bridge/management.go "dağıtım onaysız gidiyor" \
     "s=s.replace('return b.mutate(id, confirm.Request{Kind: confirm.KindDeploy, Target: t, App: id, Ref: r}, \"apps.deploy\",','return b.dispatch(\"apps.deploy\",',1)"
 mutate_go internal/bridge/management.go "silme ve geri alma onaysız gidiyor" \

@@ -21,6 +21,7 @@ import { buttonsJourney } from "./buttons-journey.ts";
 import { databaseJourney } from "./databases-journey.ts";
 import { helpJourney } from "./help-journey.ts";
 import { storeJourney } from "./store-journey.ts";
+import { agentsJourney } from "./agents-journey.ts";
 import { integrationsJourney } from "./integrations-journey.ts";
 import { securityJourney } from "./security-journey.ts";
 import { overviewJourney } from "./overview-journey.ts";
@@ -160,6 +161,7 @@ async function themeJourney(win: Page): Promise<void> {
   await storeJourney(win, "light", "fake");
   await overviewJourney(win, "light");
   await integrationsJourney(win, "light");
+  await agentsJourney(win, "light");
   await securityJourney(win, "light");
   await helpJourney(win, "light");
   await trafficJourney(win, "light");
@@ -369,6 +371,37 @@ async function fleetJourney(win: Page): Promise<void> {
  * bağlı (ALL uyarısı, özel rozeti) -> kesme onayı yazılmadan düğme kapalı ->
  * kesildi. Sahte sunucu durumları sırayla verir: bağlı değil, bekliyor, bağlı.
  */
+/** Dockerfile'sız depo (K-209): alandan çıkınca depoya bakılır, tür önerilir, kullanıcı değiştirebilir. */
+async function buildJourney(win: Page): Promise<void> {
+  const note = id("app-build-note"), kind = id("app-buildKind");
+  const leave = (repo: string) => evaluate(win, `void ${q(id("app-gitRepo"))}.dispatchEvent(new FocusEvent("focusout", { bubbles: true }))`).then(() => waitFor(win, `!${q(id("app-save"))}.disabled && !${q(note)}?.textContent.includes("Looking")`, `the check of ${repo}`));
+  await leave("nodeapp");
+  await waitFor(win, `${q(note)}?.textContent.includes("builds it as: Node.js")`, "the project type is named");
+  expect(await evaluate<boolean>(win, `${q(id("app-buildStart"))}.placeholder === "npm start" && ${q(id("app-healthPath"))}.value === "/" && !${q(id("app-dockerfilePath"))}`), "the detected start command is not offered");
+  await noHorizontalOverflow(win, "build choice at 760x520");
+  await evaluate(win, `${q(id("app-build"))}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "build-form-760x520");
+  await evaluate(win, `(() => { const el = ${q(kind)}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, "static"); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await waitFor(win, `!${q(id("app-buildStart"))}`, "a static site has no start command");
+  await evaluate(win, `(() => { const el = ${q(kind)}; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value").set.call(el, ""); el.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  for (const [repo, want] of [["odd", "add a Dockerfile"], ["old", "older Kadran"], ["site", "its own Dockerfile"]] as const) {
+    await fill(win, id("app-gitRepo"), repo);
+    await leave(repo);
+    await waitFor(win, `${q(note)}?.textContent.includes(${JSON.stringify(want)}) && ${q(id("app-dockerfilePath"))}`, `${repo}: ${want}`);
+  }
+  await fill(win, id("app-gitRepo"), "gone");
+  await leave("gone").catch(() => {});
+  await waitFor(win, `${q(id("app-build-error"))}?.textContent.includes("not found")`, "a missing repository is explained");
+  // Enter ile kaydet: bakılmamış depo önce gösterilir, ikinci basış oluşturur.
+  await fill(win, id("app-gitRepo"), "nodeapp");
+  await click(win, id("app-save"));
+  await waitFor(win, `${q(note)}?.textContent.includes("Node.js") && !${q(id("app-save"))}.disabled`, "the first press shows what will be built");
+  await click(win, id("app-build-dockerfile"));
+  await waitFor(win, `${q(id("app-dockerfilePath"))} && ${q(id("app-healthPath"))}.value === "/healthz"`, "the user can still choose a Dockerfile");
+  await click(win, id("app-build-auto"));
+  await waitFor(win, q(kind), "and go back");
+}
+
 /** Hazır imajdan uygulama (K-200): kaynak seçimi, root imajın durması, dal yerine imaj adı. */
 async function imageJourney(win: Page): Promise<void> {
   await click(win, id("app-new"));
@@ -465,7 +498,7 @@ async function managementJourney(win: Page): Promise<void> {
   const toggle = '[data-testid="app-auto-deploy"]';
   for (const [app, label, command] of [
     ["legacy", "Unknown on this older server", ""],
-    ["external", "Unavailable", ""],
+    ["external", "Available only", ""],
     ["failed", "Build failed", "off"],
     ["draft", "Turn on", "on"],
     ["paused", "Turn on again", "on"],
@@ -552,6 +585,24 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, `${q('[data-testid="operation-result"]')}?.textContent.includes("Configuration saved")`, "configuration update");
   await waitFor(win, `${q('[data-testid="app-domain"]')}?.value === "changed.example.com"`, "updated configuration");
   expect(!(await text(win, '[data-testid="app-existing-env"]')).includes("OLD"), "explicit environment removal was not applied");
+  // Vynk'ten al (K-207): formda yalnız adlar, değer sayfaya hiç gelmez.
+  await click(win, '[data-testid="vynk-open"]');
+  await click(win, '[data-testid="vynk-close"]');
+  await waitFor(win, `!${q('[data-testid="vynk-pick"]')}`, "the Vynk selection is dropped");
+  await click(win, '[data-testid="vynk-open"]');
+  await waitFor(win, q('[data-testid="vynk-key-SMOKE_TOKEN"]'), "the variable names from Vynk");
+  await click(win, '[data-testid="vynk-key-SMOKE_URL"]');
+  await waitFor(win, `${q('[data-testid="vynk-count"]')}?.textContent.startsWith("1 variable")`, "the chosen variable count");
+  await fill(win, '[data-testid="app-envText"]', "SMOKE_TOKEN=x");
+  await click(win, '[data-testid="app-save"]');
+  await waitFor(win, `${q('[data-testid="form-validation"]')}?.textContent.includes("Keep only one")`, "the same name typed and chosen");
+  await fill(win, '[data-testid="app-envText"]', "");
+  await evaluate(win, `void ${q('[data-testid="vynk-pick"]')}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "form-vynk-1280x820");
+  await click(win, '[data-testid="app-save"]');
+  await waitFor(win, `${q('[data-testid="app-existing-env"]')}?.textContent.includes("SMOKE_TOKEN")`, "the variable from Vynk reached the server");
+  expect(!(await text(win, '[data-testid="app-existing-env"]')).includes("SMOKE_URL"), "an unchecked variable was sent");
+  expect(!(await evaluate<boolean>(win, `document.documentElement.outerHTML.includes("smoke-vynk-value")`)), "a value from Vynk is in the page");
 
   await win.resize(760, 520);
   // Windows rounds a transparent window by one CSS pixel at fractional DPI.
@@ -582,7 +633,8 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="form-validation"]'), "application validation");
   await fill(win, '[data-testid="app-appId"]', "demo");
   await fill(win, '[data-testid="app-gitOwner"]', "team");
-  await fill(win, '[data-testid="app-gitRepo"]', "site");
+  await fill(win, '[data-testid="app-gitRepo"]', "nodeapp");
+  await buildJourney(win);
   await click(win, '[data-testid="app-save"]');
   await waitFor(win, `${q('[data-testid="app-active-release"]')}?.textContent === "No active deployment"`, "created app has no deployment");
   await click(win, '[data-testid="app-tab-configuration"]');
@@ -592,6 +644,8 @@ async function managementJourney(win: Page): Promise<void> {
   await click(win, '[data-testid="operation-submit"]');
   await waitFor(win, q('[data-testid="app-card-hello"]'), "application list after deletion");
   await waitFor(win, `${q('[data-testid="app-deleted"]')}?.textContent.includes("demo")`, "confirmed deletion result");
+  await click(win, id("app-deleted-clean"));
+  await prepared(win, "leftovers remove demo", "fake");
   expect(!(await evaluate<boolean>(win, `Boolean(${q('[data-testid="app-card-demo"]')})`)), "deleted definition still exists");
 
   await imageJourney(win);
@@ -609,6 +663,11 @@ async function managementJourney(win: Page): Promise<void> {
   await waitFor(win, q('[data-testid="backup-result"]'), "backup success");
   await waitFor(win, `document.querySelectorAll('[data-testid="backup-row"]').length === 2`, "backup refreshed list");
   await noHorizontalOverflow(win, "backups at 760x520");
+  await evaluate(win, `void ${q('[data-testid="backup-restore"]')}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, "backup-restore");
+  await click(win, '[data-testid="backup-row"]:last-child [data-testid="backup-restore"]');
+  await waitFor(win, `${q('[data-testid="console-input"]')}?.value === "backup restore kadran-20261010T120000Z.db"`, "restore prepared");
+  await fill(win, '[data-testid="console-input"]', "");
   // K-177: sunucu taze kod isterse hiçbir şey olmaz, komut konsola yazılır; seçenek kartı da öyle.
   const line = '[data-testid="console-input"]';
   await click(win, '[data-testid="backup-create"]');
@@ -814,6 +873,7 @@ export async function journey(win: Page): Promise<void> {
   await storeJourney(win, "dark", "fake");
   await overviewJourney(win, "dark");
   await integrationsJourney(win, "dark");
+  await agentsJourney(win, "dark");
   await securityJourney(win, "dark");
   await helpJourney(win, "dark");
   await vercelJourney(win, "dark");

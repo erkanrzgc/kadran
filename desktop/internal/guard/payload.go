@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/erkanrzgc/kadran/desktop/internal/jsonv"
+	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 )
 
@@ -62,10 +64,11 @@ var (
 	forbiddenMountRoots = []string{"/proc", "/sys", "/dev"}
 	uint64Max           = new(big.Int).SetUint64(math.MaxUint64)
 
-	createFields   = []string{"app_id", "git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path", "build_args", "container_port", "replicas", "health_path", "domain", "limits", "env", "volumes", "image", "image_user"}
-	updateFields   = []string{"domain", "git_branch", "health_path", "replicas", "env", "env_remove", "volumes", "volume_remove", "image", "image_user"}
+	createFields   = []string{"app_id", "git_host", "git_owner", "git_repo", "git_branch", "dockerfile_path", "build_args", "container_port", "replicas", "health_path", "domain", "limits", "env", "volumes", "image", "image_user", "build"}
+	updateFields   = []string{"domain", "git_branch", "health_path", "replicas", "env", "env_remove", "volumes", "volume_remove", "image", "image_user", "build"}
 	createOnlyKeys = []string{"app_id", "git_host", "git_owner", "git_repo", "dockerfile_path", "build_args", "container_port", "limits"}
-	updateScalars  = []string{"domain", "git_branch", "health_path", "replicas", "image", "image_user"}
+	updateScalars  = []string{"domain", "git_branch", "health_path", "replicas", "image", "image_user", "build"}
+	buildFields    = []string{"auto", "kind", "start"}
 )
 
 // AppPayload, create ya da update yükünü doğrular ve sırası korunmuş
@@ -205,6 +208,19 @@ func checkHealthPath(v any) error {
 	return nil
 }
 
+// Repository, sorulan deponun adını ve dalını denetler.
+func Repository(host, owner, repo, branch string) error {
+	if !githost.Supported(host) {
+		return errors.New("invalid git_host")
+	}
+	for _, segment := range []string{owner, repo} {
+		if !pathSegment.MatchString(segment) {
+			return errors.New("invalid repository")
+		}
+	}
+	return checkBranch(branch)
+}
+
 func checkBranch(v any) error {
 	b, err := str(v, "git_branch")
 	if err != nil {
@@ -283,6 +299,58 @@ func checkDockerfile(v any) error {
 	}
 	if len(p) > maxDockerfile || strings.HasPrefix(p, "/") || path.Clean(p) != p || p == "." || strings.HasPrefix(p, "../") || strings.Contains(p, `\`) {
 		return errors.New("invalid dockerfile_path")
+	}
+	return nil
+}
+
+// checkBuild, Dockerfile'ı Kadran'ın yazdığı uygulamanın ayarları (K-209).
+func checkBuild(v any) error {
+	if v == nil {
+		return nil
+	}
+	build, ok := v.(*jsonv.Object)
+	if !ok {
+		return errors.New("build must be an object")
+	}
+	for _, key := range build.Keys() {
+		if !slices.Contains(buildFields, key) {
+			return errors.New("unknown build field")
+		}
+	}
+	auto, ok := field(build, "auto").(bool)
+	if !ok {
+		return errors.New("build.auto must be true or false")
+	}
+	kind, err := str(field(build, "kind"), "build.kind")
+	if err != nil {
+		return err
+	}
+	start, err := str(field(build, "start"), "build.start")
+	if err != nil {
+		return err
+	}
+	if !auto {
+		if kind != "" || start != "" {
+			return errors.New("build needs auto")
+		}
+		return nil
+	}
+	return autobuild.Options{Kind: kind, Start: start, Port: 1}.Validate()
+}
+
+// checkBuildSource: Kadran yalnız okuyabildiği iki sitenin deposuna Dockerfile yazar ve kendi
+// Dockerfile'ı seçilmişse yazmaz.
+func checkBuildSource(spec *jsonv.Object) error {
+	build := field(spec, "build")
+	if err := checkBuild(build); err != nil || build == nil {
+		return err
+	}
+	if auto, _ := field(build.(*jsonv.Object), "auto").(bool); !auto {
+		return nil
+	}
+	host, _ := field(spec, "git_host").(string)
+	if p := field(spec, "dockerfile_path"); !githost.Supported(host) || p != nil && p != "" && p != "Dockerfile" {
+		return errors.New("build cannot be used with this source")
 	}
 	return nil
 }
@@ -455,6 +523,7 @@ func validateCreateSpec(spec *jsonv.Object) error {
 	checks := []func() error{
 		func() error { return checkSource(spec) },
 		func() error { return checkDockerfile(field(spec, "dockerfile_path")) },
+		func() error { return checkBuildSource(spec) },
 		func() error { return checkBuildArgs(field(spec, "build_args")) },
 		func() error { _, err := checkEnv(field(spec, "env")); return err },
 		func() error { _, err := checkVolumes(field(spec, "volumes")); return err },
@@ -502,6 +571,9 @@ func validateAppUpdate(update *jsonv.Object) error {
 		}
 	}
 	if err := checkImageUser(field(update, "image_user")); err != nil {
+		return err
+	}
+	if err := checkBuild(field(update, "build")); err != nil {
 		return err
 	}
 	if update.Has("health_path") {

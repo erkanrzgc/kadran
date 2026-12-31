@@ -77,6 +77,8 @@ SOURCES = {
     "easy-appointments": "https://raw.githubusercontent.com/alextselegidis/easyappointments/b81e68d732db079dea595b3a94cdb3ad2420c340/logo.png",
     "shynet": "https://raw.githubusercontent.com/milesmcc/shynet/ca35caba3af2b888acc990b99152c500a1c44461/images/slogo.png",
     "activemq-artemis": "https://raw.githubusercontent.com/apache/activemq-website/ccdcbf83fe63a5c6542c4e3233d8dcf056038b09/src/assets/img/activemq_logo_icon.png",
+    # Bu bilgisayara kurulan uygulama; sunucu tariflerinde yok (K-207).
+    "vynk": "https://raw.githubusercontent.com/erkanrzgc/vynk/3ba192dfb6b47720b43d991edb1d30f1b5f95f58/assets/vynk-icon-192.png",
     "wastebin": "https://raw.githubusercontent.com/matze/wastebin/c0ec9687ba41e8806654f34841e9a739f0264ced/assets/favicon.png",
 }
 
@@ -128,7 +130,7 @@ def square(raw: bytes) -> bytes:
 def main() -> None:
     # Logosu olmayanlar harfle gösterilir; kişisel hesabın fotoğrafı logo yerine konmaz.
     recipes = here.parent.parent / "internal" / "catalog"
-    ids = sorted({path.stem for kind in ("apps", "services") for path in (recipes / kind).glob("*.json")} - LETTER_ONLY)
+    ids = sorted({path.stem for kind in ("apps", "services") for path in (recipes / kind).glob("*.json")} - LETTER_ONLY | {"vynk"})
     known = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
     out.mkdir(parents=True, exist_ok=True)
     kept, missing = {}, []

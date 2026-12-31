@@ -25,6 +25,7 @@ import (
 	"github.com/erkanrzgc/kadran/desktop/internal/console"
 	"github.com/erkanrzgc/kadran/desktop/internal/guard"
 	"github.com/erkanrzgc/kadran/desktop/internal/redact"
+	"github.com/erkanrzgc/kadran/internal/agents"
 	"github.com/erkanrzgc/kadran/internal/sidecar"
 )
 
@@ -53,12 +54,17 @@ type Host interface {
 
 // Deps, köprünün dışarıdan aldıkları.
 type Deps struct {
-	Vercel     VercelReader
-	Railway    RailwayClient
-	Release    ReleaseReader
-	Dispatcher Dispatcher
-	Host       Host
-	Settings   appearance.Store
+	Vercel  VercelReader
+	Railway RailwayClient
+	Vynk    VynkClient
+	// Agents, yardımcının izinleri ve işleri; Dir boşsa `kadran mcp`nin yeri.
+	Agents agents.Store
+	// AgentCommand, `kadran` komutunu arar; nil ise findCommand.
+	AgentCommand func() AgentCommand
+	Release      ReleaseReader
+	Dispatcher   Dispatcher
+	Host         Host
+	Settings     appearance.Store
 	// Material, pencerenin bu sistemdeki malzemesi (açılışta belirlenir).
 	Material func() appearance.Material
 	// Fixture, yalnız duman testi ikilisinde true: fake@test hedefinde onay

@@ -1,5 +1,6 @@
 /** Validate the fields the renderer consumes, rather than treating TypeScript as a runtime check. */
 import { validAutoDeploy } from "./auto-deploy.ts";
+import { validBuildInfo } from "./builds.ts";
 import { backupDate, validID } from "./databases.ts";
 type ObjectValue = Record<string, unknown>;
 const object = (v: unknown): v is ObjectValue => !!v && typeof v === "object" && !Array.isArray(v);
@@ -33,6 +34,7 @@ function app(v: unknown): boolean {
     && uint(s.container_port) && uint(s.replicas) && object(s.limits) && u64(s.limits.memory_bytes) && uint(s.limits.cpu_millis) && uint(s.limits.blkio_weight)
     && stringMap(s.env) && stringMap(s.build_args) && array(s.volumes, volume)
     && [s.image, s.image_user].every((x) => x === undefined || text(x))
+    && (s.build == null || object(s.build) && typeof s.build.auto === "boolean" && texts(s.build, ["kind", "start"]))
     && (s.parts == null || object(s.parts) && array(s.parts.items, part))
     && validAutoDeploy(v.auto_deploy);
 }
@@ -54,6 +56,7 @@ export function validateManagementResult(method: string, value: unknown): unknow
       case "databases.backups": valid = array(value.backups, dbBackup); break;
       case "apps.backups": valid = typeof value.supported === "boolean" && array(value.apps, appBackups); break;
       case "apps.list": valid = array(value.apps, app); break;
+      case "apps.inspect": valid = validBuildInfo(value); break;
       case "apps.get": valid = app(value.app) && array(value.releases, release) && (value.active_release_id === undefined || text(value.active_release_id)); break;
       case "apps.create": case "apps.update": valid = app(value.app) && ["proxy_detail", "env_detail", "volume_detail"].every((k) => value[k] === undefined || text(value[k])); break;
       case "apps.deploy": valid = texts(value, ["release_id", "image_id", "output"]) && value.release_id !== "" && value.image_id !== "" && typeof value.truncated === "boolean"; break;

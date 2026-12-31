@@ -37,6 +37,35 @@ export function sleepLine(id: string, minutes: number): string {
   return `app update -sleep-after ${minutes === 0 ? "0" : `${minutes}m`} ${appId(id)}`;
 }
 
+/** Bir ziyaretçinin dakikadaki istek sınırı (K-210); sunucu 30 ile 100000 arasını kabul eder, 0 sınırsızdır. */
+export const REQUEST_LIMITS = [0, 60, 120, 300, 600, 1200];
+
+export function limitLine(id: string, perMinute: number): string {
+  if (!Number.isInteger(perMinute) || (perMinute !== 0 && (perMinute < 30 || perMinute > 100_000))) throw new Error("invalid request limit");
+  return `app update -rate-limit ${perMinute} ${appId(id)}`;
+}
+
+/** Eski sürümlerin konteynerleri; `check` yalnız neyin silineceğini yazdırır. */
+export function pruneLine(id: string, check: boolean): string {
+  return `prune ${check ? "-dry-run " : ""}${appId(id)}`;
+}
+
+/** Kadran'ın kendi yedeği (K-211): komut yolu değil dosya adını alır. */
+export function backupRestoreLine(path: string): string | null {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return /^kadran-\d{8}T\d{6}Z\.db$/.test(name) ? `backup restore ${name}` : null;
+}
+
+/** Silinmiş uygulamadan kalanlar (K-213); `null` hepsi. */
+export function leftoversLine(id: string | null): string {
+  return `leftovers remove ${id === null ? "-all" : appId(id)}`;
+}
+
+/** Kadran'ı sunucudan kaldırma (K-214); veri seçimi komutta açıkça yazar. */
+export function uninstallLine(data: "keep" | "delete"): string {
+  return `uninstall -${data}-data`;
+}
+
 export function filesLine(id: string, path: string): string {
   if (!path.startsWith("/")) throw new Error("invalid path");
   return `app files ${appId(id)} ${quoteWord(path)}`;

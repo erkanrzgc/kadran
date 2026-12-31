@@ -81,3 +81,27 @@ func TestReconcileUsesDesiredGate(t *testing.T) {
 		})
 	}
 }
+
+// İstek sınırı da rotayla gider: çalışan uygulamada da, yeni sürümü rotalanamayıp
+// canlı rotası taşınan uygulamada da.
+func TestReconcileUsesDesiredLimit(t *testing.T) {
+	born := time.Unix(1800000000, 0)
+	for _, release := range []string{"r1", "r2"} {
+		deps := fakeDeployments{{
+			AppID: "site", AppCreatedAt: born, ReleaseID: release, Domain: "example.com",
+			ContainerPort: 8080, Replicas: 1, RequestLimit: 60,
+		}}
+		reps := fakeReplicas{byApp: map[string][]execclient.Replica{"site": {running("site", "r1", 0, "172.18.0.5")}}}
+		proxy := &fakeProxy{live: canli(t, proxydrv.AppRoute{
+			AppID: "site", Domain: "example.com", Traffic: proxydrv.TrafficKey("site", born),
+			Upstreams: []proxydrv.Upstream{{Dial: "172.18.0.5:8080"}}, Limit: 600,
+		})}
+		if _, err := mustReconciler(t, deps, reps, proxy).Repair(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		set, err := proxydrv.SafeRoutes(proxy.loaded)
+		if err != nil || len(set.Routes) != 1 || set.Routes[0].Limit != 60 {
+			t.Errorf("%s: %+v, %v", release, set, err)
+		}
+	}
+}

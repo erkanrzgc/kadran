@@ -43,7 +43,7 @@ func (f *overviewRPC) GetApp(_ context.Context, p *pb.GetAppRequest, _ ...grpc.C
 	a := &pb.App{Spec: &pb.AppSpec{AppId: id, BuildArgs: map[string]string{"SECRET": "SECRET"}}, ReleaseCount: 2}
 	if id == "other" {
 		a.Spec.SleepAfterMinutes, a.AsleepSinceUnix = 30, 1
-		a.Spec.PreviewOf, a.Spec.PreviewBranch = "blog", "feat/a"
+		a.Spec.PreviewOf, a.Spec.PreviewBranch, a.Spec.GitHost = "blog", "feat/a", "gitlab.com"
 	}
 	live := "r1"
 	r := &pb.GetAppResponse{App: a, ActiveReleaseId: &live}
@@ -81,7 +81,7 @@ func TestOverview(t *testing.T) {
 	if strings.Contains(string(b), "SECRET") || len(a) != 6 || f.peak.Load() > 4 || f.peak.Load() < 2 || a[0].Live.State != "built" || a[0].Last.State != "failed" || a[1].State != "failed" || a[2].State != "unknown" || a[3].State != "never" || a[4].State != "outside_history" || a[4].Live != nil {
 		t.Fatal(string(b), f.peak.Load())
 	}
-	if a[5].SleepAfter != 30 || !a[5].Asleep || a[5].PreviewOf != "blog" || a[5].PreviewBranch != "feat/a" || a[0].SleepAfter != 0 || a[0].Asleep {
+	if a[5].SleepAfter != 30 || !a[5].Asleep || a[5].PreviewOf != "blog" || a[5].Host != "gitlab.com" || a[0].Host != "" || a[5].PreviewBranch != "feat/a" || a[0].SleepAfter != 0 || a[0].Asleep {
 		t.Fatal("uyku ya da önizleme bilgisi yok:", string(b))
 	}
 }

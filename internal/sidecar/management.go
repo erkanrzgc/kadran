@@ -42,6 +42,10 @@ type managementParams struct {
 	Tail         uint32          `json:"tail,omitempty"`
 	Spec         json.RawMessage `json:"spec,omitempty"`
 	Update       json.RawMessage `json:"update,omitempty"`
+	GitHost      string          `json:"git_host,omitempty"`
+	GitOwner     string          `json:"git_owner,omitempty"`
+	GitRepo      string          `json:"git_repo,omitempty"`
+	GitBranch    string          `json:"git_branch,omitempty"`
 }
 
 // Every method has its own field whitelist; unknown fields never reach SSH.
@@ -61,6 +65,8 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 		allowed["app_id"] = true
 	case "apps.get":
 		allowed["app_id"] = true
+	case "apps.inspect":
+		allowed["git_host"], allowed["git_owner"], allowed["git_repo"], allowed["git_branch"] = true, true, true, true
 	case "apps.create":
 		allowed["spec"] = true
 	case "apps.autoDeploy":
@@ -92,6 +98,9 @@ func decodeManagement(method string, params json.RawMessage) (managementParams, 
 	}
 	if method == "databases.backups" && (!desktopAppID.MatchString(p.AppID) || (p.Engine != "db" && p.Engine != "redis")) {
 		return p, errors.New("invalid database parameters")
+	}
+	if method == "apps.inspect" {
+		return p, validRepository(p)
 	}
 	if method != "apps.overview" && method != "apps.backups" && method != "apps.list" && method != "apps.create" && strings.HasPrefix(method, "apps.") && !desktopAppID.MatchString(p.AppID) {
 		return p, errors.New("invalid app_id")
@@ -147,6 +156,8 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 		timeout = 7 * time.Hour
 	case "apps.delete":
 		timeout = lifecycleTimeout
+	case "apps.inspect":
+		timeout = inspectTimeout
 	case "backups.create":
 		timeout = 90 * time.Second
 	}
@@ -177,6 +188,8 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			return listDatabaseBackups(ctx, rpc, p)
 		case "apps.backups":
 			return listAppBackups(ctx, rpc)
+		case "apps.inspect":
+			return inspectBuild(ctx, rpc, p)
 		case "apps.overview":
 			return appsOverview(ctx, rpc)
 		case "apps.list":
@@ -202,6 +215,9 @@ func (d *Dispatcher) dispatchManagement(ctx context.Context, method string, para
 			resp, err := rpc.CreateApp(ctx, &kadranv1.CreateAppRequest{Spec: &spec})
 			if err != nil {
 				return nil, err
+			}
+			if spec.GetBuild().GetAuto() && !resp.GetApp().GetSpec().GetBuild().GetAuto() {
+				return nil, errors.New(errBuildNotSaved)
 			}
 			return ProtoToJSON(resp)
 		case "apps.autoDeploy":

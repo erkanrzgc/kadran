@@ -59,7 +59,7 @@ kadran deploy site kadran-client@your-server
 No domain yet? `-domain auto` gives the app a free HTTPS address for testing.
 
 **Prefer a window?** Download [`Kadran-Setup.exe`](https://github.com/erkanrzgc/kadran/releases/latest/download/Kadran-Setup.exe) for Windows
-10 and 11. It is not code-signed yet, so Windows may warn about an unknown publisher; compare it with the release's `SHA256SUMS`. Homebrew, building
+10 and 11; it can install the `kadran` command too. It is not code-signed yet, so Windows may warn about an unknown publisher; compare it with the release's `SHA256SUMS`. Homebrew, building
 from source and upgrades are in the [install guide](docs/guides/install.md).
 
 ## Features
@@ -77,7 +77,7 @@ app in the list was installed and opened before it was added, and runs as a non-
 
 ### From a push to a live site
 
-Kadran builds your `Dockerfile` and moves traffic only after the new release answers its health check. If it does not, the old one keeps serving.
+Kadran builds your `Dockerfile`, or writes one for a Go, Python, Node.js or static project that has none, and moves traffic only after the new release answers its health check. If it does not, the old one keeps serving.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/desktop-app-dark.png" />
@@ -87,11 +87,11 @@ Kadran builds your `Dockerfile` and moves traffic only after the new release ans
 
 | Deploying | What you get |
 |---|---|
-| **Automatic deploys** | Watch a GitHub branch, or deploy from CI with a key that can only deploy the apps you name |
+| **Automatic deploys** | Watch a GitHub or GitLab branch, or deploy from CI with a key that can only deploy the apps you name |
 | **Branch previews** | The three newest matching branches get their own address. Previews never receive the app's secrets, disks or databases |
 | **Rollback** | Back to the previous release without rebuilding |
 | **Deploy commands** | Run a migration before the new release takes over; if it fails, nothing changes |
-| **Private repositories** | Connect GitHub with a code, read-only, for the repositories you select |
+| **Private repositories** | Connect GitHub with a code or GitLab with a token, read-only, for the repositories you select |
 | **Docker images** | Publish a public image without a repository or a Dockerfile |
 | **HTTPS** | Let's Encrypt certificates by themselves, `www` redirects, and missing DNS records added at Cloudflare if you connect it |
 
@@ -118,8 +118,9 @@ Kadran builds your `Dockerfile` and moves traffic only after the new release ans
 | **Alerts** | Crashing apps, failed backups, low disk and more, on Telegram, Gmail, Discord or Slack |
 | **Self-healing** | Stopped apps start again by themselves, also after a reboot |
 | **Server security** | Rejected sign-ins, fail2ban, waiting updates and open ports; close a port without locking yourself out |
+| **Request limit** | Stop one visitor from sending an app too many requests; real visitors are counted behind Cloudflare too |
 | **Sleeping apps** | Idle apps stop to free memory and wake up on the next visit |
-| **AI assistants** | `kadran mcp` gives Claude Code, Codex and others a read-only view of a server |
+| **AI assistants** | Claude, ChatGPT, Gemini and open models read a server over MCP; you choose if they may deploy, roll back or back up, and in which apps |
 
 ## Why it is different
 
@@ -155,7 +156,7 @@ Read the full [architecture and security model](docs/guides/security-model.md).
 | [Deploy apps](docs/guides/deploying.md) | Repositories, images, the app store, automatic deploys, GitHub Actions |
 | [Commands](docs/guides/commands.md) | Every CLI command, databases, Redis, saved servers |
 | [Domains and HTTPS](docs/guides/domains.md) | DNS steps for about 50 providers, Cloudflare, `www` and other names |
-| [Private repositories](docs/guides/private-git.md) | GitHub access, using your own GitHub App |
+| [Private repositories](docs/guides/private-git.md) | GitHub and GitLab access, using your own GitHub App |
 | [Monitoring and alerts](docs/guides/monitoring.md) | Measurements, alerts, security checks, AI assistants |
 | [Offsite backups](deploy/offsite/README.md) | Encrypted copies outside the server, and how to restore them |
 | [Two-step sign-in](docs/guides/totp.md) | Turning on TOTP, session length, recovery |
@@ -170,7 +171,7 @@ Read the full [architecture and security model](docs/guides/security-model.md).
 - **One server per app.** You can manage many servers, but an app does not spread over several of them.
 - **Some parts have not run on a live server yet.** App databases, Redis, sleeping apps and branch previews were tested with real Docker on test machines.
 - **ARM servers** are covered by CI on real ARM hardware, but nobody has installed one yet.
-- **Dockerfiles and images only.** There are no buildpacks.
+- **Without a Dockerfile, five kinds of project.** Go, Python, Node.js, single-page and static sites on GitHub or GitLab. Others need a Dockerfile or an image.
 - **Backing up an app stops it** while its disks are copied. Database backups do not.
 - **The desktop app is for Windows.** On macOS and Linux, use the CLI.
 

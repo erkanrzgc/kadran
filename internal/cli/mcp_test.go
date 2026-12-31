@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/erkanrzgc/kadran/internal/agents"
 	"github.com/erkanrzgc/kadran/internal/client"
 	"github.com/erkanrzgc/kadran/internal/mcp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -34,6 +35,7 @@ func secretApp() *kadranv1.App {
 	return &kadranv1.App{Spec: &kadranv1.AppSpec{AppId: "blog", HealthPath: "/health?token=private-health", Env: map[string]string{"API_KEY": "cok-gizli"},
 		Parts:     &kadranv1.AppParts{Items: []*kadranv1.AppPart{{Name: "mysql", Env: map[string]string{"PASS": "cok-gizli"}}}},
 		PreDeploy: "curl cok-gizli", PostDeploy: "curl cok-gizli",
+		Build:     &kadranv1.AppBuild{Auto: true, Start: "serve --key cok-gizli"},
 		BuildArgs: map[string]string{"ARG": "cok-gizli"}, Gate: proto.String("cok-gizli")}}
 }
 
@@ -97,7 +99,7 @@ func askMCP(t *testing.T, rpc *mcpRPC, calls ...string) (answers []string, faile
 	for i, call := range calls {
 		fmt.Fprintf(&in, `{"jsonrpc":"2.0","id":%d,"method":"tools/call","params":%s}`+"\n", i+1, call)
 	}
-	c := &cli{stdin: &in, stdout: &out, stderr: &errOut}
+	c := &cli{stdin: &in, stdout: &out, stderr: &errOut, agents: agents.Store{Dir: t.TempDir()}}
 	c.dial = func(context.Context, string) (*client.Client, *kadranv1.PingResponse, error) {
 		dials++
 		return client.NewWithRPC(rpc), &kadranv1.PingResponse{}, nil

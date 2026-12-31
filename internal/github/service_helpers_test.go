@@ -165,6 +165,13 @@ type svcEnv struct {
 // sleep nil ise sahte saati ilerleten varsayılan uyku kullanılır.
 func newEnv(t *testing.T, gh *fakeGH, connected bool, sleep func(context.Context, time.Duration) error) *svcEnv {
 	t.Helper()
+	return newEnvHTTP(t, gh, connected, sleep, nil)
+}
+
+// newEnvHTTP, istemciyi baştan verir: New arka planda hemen istek atabilir,
+// taşıyıcı sonradan değiştirilemez.
+func newEnvHTTP(t *testing.T, gh *fakeGH, connected bool, sleep func(context.Context, time.Duration) error, hc *http.Client) *svcEnv {
+	t.Helper()
 	srv := httptest.NewServer(gh)
 	t.Cleanup(srv.Close)
 	clock := &fakeClock{t: tokenTestNow}
@@ -180,7 +187,7 @@ func newEnv(t *testing.T, gh *fakeGH, connected bool, sleep func(context.Context
 	}
 	s, err := New(Config{
 		ClientID: testClientID, AppSlug: "kadran-deploy", StateFile: path,
-		Now: clock.Now, ep: endpoints{login: srv.URL, api: srv.URL}, sleep: sleep,
+		Now: clock.Now, ep: endpoints{login: srv.URL, api: srv.URL}, sleep: sleep, HTTP: hc,
 	})
 	if err != nil {
 		t.Fatal(err)

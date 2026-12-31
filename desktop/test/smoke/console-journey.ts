@@ -159,6 +159,17 @@ async function totpScenario(win: Page, label: string): Promise<void> {
   await expectCardVisible(win, label);
   await screenshot(win, `console-card-${label}`);
 
+  // Panel kapanınca QR ve sır gider, bir daha gösterilemeyen kodlar kalır; oradan Vynk'e kaydedilir (K-207).
+  await click(win, '[data-testid="console-close"]');
+  await waitFor(win, `!${q(CARD)}`, "the card is hidden with the panel");
+  await toggleWithShortcut(win);
+  await waitFor(win, `${q('[data-testid="console-card-body"]')}?.innerText.includes(${JSON.stringify(RECOVERY)})`, "the recovery codes are still in the card");
+  expect(!(await evaluate<string>(win, `${q(CARD)}.innerText`)).includes(SECRET), "the enrollment secret survived the closed panel");
+  await click(win, '[data-testid="console-card-vynk"]');
+  await waitFor(win, `${q('[data-testid="console-card-note"]')}?.textContent === "Saved in Vynk."`, "the codes are saved to Vynk");
+  await expectCardVisible(win, `${label}, saved`);
+  await screenshot(win, `console-card-kept-${label}`);
+
   await click(win, '[data-testid="console-card-saved"]');
   await waitFor(win, `!${q(CARD)}`, "the card closes after I saved it");
   await waitFor(win, finished(true), "the prompt opens after I saved it");

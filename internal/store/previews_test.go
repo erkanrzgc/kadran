@@ -75,14 +75,17 @@ func TestPreviewGateFollowsParent(t *testing.T) {
 	if err := s.SetActiveRelease(ctx, child.ID, rel.ID); err != nil {
 		t.Fatal(err)
 	}
-	for _, gate := range []string{strings.Repeat("a", 64), strings.Repeat("b", 64), ""} {
-		if _, err := s.UpdateApp(ctx, "blog", AppUpdate{Gate: &gate}); err != nil {
+	for limit, gate := range map[uint32]string{60: strings.Repeat("a", 64), 600: strings.Repeat("b", 64), 0: ""} {
+		if _, err := s.UpdateApp(ctx, "blog", AppUpdate{Gate: &gate, RequestLimit: &limit}); err != nil {
 			t.Fatal(err)
 		}
 		d, err := s.ActiveDeployment(ctx, child.ID)
 		app, appErr := s.GetApp(ctx, child.ID)
 		if err != nil || appErr != nil || d.Gate != gate || app.Gate != gate {
 			t.Fatalf("rota %q, uygulama %q, beklenen %q (%v, %v)", d.Gate, app.Gate, gate, err, appErr)
+		}
+		if d.RequestLimit != limit || app.RequestLimit != limit {
+			t.Fatalf("istek sınırı: rota %d, uygulama %d, beklenen %d", d.RequestLimit, app.RequestLimit, limit)
 		}
 	}
 }

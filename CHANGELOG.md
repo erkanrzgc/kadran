@@ -5,6 +5,58 @@ decision record (`K-…`) in [`docs/decisions.md`](docs/decisions.md).
 
 ## Unreleased
 
+Projects without a Dockerfile can be deployed, passwords and keys can go to a password manager instead of staying on the screen, and AI agents can do
+more, within limits you set. Upgrade the servers and the desktop app together to use all of it.
+
+### Added
+
+- **Deploy from GitLab (K-215).** Apps can be built from gitlab.com the same way as from GitHub, with automatic deploys, branch previews and builds
+  without a Dockerfile. Public projects need no connection. For private ones, `kadran gitlab connect root@server`, or **GitLab** on the Integrations
+  page, asks for a fine-grained token that can only read the projects you choose. The token is stored on the server and is never shown again; one that
+  opens your whole account is refused. Projects inside subgroups and self-hosted GitLab are not supported yet.
+  Private projects have not been tried with a real token yet.
+- **Deploy a project without a Dockerfile (K-209).** Kadran recognises Go, Python, Node.js, single-page and static sites in a GitHub or GitLab repository and
+  writes the Dockerfile itself; nothing is added to your repository. The desktop form shows what it found before you create the app, and lets you
+  choose another type or your own start command. In the CLI: `kadran app create -auto-build -repo github.com/you/site site`, with `-build-type` and
+  `-start` when the guess is wrong. Private repositories, automatic deploys and branch previews work the same way. If the repository has its own
+  Dockerfile, that one is used.
+- **Restore Kadran's own data from the desktop app (K-211).** **Restore** next to a server backup, or `kadran backup restore <backup> root@server`, brings back your apps,
+  settings and history. If Kadran can't start with that backup, the previous state comes back by itself. **Old versions** on an app's page shows and removes containers it no longer needs.
+- **Fixed: apps could not be deployed after restoring an older backup**, because a container with the next release number still existed.
+- **Fixed: an upgrade that was interrupted while copying the database left an empty file**, and the next start took it for the backup and changed the
+  database without one. The copy now gets its name only when it is complete, and an empty one is taken again.
+- **Limit how many requests one visitor can send (K-210).** `kadran app update -rate-limit 120 blog`, or **Request limit** on the app's page, answers
+  a visitor who sends more than 120 requests in a minute with "too many requests" instead of passing them to the app. It also slows down guessing
+  the password Kadran puts in front of an app. Off by default, needs no new deploy, and counts real visitors behind Cloudflare.
+- **Keep passwords in Vynk (K-207).** [Vynk](https://github.com/erkanrzgc/vynk) is a password manager that runs on your own computer. When Kadran
+  creates a password for an app, or your recovery codes, the desktop app now shows them once in a card with a **Save to Vynk** button. Each save
+  is approved in Vynk itself, and Kadran never sees its master password.
+- **Keep the server's vault key in Vynk (K-207).** `kadran vault save root@server`, or **Save to Vynk** on the Security page, copies the key that
+  opens your sealed environment values into Vynk without showing it. The server keeps its own copy and works as before.
+- **Take environment values from Vynk (K-207).** The app form lists the variable names of the records you share through Vynk's bridge. The values
+  are read after you confirm the change in Kadran and approve it in Vynk, and go straight to the server; the form never holds them.
+- **Install Vynk from the App store (K-207).** Its card is marked "This computer" and installs, opens, stops, updates and removes Vynk on your own
+  64-bit Windows computer. Kadran downloads one fixed version and checks its SHA-256 before installing it, needs no administrator rights, and goes
+  back to the old version if an update does not start. The vault is kept apart from the program: updating or removing Vynk leaves it as it is.
+  If you already run your own copy of Vynk, Kadran uses that one and does not install a second.
+- **Agents page (K-208).** Connect Claude, ChatGPT, Gemini, or open models through OpenCode, Ollama and LM Studio, with one command to copy. For
+  each server you choose whether agents may read, deploy, roll back or back up, and in which apps. They start with reading only, and giving them
+  more asks you to confirm. The page lists what every agent did and what it was refused.
+- **Delete an app completely (K-213).** Deleting an app still keeps its data, in case you want it back. **Delete its data too**, or `kadran leftovers remove <app>
+  root@server`, now deletes its data, backups and images for good; `kadran leftovers list` shows what deleted apps and branch previews left on the disk.
+- **Remove Kadran from a server (K-214).** `kadran uninstall root@server`, or **Remove Kadran** on the server's page, takes away its services, users, settings
+  and the apps it runs. You choose between `-keep-data` and `-delete-data`. Docker stays, and anything that could not be removed is named.
+- **The Windows setup can install the `kadran` command too (K-212).** `Kadran-Setup.exe` now asks what to install: the app, the `kadran` command for
+  the terminal and AI agents, and a desktop shortcut. It lets you choose the app's folder and adds the command to your user `Path`. Later setups
+  remember the choice, and uninstalling removes what the setup added. A silent install (`/S`) adds the extras only when asked: `/CLI=1`, `/DESKTOP=1`.
+- **`kadran mcp` can deploy, roll back and back up (K-208)**, but only what you allowed on the Agents page. It still cannot delete anything,
+  restore a backup, or show passwords and keys saved in Kadran.
+
+### Changed
+
+- In the desktop app, passwords that Kadran creates appear in a card that is wiped when you close it, no longer as text in the console.
+  The CLI prints them as before.
+
 ## v0.31.0 — 2026-12-30
 
 An app store with 332 ready-made apps, side services, app backups, branch previews, sleeping apps, and Discord and Slack alerts. Upgrade the servers

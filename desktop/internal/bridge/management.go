@@ -65,6 +65,12 @@ func (b *Bridge) confirmBox(build func(confirm.Language) confirm.Box) (bool, err
 
 // mutate, onaylı bir işlemin ortak akışı.
 func (b *Bridge) mutate(gateApp string, req confirm.Request, method string, params map[string]any) (any, error) {
+	return b.mutateWith(gateApp, req, method, func() (map[string]any, error) { return params, nil })
+}
+
+// mutateWith, parametreleri onaydan sonra hazırlanan işlem; hazırlık hata
+// verirse sunucuya hiçbir istek gitmez.
+func (b *Bridge) mutateWith(gateApp string, req confirm.Request, method string, prepare func() (map[string]any, error)) (any, error) {
 	release, err := b.enter(req.Target, gateApp)
 	if err != nil {
 		return nil, err
@@ -76,6 +82,10 @@ func (b *Bridge) mutate(gateApp string, req confirm.Request, method string, para
 	}
 	if !ok {
 		return Cancelled{Cancelled: true}, nil
+	}
+	params, err := prepare()
+	if err != nil {
+		return nil, err
 	}
 	return b.dispatch(method, params)
 }
@@ -105,6 +115,18 @@ func (b *Bridge) AppGet(target, appID string) (any, error) {
 		return nil, err
 	}
 	return b.dispatch("apps.get", map[string]any{"target": t, "app_id": id})
+}
+
+// AppInspect, daha kurulmamış deponun nasıl derleneceğini sorar (K-209).
+func (b *Bridge) AppInspect(target, host, owner, repo, branch string) (any, error) {
+	t, err := guard.Target(target)
+	if err != nil {
+		return nil, err
+	}
+	if err := guard.Repository(host, owner, repo, branch); err != nil {
+		return nil, err
+	}
+	return b.dispatch("apps.inspect", map[string]any{"target": t, "git_host": host, "git_owner": owner, "git_repo": repo, "git_branch": branch})
 }
 
 // AppLogs, uygulamanın son log satırları (takip yok).
@@ -146,40 +168,39 @@ func encoded(o *jsonv.Object) (json.RawMessage, error) {
 	return raw, nil
 }
 
-// AppCreate, yeni bir uygulama tanımlar.
-func (b *Bridge) AppCreate(target string, spec json.RawMessage) (any, error) {
+// AppCreate, yeni bir uygulama tanımlar. fromVynk, ortam değişkenlerinin
+// Vynk'ten okunacak kısmıdır; yoksa null.
+func (b *Bridge) AppCreate(target string, spec, fromVynk json.RawMessage) (any, error) {
 	t, err := guard.Target(target)
 	if err != nil {
 		return nil, err
 	}
-	s, err := guard.AppPayload(spec, guard.Create)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := encoded(s)
+	s, payload, err := b.appPayload(spec, fromVynk, guard.Create)
 	if err != nil {
 		return nil, err
 	}
 	id, _ := s.Get("app_id")
 	app, _ := id.(string)
-	return b.mutate(app, confirm.Request{Kind: confirm.KindCreate, Target: t, Spec: s}, "apps.create", map[string]any{"target": t, "spec": raw})
+	return b.mutateWith(app, confirm.Request{Kind: confirm.KindCreate, Target: t, Spec: s}, "apps.create", func() (map[string]any, error) {
+		raw, err := payload()
+		return map[string]any{"target": t, "spec": raw}, err
+	})
 }
 
-// AppUpdate, uygulamanın değişen alanlarını uygular.
-func (b *Bridge) AppUpdate(target, appID string, update json.RawMessage) (any, error) {
+// AppUpdate, uygulamanın değişen alanlarını uygular; fromVynk AppCreate'teki gibi.
+func (b *Bridge) AppUpdate(target, appID string, update, fromVynk json.RawMessage) (any, error) {
 	t, id, err := targetAndApp(target, appID)
 	if err != nil {
 		return nil, err
 	}
-	u, err := guard.AppPayload(update, guard.Update)
+	u, payload, err := b.appPayload(update, fromVynk, guard.Update)
 	if err != nil {
 		return nil, err
 	}
-	raw, err := encoded(u)
-	if err != nil {
-		return nil, err
-	}
-	return b.mutate(id, confirm.Request{Kind: confirm.KindUpdate, Target: t, App: id, Update: u}, "apps.update", map[string]any{"target": t, "app_id": id, "update": raw})
+	return b.mutateWith(id, confirm.Request{Kind: confirm.KindUpdate, Target: t, App: id, Update: u}, "apps.update", func() (map[string]any, error) {
+		raw, err := payload()
+		return map[string]any{"target": t, "app_id": id, "update": raw}, err
+	})
 }
 
 // AppDeploy, bir dalı, etiketi ya da commit'i dağıtır.

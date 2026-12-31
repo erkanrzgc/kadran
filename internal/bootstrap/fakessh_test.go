@@ -43,6 +43,15 @@ const (
 	fakeInstallLogEnv  = "KADRAN_TEST_FAKE_INSTALL_LOG"
 	fakeDirEnv         = "KADRAN_TEST_FAKE_DIR"
 	fakeTOTPResetRCEnv = "KADRAN_TEST_FAKE_TOTP_RESET_RC"
+	fakeVaultKeyEnv    = "KADRAN_TEST_FAKE_VAULT_KEY"
+	fakeVaultKeyRCEnv  = "KADRAN_TEST_FAKE_VAULT_KEY_RC"
+	fakeRestoreEnv     = "KADRAN_TEST_FAKE_RESTORE"
+	fakeRestoreRCEnv   = "KADRAN_TEST_FAKE_RESTORE_RC"
+	fakeGitLabOutEnv   = "KADRAN_TEST_FAKE_GITLAB_OUT"
+	fakeGitLabRCEnv    = "KADRAN_TEST_FAKE_GITLAB_RC"
+	fakeRootEnv        = "KADRAN_TEST_FAKE_ROOT"
+	fakeRootRCEnv      = "KADRAN_TEST_FAKE_ROOT_RC"
+	fakeRootHangEnv    = "KADRAN_TEST_FAKE_ROOT_HANG" // yazdıktan sonra açılacak dosya; süreç öldürülene dek bekler
 	fakeReportedDir    = "/home/sahte/.kadran-upload"
 )
 
@@ -158,6 +167,15 @@ func fakeSSHMain() {
 	case remoteNotify:
 		body, _ := io.ReadAll(os.Stdin)
 		fakeLog(fmt.Sprintf("bildirim%s %s %d", tag, strings.Join(args, " "), len(body)))
+
+	case remoteGitLab:
+		body, _ := io.ReadAll(os.Stdin)
+		fakeLog(fmt.Sprintf("gitlab%s %s %d", tag, strings.Join(args, " "), len(body)))
+		fmt.Println(os.Getenv(fakeGitLabOutEnv))
+		if rc, _ := strconv.Atoi(os.Getenv(fakeGitLabRCEnv)); rc != 0 {
+			fmt.Fprintf(os.Stderr, "refused %s\n", body)
+			os.Exit(rc)
+		}
 
 	case "id -u":
 		fakeLog("yetki" + tag)
@@ -286,6 +304,38 @@ func fakeSSHMain() {
 			os.Exit(n)
 		}
 		fmt.Println("TOTP disabled; every session is invalid")
+
+	case remoteVaultKey:
+		fakeLog("vault-key" + tag)
+		fmt.Println(os.Getenv(fakeVaultKeyEnv))
+		if rc := os.Getenv(fakeVaultKeyRCEnv); rc != "" {
+			n, _ := strconv.Atoi(rc)
+			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
+			os.Exit(n)
+		}
+
+	case remoteBackupRestore:
+		fakeLog("restore" + tag + " " + strings.Join(args, " "))
+		fmt.Println(os.Getenv(fakeRestoreEnv))
+		if rc := os.Getenv(fakeRestoreRCEnv); rc != "" {
+			n, _ := strconv.Atoi(rc)
+			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
+			os.Exit(n)
+		}
+
+	case remoteLeftovers, remoteUninstall:
+		name := map[string]string{remoteLeftovers: "leftovers", remoteUninstall: "uninstall"}[script]
+		fakeLog(name + tag + " " + strings.Join(args, " "))
+		fmt.Println(os.Getenv(fakeRootEnv))
+		if marker := os.Getenv(fakeRootHangEnv); marker != "" {
+			_ = os.WriteFile(marker, nil, 0o600)
+			time.Sleep(time.Minute)
+		}
+		if rc := os.Getenv(fakeRootRCEnv); rc != "" {
+			n, _ := strconv.Atoi(rc)
+			fmt.Fprintln(os.Stderr, "sunucu dedi ki")
+			os.Exit(n)
+		}
 
 	default:
 		fakeLog("TANINMAYAN betik")

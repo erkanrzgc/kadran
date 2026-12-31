@@ -12,6 +12,7 @@ import (
 	"github.com/erkanrzgc/kadran/internal/alarm"
 	"github.com/erkanrzgc/kadran/internal/audit"
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
@@ -70,31 +71,35 @@ func (s *Server) setAutoLocked(ctx context.Context, app store.App, enabled bool)
 		s.clearAutoAlarm(ctx, app.ID)
 		return nil
 	}
-	if app.GitHost != "github.com" || app.Image != "" {
-		return status.Error(codes.FailedPrecondition, "auto-deploy requires a github.com app")
+	if !githost.Supported(app.GitHost) || app.Image != "" {
+		return status.Error(codes.FailedPrecondition, "auto-deploy requires a github.com or gitlab.com app")
 	}
 	git, err := s.gitAdmin()
 	if err != nil {
 		return err
 	}
-	conn, err := git.Status(ctx)
-	if err != nil {
-		return err
-	}
-	if conn.GetState() != kadranv1.GitHubConnection_STATE_CONNECTED || conn.GetReconnectRequired() {
-		return status.Error(codes.FailedPrecondition, "connect GitHub before enabling auto-deploy")
+	// GitLab'da herkese açık depo bağlantısız da okunur; özel depoda bağlantı
+	// eksikse aşağıdaki dal sorgusu bunu söyler.
+	if app.GitHost == githost.GitHub {
+		conn, err := git.Status(ctx)
+		if err != nil {
+			return err
+		}
+		if conn.GetState() != kadranv1.GitHubConnection_STATE_CONNECTED || conn.GetReconnectRequired() {
+			return status.Error(codes.FailedPrecondition, "connect GitHub before enabling auto-deploy")
+		}
 	}
 	if !github.ValidBranch(app.GitBranch) {
 		return status.Error(codes.InvalidArgument, "invalid branch name")
 	}
-	sha, err := git.ResolveBranch(ctx, app.GitOwner, app.GitRepo, "heads/"+app.GitBranch)
+	sha, err := git.ResolveBranch(ctx, repoOf(app), "heads/"+app.GitBranch)
 	if err != nil {
 		return err
 	}
 	if !github.ValidSHA(sha) {
 		return status.Error(codes.Internal, msgGitBadData)
 	}
-	repoID, err := git.RepositoryID(ctx, app.GitOwner, app.GitRepo)
+	repoID, err := git.RepositoryID(ctx, repoOf(app))
 	if err != nil {
 		return err
 	}

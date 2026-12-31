@@ -438,6 +438,9 @@ func routesByHost(cfg *Config) map[string][]string {
 					}
 					dials = append(dials, "traffic "+h.Key)
 				}
+				if h.Handler == limitHandler {
+					dials = append(dials, fmt.Sprintf("limit %d %s", h.PerMinute, h.Key))
+				}
 				if h.Handler == gateHandler {
 					dials = append(dials, gatePrefix+h.SHA256)
 				}

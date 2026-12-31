@@ -385,8 +385,28 @@ func TestRepoAllowlistIgnoresLetterCase(t *testing.T) {
 		{"ERKANRZGC", "PORTFOLIO"},
 		{"erkanrzgc", "PortFolio"},
 	} {
-		if !repoAllowed(tc.owner, tc.repo, allowed) {
+		if !repoAllowed("github.com", tc.owner, tc.repo, allowed) {
 			t.Errorf("%s/%s reddedildi — aynı depo", tc.owner, tc.repo)
+		}
+	}
+}
+
+// Aynı ad başka sitede bir yabancının olabilir: sitesi yazılmamış girdi yalnız
+// GitHub deposuna uyar (K-215).
+func TestRepoAllowlistKeepsHostsApart(t *testing.T) {
+	for _, tc := range []struct {
+		host, entry string
+		want        bool
+	}{
+		{"github.com", "ben/app", true},
+		{"gitlab.com", "ben/app", false},
+		{"gitlab.com", "gitlab.com/ben/app", true},
+		{"gitlab.com", "GitLab.com/Ben/App", true},
+		{"github.com", "gitlab.com/ben/app", false},
+		{"git.example.com", "ben/app", false},
+	} {
+		if got := repoAllowed(tc.host, "ben", "app", []string{tc.entry}); got != tc.want {
+			t.Errorf("%s, entry %q: allowed=%v, want %v", tc.host, tc.entry, got, tc.want)
 		}
 	}
 }
@@ -400,7 +420,7 @@ func TestRepoAllowlistIgnoresLetterCase(t *testing.T) {
 // kısıttır.
 func TestMalformedAllowlistEntryFailsClosed(t *testing.T) {
 	for _, bozuk := range []string{"eğik-çizgi-yok", "/repo", "owner/", "", "  "} {
-		if repoAllowed("erkanrzgc", "portfolio", []string{bozuk}) {
+		if repoAllowed("github.com", "erkanrzgc", "portfolio", []string{bozuk}) {
 			t.Errorf("bozuk girdi %q her şeye izin verdi", bozuk)
 		}
 	}
@@ -413,10 +433,10 @@ func TestMalformedAllowlistEntryFailsClosed(t *testing.T) {
 // depolar zaten herkese açık ve kısıt kimseyi korumaz. Kimlik bilgisi
 // varken tehlikeli olurdu — o birleşimi kurulum betiği engelliyor.
 func TestEmptyAllowlistMeansNoRestriction(t *testing.T) {
-	if !repoAllowed("herhangi", "depo", nil) {
+	if !repoAllowed("github.com", "herhangi", "depo", nil) {
 		t.Error("boş liste kısıt uyguladı")
 	}
-	if !repoAllowed("herhangi", "depo", []string{}) {
+	if !repoAllowed("github.com", "herhangi", "depo", []string{}) {
 		t.Error("boş dilim kısıt uyguladı")
 	}
 }

@@ -37,6 +37,13 @@ type VolumeMount struct {
 	ReadOnly bool `json:"read_only,omitempty"`
 }
 
+// AppBuild, Dockerfile'ı Kadran'ın yazdığı uygulamanın ayarları (K-209). Auto
+// kapalıyken ötekiler boştur; açıkken boş olan depodan bulunur.
+type AppBuild struct {
+	Auto        bool
+	Kind, Start string
+}
+
 // App, kontrol düzlemindeki bir uygulama tanımıdır.
 //
 // Alanlar proto'daki AppSpec ile birebir eşleşir. Dönüşüm internal/api
@@ -48,6 +55,9 @@ type VolumeMount struct {
 type App struct {
 	SleepAfterMinutes uint32
 	AsleepSince       int64
+	// RequestLimit, bir ziyaretçinin dakikadaki istek sınırı (K-210); 0 yok.
+	// Önizlemede asıl uygulamanınki okunur.
+	RequestLimit uint32
 
 	Previews                 Previews
 	PreviewOf, PreviewBranch string
@@ -110,6 +120,8 @@ type App struct {
 	// sunucunun yazdığı yer tutuculardır (K-200).
 	Image     string
 	ImageUser string
+
+	Build AppBuild
 
 	ContainerPort uint32
 	Replicas      uint32
@@ -215,8 +227,9 @@ func (s *Store) insertApp(ctx context.Context, app App, preview *previewSource) 
 			memory_bytes, cpu_millis, blkio_weight,
 			release_seq, created_at, updated_at,
 			www, redirects_json, gate, start_seconds, stop_first, parts_json,
-			image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, preview_of, preview_branch
-		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?,?)`
+			image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, preview_of, preview_branch,
+			build_auto, build_kind, build_start, request_limit
+		) VALUES (?,?,?,?,?, ?,?,?,?, ?,?,?,?, ?,?,?, 0,?,?, ?,?,?,?,?,?, ?,?,?,?,?,?,?,?, ?,?,?,?)`
 
 	_, err = tx.ExecContext(ctx, q,
 		app.ID, app.GitHost, app.GitOwner, app.GitRepo, app.GitBranch,
@@ -226,6 +239,7 @@ func (s *Store) insertApp(ctx context.Context, app App, preview *previewSource) 
 		now.UnixNano(), now.UnixNano(),
 		app.WWW, redirects, app.Gate, app.StartSeconds, app.StopFirst, rawParts,
 		app.Image, app.ImageUser, app.DailyBackup, app.PreDeploy, app.PostDeploy, app.SleepAfterMinutes, app.PreviewOf, app.PreviewBranch,
+		app.Build.Auto, app.Build.Kind, app.Build.Start, app.RequestLimit,
 	)
 	if err != nil {
 		if isUniqueViolation(err) {
@@ -318,7 +332,9 @@ const appSelect = `
 	       memory_bytes, cpu_millis, blkio_weight,
 	       release_seq, created_at, updated_at,
 	       www, redirects_json, COALESCE((SELECT p.gate FROM apps p WHERE p.id = apps.preview_of), gate), start_seconds, stop_first, parts_json, part_states_json,
-	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since, preview_of, preview_branch, previews_json
+	       image, image_user, daily_backup, pre_deploy, post_deploy, sleep_after_minutes, asleep_since, preview_of, preview_branch, previews_json,
+	       build_auto, build_kind, build_start,
+	       COALESCE((SELECT p.request_limit FROM apps p WHERE p.id = apps.preview_of), request_limit)
 	FROM apps`
 
 func scanApp(sc scanner) (App, error) {
@@ -339,6 +355,7 @@ func scanApp(sc scanner) (App, error) {
 		&app.ReleaseSeq, &created, &upd,
 		&app.WWW, &redirectsJSON, &app.Gate, &app.StartSeconds, &app.StopFirst, &parts, &states,
 		&app.Image, &app.ImageUser, &app.DailyBackup, &app.PreDeploy, &app.PostDeploy, &app.SleepAfterMinutes, &app.AsleepSince, &app.PreviewOf, &app.PreviewBranch, &previews,
+		&app.Build.Auto, &app.Build.Kind, &app.Build.Start, &app.RequestLimit,
 	)
 	if err != nil {
 		return App{}, err

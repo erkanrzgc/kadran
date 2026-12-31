@@ -193,9 +193,9 @@ check "kapsam dışı dağıtım reddedildi" 1 "$code"
 contains "kapsam dışı: yetki reddi" "outside this key's scope" "$out"
 
 # Kapsam içi: yetkiyi geçip GERÇEK işleyiciye ulaşmalı. Executor yok, yani
-# derleme düşer; ölçülen, sürümün açılıp "derleme başlıyor"un gelmesi.
+# dağıtım ilk executor çağrısında (konteyner listesi, K-211) düşer.
 out="$(dk deploy -commit "$SHA" e2eblog kadran-client@ci-e2e 2>&1)"; code=$?
-contains "kapsam içi dağıtım işleyiciye ulaştı" "build starting" "$out"
+contains "kapsam içi dağıtım işleyiciye ulaştı" "could not list containers" "$out"
 lacks "kapsam içi: yetki reddi yok" "outside this key's scope" "$out"
 lacks "kapsam içi: rol reddi yok" "this key can only deploy" "$out"
 

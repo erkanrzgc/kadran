@@ -52,6 +52,13 @@ const MUTANTS: [name: string, from: string, to: string][] = [
   ["kaldırma kısayolu bırakıyor", '  Delete "$SMPROGRAMS\\Kadran.lnk"\n', ""],
   ["kaldırma kaydı bırakıyor", '  DeleteRegKey HKCU "${KEY}"\n', ""],
   ["bildirim dosyası kurulmuyor", '  File "${STAGE}\\THIRD_PARTY_NOTICES.txt"\n', ""],
+  ["komut Path'e eklenmiyor", '\'"${CLI}" path add\'', '\'"${CLI}" version\''],
+  ["kaldırılan komut Path'te kalıyor", '\'"${CLI}" path remove\'', '\'"${CLI}" version\''],
+  ["sessiz kurulum ekleri sorulmadan kuruyor", "        StrCpy $1 0\n", "        StrCpy $1 1\n"],
+  ["başkasının komutu kurulumun sayılıyor", "      StrCpy $1 2\n", "      StrCpy $1 1\n"],
+  ["seçilmeyen kısayol kalıyor", '  ${IfNot} ${SectionIsSelected} ${SecDesktop}\n    ${If} $1 == 1', '  ${IfNot} ${SectionIsSelected} ${SecDesktop}\n    ${If} $1 == 9'],
+  ["kullanılan komut güncellenmiyor", '    Rename "${TARGET}" "${TARGET}.old"', '    Delete "${TARGET}"'],
+  ["komutun eski hâli artık kalıyor", '      Delete "${TARGET}.old"\n      ClearErrors', "      ClearErrors"],
   ["sessiz kaldırma sessiz değil", "Uninstall.exe\" /S'", "Uninstall.exe\"'"],
 ];
 

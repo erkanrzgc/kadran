@@ -105,6 +105,9 @@ func run() error {
 		totpReset = flag.Bool("totp-reset", false,
 			"disable TOTP and invalidate every session, then exit (root's way back in, K-155)")
 
+		listApps = flag.Bool("list-apps", false,
+			"print the names of the apps in the database, one per line, and exit")
+
 		diskEvery = flag.Duration("disk-check-interval", defaultDiskInterval,
 			"disk usage check interval (0 = off)")
 	)
@@ -144,6 +147,14 @@ func run() error {
 	// Root kontrolünden SONRA, aynı sebeple: veritabanı kadran'ın.
 	if *totpReset {
 		return runTOTPReset(context.Background(), *dbPath, os.Stdout)
+	}
+
+	if *listApps {
+		ids, err := store.AppIDs(context.Background(), *dbPath)
+		for _, id := range ids {
+			fmt.Println(id)
+		}
+		return err
 	}
 
 	clientGID, err := lookupGID(*clientGroup)

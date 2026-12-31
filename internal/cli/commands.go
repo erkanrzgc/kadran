@@ -129,10 +129,11 @@ func tree() []Command {
 			Class: ClassDanger, run: (*cli).runPrune, flags: fsOnly((*cli).pruneFlags), refine: refinePrune},
 		{Name: "alarms", Args: "[target]", Summary: "lists active fault conditions",
 			Class: ClassRead, run: (*cli).runAlarms, flags: fsOnly((*cli).alarmsFlags)},
-		{Name: "backup", Args: "<create|list> [target]", Summary: "takes and lists database backups",
+		{Name: "backup", Args: "<create|list|restore> …", Summary: "backs up Kadran's own database and restores it",
 			run: (*cli).runBackup, Subs: []Command{
 				{Name: "create", Class: ClassChange, flags: fsOnly((*cli).backupCreateFlags)},
 				{Name: "list", Class: ClassRead, flags: fsOnly((*cli).backupListFlags)},
+				{Name: "restore", Class: ClassRoot, flags: fsOnly((*cli).backupRestoreFlags)},
 			}},
 		{Name: "db", Args: "<create|status|backup|backups|restore|upgrade|delete> <app> …", Summary: "gives an app its own Postgres database",
 			run: (*cli).runDB, Subs: []Command{
@@ -170,7 +171,7 @@ func tree() []Command {
 				{Name: "rm", Class: ClassBanned, flags: plainFlags("server rm")},
 				{Name: "rename", Class: ClassBanned, flags: plainFlags("server rename")},
 			}},
-		{Name: "mcp", Args: "[target]", Summary: "lets an AI assistant read this server (read-only, over stdio)",
+		{Name: "mcp", Args: "[target]", Summary: "connects an AI assistant to this server (over stdio, read-only until you allow more)",
 			Class: ClassBanned, run: (*cli).runMCP, flags: fsOnly((*cli).mcpFlags)},
 		{Name: "sidecar", Summary: "stdio JSON-RPC server for the desktop app",
 			Class: ClassBanned, NoTarget: true, run: (*cli).runSidecar, flags: fsOnly((*cli).sidecarFlags)},
@@ -181,6 +182,12 @@ func tree() []Command {
 				{Name: "connect", Class: ClassChange, flags: githubLeaf("github connect")},
 				{Name: "status", Class: ClassRead, flags: githubLeaf("github status")},
 				{Name: "disconnect", Class: ClassDanger, flags: githubLeaf("github disconnect")},
+			}},
+		{Name: "gitlab", Args: "<connect|status|disconnect> … [target]", Summary: "connects private GitLab repositories with a token for the projects you choose",
+			run: (*cli).runGitLab, Subs: []Command{
+				{Name: "connect", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.gitlabAdminFlags("connect") })},
+				{Name: "status", Class: ClassRead, flags: githubLeaf("gitlab status")},
+				{Name: "disconnect", Class: ClassRoot, flags: fsOnly(func(c *cli) (*flag.FlagSet, *bool) { return c.gitlabAdminFlags("disconnect") })},
 			}},
 		{Name: "cloudflare", Args: "<connect|status|disconnect>", Summary: "adds missing DNS records for your domains at Cloudflare",
 			NoTarget: true, run: (*cli).runCloudflare, Subs: []Command{
@@ -193,6 +200,10 @@ func tree() []Command {
 				{Name: "list", Class: ClassRoot, flags: fsOnly((*cli).keyListFlags)},
 				{Name: "add", Class: ClassRoot, flags: fsOnly((*cli).keyAddFlags)},
 				{Name: "remove", Class: ClassRoot, flags: fsOnly((*cli).keyRemoveFlags)},
+			}},
+		{Name: "vault", Args: "save [-again] root@server", Summary: "keeps a copy of the server's vault key in Vynk",
+			run: (*cli).runVault, Subs: []Command{
+				{Name: "save", Class: ClassRoot, flags: fsOnly((*cli).vaultSaveFlags)},
 			}},
 		{Name: "notify", Args: "<telegram|gmail|discord|slack|test|off> … root@server", Summary: "sends alarms to Telegram, Gmail, Discord or Slack",
 			run: (*cli).runNotify, Subs: []Command{
@@ -227,6 +238,18 @@ func tree() []Command {
 				{Name: "enable", Class: ClassDanger, flags: totpProofLeaf("totp enable")},
 				{Name: "disable", Class: ClassDanger, flags: totpProofLeaf("totp disable")},
 				{Name: "reset", Class: ClassRoot, flags: fsOnly((*cli).totpResetFlags)},
+			}},
+		{Name: "leftovers", Args: "<list|remove> … root@server", Summary: "shows and deletes what deleted apps left on the server",
+			run: (*cli).runLeftovers, Subs: []Command{
+				{Name: "list", Class: ClassRoot, flags: fsOnly((*cli).leftoversListFlags)},
+				{Name: "remove", Class: ClassRoot, flags: fsOnly((*cli).leftoversRemoveFlags)},
+			}},
+		{Name: "uninstall", Args: "-keep-data|-delete-data root@server", Summary: "removes Kadran and its apps from the server",
+			Class: ClassRoot, run: (*cli).runUninstall, flags: fsOnly((*cli).uninstallFlags)},
+		{Name: "path", Args: "add|remove", Summary: "adds this program's folder to your user Path (Windows)",
+			NoTarget: true, run: (*cli).runPath, Subs: []Command{
+				{Name: "add", Class: ClassBanned, flags: plainFlags("path add")},
+				{Name: "remove", Class: ClassBanned, flags: plainFlags("path remove")},
 			}},
 		{Name: "version", Summary: "prints version information",
 			Class: ClassRead, NoTarget: true, run: (*cli).runVersion, flags: plainFlags("version")},

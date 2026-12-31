@@ -62,6 +62,14 @@ export function categoryCounts(apps: readonly CatalogApp[]): { name: string; cou
   return CATEGORIES.map((name) => ({ name, count: apps.filter((app) => app.category === name).length })).filter(({ count }) => count > 0);
 }
 
+/** Sunucuya değil bu bilgisayara kurulan tek uygulama (K-207); sunucu tariflerinin listesinde yoktur. */
+export const VYNK = { id: "vynk", name: "Vynk", category: "security" } as const;
+
+/** Vynk kartı bu arama ve kategoride görünür mü? */
+export function showsVynk(about: string, text: string, category: string): boolean {
+  return (!category || category === VYNK.category) && searchText([VYNK.name, about, VYNK.category], text);
+}
+
 /** Kendi logosu bulunamayan projeler; baş harfleri gösterilir. */
 export const LETTER_ONLY: readonly string[] = ["httpbin", "ackee", "tika"];
 

@@ -380,6 +380,29 @@ func TestDeployBuildsTheRequestedCommit(t *testing.T) {
 	}
 }
 
+// Veritabanı yedekten geri yüklenince (K-211) sunucuda, kaydı olmayan sürümlerin
+// konteynerleri kalır; yeni sürüm onların adını almaz.
+func TestDeploySkipsReleasesLeftOnTheHost(t *testing.T) {
+	fe := &fakeExec{replicas: []execclient.Replica{
+		{AppID: "blog", ReleaseID: "r9"}, {AppID: "blog", ReleaseID: "r12"}, {AppID: "blog", ReleaseID: "baska"}, {AppID: "shop", ReleaseID: "r40"},
+	}}
+	srv, _ := newDeployServer(t, fe)
+	mustCreateApp(t, srv, testSpec())
+	deploy := func() error {
+		return srv.Deploy(&kadranv1.DeployRequest{AppId: "blog", CommitSha: apiSHA}, newDeployStream(context.Background()))
+	}
+	for _, want := range []string{"r13", "r14"} {
+		if err := deploy(); err != nil || fe.lastReq.GetRelease().GetReleaseId() != want {
+			t.Fatalf("sürüm %q, beklenen %q (%v)", fe.lastReq.GetRelease().GetReleaseId(), want, err)
+		}
+	}
+	builds := fe.buildCalls
+	fe.listErr = errors.New("docker yok")
+	if err := deploy(); err == nil || fe.buildCalls != builds {
+		t.Errorf("konteynerler okunamadan derlendi: %v", err)
+	}
+}
+
 // TestDeployRejectsShortSHABeforeTouchingAnything, doğrulamanın HER ŞEYDEN
 // ÖNCE geldiğini doğrular.
 //

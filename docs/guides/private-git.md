@@ -1,4 +1,6 @@
-# Private GitHub repositories
+# Private repositories
+
+GitLab has [its own section](#private-gitlab-projects); everything else here is about GitHub.
 
 After this guide you can deploy a private GitHub repository by branch name, without putting a
 token on your workstation or in an app definition.
@@ -163,7 +165,8 @@ because it cannot reach the repository anonymously. See
 [Troubleshooting](#troubleshooting).
 
 `--allow-repo` on the executor still works. When set, it limits every build, private or public,
-to that list.
+to that list. An entry without a site means GitHub; write a GitLab project as
+`gitlab.com/owner/project`.
 
 ## The "All repositories" warning
 
@@ -238,6 +241,31 @@ The installer does not write a drop-in for `kadran-git`, so yours stays across u
 After you change the client ID, the old connection no longer counts (it belongs to another
 App). Run `kadran github connect` again.
 
+## Private GitLab projects
+
+Kadran reads private projects on gitlab.com with a token you create there (K-215). Signing in with a code, as on GitHub, would open every project
+of your account, so Kadran does not offer it.
+
+1. Open [Personal access tokens](https://gitlab.com/-/user_settings/personal_access_tokens) on GitLab and create a **fine-grained** token.
+2. Choose only the projects Kadran may build, and give it **Read** for **Project**, **Branch** and **Repository**.
+3. Run the command and paste the token into the hidden prompt:
+
+```bash
+kadran gitlab connect root@your-server
+kadran gitlab status your-server
+```
+
+- The command needs root access to the server (or `-sudo`), because the token is written there directly. It is not saved on your computer, and
+  `kadrand` and the root executor never see it.
+- A token of the older kind (`api`, `read_api`, `read_repository`) opens more than the projects you choose. Kadran refuses it.
+- The token lasts at most 365 days. Kadran shows the date if GitLab tells it; otherwise note the one you chose. Run `connect` again with a new token
+  before then: it replaces the old one.
+- Public gitlab.com projects need no token. The project must sit directly under a user or a group (`gitlab.com/owner/project`).
+- `kadran gitlab disconnect root@your-server` deletes the token from the server. It still works on GitLab until you revoke it on the page above.
+
+The [limits](#limits) of private builds are the same: an archive of the exact commit, without `.git`, submodules or symlinks. In the desktop app the
+buttons are on the **Integrations** page.
+
 ## Upgrading
 
 Private repositories used to need a token file and a drop-in on `kadran-exec` that set
@@ -252,7 +280,7 @@ these things before they replace any binary:
     repeated at the end of the install:
 
     ```
-    ⚠ systemd-resolved is not running (no stub resolver at 127.0.0.53): private GitHub
+    ⚠ systemd-resolved is not running (no stub resolver at 127.0.0.53): private Git
       repositories are disabled (public repositories work). See docs/guides/private-git.md
     ```
 
@@ -344,14 +372,14 @@ After the upgrade, run `kadran github connect`.
 
 ### A private build fails
 
-A private build that fails with `(if it is private, install the GitHub app on it: see kadran
-github status)` after Docker's own error means the server is connected, but the app is not
+A private build that fails with `(if it is private, share it with Kadran: see kadran github status
+or kadran gitlab status)` after Docker's own error means the server is connected, but the app is not
 installed on that repository. Open `https://github.com/settings/installations`, configure the app
 (Kadran Deploy, or your own) and add the repository. No reconnect is needed: Kadran looks at the
 list again within a minute.
 
-A private build that fails with `private repository not found, renamed on GitHub, or the app is
-not installed on it` means the repository is listed as private but GitHub no longer serves it
+A private build that fails with `private repository not found, renamed, or no longer shared with
+Kadran` means the repository is listed as private but GitHub no longer serves it
 under that name. If it was renamed or moved, update the app's repository URL.
 
 If the error has no such hint, check `kadran github status`. A server that is not connected, or

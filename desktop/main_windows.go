@@ -29,6 +29,7 @@ import (
 	"github.com/erkanrzgc/kadran/desktop/internal/appearance"
 	"github.com/erkanrzgc/kadran/desktop/internal/bridge"
 	"github.com/erkanrzgc/kadran/desktop/internal/headers"
+	"github.com/erkanrzgc/kadran/desktop/internal/packed"
 	"github.com/erkanrzgc/kadran/desktop/internal/redact"
 	"github.com/erkanrzgc/kadran/desktop/internal/win"
 )
@@ -92,16 +93,18 @@ func run() error {
 	runner := newConsoleRunner(userData, settings, h)
 	h.notifier = newNotifier(h.focus)
 	b := bridge.New(bridge.Deps{
-		Dispatcher: dispatcher,
-		Vercel:     newVercel(),
-		Railway:    newRailway(),
-		Release:    newReleaseReader(),
-		Host:       h,
-		Settings:   settings,
-		Material:   func() appearance.Material { return material },
-		Fixture:    smokeBuild,
-		Console:    runner,
-		Warn:       warn,
+		Dispatcher:   dispatcher,
+		Vercel:       newVercel(),
+		Railway:      newRailway(),
+		Vynk:         newVynk(),
+		AgentCommand: agentCommand,
+		Release:      newReleaseReader(),
+		Host:         h,
+		Settings:     settings,
+		Material:     func() appearance.Material { return material },
+		Fixture:      smokeBuild,
+		Console:      runner,
+		Warn:         warn,
 	})
 
 	watching, stopWatch := context.WithCancel(context.Background())
@@ -121,7 +124,7 @@ func run() error {
 		MinHeight:        520,
 		Frameless:        true,
 		BackgroundColour: &options.RGBA{R: bg.R, G: bg.G, B: bg.B, A: bg.A},
-		AssetServer:      &assetserver.Options{Assets: front, Middleware: func(next http.Handler) http.Handler { return headers.Middleware(smokeMiddleware(next)) }},
+		AssetServer:      &assetserver.Options{Assets: packed.FS{Inner: front}, Middleware: func(next http.Handler) http.Handler { return headers.Middleware(smokeMiddleware(next)) }},
 		OnStartup:        h.startup,
 		OnShutdown: func(context.Context) {
 			// Süren okuma iptalle biter; biri takılırsa kapanış onu beklemez.

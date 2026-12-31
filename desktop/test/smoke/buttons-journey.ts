@@ -45,6 +45,12 @@ async function serverPages(win: Page) {
     await click(win, id("server-cancel"));
     await waitFor(win, `!${q(id("server-dialog"))}`, "Cancel closes the server dialog");
     expect((await count(win, "UpdateServer")) === 0, "Cancel saved the server");
+    for (const [button, line] of [["show", "leftovers list"], ["clean", "leftovers remove -all"], ["keep", "uninstall -keep-data"], ["delete", "uninstall -delete-data"]] as const) {
+      await click(win, id(`removal-${button}`));
+      await prepared(win, line, "fake");
+    }
+    await evaluate(win, `void ${q(id("server-removal"))}.scrollIntoView({ block: "center" })`);
+    await screenshot(win, "server-removal");
     await click(win, id("see-all"));
     await waitFor(win, current("nav-audit"), "See all opens the audit page");
     await clickCalls(win, id("audit-refresh"), "AuditList", "fake@test");

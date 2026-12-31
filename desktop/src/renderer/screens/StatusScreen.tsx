@@ -10,6 +10,7 @@ import { Panel } from "../components/Panel.tsx";
 import { RefreshButton } from "../components/RefreshButton.tsx";
 import { ResourcePanel } from "../components/ResourcePanel.tsx";
 import type { ServerView } from "../components/ServerPage.tsx";
+import { ServerRemoval } from "../components/ServerRemoval.tsx";
 import { ServerSide } from "../components/ServerSide.tsx";
 import { SignInCard } from "../components/SignInCard.tsx";
 import { Sparkline } from "../components/Sparkline.tsx";
@@ -205,6 +206,8 @@ export function StatusScreen({ server, profile, card, revision, onEdit, onNaviga
             placeholder={previewKey ? t(previewKey) : undefined}
           />
       </Panel>
+
+      {profile ? <ServerRemoval /> : null}
       </div>
       {card ? <ServerSide card={card} /> : null}
       </div>

@@ -103,20 +103,43 @@ async function cloudflare(win: Page, theme: string) {
   await show("refused", async () => expect((await text(win, card)).includes("Key refused"), "a refused token has no reason"));
 }
 
+/** GitLab: bağlı, anahtarı bitmiş ve bağlı olmayan sunucu; düğmeler komutu konsola yazar (K-215). */
+async function gitlab(win: Page, theme: string) {
+  const card = id("integration-gitlab");
+  const button = (action: string, target: string) => id(`integration-gitlab-${action}-${target}`);
+  const line = async (action: string, target: string, command: string) => {
+    const name = await evaluate<string>(win, `${row("gitlab", `integration-gitlab-${action}-${target}`)}.querySelector(".integration-server").textContent`);
+    await click(win, button(action, target));
+    await prepared(win, command, name);
+  };
+  await waitFor(win, q(button("renew", CONNECTED)), "a connected GitLab server");
+  expect((await text(win, card)).includes("token until 2027-03-01"), "the card does not say when the token ends");
+  expect((await text(win, card)).includes("The token expired or GitLab refused it"), "a refused token has no reason");
+  expect((await text(win, card)).includes("Read for Project, Branch and Repository"), "the card does not say which token to create");
+  expect(await evaluate<boolean>(win, `${q(`${card} img`)}?.naturalWidth > 0`), "the GitLab card has no logo");
+  await evaluate(win, `void ${q(card)}.scrollIntoView({ block: "center" })`);
+  await screenshot(win, `integrations-gitlab-${theme}`);
+  await line("renew", CONNECTED, "gitlab connect");
+  await line("off", CONNECTED, "gitlab disconnect");
+  await line("connect", "fake@root", "gitlab connect");
+  await line("connect", OLD, "gitlab connect");
+}
+
 export async function integrationsJourney(win: Page, theme: string) {
   await open(win);
   await waitFor(win, q(id(`integration-github-${OLD}`)), "GitHub state of a server");
   await noHorizontalOverflow(win, `integrations ${theme}`);
   await screenshot(win, `integrations-${theme}`);
   await channels(win);
+  await gitlab(win, theme);
   await cloudflare(win, theme);
   await hiddenAnswer(win);
   await typedDisconnect(win, "Integrations");
-  await withStubs(win, "{ GitHubStatus: null, Status: null, Cloudflare: null }", async () => {
+  await withStubs(win, "{ GitHubStatus: null, GitLabStatus: null, Status: null, Cloudflare: null }", async () => {
     await click(win, id("integrations-refresh"));
-    await waitFor(win, `["GitHubStatus", "Status", "Cloudflare"].every((method) => window.calls.some(([name]) => name === method))`, "refresh reads GitHub and the channels again");
+    await waitFor(win, `["GitHubStatus", "GitLabStatus", "Status", "Cloudflare"].every((method) => window.calls.some(([name]) => name === method))`, "refresh reads GitHub and the channels again");
   });
-  for (const service of ["github", "telegram"]) {
+  for (const service of ["github", "gitlab", "telegram"]) {
     await waitFor(win, q(id(`integration-login-${service}-fake@totp`)), "sign-in button");
     await click(win, id(`integration-login-${service}-fake@totp`));
     await waitFor(win, `${q(INPUT)}?.value === "login"`, `sign in from the ${service} card`);

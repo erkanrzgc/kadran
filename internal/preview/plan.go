@@ -1,4 +1,4 @@
-// Package preview, GitHub dallarını üç sabit önizleme yerine dağıtır.
+// Package preview, GitHub ve GitLab dallarını üç sabit önizleme yerine dağıtır.
 package preview
 
 import (
@@ -68,10 +68,11 @@ type settings struct {
 	port, cpu, blkio, start               uint32
 	memory                                uint64
 	stopFirst                             bool
+	build                                 store.AppBuild
 }
 
 func inherited(a store.App) settings {
-	return settings{a.GitHost, a.GitOwner, a.GitRepo, a.DockerfilePath, a.HealthPath, a.ContainerPort, a.CPUMillis, a.BlkioWeight, a.StartSeconds, a.MemoryBytes, a.StopFirst}
+	return settings{a.GitHost, a.GitOwner, a.GitRepo, a.DockerfilePath, a.HealthPath, a.ContainerPort, a.CPUMillis, a.BlkioWeight, a.StartSeconds, a.MemoryBytes, a.StopFirst, a.Build}
 }
 
 type Target struct{ Name, SHA, Domain string }

@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import type { Profile } from "../bridge.ts";
+import { bridge, type Profile } from "../bridge.ts";
 import { BrandTile } from "../components/BrandTile.tsx";
 import { LineIcon, type LineIconName } from "../components/LineIcon.tsx";
 import { PageHead } from "../components/PageHead.tsx";
@@ -8,7 +8,7 @@ import { RefreshButton } from "../components/RefreshButton.tsx";
 import { useLanguage, useT } from "../i18n/I18nProvider.tsx";
 import type { Tone } from "../lib/chain.ts";
 import type { FleetCard } from "../lib/fleet.ts";
-import { formatCount, relativeTime } from "../lib/format.ts";
+import { formatCount, formatTime, relativeTime } from "../lib/format.ts";
 import { providerView } from "../lib/providers.ts";
 import { fleetSecurity, portList, portService, portText, securityLine, securityView, type FleetSecurity, type SecurityView } from "../lib/security.ts";
 
@@ -18,6 +18,26 @@ interface Props {
   onRefresh: () => void;
   prepare: (name: string, line: string) => void;
   onLogin: (name: string) => void;
+}
+
+interface Vault {
+  /** Vynk bu bilgisayarda kurulu; değilse satır hiç çizilmez. */
+  readonly available: boolean;
+  readonly saved: Readonly<Record<string, string>>;
+}
+
+/** Kartlar her komuttan sonra yenilenir; kayıt tarihi de onlarla birlikte okunur. */
+function useVault(cards: Props["cards"]): Vault {
+  const [vault, setVault] = useState<Vault>({ available: false, saved: {} });
+  useEffect(() => {
+    let alive = true;
+    Promise.all([bridge.vynkInstalled(), bridge.vaultCopies()]).then(
+      ([available, saved]) => { if (alive) setVault({ available, saved }); },
+      () => {},
+    );
+    return () => { alive = false; };
+  }, [cards]);
+  return vault;
 }
 
 const FAIL2BAN_TONE = { running: "ok", broken: "bad", stopped: "warn", none: "warn", unknown: "muted" } as const satisfies Record<SecurityView["fail2ban"], Tone>;
@@ -155,12 +175,25 @@ function PortsCell({ view, prepare }: { view: SecurityView; prepare: Props["prep
   );
 }
 
+/** Kasa anahtarının Vynk'teki kopyası (K-207). Anahtar burada hiç görünmez; düğme yalnız komutu yazar. */
+function VaultRow({ view, saved, prepare }: { view: SecurityView; saved: string | null; prepare: Props["prepare"] }) {
+  const t = useT();
+  const language = useLanguage();
+  return (
+    <div className="sec-vault" data-testid={`security-vault-${view.target}`}>
+      <LineIcon name="lock" />
+      <p><strong>{t("security.vault")}</strong>{saved === null ? t("security.vault_note") : t("security.vault_saved", { time: formatTime(saved, language) })}</p>
+      <Action view={view} action={saved === null ? "vault" : "vaultAgain"} icon="lock" label={t(saved === null ? "security.action.vault" : "security.action.vault_again")} prepare={prepare} />
+    </div>
+  );
+}
+
 function LoginButton({ view, onLogin }: { view: SecurityView; onLogin: Props["onLogin"] }) {
   const t = useT();
   return <button type="button" className="btn btn-ghost" aria-label={`${t("integrations.login")}: ${view.name}`} onClick={() => onLogin(view.name)} data-testid={`security-login-${view.target}`}><LineIcon name="lock" />{t("integrations.login")}</button>;
 }
 
-function ServerCard({ view, provider, prepare, onLogin }: { view: SecurityView; provider: string | undefined } & Pick<Props, "prepare" | "onLogin">) {
+function ServerCard({ view, provider, vault, prepare, onLogin }: { view: SecurityView; provider: string | undefined; vault: Vault } & Pick<Props, "prepare" | "onLogin">) {
   const t = useT();
   const language = useLanguage();
   const brand = providerView(provider ?? "");
@@ -187,6 +220,7 @@ function ServerCard({ view, provider, prepare, onLogin }: { view: SecurityView; 
       ) : view.closedPorts?.length ? (
         <div className="kart-ic sec-cells"><PortsCell view={view} prepare={prepare} /></div>
       ) : null}
+      {ready && vault.available ? <VaultRow view={view} saved={vault.saved[view.target] ?? null} prepare={prepare} /> : null}
     </article>
   );
 }
@@ -196,6 +230,7 @@ export function SecurityScreen({ profiles, cards, onRefresh, prepare, onLogin }:
   const t = useT();
   const views = cards.map(securityView);
   const sum = fleetSecurity(views);
+  const vault = useVault(cards);
   return (
     <div className="screen" data-testid="screen-security">
       <PageHead icon="lock" title={t("nav.security")} note={t("security.subtitle")}>
@@ -205,7 +240,7 @@ export function SecurityScreen({ profiles, cards, onRefresh, prepare, onLogin }:
         <Totals sum={sum} />
         {sum.partial ? <p className="fleet-note" data-testid="security-partial">{t(views.some((v) => v.state === "loading") ? "security.still_reading" : "security.partial")}</p> : null}
         <div className="sec-cards">
-          {views.map((view) => <ServerCard key={view.target} view={view} provider={profiles.find((p) => p.target === view.target)?.provider} prepare={prepare} onLogin={onLogin} />)}
+          {views.map((view) => <ServerCard key={view.target} view={view} provider={profiles.find((p) => p.target === view.target)?.provider} vault={vault} prepare={prepare} onLogin={onLogin} />)}
         </div>
         <p className="meta">{t("security.note")}</p>
       </>}

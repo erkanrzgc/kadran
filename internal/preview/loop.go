@@ -9,14 +9,15 @@ import (
 	"time"
 
 	"github.com/erkanrzgc/kadran/internal/autodeploy"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	pb "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/store"
 )
 
 type Git interface {
-	ListBranches(context.Context, string, string) (*pb.ListBranchesResponse, error)
-	RepositoryID(context.Context, string, string) (int64, error)
+	ListBranches(context.Context, githost.Repo) (*pb.ListBranchesResponse, error)
+	RepositoryID(context.Context, githost.Repo) (int64, error)
 }
 
 // SlotWait, dağıtımı süren bir yer için beklenen süre; sonrası bir sonraki tura kalır.
@@ -78,7 +79,7 @@ func (l *Loop) Pass(ctx context.Context) {
 		}
 	}
 	next := map[string]backoff{}
-	pages := map[int64]page{}
+	pages := map[repoKey]page{}
 	for _, a := range rows {
 		if ctx.Err() != nil {
 			return
@@ -104,14 +105,21 @@ func (l *Loop) Pass(ctx context.Context) {
 	l.retry = next
 }
 
+// repoKey, bir turda bir kez okunan depo. Kimlikler sitelere özeldir, iki
+// sitede aynı sayı çıkabilir.
+type repoKey struct {
+	host string
+	id   int64
+}
+
 type page struct {
 	branches []*pb.GitBranch
 	err      error
 }
 
-func (l *Loop) check(ctx context.Context, a store.App, pages map[int64]page) error {
+func (l *Loop) check(ctx context.Context, a store.App, pages map[repoKey]page) error {
 	if a.Previews.Branches == "" {
-		// Yarıda kalan kapatmayı GitHub bağlantısı olmasa da tamamla.
+		// Yarıda kalan kapatmayı bağlantı olmasa da tamamla.
 		for i := range a.Previews.Env {
 			if err := l.apply(ctx, a, i, Target{}); err != nil {
 				return err
@@ -119,22 +127,23 @@ func (l *Loop) check(ctx context.Context, a store.App, pages map[int64]page) err
 		}
 		return nil
 	}
-	// GitHub'dan önce: eski ayarla çalışan önizleme, dallar okunamasa da kalkar.
+	// Siteden önce: eski ayarla çalışan önizleme, dallar okunamasa da kalkar.
 	slots, err := l.keep(ctx, a)
 	if err != nil {
 		return err
 	}
-	if l.Git == nil || a.GitHost != "github.com" {
+	if l.Git == nil || !githost.Supported(a.GitHost) {
 		return nil
 	}
-	p, ok := pages[a.Previews.RepoID]
+	key := repoKey{a.GitHost, a.Previews.RepoID}
+	p, ok := pages[key]
 	if !ok {
-		p.err = l.Auto.PollPreview(func() error {
+		p.err = l.Auto.PollPreview(a.GitHost, func() error {
 			var err error
 			p.branches, err = l.read(ctx, a)
 			return err
 		})
-		pages[a.Previews.RepoID] = p
+		pages[key] = p
 	}
 	if p.err != nil || len(p.branches) == 0 {
 		return p.err
@@ -175,7 +184,8 @@ func (l *Loop) keep(ctx context.Context, a store.App) (slots [3]store.App, resul
 }
 
 func (l *Loop) read(ctx context.Context, a store.App) ([]*pb.GitBranch, error) {
-	p, err := l.Git.ListBranches(ctx, a.GitOwner, a.GitRepo)
+	repo := githost.Repo{Host: a.GitHost, Owner: a.GitOwner, Name: a.GitRepo}
+	p, err := l.Git.ListBranches(ctx, repo)
 	if err != nil {
 		return nil, fmt.Errorf("cannot list branches: %w", err)
 	}
@@ -185,11 +195,11 @@ func (l *Loop) read(ctx context.Context, a store.App) ([]*pb.GitBranch, error) {
 	seen := map[string]bool{}
 	for _, b := range p.Branches {
 		if !github.ValidBranch(b.GetName()) || len(b.Name) > 255 || seen[b.Name] || !github.ValidSHA(b.CommitSha) {
-			return nil, errors.New("invalid GitHub branch list")
+			return nil, errors.New("invalid branch list")
 		}
 		seen[b.Name] = true
 	}
-	id, err := l.Git.RepositoryID(ctx, a.GitOwner, a.GitRepo)
+	id, err := l.Git.RepositoryID(ctx, repo)
 	if err != nil {
 		return nil, fmt.Errorf("cannot confirm preview repository: %w", err)
 	}
@@ -264,7 +274,8 @@ func (l *Loop) apply(ctx context.Context, a store.App, i int, t Target) error {
 
 // child, önizlemenin asıl uygulamadan aldıkları. Parola burada
 // yok: store onu asıl uygulamanın satırından okur. Ortam, derleme argümanları,
-// diskler, servisler ve dağıtım komutları geçmez.
+// diskler, servisler ve dağıtım komutları geçmez; başlatma komutu geçer, onsuz
+// uygulama açılmaz.
 func child(a store.App, i int, t Target) store.App {
 	// Sağlık yolunun sorgusunda asıl uygulamanın sırrı olabilir.
 	health, _, _ := strings.Cut(a.HealthPath, "?")
@@ -274,6 +285,6 @@ func child(a store.App, i int, t Target) store.App {
 		DockerfilePath: a.DockerfilePath, ContainerPort: a.ContainerPort, HealthPath: health,
 		Replicas: 1, MemoryBytes: a.MemoryBytes, CPUMillis: a.CPUMillis, BlkioWeight: a.BlkioWeight,
 		StartSeconds: a.StartSeconds, StopFirst: a.StopFirst, Domain: t.Domain,
-		SleepAfterMinutes: sleepMinutes,
+		SleepAfterMinutes: sleepMinutes, Build: a.Build,
 	}
 }

@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { CATEGORIES, LETTER_ONLY, categoryCounts, domainOf, fitOf, installLine, searchCatalog, sizeText, type CatalogApp } from "../src/renderer/lib/catalog.ts";
+import { CATEGORIES, LETTER_ONLY, categoryCounts, domainOf, fitOf, installLine, searchCatalog, showsVynk, sizeText, VYNK, type CatalogApp } from "../src/renderer/lib/catalog.ts";
 import type { FleetCard } from "../src/renderer/lib/fleet.ts";
 
 const desktop = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -71,7 +71,7 @@ test("her hazır uygulamanın ve servisin gerçek logosu, bilinen kategorisi ve 
   const recipes = join(catalog, "apps");
   const namesIn = async (dir: string) => (await readdir(join(catalog, dir))).map((f) => f.replace(/\.json$/, "")).filter((name) => !LETTER_ONLY.includes(name));
   const listed = await namesIn("apps");
-  const names = [...new Set([...listed, ...await namesIn("services")])].sort();
+  const names = [...new Set([...listed, ...await namesIn("services"), VYNK.id])].sort();
   for (const name of listed) {
     const recipe = JSON.parse(await readFile(join(recipes, `${name}.json`), "utf8")) as { category: string };
     assert.ok((CATEGORIES as readonly string[]).includes(recipe.category), `${name}: ${recipe.category}`);
@@ -83,4 +83,10 @@ test("her hazır uygulamanın ve servisin gerçek logosu, bilinen kategorisi ve 
     assert.ok(record[name]?.source.startsWith("https://"), `${name}: kaynağı yok`);
     assert.equal(createHash("sha256").update(await readFile(join(logos, `${name}.webp`))).digest("hex"), record[name]!.sha256, name);
   }
+});
+
+test("Vynk kartı: kendi kategorisinde ve aramada görünür", () => {
+  const about = "Password manager for this computer";
+  assert.deepEqual([showsVynk(about, "", ""), showsVynk(about, "", "security"), showsVynk(about, "PASSWORD", "")], [true, true, true]);
+  assert.deepEqual([showsVynk(about, "", "media"), showsVynk(about, "uptime", ""), showsVynk(about, "vynk", "media")], [false, false, false]);
 });

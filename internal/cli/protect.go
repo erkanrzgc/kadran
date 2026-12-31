@@ -11,6 +11,7 @@ import (
 
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"github.com/erkanrzgc/kadran/internal/proxydrv"
+	"github.com/erkanrzgc/kadran/internal/vynk"
 )
 
 // newGate, uygulamanın önüne konacak parolayı üretir (K-193). Sunucuya yalnız
@@ -45,7 +46,7 @@ func (c *cli) ensureGate(ctx context.Context, rpc kadranv1.KadranServiceClient, 
 	if resp.GetApp().GetSpec().GetGate() != *gate {
 		return errors.New(gateUnsupported)
 	}
-	c.printGate(current.GetApp().GetSpec().GetDomain(), password)
+	c.printGate(spec.GetAppId(), current.GetApp().GetSpec().GetDomain(), password)
 	return nil
 }
 
@@ -60,7 +61,17 @@ func gateLine(spec *kadranv1.AppSpec) string {
 
 // printGate, parolayı bir kez yazar. Kullanıcı adı denetlenmez; tarayıcı
 // istediği için bir örnek verilir.
-func (c *cli) printGate(domain, password string) {
-	fmt.Fprintf(c.stdout, "\nVisitors of %s need this to get in:\n  User     : admin\n  Password : %s\n"+
-		"  Save it now: Kadran cannot show it again.\n", domain, password)
+func (c *cli) printGate(app, domain, password string) {
+	c.reveal(fmt.Sprintf("\nVisitors of %s need this to get in:\n  User     : admin\n  Password : %s\n"+
+		"  Save it now: Kadran cannot show it again.\n", domain, password),
+		signInRecord(domain+" (Kadran password)", app, "https://"+domain, "admin", password))
+}
+
+// signInRecord, üretilen parolanın parola yöneticisindeki kaydı.
+func signInRecord(title, app, url, user, password string) vynk.Record {
+	fields := map[string]string{"url": url, "password": password}
+	if user != "" {
+		fields["username"] = user
+	}
+	return vynk.Record{Type: "login", Title: title, App: app, Fields: fields}
 }

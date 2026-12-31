@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 )
@@ -24,6 +25,10 @@ const goodSHA = "0123456789abcdef0123456789abcdef01234567"
 // fakeSvc gitService arayüzünün sahte uygulamasıdır; çağrıları sayar.
 type fakeSvc struct {
 	*imageStore
+	buildStore
+	archive     []byte
+	archiveErr  error
+	archiveRef  []string
 	decision    github.Decision
 	decideErr   error
 	tarball     io.ReadCloser
@@ -40,7 +45,20 @@ type fakeSvc struct {
 	startErr    error
 	statusConn  *kadranv1.GitHubConnection
 	discErr     error
+	askedHost   string
+	lab         *kadranv1.GitLabConnection
 }
+
+// host: sahte hizmet iki sitenin de deposunu verir ve hangisinin sorulduğunu yazar.
+func (f *fakeSvc) host(name string) repoHost {
+	if name != githost.GitHub && name != githost.GitLab {
+		return nil
+	}
+	f.askedHost = name
+	return f
+}
+func (f *fakeSvc) ValidRepoRef(owner, repo string) bool     { return github.ValidRepoRef(owner, repo) }
+func (f *fakeSvc) GitLabStatus() *kadranv1.GitLabConnection { return f.lab }
 
 func (f *fakeSvc) StartDeviceFlow(context.Context) (*kadranv1.GitHubUserCodePrompt, error) {
 	return f.prompt, f.startErr
@@ -283,7 +301,7 @@ func TestFetchArchiveErrorAfterDecisionIsStatus(t *testing.T) {
 	}
 	t.Run("moved text", func(t *testing.T) {
 		_, err := fetch(t, &fakeSvc{decision: github.DecisionArchive, tarballErr: github.ErrMoved}, goodReq())
-		if !strings.Contains(err.Error(), "repository moved on GitHub") {
+		if !strings.Contains(err.Error(), "repository moved") {
 			t.Fatalf("err = %v", err)
 		}
 	})

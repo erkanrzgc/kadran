@@ -15,7 +15,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/erkanrzgc/kadran/desktop/internal/toolrun"
+	"github.com/erkanrzgc/kadran/internal/toolrun"
 )
 
 // Ref, bir servisi bir ortamda tanımlar. Üçü de her çağrıda verilir: eksik olanı araç

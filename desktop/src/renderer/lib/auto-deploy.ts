@@ -1,3 +1,4 @@
+import { readableHost } from "./builds.ts";
 import { alarmKindKey } from "./alarm-kinds.ts";
 import type { Row } from "./applications.ts";
 import type { FleetCard } from "./fleet.ts";
@@ -36,7 +37,7 @@ export function autoView({ spec, auto_deploy: a }: ManagedApp) {
   // Açmak uygulamanın dalını izletir; açıkken izlenen dal kaydın kendisindedir (iki okuma arasında ayrışabilirler).
   const branch = spec.git_branch;
   if (!a) return { state: "older", action: null, mark: null, branch } as const;
-  if (spec.git_host !== "github.com") return { state: "unavailable", action: null, mark: null, branch } as const;
+  if (!readableHost(spec.git_host)) return { state: "unavailable", action: null, mark: null, branch } as const;
   if (!a.enabled) return { state: "off", action: "on", mark: null, branch } as const;
   if (a.paused) return { state: "paused", action: "again", mark: "paused", branch } as const;
   const failed = a.check_error || issues.some((word) => word === a.outcome);
@@ -63,7 +64,7 @@ export function branchCommand(id: string, changes: AppUpdate) {
   return `app update -branch=${branch} ${id}`;
 }
 
-type Translate = (key: string) => string;
+type Translate = (key: string, params?: Record<string, string>) => string;
 export function alarmTitle(kind: string, t: Translate): string {
   const key = alarmKindKey(kind);
   return key ? t(key) : kind;
@@ -88,10 +89,18 @@ export function alarmDetail(kind: string, detail: string, t: Translate) {
   return t(`auto.outcome.${details.get(detail) ?? "unknown"}`);
 }
 
+/** Sunucunun sabit cümleleri siteyi adıyla söyler (internal/autodeploy/apply.go). */
+const CHECKS: readonly (readonly [RegExp, string])[] = [
+  [/^(GitHub|GitLab) rate limit reached\.$/, "auto.limit"],
+  [/^Cannot read the branch\. Check the (GitHub|GitLab) connection and branch\.$/, "auto.connection"],
+  [/^Cannot read the repository\. Check the (GitHub|GitLab) connection and repository\.$/, "auto.repositoryUnread"],
+];
+
 export function checkError(error: string, t: Translate) {
-  if (error === "GitHub rate limit reached.") return t("auto.limit");
-  if (error === "Cannot read the branch. Check the GitHub connection and branch.") return t("auto.connection");
   if (error === REPLACED) return t("auto.repository");
-  if (error === "Cannot read the repository. Check the GitHub connection and repository.") return t("auto.repositoryUnread");
+  for (const [pattern, key] of CHECKS) {
+    const site = pattern.exec(error)?.[1];
+    if (site) return t(key, { site });
+  }
   return t("auto.checkUnknown");
 }

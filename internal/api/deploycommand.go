@@ -151,6 +151,18 @@ func commandState(command string) string {
 	return "set"
 }
 
+// auditBuild, türü açık yazar; başlatma komutunda sır olabilir.
+func auditBuild(params map[string]string, b *kadranv1.AppBuild) {
+	if !b.GetAuto() {
+		return
+	}
+	params["build"] = "auto"
+	if b.GetKind() != "" {
+		params["build"] = b.GetKind()
+	}
+	auditCommand(params, "build_start", b.GetStart())
+}
+
 func auditCommand(params map[string]string, name, command string) {
 	if command != "" {
 		params[name] = commandState(command)

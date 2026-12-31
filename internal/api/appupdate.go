@@ -194,9 +194,11 @@ func (s *Server) UpdateApp(
 	// adlar yeni hedefe gider): ad varsa ya da vardıysa cevap onları anlatır,
 	// yoksa taşınırken atlanan bir eş sessiz kalırdı.
 	reportNames := namesChanged || (domainMoved && hasNames(current, app))
-	if domainMoved || replicasChanged || namesChanged || gateGiven {
+	// İstek sınırı da rotanın parçası; aynı değer yinelenince de onarılır.
+	limitGiven := upd.RequestLimit != nil
+	if domainMoved || replicasChanged || namesChanged || gateGiven || limitGiven {
 		proxy, redirect, err := s.moveTraffic(ctx, appID, current, app,
-			domainMoved || replicasChanged, reportNames, gateGiven)
+			domainMoved || replicasChanged, reportNames, gateGiven, limitGiven)
 		if err != nil {
 			return nil, s.completed(ctx, action, tgt, params, err)
 		}
@@ -309,7 +311,7 @@ func envNeedsRedeploy(appID string) string {
 // (reportNames) redirect cevabı döner. Yalnız adlar değiştiyse proxy cevabı
 // BOŞ kalır.
 func (s *Server) moveTraffic(
-	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateGiven bool,
+	ctx context.Context, appID string, before, after store.App, routeChanged, reportNames, gateGiven, limitGiven bool,
 ) (proxy, redirect string, err error) {
 	from, to := before.Domain, after.Domain
 	res, err := s.reconciler.Reconcile(ctx)
@@ -320,6 +322,9 @@ func (s *Server) moveTraffic(
 		what := fmt.Sprintf("domain %q → %q", from, to)
 		if !routeChanged {
 			what = "redirect names"
+			if !reportNames && limitGiven {
+				what = "request limit"
+			}
 		}
 		if gateGiven {
 			if after.Gate != "" {
@@ -461,6 +466,10 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 		v := req.GetSleepAfterMinutes()
 		upd.SleepAfterMinutes = &v
 	}
+	if req.RequestLimit != nil {
+		v := req.GetRequestLimit()
+		upd.RequestLimit = &v
+	}
 	if req.StartSeconds != nil {
 		v := req.GetStartSeconds()
 		upd.StartSeconds = &v
@@ -484,6 +493,10 @@ func updateFromProto(req *kadranv1.UpdateAppRequest) store.AppUpdate {
 	if req.PostDeploy != nil {
 		v := req.GetPostDeploy()
 		upd.PostDeploy = &v
+	}
+	if req.Build != nil {
+		v := buildFromProto(req.GetBuild())
+		upd.Build = &v
 	}
 	if req.Domain != nil {
 		v := req.GetDomain()
@@ -564,6 +577,9 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	if req.SleepAfterMinutes != nil {
 		params["sleep_after_minutes"] = strconv.FormatUint(uint64(req.GetSleepAfterMinutes()), 10)
 	}
+	if req.RequestLimit != nil {
+		params["request_limit"] = strconv.FormatUint(uint64(req.GetRequestLimit()), 10)
+	}
 	if req.Previews != nil {
 		params["previews"] = req.Previews.Branches
 		params["preview_domain"] = req.Previews.Domain
@@ -585,6 +601,10 @@ func updateAuditParams(req *kadranv1.UpdateAppRequest) map[string]string {
 	}
 	if req.PostDeploy != nil {
 		params["post_deploy"] = commandState(req.GetPostDeploy())
+	}
+	if req.Build != nil {
+		params["build"] = "off"
+		auditBuild(params, req.GetBuild())
 	}
 	if req.Image != nil {
 		params["image"] = auditImage(req.GetImage())

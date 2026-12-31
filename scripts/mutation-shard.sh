@@ -24,15 +24,18 @@ VARSAYILAN=60
 # Tahmin: dört mutate-desktop* betiği. O koşuda arayüz 1256, Go 1026 sn sürdü;
 # ikiye bölününce her yarı kendi tabanını koşuyor (45 sn eklendi).
 # mutate-guard.sh, mutate-notifychannels.sh ve mutate-notifystatus.sh da ilk CI ölçümüne kadar tahmin.
-# mutate-security.sh, mutate-ports.sh, mutate-image.sh ve mutate-magaza.sh için de ilk CI ölçümüne kadar tahmin.
+# mutate-security.sh, mutate-ports.sh, mutate-image.sh, mutate-magaza.sh, mutate-vynk.sh, mutate-agents.sh, mutate-autobuild.sh, mutate-gitlab.sh, mutate-requestlimit.sh, mutate-backuprestore.sh ve mutate-removal.sh için de ilk CI ölçümüne kadar tahmin.
 SURELER='
+scripts/mutate-agents.sh 150
 scripts/mutate-alarm.sh 62
 scripts/mutate-anchor.sh 34
 scripts/mutate-appdelete.sh 49
 scripts/mutate-appshow.sh 61
 scripts/mutate-authz.sh 86
+scripts/mutate-autobuild.sh 150
 scripts/mutate-autodeploy.sh 167
 scripts/mutate-backup.sh 12
+scripts/mutate-backuprestore.sh 90
 scripts/mutate-bootstrapssh.sh 643
 scripts/mutate-caps.sh 8
 scripts/mutate-client.sh 94
@@ -46,11 +49,14 @@ scripts/mutate-domaincheck.sh 423
 scripts/mutate-env.sh 46
 scripts/mutate-get-kadran.sh 5
 scripts/mutate-github.sh 110
+scripts/mutate-gitlab.sh 120
 scripts/mutate-goc.sh 42
 scripts/mutate-guard.sh 120
 scripts/mutate-heal.sh 35
 scripts/mutate-image.sh 120
 scripts/mutate-magaza.sh 250
+scripts/mutate-removal.sh 100
+scripts/mutate-requestlimit.sh 120
 scripts/mutate-uygulama-yedegi.sh 120
 scripts/mutate-sleep.sh 120
 scripts/mutate-install.sh 69
@@ -84,6 +90,7 @@ scripts/mutate-totp.sh 742
 scripts/mutate-traffic.sh 265
 scripts/mutate-units.sh 36
 scripts/mutate-volumes.sh 88
+scripts/mutate-vynk.sh 120
 scripts/mutate-watchdog.sh 227
 '
 

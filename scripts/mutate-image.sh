@@ -79,6 +79,6 @@ mutate "$ortak" 'req.ImageUser != nil && req.GetImageUser() != spec.GetImageUser
 mutate "$ortak" 'current.GetApp().GetSpec().GetImage() == ""' 'current == nil' 'imajsız uygulamada öbür ayarlar uygulanıyor'
 mutate "$git" 'len(s.order) > maxStagedImages' 'false' 'bellekteki kaynak sınırsız büyüyor'
 mutate "$git" 'slices.DeleteFunc(s.order, func(o string) bool { return o == id })' 'slices.Clone(s.order)' 'yeniden hazırlanan kaynak erken siliniyor'
-mutate cmd/kadran-git/handlers.go 'if owner == imageref.Owner {' 'if false {' 'imaj kaynağı GitHub da aranıyor'
+mutate cmd/kadran-git/handlers.go 'if req.GetOwner() == imageref.Owner && hostName' 'if req.GetOwner() == "" && hostName' 'imaj kaynağı GitHub da aranıyor'
 mutate internal/cli/image.go 'if d := *o.digest; d != ""' 'if d := *o.digest; d == "-"' 'verilen özet yok sayılıyor'
 mutate internal/sidecar/image.go 'if ref != "" {' 'if false {' 'masaüstü imajda dal kabul ediyor'

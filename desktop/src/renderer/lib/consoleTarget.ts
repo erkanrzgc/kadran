@@ -63,10 +63,10 @@ export function isSessionLine(line: string): boolean {
   return words[0] === "login" || words[0] === "logout" || isSignInLine(line);
 }
 
-/** Satır GitHub ya da Cloudflare bağlantısını değiştirebilir mi: Integrations ve sunucunun GitHub sayfası yeniden okunur. */
+/** Satır GitHub, GitLab ya da Cloudflare bağlantısını değiştirebilir mi: Integrations ve sunucunun GitHub sayfası yeniden okunur. */
 export function isConnectionLine(line: string): boolean {
   const words = commandWords(line);
-  return (words[0] === "github" || words[0] === "cloudflare") && words[1] !== "status";
+  return ["github", "gitlab", "cloudflare"].includes(words[0] ?? "") && words[1] !== "status";
 }
 
 /** Satır güvenlik durumunu değiştirebilir mi: sunucuların `status` yanıtı yeniden okunur. */

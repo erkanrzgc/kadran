@@ -89,4 +89,7 @@
   margin: 0; overflow: auto; padding: 10px; font-family: var(--font-mono); font-size: 12px; font-weight: var(--w-mono); line-height: 1; letter-spacing: 0; white-space: pre; color: var(--fg);
   background: var(--code-bg); border-radius: var(--radius); user-select: none; -webkit-user-select: none; cursor: default;
 }
-.console-card-foot { display: flex; justify-content: flex-end; }
+.console-card-body[data-kept="true"] { line-height: 1.5; user-select: text; -webkit-user-select: text; cursor: text; }
+.console-card-foot { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+.console-card-foot p { margin: 0 auto 0 0; font-size: 12px; color: var(--fg-dim); }
+.console-card-foot p[data-level="bad"] { color: var(--bad); }

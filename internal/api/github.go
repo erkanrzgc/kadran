@@ -14,6 +14,8 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/erkanrzgc/kadran/internal/audit"
+	"github.com/erkanrzgc/kadran/internal/autobuild"
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/github"
 	"github.com/erkanrzgc/kadran/internal/imageref"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
@@ -31,7 +33,7 @@ const settingGitHubConnectedAt = "github.connected_at"
 const (
 	msgGitNotRunning = "the kadran-git service is not running"
 	msgGitBadData    = "kadran-git returned unexpected data"
-	msgGitRecord     = "could not record the GitHub connection"
+	msgGitRecord     = "could not record the connection"
 	// maxShownLen, istemcide gosterilen metinlerin ust siniri.
 	maxShownLen       = 256
 	maxURLLen         = 512
@@ -45,10 +47,18 @@ type GitAdmin interface {
 	StartDeviceFlow(ctx context.Context) (*kadranv1.GitHubUserCodePrompt, error)
 	Status(ctx context.Context) (*kadranv1.GitHubConnection, error)
 	Disconnect(ctx context.Context) error
-	ResolveBranch(ctx context.Context, owner, repo, branch string) (string, error)
-	ListBranches(ctx context.Context, owner, repo string) (*kadranv1.ListBranchesResponse, error)
-	RepositoryID(ctx context.Context, owner, repo string) (int64, error)
+	GitLabStatus(ctx context.Context) (*kadranv1.GitLabConnection, error)
+	ResolveBranch(ctx context.Context, repo githost.Repo, branch string) (string, error)
+	ListBranches(ctx context.Context, repo githost.Repo) (*kadranv1.ListBranchesResponse, error)
+	RepositoryID(ctx context.Context, repo githost.Repo) (int64, error)
 	StageImage(ctx context.Context, src imageref.Source) (string, error)
+	// StageBuild, hazirlanamayan depo icin autobuild.Problem doner.
+	StageBuild(ctx context.Context, repo githost.Repo, sha string, opts autobuild.Options) (autobuild.Staged, error)
+}
+
+// repoOf, uygulamanin kayitli deposu.
+func repoOf(app store.App) githost.Repo {
+	return githost.Repo{Host: app.GitHost, Owner: app.GitOwner, Name: app.GitRepo}
 }
 
 // gitAdmin, bagimlilik yoksa FailedPrecondition doner.
@@ -176,30 +186,34 @@ func (s *Server) auditFirstSight(ctx context.Context, conn *kadranv1.GitHubConne
 	if conn.GetState() != kadranv1.GitHubConnection_STATE_CONNECTED || conn.GetConnectedAt() == nil {
 		return nil
 	}
-	stamp := conn.GetConnectedAt().AsTime().UTC().Format(time.RFC3339Nano)
+	return s.recordConnection(ctx, settingGitHubConnectedAt, "github", conn.GetConnectedAt().AsTime(), map[string]string{
+		"login":         conn.GetLogin(),
+		"installations": installationsSummary(conn.GetInstallations()),
+	})
+}
 
+// recordConnection, sitenin yeni baglantisini setting'deki damgayla karsilastirip
+// bir kez denetime yazar.
+func (s *Server) recordConnection(ctx context.Context, setting, site string, at time.Time, params map[string]string) error {
+	stamp := at.UTC().Format(time.RFC3339Nano)
 	s.githubMu.Lock()
 	defer s.githubMu.Unlock()
 
 	// Bagimsiz ctx: istemci kopsa da kayit/saklama yarim kalmasin.
 	ctx = context.WithoutCancel(ctx)
-	prev, ok, err := s.store.Setting(ctx, settingGitHubConnectedAt)
+	prev, ok, err := s.store.Setting(ctx, setting)
 	if err != nil {
-		slog.Error("GitHub setting could not be read", "error", err)
+		slog.Error("connection setting could not be read", "site", site, "error", err)
 		return status.Error(codes.Internal, msgGitRecord)
 	}
 	if ok && prev == stamp {
 		return nil
 	}
-	params := map[string]string{
-		"login":         conn.GetLogin(),
-		"installations": installationsSummary(conn.GetInstallations()),
-	}
-	if err := s.recordAction(ctx, "github.connected", "github", params, audit.OutcomeSuccess, ""); err != nil {
+	if err := s.recordAction(ctx, site+".connected", site, params, audit.OutcomeSuccess, ""); err != nil {
 		return err
 	}
-	if err := s.store.SetSetting(ctx, settingGitHubConnectedAt, stamp); err != nil {
-		slog.Error("GitHub setting could not be stored", "error", err)
+	if err := s.store.SetSetting(ctx, setting, stamp); err != nil {
+		slog.Error("connection setting could not be stored", "site", site, "error", err)
 		return status.Error(codes.Internal, msgGitRecord)
 	}
 	return nil
@@ -249,14 +263,14 @@ func (s *Server) ResolveGitHubBranch(ctx context.Context, req *kadranv1.ResolveG
 	case err != nil:
 		return nil, status.Errorf(codes.Internal, "could not read the app: %v", err)
 	}
-	if app.GitHost != "github.com" || app.Image != "" {
+	if !githost.Supported(app.GitHost) || app.Image != "" {
 		return nil, status.Error(codes.FailedPrecondition,
-			"branch resolution through the GitHub app works only for github.com apps")
+			"the server resolves branches only for github.com and gitlab.com apps")
 	}
 	if !github.ValidBranch(req.GetBranch()) {
 		return nil, status.Error(codes.InvalidArgument, "invalid branch name")
 	}
-	sha, err := git.ResolveBranch(ctx, app.GitOwner, app.GitRepo, req.GetBranch())
+	sha, err := git.ResolveBranch(ctx, repoOf(app), "heads/"+req.GetBranch())
 	if err != nil {
 		return nil, err
 	}

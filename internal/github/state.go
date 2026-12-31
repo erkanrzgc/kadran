@@ -67,13 +67,23 @@ func loadState(path, clientID string) (state, bool, error) {
 // syncDirFn testlerde dizin fsync hatasını zorlamak için kancadır.
 var syncDirFn = syncDir
 
-// saveState durumu atomik yazar: aynı dizinde geçici dosya (0600, gizli veri
-// yazılmadan önce), fsync, rename, dizin fsync. Hata olursa geçici dosya silinir.
-func saveState(path string, s state) (err error) {
+func saveState(path string, s state) error {
 	data, err := json.Marshal(s) //nolint:gosec // G117: jeton bu dosyada bilerek duruyor (0600, yalnız kadran-git okur)
 	if err != nil {
 		return fmt.Errorf("github: encoding state: %w", err)
 	}
+	return WriteStateFile(path, data)
+}
+
+// ReadStateFile ve RemoveStateFile, WriteStateFile ile birlikte kadran-git'in
+// ikinci anahtar dosyası (internal/gitlab) içindir: denetimler tek yerde kalır.
+func ReadStateFile(path string) ([]byte, error) { return readStateFile(path) }
+
+func RemoveStateFile(path string) error { return removeState(path) }
+
+// WriteStateFile dosyayı atomik yazar: aynı dizinde geçici dosya (0600, gizli veri
+// yazılmadan önce), fsync, rename, dizin fsync. Hata olursa geçici dosya silinir.
+func WriteStateFile(path string, data []byte) (err error) {
 	dir := filepath.Dir(path)
 	tmp, err := os.CreateTemp(dir, ".state-*.tmp")
 	if err != nil {

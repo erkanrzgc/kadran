@@ -54,9 +54,13 @@ type InputData struct {
 }
 
 // SecretData, console:secret: gizli çıktı kartına giden metin (Tasarım 6a).
+// Keep, değerin bir daha okunamayacağını söyler: arayüz onu kullanıcı
+// kapatana kadar tutar (kurulum sürerken panel kapansa ya da komut hata
+// verse de). Yalnız Keep olan metnin kaydı Vynk'e gönderilebilir.
 type SecretData struct {
 	Run  string `json:"run"`
 	Data string `json:"data"`
+	Keep bool   `json:"keep"`
 }
 
 // DoneData, console:done: çalıştırmanın çıkış kodu.
@@ -128,6 +132,7 @@ type Runner struct {
 
 	confirmMu sync.Mutex // aynı anda tek onay kutusu
 	apps      appsCache
+	secrets   secretBox
 }
 
 // runState, süren bir çalıştırma.
@@ -286,6 +291,7 @@ func (r *Runner) Shutdown() {
 	r.closed = true
 	rs := r.active
 	r.mu.Unlock()
+	r.secrets.drop("")
 	if rs != nil {
 		rs.cancel()
 		select {

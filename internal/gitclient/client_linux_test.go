@@ -84,7 +84,7 @@ func TestClientRoundTrip(t *testing.T) {
 	if err := c.Disconnect(ctx); err != nil {
 		t.Fatal(err)
 	}
-	sha, err := c.ResolveBranch(ctx, "o", "r", "b")
+	sha, err := c.ResolveBranch(ctx, testRepo, "b")
 	if err != nil || sha != strings.Repeat("a", 40) {
 		t.Fatalf("ResolveBranch: %q %v", sha, err)
 	}
@@ -95,7 +95,7 @@ func TestClientRoundTrip(t *testing.T) {
 
 func TestClientNeverForwardsServerText(t *testing.T) {
 	c := serve(t, &fakeAdmin{err: status.Error(codes.NotFound, leak)})
-	_, err := c.ResolveBranch(context.Background(), "o", "r", "b")
+	_, err := c.ResolveBranch(context.Background(), testRepo, "b")
 	if status.Code(err) != codes.NotFound || strings.Contains(err.Error(), "ghu_") {
 		t.Fatalf("err = %v", err)
 	}
@@ -125,11 +125,11 @@ func TestUnimplementedKadranGitSaysUpgrade(t *testing.T) {
 // de "calismiyor" olarak okunmamali (gercek GitHub, 17 Kas: olmayan dal).
 func TestRunningKadranGitUnknownIsNotNotRunning(t *testing.T) {
 	c := serve(t, &fakeAdmin{err: status.Error(codes.Unknown, "GitHub request failed")})
-	_, err := c.ResolveBranch(context.Background(), "o", "r", "master")
+	_, err := c.ResolveBranch(context.Background(), testRepo, "master")
 	if strings.Contains(err.Error(), MsgNotRunning) {
 		t.Fatalf("err = %v: a running kadran-git reported as not running", err)
 	}
-	if status.Code(err) != codes.Unavailable || !strings.Contains(err.Error(), MsgGitHubFailed) {
-		t.Fatalf("err = %v, want %q", err, MsgGitHubFailed)
+	if status.Code(err) != codes.Unavailable || !strings.Contains(err.Error(), requestFailed(testRepo.Host)) {
+		t.Fatalf("err = %v, want %q", err, requestFailed(testRepo.Host))
 	}
 }

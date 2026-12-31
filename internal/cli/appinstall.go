@@ -342,7 +342,9 @@ func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePasswo
 	}
 	switch login.Kind {
 	case catalog.LoginSecret:
-		fmt.Fprintf(c.stdout, "  Password : %s\n  Save it now: Kadran cannot show it again.\n", spec.GetEnv()[login.Secret])
+		password := spec.GetEnv()[login.Secret]
+		c.reveal(fmt.Sprintf("  Password : %s\n  Save it now: Kadran cannot show it again.\n", password),
+			signInRecord(recipe.Name, app, recipe.StartPage(spec.GetDomain()), recipe.LoginUser(spec.GetDomain()), password))
 	case catalog.LoginDefault:
 		fmt.Fprintf(c.stdout, "  Password : %s\n  Everyone knows this password: change it right after you sign in.\n", login.Password)
 	case catalog.LoginLogs:
@@ -353,7 +355,7 @@ func (c *cli) printSignIn(recipe catalog.App, spec *kadranv1.AppSpec, gatePasswo
 		fmt.Fprintf(c.stdout, "  Create your account on its first page: %s\n", recipe.StartPage(spec.GetDomain()))
 	}
 	if gatePassword != "" {
-		c.printGate(spec.GetDomain(), gatePassword)
+		c.printGate(app, spec.GetDomain(), gatePassword)
 	}
 }
 

@@ -13,24 +13,29 @@ Commands:
   logs [-f] <app> [target]                                                                         streams the live release's output
   prune [-dry-run] <app>|-all [target]                                                             removes old releases' containers
   alarms [target]                                                                                  lists active fault conditions
-  backup <create|list> [target]                                                                    takes and lists database backups
+  backup <create|list|restore> …                                                                   backs up Kadran's own database and restores it
   db <create|status|backup|backups|restore|upgrade|delete> <app> …                                 gives an app its own Postgres database
   redis <create|status|backup|backups|restore|upgrade|delete> <app> …                              gives an app its own Redis server
   domain check <domain> [target]                                                                   checks a domain's DNS, ports and certificate
   audit <list|verify> [target]                                                                     reads and verifies the audit chain
   server <add|list|rm|rename> …                                                                    manages the saved server list
-  mcp [target]                                                                                     lets an AI assistant read this server (read-only, over stdio)
+  mcp [target]                                                                                     connects an AI assistant to this server (over stdio, read-only until you allow more)
   sidecar                                                                                          stdio JSON-RPC server for the desktop app
   bootstrap root@server | -sudo user@server                                                        installs or upgrades the server
   github <connect|status|disconnect> [target]                                                      connects private GitHub repositories
+  gitlab <connect|status|disconnect> … [target]                                                    connects private GitLab repositories with a token for the projects you choose
   cloudflare <connect|status|disconnect>                                                           adds missing DNS records for your domains at Cloudflare
   key <list|add|remove> … root@server                                                              manages deploy-only keys
+  vault save [-again] root@server                                                                  keeps a copy of the server's vault key in Vynk
   notify <telegram|gmail|discord|slack|test|off> … root@server                                     sends alarms to Telegram, Gmail, Discord or Slack
   security <ports|close|open|bans|unban|fail2ban|updates> … root@server                            manages ports, SSH bans and server updates
   login [-recovery] [target]                                                                       signs in with a TOTP code (when TOTP is on)
   logout [target]                                                                                  deletes the saved sign-in for a server
   session policy <ssh|7d|8h> [target]                                                              chooses how long a sign-in lasts
   totp <status|enable|disable|reset> [target]                                                      manages two-step sign-in
+  leftovers <list|remove> … root@server                                                            shows and deletes what deleted apps left on the server
+  uninstall -keep-data|-delete-data root@server                                                    removes Kadran and its apps from the server
+  path add|remove                                                                                  adds this program's folder to your user Path (Windows)
   version                                                                                          prints version information
 
 Target forms:

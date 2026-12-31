@@ -23,7 +23,7 @@ export function DeploymentRows({ items, now, onOpen }: Props) {
           <AppIcon row={row} size="sm" />
           <span className="dep-app"><strong>{row.name}</strong><span>{row.label}</span></span>
           <span className="dep-commit" title={release.commit || undefined}>
-            {release.commit ? <><SourceTile image={fromImage(row.app)} size="xs" /><span className={row.platform ? undefined : "mono"} dir="auto">{release.commit}</span></> : null}
+            {release.commit ? <><SourceTile image={fromImage(row.app)} host={row.app?.host} size="xs" /><span className={row.platform ? undefined : "mono"} dir="auto">{release.commit}</span></> : null}
           </span>
           <ReleaseState state={release.state} />
           <span className="dep-time">

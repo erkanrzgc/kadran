@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/erkanrzgc/kadran/internal/githost"
 	"github.com/erkanrzgc/kadran/internal/imageapp"
 	kadranv1 "github.com/erkanrzgc/kadran/internal/pb/kadran/v1"
 	"google.golang.org/protobuf/proto"
@@ -69,6 +70,10 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 	if err := checkImageFlags(fs, *o.image); err != nil {
 		return c.usageError("%v", err)
 	}
+	build, err := o.build.create(*o.dockerfile)
+	if err != nil {
+		return c.usageError("%v", err)
+	}
 	var host, owner, name, branch string
 	if *o.image == "" {
 		if host, owner, name, err = splitRepo(*o.repo); err != nil {
@@ -91,6 +96,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		GitBranch:      branch,
 		DockerfilePath: *o.dockerfile,
 		BuildArgs:      *o.buildArgs,
+		Build:          build,
 		Env:            env,
 		Volumes:        *o.volumes,
 		ContainerPort:  uint32(*o.port),     //nolint:gosec // sunucu 1-65535 doğruluyor
@@ -176,9 +182,12 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 		if s.GetGate() != spec.GetGate() {
 			return c.fail(errors.New(gateUnsupported))
 		}
-		c.printGate(s.GetDomain(), password)
+		c.printGate(s.GetAppId(), s.GetDomain(), password)
 	}
 	if err := checkParts(spec, s); err != nil {
+		return c.fail(err)
+	}
+	if err := buildApplied(build, s); err != nil {
 		return c.fail(err)
 	}
 	known := c.afterRedirectReply(ctx, s, spec.GetWww() || len(spec.GetRedirects()) > 0,
@@ -196,6 +205,9 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 
 	fmt.Fprintf(c.stdout, "App created: %s\n", s.GetAppId())
 	fmt.Fprintf(c.stdout, "  Source  : %s\n", sourceLine(s))
+	if build != nil {
+		fmt.Fprintf(c.stdout, "  Build   : %s\n", buildLine(s.GetBuild()))
+	}
 	fmt.Fprintf(c.stdout, "  Port    : %d · replicas: %d\n", s.GetContainerPort(), s.GetReplicas())
 	if known {
 		fmt.Fprint(c.stdout, redirectsLine(s))
@@ -208,6 +220,7 @@ func (c *cli) runAppCreate(ctx context.Context, args []string) int {
 type appCreateOpts struct {
 	parts      *string
 	start      *startFlags
+	build      *buildFlags
 	repo       *string
 	image      *string
 	user       *string
@@ -258,7 +271,7 @@ func (c *cli) appCreateFlags() (*flag.FlagSet, *appCreateOpts) {
 	timeout := fs.Duration("timeout", defaultTimeout, "overall time limit")
 	return fs, &appCreateOpts{
 		parts: fs.String("parts", "", "path to an AppParts JSON file with an items array"),
-		start: bindStart(fs), repo: repo, image: image, user: user, branch: branch, dockerfile: dockerfile,
+		start: bindStart(fs), build: bindBuild(fs), repo: repo, image: image, user: user, branch: branch, dockerfile: dockerfile,
 		domain: domain, skipDNS: skipDNS, noWWW: noWWW, protect: protect, redirects: redirects,
 		port: port, replicas: replicas, health: health, memory: memory, cpu: cpu, blkio: blkio,
 		buildArgs: buildArgs, env: env, volumes: volumes, asJSON: asJSON, timeout: timeout,
@@ -400,6 +413,9 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	s := resp.GetApp().GetSpec()
 	fmt.Fprintf(c.stdout, "%s\n", s.GetAppId())
 	fmt.Fprintf(c.stdout, "  Source   : %s\n", sourceLine(s))
+	if s.GetBuild().GetAuto() {
+		fmt.Fprintf(c.stdout, "  Build    : %s\n", buildLine(s.GetBuild()))
+	}
 	c.printPreviewSettings(s)
 	if s.GetImage() == "" && s.GetPreviewOf() == "" {
 		fmt.Fprintf(c.stdout, "  Auto-deploy: %s\n", autoDeployText(resp.GetApp().GetAutoDeploy()))
@@ -424,6 +440,9 @@ func (c *cli) printApp(resp *kadranv1.GetAppResponse) {
 	}
 	if n := s.GetSleepAfterMinutes(); n != 0 {
 		fmt.Fprintf(c.stdout, "  Sleep    : after %dm of inactivity\n", n)
+	}
+	if n := s.GetRequestLimit(); n != 0 {
+		fmt.Fprintf(c.stdout, "  Limit    : %s\n", limitLine(n))
 	}
 	if s.StartSeconds != nil && s.StopFirst != nil {
 		seconds := s.GetStartSeconds()
@@ -573,6 +592,10 @@ func splitRepo(s string) (host, owner, name string, err error) {
 				"the executor builds the scheme and path", s)
 	}
 	parts := strings.Split(strings.TrimSuffix(s, ".git"), "/")
+	if len(parts) > 3 && parts[0] == githost.GitLab {
+		return "", "", "", fmt.Errorf("projects inside a GitLab subgroup are not supported (%q): "+
+			"Kadran builds gitlab.com/owner/project", s)
+	}
 	if len(parts) != 3 {
 		return "", "", "", fmt.Errorf(
 			"-repo must look like host/owner/name (%q)", s)

@@ -28,6 +28,12 @@
 .sec-port-rows .btn { height: 26px; margin-left: auto; padding: 0 9px; font-size: 12px; }
 .sec-port-state { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--fg-dim); }
 .sec-port-state svg { width: 13px; height: 13px; }
+/* Kasa anahtarı: hücrelerin altında tek satır. */
+.sec-vault { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--fg-faint); }
+.sec-vault > svg { width: 14px; height: 14px; color: var(--fg-dim); }
+.sec-vault p { flex: 1; min-width: 200px; margin: 0; line-height: 17px; text-wrap: pretty; }
+.sec-vault strong { margin-right: 8px; font-weight: 500; color: var(--fg-dim); }
+.sec-vault .btn { height: 28px; font-size: 12px; }
 .sec-cell + .sec-cell { border-left: 1px solid var(--line-soft); }
 
 @media (width < 1050px) {

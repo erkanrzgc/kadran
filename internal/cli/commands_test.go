@@ -41,14 +41,16 @@ var dispatchedLeaves = []string{
 	"app files", "app backup", "app backups", "app restore", "app upgrade",
 	"status", "catalog", "app create", "app install", "app update", "app auto-deploy", "app list", "app show", "app delete",
 	"deploy", "rollback", "logs", "prune", "alarms",
-	"backup create", "backup list", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
+	"backup create", "backup list", "backup restore", "db create", "db status", "db backup", "db backups", "db restore", "db upgrade", "db delete",
 	"redis create", "redis status", "redis backup", "redis backups", "redis restore", "redis upgrade", "redis delete", "domain check",
 	"audit list", "audit verify",
 	"server add", "server list", "server rm", "server rename",
-	"mcp", "sidecar", "bootstrap",
+	"leftovers list", "leftovers remove", "uninstall",
+	"mcp", "sidecar", "bootstrap", "path add", "path remove",
 	"github connect", "github status", "github disconnect",
+	"gitlab connect", "gitlab status", "gitlab disconnect",
 	"cloudflare connect", "cloudflare status", "cloudflare disconnect",
-	"key list", "key add", "key remove",
+	"key list", "key add", "key remove", "vault save",
 	"notify telegram", "notify gmail", "notify discord", "notify slack", "notify test", "notify off",
 	"security bans", "security unban", "security fail2ban", "security updates",
 	"security ports", "security close", "security open",
@@ -104,7 +106,7 @@ func TestNoTargetFlags(t *testing.T) {
 	if !isNoTarget("service list") || isNoTarget("service add") || isNoTarget("service remove") {
 		t.Error("yalnız servis listesi hedefsiz çalışır")
 	}
-	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "cloudflare": true, "help": true}
+	want := map[string]bool{"version": true, "sidecar": true, "server": true, "catalog": true, "cloudflare": true, "path": true, "help": true}
 	for _, cmd := range Commands() {
 		if cmd.Name == "app" {
 			for _, sub := range cmd.Subs {
@@ -141,6 +143,9 @@ func TestClassTable(t *testing.T) {
 		{[]string{"audit", "list"}, ClassRead},
 		{[]string{"audit", "verify"}, ClassRead},
 		{[]string{"github", "status"}, ClassRead},
+		{[]string{"gitlab", "status"}, ClassRead},
+		{[]string{"gitlab", "connect", "root@h"}, ClassRoot},
+		{[]string{"gitlab", "disconnect", "-sudo", "ops@h"}, ClassRoot},
 		{[]string{"totp", "status"}, ClassRead},
 		{[]string{"server", "list"}, ClassRead},
 		{[]string{"version"}, ClassRead},
@@ -263,6 +268,9 @@ func acceptsFlag(path []string, f Flag) bool {
 	values := []string{"30", "1", "1s", "A=1", "vol:/data", "x"}
 	if f.Name == "sleep-after" {
 		values = []string{"30m"}
+	}
+	if f.Name == "build-type" {
+		values = []string{"node"}
 	}
 	if f.Bool {
 		values = []string{""}

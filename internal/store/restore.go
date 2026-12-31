@@ -113,9 +113,7 @@ func validateSnapshot(ctx context.Context, path string) error {
 		return fmt.Errorf("backup not found (%s): %w", path, err)
 	}
 
-	// mode=ro: göç de yazmaz, yanlışlıkla yan dosya da oluşmaz.
-	db, err := sql.Open("sqlite",
-		"file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=query_only(1)")
+	db, err := openReadOnly(path)
 	if err != nil {
 		return fmt.Errorf("could not open the backup (%s): %w", path, err)
 	}
@@ -177,7 +175,7 @@ func safetyCopy(ctx context.Context, dbPath string) (string, error) {
 
 	dest := filepath.Join(dir,
 		restorePrefix+time.Now().UTC().Format(snapshotStamp)+snapshotExt)
-	if _, err := os.Stat(dest); err == nil {
+	if fi, err := os.Stat(dest); err == nil && fi.Size() > 0 {
 		// Aynı saniye içinde ikinci deneme: var olan kopya zaten bu anın
 		// görüntüsü.
 		return dest, nil
@@ -190,11 +188,14 @@ func safetyCopy(ctx context.Context, dbPath string) (string, error) {
 	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 
-	if _, err := db.ExecContext(ctx, "VACUUM INTO ?",
-		filepath.ToSlash(dest)); err != nil {
+	if err := vacuumInto(ctx, db, dest); err != nil {
 		return "", fmt.Errorf(
 			"could not take the safety copy before restoring (%s) — "+
 				"NOT continuing without a way back: %w", dest, err)
+	}
+	// VACUUM INTO dosyayı umask'e göre açar; içinde uygulama ayarları var.
+	if err := os.Chmod(dest, 0o600); err != nil {
+		return "", fmt.Errorf("could not close the safety copy to other users (%s): %w", dest, err)
 	}
 	return dest, nil
 }
@@ -247,4 +248,9 @@ func copyFileAtomic(src, dst string) error {
 		return fmt.Errorf("could not move the backup into place (%s): %w", dst, err)
 	}
 	return nil
+}
+
+// openReadOnly göç uygulamaz, dosyayı değiştirmez.
+func openReadOnly(path string) (*sql.DB, error) {
+	return sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)")
 }

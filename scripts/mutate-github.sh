@@ -241,10 +241,10 @@ mutate internal/github/branch.go "$GH" 'TestResolveBranchMissingBranchIsNotFound
     "s=s.replace('if errors.Is(err, errUnprocessable) {','if false && errors.Is(err, errUnprocessable) {',1)"
 # 24. TestFetchArchiveErrorAfterDecisionIsStatus, TestAdminMapsErrorsWithoutLeaking
 mutate cmd/kadran-git/handlers.go "$GIT" 'TestFetchArchiveErrorAfterDecisionIsStatus|TestAdminMapsErrorsWithoutLeaking' native "kadran-git genel hatası yine Unavailable (kadrand 'çalışmıyor' okur)" \
-    "s=s.replace('return status.Error(codes.Unknown, \"GitHub request failed\")','return status.Error(codes.Unavailable, \"GitHub request failed\")',1)"
+    "s=s.replace('return status.Error(codes.Unknown, \"repository host request failed\")','return status.Error(codes.Unavailable, \"repository host request failed\")',1)"
 # 25. TestUnknownFromKadranGitIsNotNotRunning, TestMapErrorTable
 mutate internal/gitclient/client.go ./internal/gitclient/ 'TestUnknownFromKadranGitIsNotNotRunning|TestMapErrorTable' native "kadrand Unknown'ı genel iç hataya eşliyor" \
-    "s=s.replace(chr(9)+'case codes.Unknown:'+chr(10)+chr(9)+chr(9)+'return status.Error(codes.Unavailable, MsgGitHubFailed)'+chr(10),'',1)"
+    "s=s.replace(chr(9)+'case codes.Unknown:'+chr(10)+chr(9)+chr(9)+'return status.Error(codes.Unavailable, requestFailed(host))'+chr(10),'',1)"
 # 26. TestDecideRejoinsRefreshThatSupersededItsOwn
 mutate internal/github/repocoverage.go "$GH" 'TestDecideRejoinsRefreshThatSupersededItsOwn' native "yeri alınan yenilemeyi bekleyen yenisine katılmıyor (verisiz NotCovered)" \
     "s=s.replace('if s.gen != gen && s.refresh != nil {','if false && s.gen != gen && s.refresh != nil {',1)"

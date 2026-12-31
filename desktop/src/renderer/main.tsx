@@ -23,6 +23,7 @@ import "./styles/store.css";
 import "./styles/page.css";
 import "./styles/overview.css";
 import "./styles/security.css";
+import "./styles/agents.css";
 import "./styles/search.css";
 import "./styles/console.css";
 

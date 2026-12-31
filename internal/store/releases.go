@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -115,6 +116,26 @@ func (s *Store) StartImageRelease(ctx context.Context, appID, commitSHA, image s
 // değerdir, dolayısıyla şema değişse bile eski satırlar gerçek
 // konteynerleri göstermeye devam etmelidir.
 func ReleaseID(seq uint32) string { return "r" + strconv.FormatUint(uint64(seq), 10) }
+
+// SkipReleases, bundan sonraki sürüm numaralarını verilen kimliklerin ötesine
+// taşır. Veritabanı bir yedekten geri yüklendiyse (K-211) sunucuda kaydı olmayan
+// sürümlerin konteynerleri kalmıştır; aynı ad ikinci kez verilirse dağıtım
+// "ad kullanımda" diye düşerdi. Sayaç geri gitmez.
+func (s *Store) SkipReleases(ctx context.Context, appID string, onHost []string) error {
+	var top uint64
+	for _, id := range onHost {
+		if digits, ok := strings.CutPrefix(id, "r"); ok {
+			if seq, err := strconv.ParseUint(digits, 10, 32); err == nil {
+				top = max(top, seq)
+			}
+		}
+	}
+	if _, err := s.db.ExecContext(ctx,
+		`UPDATE apps SET release_seq = ? WHERE id = ? AND release_seq < ?`, int64(top), appID, int64(top)); err != nil { //nolint:gosec // 32 bit
+		return fmt.Errorf("could not move the release counter: %w", err)
+	}
+	return nil
+}
 
 // FinishRelease, sürümü BUILT olarak mühürler.
 //

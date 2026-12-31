@@ -134,6 +134,9 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 	// Sürüm kaydı derleme BAŞLAMADAN açılır: istemci düşse bile sürüm
 	// veritabanında adreslenebilir kalmalı ve hostta oluşabilecek bir
 	// imajın karşılığı bulunmalı.
+	if err := s.skipHostReleases(ctx, appID); err != nil {
+		return result, s.completedAs(ctx, actor, action, tgt, params, err)
+	}
 	rel, err := s.store.StartImageRelease(ctx, appID, sha, src.image)
 	if err != nil {
 		_ = s.recordAs(ctx, actor, action, tgt, params, auditFailure, "could not open a release")
@@ -161,7 +164,15 @@ func (s *Server) deployLocked(ctx context.Context, appID string, src deploySourc
 			}},
 		})
 	}
-	imageID, buildErr := s.exec.ImageBuild(ctx, buildRequest(app, rel, sha), output)
+	var imageID string
+	build := buildRequest(app, rel, sha)
+	kind, buildErr := s.prepareBuild(ctx, app, build, output)
+	if kind != "" {
+		params["build"] = kind
+	}
+	if buildErr == nil {
+		imageID, buildErr = s.buildImage(ctx, app, build, output)
+	}
 
 	var images map[string]string
 	if buildErr == nil {
@@ -375,6 +386,20 @@ func (s *Server) sealBuilt(ctx context.Context, rel store.Release, imageID strin
 
 func releaseTarget(appID, releaseID string) string {
 	return "app/" + appID + "/release/" + releaseID
+}
+
+// skipHostReleases, yeni sürümün adının sunucuda duran bir konteynerinkiyle
+// çakışmamasını sağlar (store.SkipReleases).
+func (s *Server) skipHostReleases(ctx context.Context, appID string) error {
+	replicas, err := s.exec.ListReplicas(ctx, appID)
+	if err != nil {
+		return fmt.Errorf("could not list containers: %w", err)
+	}
+	ids := make([]string, 0, len(replicas))
+	for _, r := range replicas {
+		ids = append(ids, r.ReleaseID)
+	}
+	return s.store.SkipReleases(ctx, appID, ids)
 }
 
 // buildParts, kaynağı belirtilmeyen parçaları uygulamanın commit'inden derler.

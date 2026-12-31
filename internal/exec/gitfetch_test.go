@@ -365,7 +365,7 @@ func TestBuildUsesTarWhenPrivate(t *testing.T) {
 		t.Fatal("private build did not produce positive image evidence")
 	}
 	rec := lastRecord(t, srv)
-	if paramOf(t, rec.ParamsJSON, "context_source") != "github-app" ||
+	if paramOf(t, rec.ParamsJSON, "context_source") != "kadran-git" ||
 		paramOf(t, rec.ParamsJSON, "source") != "github.com/octocat/Hello-World" {
 		t.Fatalf("audit params wrong: %s", rec.ParamsJSON)
 	}
@@ -400,8 +400,8 @@ func TestPrivateFetchErrorFailsBuild(t *testing.T) {
 			}
 			noLeftoverContext(t, dir)
 			rec := lastRecord(t, srv)
-			if rec.Outcome != audit.OutcomeFailure || paramOf(t, rec.ParamsJSON, "context_source") != "github-app" {
-				t.Fatalf("failure not audited with the github-app source: %+v", rec)
+			if rec.Outcome != audit.OutcomeFailure || paramOf(t, rec.ParamsJSON, "context_source") != "kadran-git" {
+				t.Fatalf("failure not audited with the kadran-git source: %+v", rec)
 			}
 		})
 	}
@@ -410,10 +410,10 @@ func TestPrivateFetchErrorFailsBuild(t *testing.T) {
 // Unknown, kadran-git'in genel GitHub hatasıdır; yürütücüde genel metin kalır.
 func TestFetchStatusTextsAreFixed(t *testing.T) {
 	want := map[codes.Code]string{
-		codes.NotFound:           "private repository not found, renamed on GitHub, or the app is not installed on it",
-		codes.PermissionDenied:   "app lacks permission for this repository",
-		codes.FailedPrecondition: "GitHub connection needs attention: run kadran github status",
-		codes.ResourceExhausted:  "GitHub rate limit reached, retry later",
+		codes.NotFound:           "private repository not found, renamed, or no longer shared with Kadran",
+		codes.PermissionDenied:   "no permission to read this repository",
+		codes.FailedPrecondition: "the connection to the repository host needs attention: run kadran github status or kadran gitlab status",
+		codes.ResourceExhausted:  "the repository host's rate limit was reached, retry later",
 		codes.Internal:           "private archive download failed",
 		codes.Unknown:            "private archive download failed",
 	}

@@ -34,6 +34,8 @@ func validRepoRef(owner, repo string) error {
 // validSHA tam (40 hane, küçük harf) commit özetini doğrular.
 func validSHA(sha string) bool { return shaPattern.MatchString(sha) }
 
+const codeloadPrefix = "https://codeload.github.com/"
+
 var errArchiveRedirect = errors.New("github: archive redirect rejected")
 
 // tarball, deponun bir commit'inin tar.gz arşivini açar. Kalıcı jeton yalnız
@@ -65,6 +67,26 @@ func (c *client) tarball(ctx context.Context, owner, repo, sha, token string) (i
 		if err != nil {
 			return nil, err
 		}
+	}
+	if err := statusError(resp); err != nil {
+		_ = resp.Body.Close()
+		return nil, err
+	}
+	return resp.Body, nil
+}
+
+// publicTarball, herkese açık deponun arşivini jetonsuz ve doğrudan
+// codeload'dan açar: api.github.com'un jetonsuz istek sınırı harcanmaz.
+func (c *client) publicTarball(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error) {
+	if err := validRepoRef(owner, repo); err != nil {
+		return nil, err
+	}
+	if !validSHA(sha) {
+		return nil, errBadSHA
+	}
+	resp, err := c.fetchSigned(ctx, codeloadPrefix+owner+"/"+repo+"/legacy.tar.gz/"+sha)
+	if err != nil {
+		return nil, err
 	}
 	if err := statusError(resp); err != nil {
 		_ = resp.Body.Close()

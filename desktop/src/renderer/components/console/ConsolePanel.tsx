@@ -90,7 +90,7 @@ export function ConsolePanel({ promptFocus, api, profiles, open, height, onToggl
 
   return (
     <section className="console" style={{ height: shown }} aria-label={t("console.title")} data-testid="console">
-      <SecretCard content={api.session.card} onClose={api.closeCard} maxHeight={Math.max(CARD_MIN_PX, windowHeight - shown - CARD_GAP_PX)} />
+      <SecretCard key={api.session.cardRun} content={api.session.card} kept={api.session.kept} run={api.session.cardRun} onClose={api.closeCard} maxHeight={Math.max(CARD_MIN_PX, windowHeight - shown - CARD_GAP_PX)} />
       <div
         className="console-grip"
         role="separator"

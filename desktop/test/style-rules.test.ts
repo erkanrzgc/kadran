@@ -122,12 +122,14 @@ test("cam yoksa çerçeve opak: malzemesiz sistemde ve odak gidince yedek Acryli
   assert.doesNotMatch(tokens, /data-material="accent"/);
 });
 
-test("mor yalnız ana düğmede", async () => {
+test("mor yalnız ana düğmede, açık anahtarda ve seçili uygulamada", async () => {
   for (const [name, css] of await styles()) {
     if (name === "tokens.css") continue;
     for (const hit of css.matchAll(/var\(--accent-[a-z]+\)/g)) {
       const before = css.slice(0, hit.index);
-      assert.ok(before.lastIndexOf(".btn-primary") > before.lastIndexOf("}"), `${name}: ana düğme dışında mor`);
+      const rule = before.slice(before.lastIndexOf("}") + 1);
+      // Agents sayfasındaki ikisini kullanıcı görüntüsüyle onayladı (30 Aralık, K-208).
+      assert.ok([".btn-primary", '.switch[aria-checked="true"]', '.agents-app[aria-pressed="true"]'].some((one) => rule.includes(one)), `${name}: izinsiz yerde mor`);
     }
   }
 });
@@ -258,7 +260,7 @@ test("uygulama Overview'da açılır; her menü satırının bir ekranı var", a
   assert.match(app, /useState<FleetView>\("overview"\)/);
   const rail = await readFile(join(rendererDir, "components", "Rail.tsx"), "utf8");
   const views = [...rail.matchAll(/\{\.\.\.item\("(\w+)"\)\}/g)].map((m) => m[1]);
-  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "integrations", "traffic", "security", "alarms", "audit", "settings", "help"]);
+  assert.deepEqual(views, ["overview", "apps", "databases", "deployments", "domains", "servers", "backups", "integrations", "agents", "traffic", "security", "alarms", "audit", "settings", "help"]);
   // Settings son dal: koşulsuz else.
   for (const view of views.filter((v) => v !== "settings")) assert.ok(app.includes(`view === "${view}" ? (`), view);
 });

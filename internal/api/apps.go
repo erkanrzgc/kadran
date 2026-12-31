@@ -147,6 +147,7 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		ID:                spec.GetAppId(),
 		Parts:             partsFromProto(spec.GetParts()),
 		SleepAfterMinutes: spec.GetSleepAfterMinutes(),
+		RequestLimit:      spec.GetRequestLimit(),
 
 		StartSeconds:   spec.GetStartSeconds(),
 		StopFirst:      spec.GetStopFirst(),
@@ -155,6 +156,7 @@ func appFromProto(spec *kadranv1.AppSpec) store.App {
 		ImageUser:      spec.GetImageUser(),
 		PreDeploy:      spec.GetPreDeploy(),
 		PostDeploy:     spec.GetPostDeploy(),
+		Build:          buildFromProto(spec.GetBuild()),
 		GitHost:        spec.GetGitHost(),
 		GitOwner:       spec.GetGitOwner(),
 		GitRepo:        spec.GetGitRepo(),
@@ -184,6 +186,7 @@ func appToProto(a store.App) *kadranv1.App {
 			AppId:             a.ID,
 			Parts:             partsToProto(a.Parts),
 			SleepAfterMinutes: a.SleepAfterMinutes,
+			RequestLimit:      a.RequestLimit,
 			Previews:          previewProto(a.Previews),
 			PreviewOf:         a.PreviewOf,
 			PreviewBranch:     a.PreviewBranch,
@@ -195,6 +198,7 @@ func appToProto(a store.App) *kadranv1.App {
 			ImageUser:      a.ImageUser,
 			PreDeploy:      a.PreDeploy,
 			PostDeploy:     a.PostDeploy,
+			Build:          buildToProto(a.Build),
 			GitHost:        a.GitHost,
 			GitOwner:       a.GitOwner,
 			GitRepo:        a.GitRepo,
@@ -282,8 +286,12 @@ func appAuditParams(spec *kadranv1.AppSpec) map[string]string {
 	}
 	auditCommand(params, "pre_deploy", spec.GetPreDeploy())
 	auditCommand(params, "post_deploy", spec.GetPostDeploy())
+	auditBuild(params, spec.GetBuild())
 	if n := spec.GetSleepAfterMinutes(); n != 0 {
 		params["sleep_after_minutes"] = strconv.FormatUint(uint64(n), 10)
+	}
+	if n := spec.GetRequestLimit(); n != 0 {
+		params["request_limit"] = strconv.FormatUint(uint64(n), 10)
 	}
 	if len(spec.GetRedirects()) > 0 {
 		params["redirects"] = strings.Join(spec.GetRedirects(), ",")

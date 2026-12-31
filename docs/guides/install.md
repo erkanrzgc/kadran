@@ -15,7 +15,7 @@ How to install the client, prepare a server and upgrade both. For the short vers
   default; `-client-key` picks another. Building from source also needs Go 1.26.12+.
 - **Ports 80 and 443** must be free. The installer stops if `caddy`, `nginx`, `apache2`,
   `httpd` or `lighttpd` is running.
-- **`systemd-resolved`** (with its stub at `127.0.0.53`) is needed for private GitHub
+- **`systemd-resolved`** (with its stub at `127.0.0.53`) is needed for private GitHub and GitLab
   repositories only. Without it the installer warns, skips the `kadran-git` service, and public
   repositories deploy as usual. If `kadran-git` is already set up on the server, the installer
   stops instead. See the [private repositories guide](private-git.md#upgrading).
@@ -43,7 +43,7 @@ brew tap erkanrzgc/kadran https://github.com/erkanrzgc/kadran
 brew install erkanrzgc/kadran/kadran
 ```
 
-Windows, into `%LOCALAPPDATA%\Programs\kadran`, added to your user `Path`:
+Windows, into `%LOCALAPPDATA%\Programs\kadran`, added to your user `Path` (the [desktop setup](desktop.md) can install the same command):
 
 ```powershell
 irm https://raw.githubusercontent.com/erkanrzgc/kadran/main/scripts/get-kadran.ps1 | iex

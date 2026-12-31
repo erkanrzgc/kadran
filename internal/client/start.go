@@ -18,6 +18,9 @@ func StartBudget(spec *v1.AppSpec, build bool) time.Duration {
 		budget += gate
 	}
 	if build {
+		if spec.GetBuild().GetAuto() {
+			budget += 3 * time.Minute // arşivin ayrıca indirilmesi (gitclient.stageTimeout)
+		}
 		budget += time.Duration(len(spec.GetParts().GetItems())) * (12*time.Minute + 2*gate)
 		for _, command := range []string{spec.GetPreDeploy(), spec.GetPostDeploy()} {
 			if command != "" {

@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/erkanrzgc/kadran/desktop/internal/jsonv"
+	"github.com/erkanrzgc/kadran/internal/autobuild"
 )
 
 type params = map[string]string
@@ -245,12 +246,30 @@ func createLines(t textFunc, names func([]string) string, s *jsonv.Object) []str
 	if truthy(get(s, "dockerfile_path")) {
 		lines = append(lines, t("line.dockerfile", params{"path": safe(get(s, "dockerfile_path"))}))
 	}
+	if build := record(get(s, "build")); get(build, "auto") == true {
+		lines = append(lines, buildLines(t, build)...)
+	}
 	lines = append(lines, volumeLines(t, list(get(s, "volumes")))...)
 	if keys := record(get(s, "env")).Keys(); len(keys) > 0 {
 		lines = append(lines, t("line.env_set", params{"keys": names(keys)}))
 	}
 	if keys := record(get(s, "build_args")).Keys(); len(keys) > 0 {
 		lines = append(lines, t("line.build_args", params{"keys": names(keys)}))
+	}
+	return lines
+}
+
+// buildLines, Dockerfile'ın nereden geldiği; sunucuda koşacak komut tam görünür (K-209).
+func buildLines(t textFunc, b *jsonv.Object) []string {
+	if get(b, "auto") != true {
+		return []string{t("line.build_own", nil)}
+	}
+	lines := []string{t("line.build_detect", nil)}
+	if kind, _ := get(b, "kind").(string); kind != "" {
+		lines[0] = t("line.build_auto", params{"type": safe(autobuild.Label(kind))})
+	}
+	if truthy(get(b, "start")) {
+		lines = append(lines, t("line.build_start", params{"command": safe(get(b, "start"))}))
 	}
 	return lines
 }
@@ -280,6 +299,9 @@ func updateLines(t textFunc, names func([]string) string, u *jsonv.Object) []str
 		}
 	}
 	lines = append(lines, imageLines(t, u)...)
+	if has("build") {
+		lines = append(lines, buildLines(t, record(get(u, "build")))...)
+	}
 	if has("git_branch") {
 		lines = append(lines, t("line.branch", params{"branch": safe(get(u, "git_branch"))}))
 	}

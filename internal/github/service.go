@@ -239,6 +239,20 @@ func (s *Service) Tarball(ctx context.Context, owner, repo, sha string) (io.Read
 	return rc, nil
 }
 
+// BuildArchive, Kadran'ın Dockerfile'ını yazdığı deponun arşivini açar (K-209):
+// uygulamanın kurulu olduğu depo jetonla, ötekiler herkese açık yoldan. Kapsam
+// öğrenilemezse de açık yol denenir; özel depo orada "bulunamadı" der.
+func (s *Service) BuildArchive(ctx context.Context, owner, repo, sha string) (io.ReadCloser, error) {
+	d, err := s.Decide(ctx, owner, repo)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err == nil && d == DecisionArchive {
+		return s.Tarball(ctx, owner, repo, sha)
+	}
+	return s.c.publicTarball(ctx, owner, repo, sha)
+}
+
 // Archive önce Decide, karar DecisionArchive ise Tarball çağırır. Tarball hatasında
 // (DecisionArchive, nil, err) döner: karar verilmiştir, geri düşülmez.
 func (s *Service) Archive(ctx context.Context, owner, repo, sha string) (Decision, io.ReadCloser, error) {

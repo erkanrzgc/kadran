@@ -32,12 +32,22 @@ const (
 	codeInvalidParams  = -32602
 )
 
-// Tool, yardımcının çağırabildiği bir araç. Hepsi salt okurdur: listede öyle
-// duyurulur, değiştiren bir araç bu tipe eklenmez.
+// Effect, aracın sunucuda bıraktığı iz. İstemci kullanıcıya sorup sormayacağına
+// buna bakarak karar verebilir; izin denetimi değildir.
+type Effect int
+
+const (
+	Reads   Effect = iota // hiçbir şey değişmez
+	Adds                  // yeni bir şey oluşur, var olana dokunulmaz
+	Changes               // yayındaki bir şey değişir
+)
+
+// Tool, yardımcının çağırabildiği bir araç.
 type Tool struct {
 	Name        string
 	Title       string
 	Description string
+	Effect      Effect
 	// Params, aracın aldığı alanlar; başka alan kabul edilmez.
 	Params []Param
 	Call   func(ctx context.Context, args Args) (string, error)
@@ -54,6 +64,8 @@ type Param struct {
 
 // Args, denetlenmiş alanlar.
 type Args struct {
+	// Agent, istemcinin bağlanırken söylediği ad. Denetlenmemiştir.
+	Agent   string
 	text    map[string]string
 	numbers map[string]int
 }
@@ -126,6 +138,7 @@ func (s *Server) Serve(ctx context.Context, in io.Reader, out io.Writer) error {
 type connection struct {
 	*Server
 	ready bool
+	agent string
 }
 
 // handle, bildirimlere nil döner: onlara yanıt verilmez.
@@ -191,9 +204,12 @@ func (c *connection) dispatch(ctx context.Context, req request) (any, *rpcError)
 	}
 }
 
-func (s *Server) initialize(params json.RawMessage) (any, *rpcError) {
+func (c *connection) initialize(params json.RawMessage) (any, *rpcError) {
 	var asked struct {
 		Version string `json:"protocolVersion"`
+		Client  struct {
+			Name string `json:"name"`
+		} `json:"clientInfo"`
 	}
 	if err := json.Unmarshal(params, &asked); err != nil {
 		return nil, &rpcError{codeInvalidParams, "initialize needs a protocolVersion"}
@@ -201,6 +217,7 @@ func (s *Server) initialize(params json.RawMessage) (any, *rpcError) {
 	if _, err := time.Parse(time.DateOnly, asked.Version); err != nil {
 		return nil, &rpcError{codeInvalidParams, "protocolVersion must be a date in YYYY-MM-DD format"}
 	}
+	c.agent = asked.Client.Name
 	// Bilinmeyen sürüme en yenisi önerilir; kabul edip etmemek istemcinindir.
 	version := versions[0]
 	if slices.Contains(versions, asked.Version) {
@@ -209,8 +226,8 @@ func (s *Server) initialize(params json.RawMessage) (any, *rpcError) {
 	return map[string]any{
 		"protocolVersion": version,
 		"capabilities":    map[string]any{"tools": struct{}{}},
-		"serverInfo":      map[string]string{"name": s.Name, "version": s.Version},
-		"instructions":    s.Instructions,
+		"serverInfo":      map[string]string{"name": c.Name, "version": c.Version},
+		"instructions":    c.Instructions,
 	}, nil
 }
 
@@ -233,13 +250,16 @@ func (s *Server) describe() []any {
 			"inputSchema": map[string]any{
 				"type": "object", "properties": properties, "required": required, "additionalProperties": false,
 			},
-			"annotations": map[string]bool{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false},
+			"annotations": map[string]bool{
+				"readOnlyHint": tool.Effect == Reads, "destructiveHint": tool.Effect == Changes,
+				"idempotentHint": tool.Effect == Reads, "openWorldHint": false,
+			},
 		})
 	}
 	return out
 }
 
-func (s *Server) call(ctx context.Context, params json.RawMessage) (any, *rpcError) {
+func (c *connection) call(ctx context.Context, params json.RawMessage) (any, *rpcError) {
 	var asked struct {
 		Name      string                     `json:"name"`
 		Arguments map[string]json.RawMessage `json:"arguments"`
@@ -247,15 +267,16 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (any, *rpcErr
 	if err := json.Unmarshal(params, &asked); err != nil {
 		return nil, &rpcError{codeInvalidParams, "tools/call needs a tool name and arguments"}
 	}
-	i := slices.IndexFunc(s.Tools, func(t Tool) bool { return t.Name == asked.Name })
+	i := slices.IndexFunc(c.Tools, func(t Tool) bool { return t.Name == asked.Name })
 	if i < 0 {
 		return nil, &rpcError{codeInvalidParams, fmt.Sprintf("unknown tool: %q", asked.Name)}
 	}
-	args, err := s.Tools[i].parse(asked.Arguments)
+	args, err := c.Tools[i].parse(asked.Arguments)
 	if err != nil {
 		return nil, &rpcError{codeInvalidParams, err.Error()}
 	}
-	text, err := s.Tools[i].Call(ctx, args)
+	args.Agent = c.agent
+	text, err := c.Tools[i].Call(ctx, args)
 	if err != nil {
 		// Aracın hatası protokol hatası değildir: yardımcı nedeni okuyabilsin.
 		return toolResult(err.Error(), true), nil

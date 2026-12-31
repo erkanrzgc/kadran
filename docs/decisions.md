@@ -14560,3 +14560,267 @@ açılmadı. İlk istek 503 ve bekleme sayfası aldı, uygulama 4,7 sn sonra yan
 uyuyanı da uyandırmadı. Uyurken makine yeniden başlayınca uygulama uyur kaldı, ilk istek onu uyandırdı.
 Parolalı WordPress + MySQL'de girişli ziyaretçi 20 saniyede bir gelirken uygulama 6,5 dakika uyumadı, yalnız parolasız istek gelirken 297 sn'de uyudu. Uyurken
 alınan yedek (23 sn) ve geri yükleme (30 sn) sonrası uyur kaldı, girişli ilk istekten 9,1 sn sonra uyandı. **Ölçülmeyen:** daha küçük gerçek sunucudaki uyanma süresi.
+
+## K-207 — Parolalar ve kasa anahtarı Vynk'te (2026-12-30)
+
+Kasa anahtarının güvenli kopyası kullanıcının işiydi: `sudo cat` ile ekrana dökülüp elle kopyalanıyordu. Mağazadan kurulan uygulamanın parolası da
+masaüstü konsoluna düz yazı olarak basılıyordu. İkisi artık bu bilgisayardaki parola yöneticisi Vynk'e gidebiliyor. Tasarım için
+`docs/specs/2026-12-30-vynk-design.md`.
+
+- **Yeni şifreleme yok.** Sunucudaki kasa (K-123) olduğu gibi kalır; Vynk anahtarın bir KOPYASINI tutar. Sunucu ona bağımlı değildir, ayrıcalıklı
+  yüzeye satır eklenmedi.
+- **Tek yol `vynk` komutu.** Kadran Vynk'in kasa dosyasını ve köprü anahtarını okumaz, ana parolasını istemez. Değer araca standart girdiden gider,
+  ondan standart çıktıdan gelir; argümana ve hata metnine girmez. Her kayıt ve her değer okuma Vynk'te onay ister.
+- **Kart ve kayıt ayrı.** Arayüz kartın metnini gösterir, kaydı görmez: "Vynk'e kaydet" yalnız çalışmanın kimliğini yollar. Yazılan kayıt listeden
+  çıkar; hatadan sonraki deneme onu ikinci kez açmaz. Kart kapanınca değer bellekten silinir.
+- **Kasa anahtarı gösterilmez.** Sunucudan belleğe okunur, Vynk'e yazılır. Bu bilgisayarda yalnız tarih ve AÇIK anahtar kalır: aynı anahtar ikinci
+  kez `-again` ister, yeniden kurulan sunucununki istemez.
+- **"Vynk'ten al" değeri onaydan sonra okur.** Kadran'ın onay kutusu adlarla kurulur. Vynk reddederse sunucuya hiçbir istek gitmez. Elle yazılmış
+  bir adla çakışan seçim gönderilmez.
+- **Vynk sunucu tarifi değildir.** Mağazada kartı vardır ama `app install vynk` yoktur: kasa sunucuya konmaz. `vynk up`'ın arkada bıraktığı süreç,
+  öteki araçların aksine Kadran'la birlikte ölmez (`toolrun.Start`).
+- **Mağazadan kurulum yalnız masaüstünde, 64 bit Windows'ta** (`desktop/internal/vynkapp`). Sürüm, adres, boyut ve SHA-256 Kadran'ın içinde sabittir;
+  arayüz adres veremez. K-179'daki "Kadran indirmez" kararı Kadran'ın kendi kurulum dosyası içindi, burada özet zaten kurulu olan Kadran'dan gelir.
+  Yeni Vynk için dört alan birlikte değişir ve yeni Kadran yayınlanır: Vynk kendiliğinden güncellenmez.
+- **Program ile kasa ayrı:** program `%LOCALAPPDATA%\Programs\Vynk\<sürüm>`, kasa `%LOCALAPPDATA%\Vynk\data`. Kaldırma yalnız sürüm adlı dizinleri siler.
+  Güncelleme yeni sürümü yanına koyup çalıştığını görmeden eskisini durdurmaz; yenisi açılmazsa eskisi geri gelir.
+- **Kullanıcının kendi Vynk'i varsa ikincisi kurulmaz:** ikinci kopya ikinci kasa demektir. Kadran o kopyayı açar ve durdurur, güncellemez, kaldırmaz.
+- **Sınır:** Kadran'ın kurduğu Vynk yalnız Kadran'dan açılır. Dizinindeki `Vynk.bat` doğrudan çalıştırılırsa kendi klasöründe boş, ayrı bir kasa açar.
+
+**Ölçülen (Windows, Vynk 1.0.0 `3ba192d`, uydurma kasalı ayrı kopya):** Aç 0,3 sn sürdü, başlatan süreç bitince Vynk yaşamaya devam etti. Kaydet, al,
+ikisinin reddi ve kilitliyken ikisi beklenen sonucu verdi; onaylanmayan istek 60,1 sn'de "süre doldu" oldu. İçinde `"%TEMP%"^&|ğ\n` geçen parola
+bozulmadan kaydedildi, benzer bir değer bozulmadan okundu. Kaydedilen parola ve anahtar köprü listesinde görünmedi. `kadran vault save`
+WSL'deki geçici bir sshd'den, uydurma anahtarla denendi: Vynk'e giden anahtar sunucudakiyle aynıydı ve `age` ile mühürlenmiş bir değeri açtı; anahtar ne
+komutun çıktısında ne de iki programın dosyalarında düz yazı olarak bulundu. **Ölçülmeyen:** kurulu bir Kadran sunucusundan `vault save`, `-sudo` ile.
+
+**Ölçülen (Vynk 1.1.0'ın GitHub paketi, geçici dizin, uydurma kasa):** indirme, denetim ve kurulum 4 sn, çalışırken güncelleme 4,6 sn sürdü. Kasa güncellemeden
+sonra açıldı, kaldırmadan sonra `vault.db` bayt bayt aynıydı, yeniden kurulunca içindeki kayıt yerindeydi. **Ölçülmeyen:** iki gerçek Vynk sürümü arasında
+güncelleme; eski sürüm aynı programın adı değiştirilmiş kopyasıydı.
+
+## K-208 — Agents sayfası: yardımcının izinleri ve değiştiren araçlar (2026-12-30)
+
+K-195 yalnız okuyordu ve masaüstünde görünmüyordu. Artık yardımcı, kullanıcının sunucu başına verdiği izinle dağıtabilir, geri alabilir ve yedek alabilir;
+bağlama komutu, izinler ve yaptıkları Agents sayfasında. Sunucuda yeni bir şey yok: aynı RPC'ler, aynı oturum, aynı denetim kaydı.
+
+- **Başlangıç yalnız okuma.** Dağıtma ve geri alma ayrıca seçilen uygulamalarda geçer. Silme, yedekten geri yükleme ve gizli değer okuma için araç
+  da izin de yoktur. Yardımcı commit ya da dal seçemez; uygulamanın kendi dalı dağıtılır.
+- **İzin bu bilgisayarda**, `kadran/agents` altında, sunucu adresinin özetiyle adlandırılmış dosyada (`internal/agents`). `kadran mcp` her çağrıda yeniden
+  okur: kapatılan izin açık oturumda da hemen geçer. Bozuk, başka sunucuya ait ya da daha yeni sürümün yazdığı dosyada okuma dahil hiçbir şeye izin yok.
+- **İzin genişletmek yerel onay ister**, daraltmak istemez: ele geçmiş bir arayüz yardımcıya sessizce yetki veremez.
+- **Başladığı kaydedilemeyen iş yapılmaz.** Okuma, kayıt yazılamasa da sürer. Kayıttaki yardımcı adı istemcinin kendi söylediğidir, kanıt değildir;
+  sunucunun denetim kaydı işi kullanıcının anahtarıyla yazar.
+- **Aynı sunucu, aynı izin.** Adres önce tek biçime getirilir (`HOST`, `host:22`, `host.`): yoksa başka yazılan adres kapatılmış izni değil dosyasız
+  sunucununkini, yani okumayı alırdı. SSH takma adı ile gerçek adresi ayrı sunucu sayılır.
+- **Değişiklikler ayrı dosyada kaydedilir** ve listenin yarısı onlara ayrılır: çok okuyan yardımcı yaptığı dağıtımı listeden düşüremez.
+- **Uzun iş arkada sürer.** İstemciler aracı bir dakika kadar bekler; 45 saniyede bitmeyen dağıtımın sonucu `last_change` ile sorulur. Aynı anda tek
+  değişiklik olur, istemci kapanınca süren iş iptal edilir. Derleme çıktısı yardımcıya gitmez: sır taşıyabilir.
+- **Sınır, kum havuzu değildir.** İzinler yalnız MCP yolunu tutar. Bu bilgisayarda komut çalıştırabilen yardımcı `kadran deploy`ı kendisi çağırabilir ya
+  da izin dosyasını değiştirebilir. K-195'in "zararı, değiştiren araç olmaması sınırlar" cümlesi yazma izni verilen sunucuda geçmez: günlükteki
+  bir metin yardımcıyı izinli bir işe kandırabilir. Sayfa ilkini açıkça yazar.
+- **Eski komut izinlere bakmaz.** v0.32'den eski `kadran` yalnız okur ama okuma kapatılsa da okur; sayfa komutun sürümünü sorup söyler.
+- **Bağlama komutunda `--` tırnaklı.** PowerShell, npm'in kurduğu `.ps1` başlatıcılarına çıplak `--`yi vermez; Gemini ve OpenCode o zaman `-s`yi kendi
+  bayrağı sanıp reddediyordu. Claude Code'un varsayılanı tek klasör olduğu için `--scope user` yazılır.
+- **Hangi programlar.** ChatGPT masaüstü uygulaması ve Codex MCP ayarını paylaşır (OpenAI belgesi), `codex mcp add` ikisini de bağlar; tarayıcıdaki ChatGPT
+  yalnız internetteki MCP sunucularına bağlanır. Google, Gemini CLI'yi 18 Haziran 2026'da kişisel hesaplara kapattı (Google Developers Blog; burada da öyle oldu), bu yüzden önce Antigravity'nin
+  `agy` komutu yazılır. Ollama'nın kendi MCP ayarı yok; `ollama launch opencode` OpenCode'u onun modeliyle ve kendi ayarlarıyla açar.
+
+**Ölçülen:** Beş yardımcı WSL'deki deneme makinesinde gerçek Kadran'a bağlandı: Codex 0.179.0, Claude Code 2.1.332, Antigravity 1.6.1 (Gemini), OpenCode 2.5.1 ile
+Ollama'daki yerel `gemma4:e4b` ve LM Studio 0.4.31 ile yerel `qwen3-8b`. İzin dosyası yokken Codex okudu, dağıtımı geri çevrildi. Tek uygulamaya izin verilince beşi de onu dağıttı, izinsiz
+uygulama hepsinde reddedildi; Codex ve Claude Code ayrıca yedek aldı ve geri aldı. İşler sonucuyla kayda geçti; dağıtım sürerken öldürülen OpenCode'un işi "started" kaldı.
+Antigravity etkileşimsiz kipte okumayı kendiliğinden çalıştırdı, dağıtımı kullanıcının kuralını isteyip reddetti; kural verilince çalıştırdı. Sayfanın yazdığı izin dosyasını Windows'taki `kadran mcp` okudu.
+Kabuğu açık bırakılan yerel model bir ara `kadran app list`i kendisi çalıştırdı: yukarıdaki sınırın gerçek örneği. Bağlama komutları geçici ayar klasörlerinde denendi:
+Codex, Gemini CLI 0.60.0 ve OpenCode PowerShell 7, Windows PowerShell 5.1 ve Git Bash'te, Codex ve Gemini cmd'de de; Claude Code PowerShell 7 ve cmd'de; `agy` Git Bash'te, gerçek ayara geçici kayıtla.
+LM Studio `mcp.json`a geçici yazılan kaydı okudu ve her araçtan önce kendi penceresinde sordu.
+**Ölçülmeyen:** ChatGPT uygulamasının kendisi; 45 saniyeden uzun dağıtımı gerçek bir yardımcının `last_change` ile izlemesi;
+yerel onay kutusunun ekrandaki görünümü.
+
+## K-209 — Dockerfile'sız kurulum (2026-12-30)
+
+Dockerfile'ı olmayan github.com deposu da yayınlanır: `kadran-git` projenin türünü tanır ve Dockerfile'ı şablondan yazar. Tasarım ve seçenekler:
+`docs/specs/2026-12-30-dockerfilesiz-design.md`. Yürütücü değişmedi.
+
+- **Yol.** kadrand derlemeden hemen önce `kadran-git`e `StageBuild` der. O arşivi indirir, yalnız kökteki birkaç küçük dosyayı okur, depodan hiçbir şey
+  çalıştırmaz. Dönen `.kadran/<özet>/Dockerfile` yolu yürütücünün her zamanki isteğine yazılır; arşivi `kadran-git` o dosya eklenmiş hâliyle verir.
+  Elle, otomatik ve önizleme dağıtımları aynı yerden geçer.
+- **kadrand cevaba güvenmez.** Tür listeden, yol kalıptan değilse ya da komutta denetim karakteri varsa derleme başlamaz. `kadran-git` neden
+  hazırlayamadığını metinle değil kodla söyler (K-167).
+- **Türler:** Go, Python, Node.js, tek sayfa site, düz site. Depodaki Dockerfile kazanır, seçilen tür ikisini de yener. PHP ve Ruby depoları baştan
+  reddedilir: Laravel deposu `package.json` yüzünden site sanılıp derlemenin sonunda düşüyordu (ölçüldü).
+- **`PORT` imaja yazılır.** Tasarım onu konteynere vermeyi söylüyordu; olmadı, çünkü ortam değerleri kasa anahtarıyla mühürlü ve kadrand düz değer
+  ekleyemez. Uygulamanın portu kurulduktan sonra değişmediği için eski sürüme dönüş yine bozulmaz. Kullanıcının `PORT`u imajdakini ezer.
+- **Komut `bash` ile açılır.** Debian'ın `sh`'ı yerini uygulamaya bırakmıyor, kapanış sinyali uygulamaya ulaşmıyordu: durdurma 10,3 sn sürüp zorla
+  bitiyordu, `bash` ile 0,3 sn. npm ve pnpm `start` betiğini kendi kabuğunda açtığı için ona da `bash` söylenir.
+- **Komut sır olabilir.** Denetim kaydına yalnız "set" yazılır, `kadran mcp` göstermez, dağıtım çıktısı kullanıcının komutunu yazmaz (CI anahtarı onu
+  herkese açık bir günlüğe taşıyabilir): Docker'ın kendi `Step … : CMD …` satırı da yazıyordu (ölçüldü), kadrand o satırı değiştirerek geçirir. `app show` yöneticiye gösterir; imajın içinde de durur.
+- **Aynı commit'i derleyen iki uygulama** birbirinin Dockerfile'ını arşivde görür, çünkü yürütücü yol söylemeden arşiv ister. Şablonlar `.kadran`ı
+  depodaki kod çalışmadan siler.
+- **Eski sunucu** alanı sessizce atar; CLI ve masaüstü cevaba bakar ve kaydedilmediyse söyler.
+- **Masaüstü** uygulama kurulmadan önce sorar (`InspectBuild`, yalnız yönetici). Commit'i istemci çözer, çözemezse dalı sunucu GitHub uygulamasıyla.
+- **Bedeller.** Kadran imaj silmediği için (K-089) her derleme diskte kalır; Go derleme aşamasının etiketsiz imajları deneme makinesinde 1,91 GB göründü
+  (katmanlar paylaşıldığı için gerçek pay daha az, ölçülmedi). Herkese açık depo da `kadran-git`ten geçer. Arşiv 128 MiB, açılmışı 512 MiB, 100.000 dosyadır; sembolik bağ taşıyan depo kurulmaz. Bağımlılıklar her
+  kaynak değişiminde değil, kendi dosyaları değişince yeniden iner.
+
+**Ölçülen** (WSL deneme makinesi, Docker 29.1.3, klasik derleyici, konteyner uid 1000 ve bütün yetkiler düşük). Taban imajların bir bölümü önceden inmişti, üçer
+derleme birlikte koştu; süre oluşturma ve yayına alma dahildir:
+
+| Depo | Tür | Süre | İmaj |
+|---|---|---|---|
+| `heroku/node-js-getting-started` | Node.js | 37 sn | 468 MB |
+| `heroku/go-getting-started` | Go | 73 sn | 149 MB |
+| `render-examples/flask-hello-world` | Python | 22 sn | 187 MB |
+| `effector/vite-react-template` | tek sayfa site | 50 sn | 161 MB |
+| `mdn/beginner-html-site-styled` | düz site | 14 sn | 161 MB |
+
+`heroku/python-getting-started` (Django) kendi `ALLOWED_HOSTS` ayarı yüzünden sağlık kapısında 400 ile durdu ve trafik taşınmadı; `DYNO=1` verilince yayına çıktı. Tek
+sayfa sitede derin adres açıldı; düz sitede olmayan sayfa ve `.gitignore` 404 döndü. Aynı commit iki ayrı komutla aynı anda derlendi, ikisi de kendi komutuyla
+açıldı. Eski sürüme dönüş çalıştı; Dockerfile'lı depo kendi dosyasıyla kuruldu, tanınmayan depo derleme başlamadan reddedildi.
+**Ölçülmeyen:** komutu gizlenmiş derleme çıktısı gerçek Docker'la, `pnpm`in sinyali iletmesi, PHP reddi gerçek depoyla, arm64, 1 GB'lık sunucuda Node derlemesi, özel depo ve otomatik dağıtımla canlı deneme, GitHub'ın jetonsuz indirme sınırı.
+
+## K-210 — Ziyaretçi başına istek sınırı (2026-12-30)
+
+`kadran app update -rate-limit 120 blog`: bir ziyaretçi dakikada en çok 120 istek gönderir, fazlası 429 alır ve uygulamaya ulaşmaz. Varsayılan kapalı, 0 kaldırır;
+aralık 30–100.000. Dağıtım beklemeden geçerli olur; masaüstünde uygulama sayfasındadır.
+
+- **Kendi küçük modülümüz** (`build/caddy/limit`), `caddy-ratelimit` eklentisi değil: o rotaya serbest anahtar şablonu ve ayrı depolama getirir. Aracı (kadran-proxy)
+  ise yalnız sayı taşıyan tipli bir alan kabul etmeli; kadrand rotaya başka bir şey yazamaz.
+- **Kayan pencere.** Önceki dakikanın sayısı, son 60 saniyeye düşen payı kadar sayılır: dakika sınırında iki katı geçmez. Durdurulan istek sayılmaz,
+  yani beklemeden deneyen kilitli kalmaz. `Retry-After` gerçekten yeten süredir.
+- **Ziyaretçi, bağlantının adresidir**; IPv6'da /64. `X-Forwarded-For` okunmaz: onu ziyaretçi yazabilir. Cloudflare arkasında herkes onun adresiyle geldiği
+  için `CF-Connecting-IP`, yalnız bağlantı Cloudflare'in yayımladığı aralıklardan geliyorsa okunur. Başka bir CDN'in arkasında ziyaretçiler birlikte sayılır.
+- **Parola kapısından önce durur** ve uyuyan uygulamada da kalır: parola denemeleri de sayılır. Alt sınırın 30 olması, 3 saniyede bir yenilenen uyanma
+  sayfasının sınıra takılmaması içindir.
+- **Bellekte ve sınırlı:** uygulama başına dakikada 10.000 adres. Dolunca yeni adresler sayılmadan geçer; bu kadar çok adresten gelen yükü adres başına sınır zaten
+  durduramaz. Yapılandırma yeniden yüklenince sayılar kalır, Caddy yeniden başlayınca sıfırlanır.
+- **Önizleme** asıl uygulamanın sınırını kullanır (parola gibi, K-202).
+- **Bu, DDoS koruması değildir**: istek yine sunucuya gelir ve TLS'i açılır.
+
+**Ölçülen:** gerçek Caddy'de Kadran'ın ürettiği rotayla 10 yanlış parola ve 20 doğru istek geçti, sonraki 429 aldı ve uygulamaya ulaşmadı; araya giren yapılandırma yüklemesi sayacı
+sıfırlamadı. 18 mutant yakalandı.
+**Ölçülmeyen:** gerçek sunucuda ve gerçek Cloudflare arkasında deneme, yük altında gecikme.
+
+## K-211 — Kadran'ın veritabanı ve eski sürümler masaüstünden (2026-12-30)
+
+`kadran backup restore <yedek> root@sunucu`; masaüstünde sunucunun yedek satırındaki **Restore** ve uygulama sayfasındaki **Old versions** aynı komutları konsola yazar.
+
+- **Sunucuda yeni yetkili kod yok.** Geri yükleme kadrand kapalıyken koşmak zorunda, durdurup başlatmak root ister. Komut `key` ve `vault save` gibi kullanıcının kendi root
+  SSH'ı ya da parolasız sudo'suyla gider; yedeği root değil, kadran kullanıcısı olarak kadrand'nin eski `--restore` seçeneği yerine koyar. Masaüstünde yönetici ayarı
+  açık olmalı ve sunucunun adı yazılmalı.
+- **Kadran kapalı kalmaz.** Bozuk yedekte veritabanı değişmez ve kadrand yeniden açılır. Yedek yerine konup kadrand açılmazsa önceki durum geri konur. SSH'ın kopması betiği kesmez.
+- **Yeni sürümün numarası sunucuda duran konteynerleri atlar** (`SkipReleases`). Ölçülünce çıktı: geri yüklenen kayıt r1'de kalıyor, sunucuda r2 duruyordu; sonraki
+  dağıtım r2 adını alıp "ad kullanımda" diye düşüyordu. Artık konteynerleri var olan boşaltma adımı (`drainStale`) toplar.
+- **Güvenlik kopyası 0600.** SQLite dosyayı umask'e göre 0644 açıyordu; dizin 0700 olduğu için başkası okuyamıyordu.
+- **Bedel:** yedekten sonra kurulan uygulama listeden düşer ve adresi kapanır, konteyneri çalışır kalır. Komut bunu yazar. Denetim zinciri de o ana döner (`-anchors-since`).
+
+**Ölçülen (deneme makinesi, sunucudaki betik gerçek Kadran'la):** değişen ayar geri geldi, kadrand açık kaldı, iki denetim zinciri geçerliydi; olmayan ve bozuk yedekte
+hiçbir şey değişmedi; yedekten sonra kurulan uygulamanın rotası kalktı, ötekilerinki kaldı. Açılmayan yedekten dönüş gerçek bash ve sahte systemctl ile sınandı. 13 mutant yakalandı.
+**Ölçülmeyen:** komutun SSH üzerinden gerçek sunucuda koşması; numara atlamanın gerçek Docker'la denenmesi.
+
+## K-212 — Kurulum sihirbazı: komut, kısayol, klasör (2026-12-30)
+
+`Kadran-Setup.exe` uygulamanın yanında `kadran` komutunu ve masaüstü kısayolunu da kurabilir, uygulamanın klasörünü sorar. Agents sayfası (K-208) komutu istiyordu ama
+pencereden kuran birinde komut yoktu.
+
+- **Komut hep `%LOCALAPPDATA%\Programs\kadran`'da**, `get-kadran.ps1` ile aynı yer: iki ayrı kopya olmaz. Yayında kurulumun taşıdığı dosya, yayımlanan
+  `kadran-<sürüm>-windows-amd64.exe`'nin aynısıdır (`KADRAN_CLI`).
+- **Path'i NSIS değil komutun kendisi yazar** (`kadran path add|remove`): NSIS'in metinleri 1024 karakterle sınırlı, uzun bir Path'i keserek geri yazardı. Değer
+  değişkenleri açılmadan okunur, türü (REG_SZ / REG_EXPAND_SZ) korunur. Masaüstü konsolunda bu komut kapalıdır.
+- **Kurulum yalnız kendi koyduğunu kaldırır.** Önceden kurulmuş komut güncellenir ama kaldırılmaz; kayıt bunu ayrı tutar (`Cli` = 2).
+- **Sessiz kurulum ekleri sorulmadan kurmaz** (winget böyle kurar) ve bunu bir seçim olarak yazmaz; önceki seçim varsa ona uyar.
+- **Çalışan komut da güncellenir:** Windows çalışan bir `.exe`'yi sildirmez ama adını değiştirtir. Eskisi `.old` olarak bekler, sonraki kurulum siler.
+- **Kurulumun açtığı uygulama Path'in eski hâlini taşır**; Agents sayfası komutu bu yüzden kendi dizininde de arar.
+- **Boyut.** Kadran.exe 22,17 MB'a çıkıp 22 MB sınırını (K-169) aşmıştı. Sınır yükseltilmedi: betik ve stil ikiliye gzip'li gömülür (`desktop/internal/packed`), 21,56 MB oldu.
+  Kurulum dosyası komutla birlikte 11,8 MB.
+
+**Ölçülen:** kurulum dosyası gerçek NSIS ile derlendi; klasör, kısayol ve kayıt yerleri değiştirilmiş kopyası kuruldu, güncellendi, kaldırıldı: ekler seçilince geldi, seçilmeyince ve kaldırınca gitti,
+önceden kurulu komut kaldırılmadı, çalışan komut güncellendi. Kurulum betiğinde 17, komutta ve gömülü dosyalarda 6 mutant yakalandı. Pencere testi beş koşunun üçünde geçti; ikisi bilgisayar
+kullanılırken zaman aşımına düştü, tek başına iki koşu üst üste geçti.
+**Ölçülmeyen:** değiştirilmemiş kurulum dosyası (bu bilgisayarda Kadran kurulu; CI ölçer), yeni terminalin Path'i görmesi, uzun gerçek Path.
+
+## K-213 — Silinen uygulamadan kalanlar (2026-12-30)
+
+`kadran leftovers list|remove`; masaüstünde silme sonucundaki **Delete its data too** ve sunucu sayfasındaki **Clean up and remove**. `app delete` eskisi gibi veriyi bırakır.
+
+- **Yürütücüye yeni yetki yok.** İmaj, ağ ve disk silmek root ister. İş, K-211'deki gibi kullanıcının kendi root SSH'ı ya da parolasız sudo'suyla gider. İmaj temizliği için
+  düşünülen `ImageRemove` çağrısına bu yüzden gerek kalmadı (`docs/specs/2026-12-30-imaj-temizligi-design.md`).
+- **Artık = kaydı da konteyneri de olmayan uygulama.** Kayıtlar kadrand'nin yeni `--list-apps` seçeneğinden okunur. Okunamazsa (eski sürüm, bozuk veritabanı, yanıtsız Docker)
+  hiçbir şey silinmez: boş liste "hiç uygulama yok" sayılsaydı bütün veriler giderdi. Konteyneri duran ama kaydı olmayan uygulama (K-211) artık değildir.
+- **Adaylar kayıttan önce toplanır, kayıt her uygulamadan önce yeniden okunur**: arada kurulan uygulama silinmez.
+- **`force` yok:** başka bir konteynerin kullandığı imaj kalır ve komut hata verir.
+- **Bedel:** duran uygulamanın eski sürümlerinin imajları ve Docker'ın derleme önbelleği temizlenmez.
+
+## K-214 — Kadran'ı sunucudan kaldırma (2026-12-30)
+
+`kadran uninstall -keep-data|-delete-data root@sunucu`. Kurulumun tersi, aynı root yolundan.
+
+- **Veri seçimi zorunlu**, varsayılanı yok: geri alınamayan taraf yanlışlıkla seçilmesin.
+- **`-keep-data`** veritabanını, kasa anahtarını, diskleri, arşivleri, uygulama imajlarını ve `kadran` kullanıcısını bırakır; dosyaların sahibi sonraki kurulumda da aynı olur.
+  İlk sürüm imajları siliyordu: yeniden kurulumda veritabanı konteyneri 60 saniyede de açılmadı, çünkü onarıcı onu imajından kurar.
+- **`-delete-data`** imajların kendi açtığı adsız Docker disklerini de siler (`docker rm -v`).
+- **Docker yanıt vermiyorsa hiçbir şey değişmez**: servisler gidip konteynerler kalsaydı onları yönetecek bir şey olmazdı.
+- **Sonunda kalan sayılır.** Adımlar tek tek düşebilir; betik kalan birim, dizin, kullanıcı, konteyner, ağ ve imajı adıyla yazıp hata verir. Yalnız hiçbiri kalmadıysa "kaldırıldı" denir.
+- **Kullanıcının olanlara dokunulmaz:** Docker, sshd'nin öbür ayarları, elle değiştirilmiş `daemon.json`. `security fail2ban` ile açılan SSH kuralı da kalır ve komut bunu söyler:
+  sessizce silmek sunucunun korumasını düşürürdü. Port engelleri Kadran'ın servisiyle yaşar, onlar gider: onay metni bunu söyler, komut açılan portları tek tek yazar.
+  Liste iş başlamadan yazılır ve `/etc/kadran` en son silinir; bağlantı kopsa ya da komut yeniden koşsa da kaybolmaz. Bağlı kalan diskin üstünden veri silinmez.
+- **Kurulumla eşleşme testte:** `install.sh`'ın ve birimlerin yazdığı her yol ile açtığı her kullanıcı kaldırma betiğinde aranır.
+
+**Ölçülen (WSL'deki gerçek kurulum, systemd ve Docker'la; K-213 de aynı yerde):** eski sürüm kadrand'de `leftovers` reddetti. Silinen uygulamanın 62,5 MB verisi, 3 imajı ve ağı gitti,
+duran uygulamaların konteynerleri yeniden başlamadı. `-keep-data` 6 sn sürdü; bootstrap'tan sonra kasa anahtarı aynıydı, uygulama ve Postgres'i dağıtım yapılmadan birkaç saniyede açıldı,
+tabloya önceden yazılan satır okundu. `-delete-data` 5 sn sürdü; Kadran'dan dosya, birim, kullanıcı, konteyner, ağ ve imaj kalmadı, adsız disk de silindi. İkinci koşu "kurulu değil" dedi.
+fail2ban kuralının kaldığı bu denemede görüldü. Betiklerde ve komutta 27 mutant yakalandı.
+**Ölçülmeyen:** `-sudo` ile kaldırma, uzak yedek açıkken kaldırma, gerçek bir VPS.
+
+## K-215 — GitLab'dan dağıtım (2026-12-31)
+
+`kadran gitlab connect|status|disconnect` ve Integrations sayfasında GitLab kartı. gitlab.com depoları GitHub'dakiler gibi kurulur; tasarım
+`docs/specs/2026-12-30-gitlab-design.md`.
+
+- **Kodla giriş değil, ince ayarlı anahtar** (kullanıcı onayı, 31 Aralık). GitLab'ın cihaz akışı `read_api` ister ve hesabın bütün projelerini açar. Eski tür anahtar
+  (`api`, `read_api`) da aynı sebeple reddedilir. Bedeli: kullanıcı anahtarı yapıştırır ve en geç 365 günde bir yeniler.
+- **Anahtar root SSH'ıyla, standart girdiden** gider; onu `kadran-git` kendi kullanıcısıyla yazar (0600). kadrand ve yürütücü görmez, argümana ve günlüğe girmez.
+- **Hesap adı gösterilmez:** üç proje izniyle GitLab onu okutmuyor. Bitiş günü yalnız GitLab söylerse gösterilir; söylemezse komut "günü not et" der.
+- **Herkese açık proje bağlantısız kurulur** ve Docker'ın git'iyle iner. Görünürlüğü GitLab bildirir; kodu yalnız üyelere açık olan proje özel sayılır.
+- **Aynı ad iki sitede iki ayrı depodur.** Site her istekte taşınır. Sitesiz `--allow-repo` girdisi GitHub'dır; GitLab deposu `gitlab.com/ad/depo` yazılır, yoksa orada
+  aynı adı alan bir yabancının deposu listeden geçerdi. Siteyi bilmeyen eski sunucunun yanıtı istemcide elenir.
+- **İstek sınırı site başına bekletir:** GitLab'ın sınırı GitHub uygulamalarını durdurmaz.
+- **Yeni ayrıcalık yok.** Yürütücü 2998 / 3000 satır; kararı yine `kadran-git` verir.
+- **Kapsam dışı:** kendi sunucundaki GitLab ve alt gruptaki projeler; ikincisi açık hata verir.
+
+**Ölçülen (gitlab.com, anahtarsız, 31 Aralık):** arşiv, dal ucu, dal listesi ve olmayan dal beklenen kodları döndü; adı değişen proje 301, geçersiz anahtar 401.
+**Ölçülen (WSL'deki gerçek kurulum, systemd ve Docker'la, bağlantısız):** herkese açık bir proje dalın ucunda olmayan bir commit'ten Docker'ın git'iyle derlenip yayına çıktı (21 sn); Dockerfile'sız
+statik site arşivden derlendi ve yanıt verdi; otomatik dağıtım açılınca dalın ucu okundu. Uydurma anahtarı GitLab reddetti, sunucuda dosya kalmadı ve günlüğe yazılmadı. Olmayan proje ve alt grup
+açık hata verdi. İki dallı bir projede desene uyan dal için önizleme kendiliğinden açıldı; o dalın kendi Dockerfile'ı bozuk olduğundan derlenmedi ve sebep `app show`da göründü.
+**Ölçülmeyen:** gerçek bir ince ayarlı anahtar ve onun kapsamadığı özel proje; bunlar bir GitLab hesabı ister.
+
+## K-216 — Yarım kalan yedek, yedek sayılmaz (2026-12-31)
+
+GCP'de `kadran.db.pre-0016_autodeploy` 0 bayttı. `VACUUM INTO` doğrudan hedef ada yazıyordu; süreç o sırada ölünce hedef adıyla boş dosya kalıyor, sonraki açılış "kopya var" deyip göçü
+yedeksiz yapıyordu. O göç başarılı oldu, veri kaybı yok; kaybolan yalnız geri dönüş yolu. Sürecin o gün neden öldüğü bilinmiyor.
+
+- **Kopya geçici ada yazılır, diske indirilir, sonra adını alır** (`internal/store/vacuum.go`). Göç öncesi yedek, günlük yedek ve geri yüklemeden önceki kopya aynı yolu kullanır.
+- **Boş hedef yeniden alınır.** Dolu kopyaya eskisi gibi dokunulmaz.
+
+**Ölçülen:** yeni test eski kodda düşüyor; üç yeni mutant yakalandı. **Ölçülmeyen:** gerçek bir elektrik kesintisi.
+
+## K-217 — v0.32 yayın öncesi inceleme ve Hetzner denemesi (2026-12-31)
+
+Codex dalı okuyup 13 bulgu yazdı; her biri kodda denetlendi. Onu gerçekti ve düzeltildi:
+
+- **Kaldırma, konteynerlerin gittiğini görmeden veriye dokunmuyor.** Docker yarıda çökerse eskiden veri siliniyor ve sonda "removed" yazılıyordu. Okunamayan liste artık "boş" sayılmıyor;
+  kalan güvenlik duvarı tablosu da söyleniyor. Docker çalışıyor ama komutu silinmişse hiçbir şey değişmeden durur.
+- **Kaldırma yalnız Kadran'ın kurduğu birimleri siler**, `kadran*` deseniyle değil. `TestUninstallCoversTheInstaller` listeyi `deploy/systemd` ile karşılaştırır.
+- **Artık temizliği veriyi kayıt okumasının hemen ardından siler**, yavaş Docker işlerinden önce. Aradaki kısa pencere kapanmadı: kilit, kadrand'ye yeni bir yüzey isterdi.
+- **İki geri yükleme aynı anda koşamaz** (`flock`). Boş güvenlik kopyası yeniden alınır; aynı saniyedeki yedekler sırayla alınır, birbirinin geçici dosyasını silmez.
+- **Python'da yerel paket kurulmadan önce `.kadran` silinir:** kurulum betiği aynı commit'in öbür uygulamasının başlatma komutunu okuyabiliyordu.
+- **Sunucu dalı her zaman `heads/` ile sorar:** GitLab'da adı `heads/x` olan dal `x` sanılıyordu.
+
+Reddedilenler: eski aracının yeni yürütücüyle konuşması (kurulum aracıyı önce yeniler); önceden var olan `kadran-*` kullanıcısı (ad Kadran'ındır, kurulum onu zaten devralır);
+`Procfile` komutunun çıktıda görünmesi (depodaki Dockerfile'ın satırları gibi deponun kendi içeriği);
+aynı commit'in öbür Dockerfile'ının derleme arşivinde bulunması (o komutla zaten aynı deponun aynı commit'i koşuyor). Önizleme, uygulamanın başlatma komutunu devralır: dalın kodu onu
+görür. Önizleme yalnız deponun kendi dallarından açılır; arayüz ve kılavuz komuta sır yazılmamasını söyler.
+
+**Ölçülen (atılabilir WSL makinesi, systemd ve Docker):** `uninstall -delete-data` 36 sn'de bitti, beş uygulamadan ve Kadran'dan dosya, konteyner, imaj kalmadı; elle konmuş çalışan
+`kadran-mine.service` yerinde ve çalışır kaldı.
+
+**Ölçülen (Hetzner, v0.31.0, geçici uygulama):** veritabanı 29 sn'de, Redis 13 sn'de hazır; ikisinin yedeği alındı; `*.pr032…sslip.io` altında dal önizlemesi ayardan 86 sn sonra canlı, HTTPS 200.
+Bunun için `erkanrzgc/kadran` yürütücünün `--allow-repo` listesine sahibin onayıyla eklendi. Uyku görülmedi: adres sertifikayla herkese açık olunca botlar en geç 4 dakikada bir istek attı,
+5 dakikalık süre dolmadı. **Ölçülmeyen:** canlı sunucuda uyku ve veritabanı geri yükleme.

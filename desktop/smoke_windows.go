@@ -83,6 +83,9 @@ var smokeOnce sync.Once
 // startSmoke, sayfa hazır olunca komutları dinlemeye başlar.
 func startSmoke(ctx context.Context, h *host) {
 	smokeOnce.Do(func() {
+		// Pencere gerçek ekranda açılır; bakan kişinin tıklaması yolculuğu bozmasın.
+		// Koşucunun olayları sayfanın içinden gelir, bundan etkilenmez.
+		_, _, _ = procEnableWindow.Call(uintptr(h.window()), 0)
 		var outMu sync.Mutex
 		reply := func(v any) {
 			line, err := json.Marshal(v)
@@ -137,6 +140,7 @@ var (
 	gdi32                  = windows.NewLazySystemDLL("gdi32.dll")
 	user32smoke            = windows.NewLazySystemDLL("user32.dll")
 	procGetDC              = user32smoke.NewProc("GetDC")
+	procEnableWindow       = user32smoke.NewProc("EnableWindow")
 	procReleaseDC          = user32smoke.NewProc("ReleaseDC")
 	procGetClientRect      = user32smoke.NewProc("GetClientRect")
 	procPrintWindow        = user32smoke.NewProc("PrintWindow")

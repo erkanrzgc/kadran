@@ -111,7 +111,7 @@ done
 
 # Ad sürümsüz: README'deki releases/latest/download/ bağlantısı kalıcı kalır.
 if [ "$desktop" = build ]; then
-    (cd desktop && npm ci --no-audit --no-fund && KADRAN_VERSION="$V" npm run dist)
+    (cd desktop && npm ci --no-audit --no-fund && KADRAN_VERSION="$V" KADRAN_CLI="$(cygpath -m "$OUT/kadran-$V-windows-amd64.exe")" npm run dist)
     cp desktop/dist/Kadran-Setup.exe "$OUT/"
 fi
 

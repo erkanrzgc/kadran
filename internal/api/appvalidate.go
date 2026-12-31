@@ -86,6 +86,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 			return errors.New("sleep requires a domain so a request can wake the app")
 		}
 	}
+	if !proxydrv.ValidRequestLimit(spec.GetRequestLimit()) {
+		return fmt.Errorf("request_limit must be 0 or between %d and %d", proxydrv.MinRequestLimit, proxydrv.MaxRequestLimit)
+	}
 	if n := spec.GetStartSeconds(); n != 0 && (n < 30 || n > 900) {
 		return errors.New("start_seconds must be 0 or between 30 and 900")
 	}
@@ -104,6 +107,9 @@ func validateAppSpec(spec *kadranv1.AppSpec) error {
 		return err
 	}
 	if err := validateBuildArgs(spec.GetBuildArgs()); err != nil {
+		return err
+	}
+	if err := validateBuild(spec); err != nil {
 		return err
 	}
 	if err := validateEnv(spec.GetEnv()); err != nil {

@@ -8,29 +8,34 @@ Every command of the `kadran` CLI, app databases, app Redis and the saved server
 |---|---|
 | `status` | Server and daemon status |
 | `app create\|update\|list\|show\|delete` | Manage app definitions (`delete -live` for an app that is live: it needs TOTP and a new code) |
-| `app auto-deploy on\|off <app> [target]` | Watch or stop watching the app’s GitHub branch. `app show <app>` reports the last attempt. |
+| `app auto-deploy on\|off <app> [target]` | Watch or stop watching the app’s GitHub or GitLab branch. `app show <app>` reports the last attempt. |
 | `deploy <app>` | Build a commit and switch traffic to it; `-commit <sha>` pins one |
 | `rollback <app>` | Switch traffic back to the previous release |
 | `logs [-f] [-part name] <app>` | Stream the output of the live release, or of one of its side services |
 | `prune [-dry-run] <app>\|-all` | Remove old releases' containers |
 | `alarms` | List active failure conditions |
-| `backup create\|list` | Database snapshots |
+| `backup create\|list` | Snapshots of Kadran's own database |
+| `backup restore <backup> root@server` | Put one back: apps, settings, history and two-step sign-in go back to that time ([details](operations.md)). App data is not touched |
 | `app backup\|backups\|restore\|upgrade <app>` | Back up or restore app and side-service disks and managed databases, or upgrade a store app. Backups stop the app. Enable nightly backups with `app update -daily-backup <app>` (03:00–05:00 UTC) |
-| `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them) |
+| `app update -previews '<pattern>' <app>` | Give the three newest matching branches their own address (`-previews off` removes them). They use the app's start command, so keep passwords out of it |
 | `app files <app> [/folder]` | List a folder of the live release, or download a file with `-get /path` (read-only, at most 5 MB) |
 | `app update -pre-deploy\|-post-deploy '<command>' <app>` | Run a command with the new image before it takes over, or once it is live |
 | `db create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Postgres database ([details](#app-databases)) |
 | `redis create\|status\|backup\|backups\|restore\|upgrade\|delete <app>` | Give an app its own Redis server ([details](#app-redis)) |
 | `domain check <domain>` | Diagnose a missing certificate from your machine |
 | `cloudflare connect\|status\|disconnect` | Let Kadran add missing DNS records at Cloudflare; the token stays on this computer |
+| `gitlab connect\|disconnect root@server`, `gitlab status` | Let the server read the private GitLab projects you choose ([guide](private-git.md#private-gitlab-projects)) |
 | `audit list\|verify` | Read and verify both audit chains |
 | `bootstrap root@server` | Install or upgrade the server |
+| `leftovers list\|remove root@server` | Show or delete for good the data, backups and images that deleted apps and previews left (`remove <app>` or `remove -all`) |
+| `uninstall -keep-data\|-delete-data root@server` | Remove Kadran and its apps from the server ([details](operations.md)) |
 | `key add\|list\|remove root@server` | Manage deploy-only keys for CI |
 | `login [-recovery]` | Sign in with a TOTP code (or a recovery code) when TOTP is on |
 | `session policy <ssh\|7d\|8h>` | Choose how long a sign-in lasts on a server ([guide](totp.md#choose-how-long-a-sign-in-lasts)) |
 | `logout` | Delete the saved session on this machine |
 | `totp status\|enable\|disable` | Manage two-step sign-in ([guide](totp.md)) |
 | `totp reset root@server` | Turn TOTP off through root when the phone and recovery codes are lost |
+| `vault save [-sudo] root@server` | Copy the server's vault key into [Vynk](https://github.com/erkanrzgc/vynk) on this computer, without showing it ([why](security-model.md)) |
 | `server add\|list\|rm\|rename` | Manage the saved server list, shared with the desktop app |
 
 Targets: empty means the local socket; `user@host[:port]` or `host` means SSH, with

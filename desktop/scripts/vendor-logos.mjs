@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 const VERSION = "1.2.21";
 const SHA256 = "802b86d7f2c1643e54062df9d1e27c8449771fefea8105f4308e823b4fcdaffe";
 /** Dosya adı → setteki ad. */
-const LOGOS = { gmail: "google-gmail", slack: "slack-icon", discord: "discord-icon", telegram: "telegram", cloudflare: "cloudflare-icon" };
+const LOGOS = { gmail: "google-gmail", slack: "slack-icon", discord: "discord-icon", telegram: "telegram", cloudflare: "cloudflare-icon", gitlab: "gitlab-icon" };
 
 const res = await fetch(`https://cdn.jsdelivr.net/npm/@iconify-json/logos@${VERSION}/icons.json`);
 if (!res.ok) throw new Error(`icons.json: HTTP ${res.status}`);

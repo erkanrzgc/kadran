@@ -3,7 +3,7 @@
 //	go run ./internal/catalog/refresh images                      sabitlenen her imaj kayıt deposunda duruyor mu
 //	go run ./internal/catalog/refresh find   <güncellemeler>      etiketi yeni bir imajı gösteren tarifler
 //	go run ./internal/catalog/refresh try    <güncellemeler> <sonuçlar> [pay/payda | ad …]
-//	go run ./internal/catalog/refresh apply  <özet.md> <sonuçlar> …
+//	go run ./internal/catalog/refresh apply  <güncellemeler> <özet.md> <sonuçlar> …
 //
 // try Linux'ta root ve docker ister. apply yalnız denemesi geçen tarifleri
 // değiştirir. Deponun kökünden çalıştırılır; hiçbir adım git'e yazmaz.
@@ -67,18 +67,26 @@ func run(ctx context.Context, args []string) error {
 			}
 		}
 		return save(args[2], results)
-	case len(args) >= 3 && args[0] == "apply":
+	case len(args) >= 4 && args[0] == "apply":
+		var updates []Update
+		if err := load(args[1], &updates); err != nil {
+			return err
+		}
 		var results []Result
-		for _, path := range args[2:] {
+		for _, path := range args[3:] {
 			var part []Result
 			if err := load(path, &part); err != nil {
 				return err
 			}
 			results = append(results, part...)
 		}
-		return apply(".", args[1], results)
+		results, err := trusted(updates, results)
+		if err != nil {
+			return err
+		}
+		return apply(".", args[2], results)
 	}
-	return errors.New("usage: refresh images | find <updates> | try <updates> <results> [share/shares | id …] | apply <summary> <results> …")
+	return errors.New("usage: refresh images | find <updates> | try <updates> <results> [share/shares | id …] | apply <updates> <summary> <results> …")
 }
 
 func load(path string, into any) error {

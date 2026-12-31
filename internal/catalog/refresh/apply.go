@@ -7,6 +7,28 @@ import (
 	"strings"
 )
 
+// trusted, denemenin yalnız kararını alır; ne yazılacağı find'ın listesinden
+// gelir. Denemeler yabancı imaj koşturur: sonuç dosyasına güvenilmez.
+func trusted(updates []Update, results []Result) ([]Result, error) {
+	byID := map[string]Update{}
+	for _, u := range updates {
+		byID[u.ID] = u
+	}
+	out := make([]Result, 0, len(results))
+	for _, r := range results {
+		u, ok := byID[r.ID]
+		if !ok {
+			return nil, fmt.Errorf("the results name %q, which is not in the updates or is there twice", r.ID)
+		}
+		delete(byID, r.ID)
+		if _, _, err := lookup(r.ID); err != nil {
+			return nil, err
+		}
+		out = append(out, Result{Update: u, OK: r.OK, Note: r.Note, Seconds: r.Seconds})
+	}
+	return out, nil
+}
+
 // apply, geçen tarifleri dosyaya yazar ve özeti hazırlar.
 func apply(root, summary string, results []Result) error {
 	slices.SortFunc(results, func(a, b Result) int { return strings.Compare(a.ID, b.ID) })

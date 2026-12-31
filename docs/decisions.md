@@ -14877,7 +14877,8 @@ ve anahtar temizliği geçer. Metin kopyalanmadan önce gösterilir. Openship'te
 Sınırlar yürütücününkiyle aynıdır (yetkisiz, `no-new-privileges`, süreç ve bellek sınırı). `store.yml` günlük ve haftalık koşar.
 
 - **HEAD ile sorulur:** Docker Hub indirme sayacına yazmaz; manifest yalnız değişen imaj için okunur.
-- **Yabancı imaj koşturan iş yalnız okur;** yazma izni olan iş hiçbir imaj koşturmaz. Dal ve istek açar, `main`'e ve `catalog`'a yazmaz, birleştirmez. İstek metnine konteyner günlüğü girmez.
+- **Yabancı imaj koşturan iş yalnız okur;** yazma izni olan iş hiçbir imaj koşturmaz. Dal ve istek açar, `main`'e ve `catalog`'a yazmaz, birleştirmez. İstek metnine konteyner günlüğü girmez. Denemenin sonuç dosyasından yalnız geçti/kaldı alınır, yazılacak imaj ilk işin listesindendir; Go önbelleği işler arasında paylaşılmaz.
+- **Deneme root olarak yabancı konteynerin yazdığı diske dokunur:** işaret dosyası bağlantı izlemeden yazılır ve okunur.
 - **Sınanmayan:** giriş yapılmaz, uygulama kullanılmaz. Büyük sürüm atlaması işaretlenir ki notları insan okusun; sürümünü yazmayan imajda "bilinmiyor" yazar.
 - Depo ayarı işlerin istek açmasına izin vermiyor; açılana kadar iş dalı ve bağlantıyı bırakır.
 
@@ -14885,5 +14886,5 @@ Sınırlar yürütücününkiyle aynıdır (yetkisiz, `no-new-privileges`, süre
 Gerçek Docker'da ntfy 30 sn, HedgeDoc 48 sn, n8n 179 sn, ClickHouse 353 sn'de geçti; Postgres ve Redis isteyen Docmost da geçti. Açılmayan yeni sürüm ve bulunmayan özet reddedildi, geride konteyner, ağ ve denenen imaj kalmadı (Kadran'ın Postgres ve Redis imajları sonraki deneme için kalır).
 **Ölçülmeyen:** işlerin GitHub'daki zamanlanmış koşusu.
 
-**Mutasyon (v0.32.1'in tamamı):** `scripts/mutate-history.sh`, 24 mutant, hepsi yakalandı. İlk koşuda üçü sağ kaldı: sayfa metnindeki HTML etiketi, kalkan uygulamanın açık yavaşlık alarmı ve tek sunucuda adsız değişiklik;
+**Mutasyon (v0.32.1'in tamamı):** `scripts/mutate-history.sh`, 26 mutant, hepsi yakalandı. İlk koşuda üçü sağ kaldı: sayfa metnindeki HTML etiketi, kalkan uygulamanın açık yavaşlık alarmı ve tek sunucuda adsız değişiklik;
 kod üçünde de doğruydu, eksik olan testlerdi ve eklendi.

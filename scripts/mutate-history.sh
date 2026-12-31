@@ -191,6 +191,12 @@ EOF
 mutate "büyük atlama işaretlenmiyor" internal/catalog/refresh/recipe.go ./internal/catalog/refresh/ 'TestJump' <<'EOF'
 s = s.replace('return was != now,', 'return was == now,', 1)
 EOF
+mutate "sonuç dosyası imajı seçiyor" internal/catalog/refresh/apply.go ./internal/catalog/refresh/ 'TestResultsCannotChooseTheImage' <<'EOF'
+s = s.replace('u, ok := byID[r.ID]', 'u, ok := byID[r.ID]\n\t\tu.Changes = r.Changes', 1)
+EOF
+mutate "root olan deneme bağlantıyı izliyor" internal/catalog/refresh/trial.go ./internal/catalog/refresh/ 'TestMarkDoesNotFollowLinks' <<'EOF'
+s = s.replace('!info.Mode().IsRegular() || info.Size() != int64(len(markerText))', 'info.Size() < 0', 1).replace('disk.Lstat(', 'os.Lstat(dir + "/" + ', 1).replace('disk.ReadFile(', 'os.ReadFile(dir + "/" + ', 1)
+EOF
 
 restore
 if [ "$fail" -ne 0 ]; then

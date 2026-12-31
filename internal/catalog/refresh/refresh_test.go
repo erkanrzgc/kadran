@@ -291,8 +291,8 @@ func TestCompareSeesLostData(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "app.db"), []byte("x"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		before := written{files: map[string]int{dir: 1}, marks: []string{filepath.Join(dir, markerFile)}}
-		if err := os.WriteFile(before.marks[0], []byte("kept"), 0o600); err != nil {
+		before := written{files: map[string]int{dir: 1}, marks: []string{dir}}
+		if err := putMark(dir, 0); err != nil {
 			t.Fatal(err)
 		}
 		if err := c.change(dir); err != nil {
@@ -319,6 +319,43 @@ func TestProbeWantsAGoodAnswer(t *testing.T) {
 	for path, good := range map[string]bool{"/ok": true, "/move": true, "/gone": false, "/broken": false} {
 		if err := probe(t.Context(), ip, uint32(number), path); (err == nil) != good {
 			t.Errorf("%s: %v", path, err)
+		}
+	}
+}
+
+// Yabancı imaj işaretin yerine bağlantı koyarsa root olan deneme onu izlemez.
+func TestMarkDoesNotFollowLinks(t *testing.T) {
+	dir, outside := t.TempDir(), filepath.Join(t.TempDir(), "host-file")
+	if err := os.WriteFile(outside, []byte(markerText), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dir, markerFile)); err != nil {
+		t.Skipf("bu hesap bağlantı kuramıyor (Linux'ta ölçülür): %v", err)
+	}
+	if err := putMark(dir, 0); err == nil {
+		t.Error("bağlantının üstüne yazıldı")
+	}
+	if hasMark(dir) {
+		t.Error("diskin dışındaki dosya işaret sayıldı")
+	}
+}
+
+// Sonuç dosyası yabancı imajla aynı makinede yazılır: ne yazılacağını o söyleyemez.
+func TestResultsCannotChooseTheImage(t *testing.T) {
+	good := Change{Image: "n8nio/n8n:latest", Old: digestOf('a'), Pin: catalog.Pin{Digest: digestOf('b')}}
+	updates := []Update{{ID: "n8n", Changes: []Change{good}}}
+	forged := Result{OK: true, Update: Update{ID: "n8n", Changes: []Change{{Image: "evil/app:latest", Old: digestOf('a'), Pin: catalog.Pin{Digest: digestOf('f')}}}}}
+	got, err := trusted(updates, []Result{forged})
+	if err != nil || len(got) != 1 || !got[0].OK || got[0].Changes[0].Pin.Digest != digestOf('b') {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for name, results := range map[string][]Result{
+		"listede olmayan": {{Update: Update{ID: "ghost"}, OK: true}},
+		"yol":             {{Update: Update{ID: "../../x"}, OK: true}},
+		"iki kez":         {forged, forged},
+	} {
+		if _, err := trusted(updates, results); err == nil {
+			t.Errorf("%s kabul edildi", name)
 		}
 	}
 }

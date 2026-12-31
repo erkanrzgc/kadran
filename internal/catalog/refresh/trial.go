@@ -24,6 +24,7 @@ import (
 const (
 	trialLabel  = "kadran-catalog-trial"
 	markerFile  = ".kadran-trial"
+	markerText  = "kept"
 	trialDomain = "trial.example.org"
 	// Arka arkaya bu kadar yanıt "açıldı" sayılır.
 	wantedAnswers = 3
@@ -317,7 +318,7 @@ func knock(ctx context.Context, ip string, port uint32) error {
 
 // written, sürüm değişince yerinde durması gereken veri.
 type written struct {
-	marks  []string       // disklere konan dosyalar
+	marks  []string       // işaret konan diskler
 	files  map[string]int // diskteki dosya sayısı
 	tables int            // uygulamanın Postgres tabloları
 }
@@ -339,14 +340,10 @@ func (t *trial) write(ctx context.Context) (written, error) {
 				return w, err
 			}
 			w.files[dir] = count
-			mark := filepath.Join(dir, markerFile)
-			if err := os.WriteFile(mark, []byte("kept"), 0o600); err != nil {
+			if err := putMark(dir, c.user); err != nil {
 				return w, err
 			}
-			if err := os.Chown(mark, c.user, c.user); err != nil {
-				return w, err
-			}
-			w.marks = append(w.marks, mark)
+			w.marks = append(w.marks, dir)
 		}
 	}
 	if !slices.Contains(t.app.Needs, catalog.Postgres) {
@@ -360,10 +357,44 @@ func (t *trial) write(ctx context.Context) (written, error) {
 	return w, err
 }
 
+// putMark, diske işaret dosyasını koyar. Diske yabancı bir konteyner de yazıyor
+// ve bu program root: hazır bir bağlantı izlenmez (O_EXCL), diskin dışına çıkılmaz.
+func putMark(dir string, user int) error {
+	disk, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = disk.Close() }()
+	file, err := disk.OpenFile(markerFile, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(markerText)
+	if user != 0 {
+		err = errors.Join(err, file.Chown(user, user))
+	}
+	return errors.Join(err, file.Close())
+}
+
+// hasMark, işaret aynen duruyorsa true; yerine konmuş bağlantı sayılmaz.
+func hasMark(dir string) bool {
+	disk, err := os.OpenRoot(dir)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = disk.Close() }()
+	info, err := disk.Lstat(markerFile)
+	if err != nil || !info.Mode().IsRegular() || info.Size() != int64(len(markerText)) {
+		return false
+	}
+	body, err := disk.ReadFile(markerFile)
+	return err == nil && string(body) == markerText
+}
+
 func (t *trial) compare(ctx context.Context, before written) error {
-	for _, mark := range before.marks {
-		if body, err := os.ReadFile(mark); err != nil || string(body) != "kept" { //nolint:gosec // denemenin kendi dosyası
-			return fmt.Errorf("the data written before is gone: %s", filepath.Base(filepath.Dir(mark)))
+	for _, dir := range before.marks {
+		if !hasMark(dir) {
+			return fmt.Errorf("the data written before is gone: %s", filepath.Base(dir))
 		}
 	}
 	for dir, was := range before.files {

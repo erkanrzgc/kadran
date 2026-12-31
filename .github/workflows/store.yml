@@ -1,0 +1,153 @@
+name: Store
+
+# Mağazadaki uygulamaların imajları (K-225). Mantık internal/catalog/refresh'te, yerelde de koşar.
+#
+# Her gün: tariflerin sabitlediği imajlar kayıt depolarında duruyor mu? Silinen bir imaj
+# kurulumu bozar; iş kırmızı olur ve GitHub haber verir.
+# Her pazartesi: yeni imajı olan tarifler eski sürümün verisiyle denenir, geçenler tek bir
+# birleştirme isteği olur. Hiçbir iş main'e ya da catalog dalına yazmaz, hiçbir şeyi birleştirmez.
+on:
+  schedule:
+    - cron: "41 4 * * *"
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      updates:
+        description: "Look for new versions too, not only for missing images"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: store
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: "1.26.12"
+
+jobs:
+  images:
+    name: Every pinned image still exists
+    if: github.repository == 'erkanrzgc/kadran' && github.event.schedule != '23 5 * * 1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - run: go run ./internal/catalog/refresh images
+
+  find:
+    name: Find new versions
+    if: github.repository == 'erkanrzgc/kadran' && (github.event.schedule == '23 5 * * 1' || inputs.updates)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      shares: ${{ steps.shares.outputs.shares }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      # Yanıt vermeyen bir depo ötekilerin güncellenmesini durdurmaz; adı günlükte kalır.
+      - run: go run ./internal/catalog/refresh find updates.json || echo "::warning::some images could not be read, see the log"
+      # Paya en çok altı tarif düşer; pay sayısı koşucu sınırını aşmaz.
+      - id: shares
+        run: |
+          count="$(jq length updates.json)"
+          of=$(((count + 5) / 6))
+          ((of <= 16)) || of=16
+          echo "shares=$(jq -cn --argjson of "$of" '[range(1; $of + 1) | "\(.)/\($of)"]')" >>"$GITHUB_OUTPUT"
+          echo "$count recipes have a newer image, tried in $of parts" >>"$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: updates
+          path: updates.json
+
+  # Yabancı imajlar burada koşar: iş yalnız okur, kimlik bilgisi ve parola görmez.
+  try:
+    name: Try (${{ matrix.share }})
+    needs: find
+    if: needs.find.outputs.shares != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.find.outputs.shares) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: updates
+      - run: go build -o refresh ./internal/catalog/refresh
+      # Disklerin sahibini ayarlamak root ister.
+      - run: sudo ./refresh try updates.json results.json "$SHARE"
+        env:
+          SHARE: ${{ matrix.share }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: results-${{ strategy.job-index }}
+          path: results.json
+          if-no-files-found: ignore
+
+  # Yazma izni yalnız burada; bu iş hiçbir imaj koşturmaz.
+  propose:
+    name: Open the pull request
+    needs: try
+    if: ${{ !cancelled() && needs.try.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: results-*
+          path: results
+      - run: go run ./internal/catalog/refresh apply summary.md results/*/results.json
+      - run: go test ./internal/catalog/...
+      - name: Branch and pull request
+        run: |
+          cat summary.md >>"$GITHUB_STEP_SUMMARY"
+          if git diff --quiet -- internal/catalog; then
+            echo "Nothing passed the trial, so there is no pull request." >>"$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          branch="store-updates-$(date -u +%Y%m%d)-$GITHUB_RUN_ID"
+          git switch -c "$branch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -qm 'update store apps' -- internal/catalog
+          gh auth setup-git
+          git push origin "HEAD:refs/heads/$branch"
+          # Depo ayarı işlerin istek açmasına izin vermiyorsa dal yine hazırdır.
+          if ! gh pr create --base main --head "$branch" --title 'update store apps' --body-file summary.md; then
+            echo "::warning::GitHub did not let this job open a pull request. Open it from https://github.com/$GITHUB_REPOSITORY/compare/$branch"
+          fi

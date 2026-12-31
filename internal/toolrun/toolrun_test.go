@@ -2,6 +2,7 @@ package toolrun
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -58,9 +59,11 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	case "late":
-		time.Sleep(lateAfter)
-		if os.WriteFile(os.Args[1], nil, 0o600) != nil {
-			os.Exit(1)
+		for range 2 {
+			time.Sleep(lateAfter)
+			if os.WriteFile(os.Args[1], nil, 0o600) != nil {
+				os.Exit(1)
+			}
 		}
 		os.Exit(0)
 	case "fail":
@@ -72,7 +75,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// lateAfter, arkada kalan sürecin izini yazmadan önce beklediği süre.
+// lateAfter, arkada kalan sürecin iki izinden her birinden önce beklediği süre.
 const lateAfter = time.Second
 
 func asTool(t *testing.T, mode string) string {
@@ -151,6 +154,10 @@ func TestStartLeavesTheBackgroundProcess(t *testing.T) {
 	if alive("run", func(mark string) {
 		if res := Run(t.Context(), path, mark); res.Err != nil {
 			t.Fatal(res.Err)
+		}
+		// Yavaş makinede ilk iz Run dönmeden yazılabilir; ölçülen ondan sonrası.
+		if err := os.Remove(mark); err != nil && !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
 		}
 	}) {
 		t.Error("Run'ın bıraktığı süreç yaşıyor")
